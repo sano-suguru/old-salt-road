@@ -173,10 +173,7 @@ function attack(g: Game, h: Hero, i: Input) {
         if (a.t >= need * 0.45 && take(h.bag, w.shot!.ammo)) {
           shoot(g, h, h.facing, i.height, i.far, a.power)
           if (h.right) h.right.loaded = false
-          const left = count(h.bag, w.shot!.ammo),
-            called = itemOf(w.shot!.ammo).name
-          if (left === 3) g.say(`${called}は、あと3本`)
-          else if (!left) g.say(`最後の${called}を射た`)
+          if (count(h.bag, w.shot!.ammo) === 1) g.say(`${itemOf(w.shot!.ammo).name}は、あと1本`)
           h.act = {
             name: 'loose',
             t: 0,

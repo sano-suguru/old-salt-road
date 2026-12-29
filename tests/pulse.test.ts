@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { Thing } from '../src/render/stage.ts'
 import type { Game } from '../src/sim/game.ts'
+import { rate } from '../src/sim/state.ts'
 import { objects } from '../src/view/objects.ts'
 import { layerOf, type Pulse } from '../src/world/pulse.ts'
 import { pulses } from '../src/world/regions/pulses.ts'
@@ -30,8 +31,11 @@ it('動く部品は、どれも実在する形で、実在する層に置かれ�
 })
 it('近くにいる間だけ出て、鼓動の弱い時と強い時で形か位置が変わる', () => {
   for (const p of pulses.filter((o) => !o.when)) {
-    const [low] = shown(p, 0),
-      [high] = shown(p, 1),
+    // 光が流れる物は、強さではなく、鼓動からの時間で変わる。
+    const { last } = g.state.beat,
+      lit = p.wait === undefined ? 0 : last + p.wait * rate,
+      [low] = shown(p, 0, p.wait === undefined ? 0 : lit + 2 * rate),
+      [high] = shown(p, 1, lit),
       name = p.parts[0]
     expect(low, name).toBeDefined()
     if (p.parts.length > 1 || p.swell || p.tilt || p.roll || p.lift || p.twist)

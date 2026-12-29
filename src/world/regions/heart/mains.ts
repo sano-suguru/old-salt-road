@@ -1,9 +1,16 @@
+import { curved } from '../../land.ts'
 import type { Pulse } from '../../pulse.ts'
 import type { Site } from '../../site.ts'
 
 // 島の各地から広間へ来る管。古い管ほど、丁寧に受けてある。
 export const core = { x: 1039, y: 267 } as const
 const step = Math.PI / 24
+// 両手の届く所。手前の骨に隠れないよう、真西から少し手前へ寄せる。
+export const palms = { turn: -0.42 } as const
+export const beside = (r: number, side = 0) => ({
+  x: core.x - Math.cos(palms.turn) * r - Math.sin(palms.turn) * side,
+  y: core.y - Math.sin(palms.turn) * r + Math.cos(palms.turn) * side,
+})
 const mains = [
   { turn: 3 * step, old: true },
   { turn: -step, old: false },
@@ -27,7 +34,48 @@ const swell = (m: (typeof mains)[number], far: boolean): Pulse => ({
   swell: 0.26,
   late: far,
 })
-export const mainPulse: readonly Pulse[] = mains.flatMap((m) => [swell(m, true), swell(m, false)])
+const mainPulse: readonly Pulse[] = mains.flatMap((m) => [swell(m, true), swell(m, false)])
+// 血は西の口から心臓へ入る。広間の入口の床からも、同じ所へ流れ込む。
+const flows = [
+  [
+    { x: 1024, y: 269 },
+    { x: 1028.4, y: 269.4 },
+    { x: 1034, y: 269 },
+  ],
+  [
+    { x: 1036.4, y: 283.4 },
+    { x: 1030.8, y: 280.6 },
+    { x: 1028.6, y: 275.6 },
+    { x: 1030.6, y: 271 },
+    { x: 1034, y: 269.2 },
+  ],
+] as const
+const rills = flows.flatMap((path, i) => {
+  const line = curved(path, 2.7)
+  return line.slice(1).map((p, k): Pulse => {
+    const a = line[k]!
+    return {
+      parts: ['heartRill', 'heartRillLit'],
+      cave: 'heart',
+      x: (a.x + p.x) / 2,
+      y: (a.y + p.y) / 2,
+      turn: Math.atan2(p.y - a.y, p.x - a.x),
+      // 二つの流れは、骨の門で一つになる。
+      wait: 0.15 + (i ? k : k + 5) * 0.13,
+    }
+  })
+})
+export const heartPulse: readonly Pulse[] = [
+  ...mainPulse,
+  ...rills,
+  {
+    parts: ['heartHoldA', 'heartHoldB', 'heartHoldC'],
+    cave: 'heart',
+    ...core,
+    turn: palms.turn,
+    wait: 1.45,
+  },
+]
 export function gather(s: Site) {
   for (const { turn, old } of mains)
     s.put(old ? 'heartMainOld' : 'heartMainNew', core.x, core.y, { turn, lit: true })

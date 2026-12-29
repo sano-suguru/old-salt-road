@@ -138,7 +138,7 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'shore',
-    text: '桟橋に小舟がある。これまでに訪れた土地へは、舟で回れる',
+    text: '桟橋の脇の砂浜に小舟がある。これまでに訪れた土地へは、舟で回れる',
     quiet: true,
     when: (g) =>
       g.state.region === 'ferry' &&

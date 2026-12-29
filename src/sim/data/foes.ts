@@ -14,6 +14,8 @@ export type Blow = {
   // 掴む。push は押し飛ばす強さ。
   grip?: boolean
   push?: number
+  // 骨を折らない。体ごと跳ね飛ばして、離れる間を残す攻撃に付ける。
+  soft?: boolean
   // 当たり判定の間に進む距離。
   dash?: number
   cool: number
@@ -24,6 +26,8 @@ export type FoeDef = {
   name: string
   size: 'small' | 'human' | 'beast' | 'air' | 'large' | 'boss'
   r: number
+  // 中心の円に収まらない胴、尾、腕、翼の所（前へ、左へ）。ここにも刃と矢が当たる。
+  parts?: readonly (readonly [number, number])[]
   tall: number
   hp: number
   // よろめくまでの重さ。
@@ -713,6 +717,13 @@ export const foes = {
     name: 'ワイバーン',
     size: 'air',
     r: 0.8,
+    parts: [
+      [-1.4, 0],
+      [-0.6, 1.4],
+      [-0.6, -1.4],
+      [-0.6, 2.5],
+      [-0.6, -2.5],
+    ],
     tall: 2.2,
     hp: 260,
     poise: 160,
@@ -981,6 +992,12 @@ export const foes = {
     name: 'バジリスク',
     size: 'large',
     r: 0.8,
+    parts: [
+      [0.9, 0],
+      [1.7, 0],
+      [-0.9, 0],
+      [-1.9, 0],
+    ],
     tall: 1.6,
     hp: 340,
     poise: 220,
@@ -1217,6 +1234,12 @@ export const foes = {
     name: '大虱',
     size: 'large',
     r: 1.5,
+    parts: [
+      [1.2, 0],
+      [-1.6, 0],
+      [0.4, 1],
+      [0.4, -1],
+    ],
     tall: 2.9,
     hp: 520,
     poise: 260,
@@ -1270,6 +1293,11 @@ export const foes = {
     name: '腸の蛇',
     size: 'large',
     r: 0.6,
+    parts: [
+      [0.8, 0],
+      [1.7, 0],
+      [2.6, 0],
+    ],
     tall: 1.3,
     hp: 300,
     poise: 180,
@@ -1288,7 +1316,8 @@ export const foes = {
         arc: 6.3,
         harm: 34,
         how: 'crush',
-        push: 2,
+        push: 6,
+        soft: true,
         cool: 110,
       },
       {
@@ -1437,6 +1466,14 @@ export const foes = {
     name: '沼の会衆',
     size: 'boss',
     r: 2.1,
+    parts: [
+      [2.6, 2.2],
+      [2.6, -2.2],
+      [1.6, 3.6],
+      [1.6, -3.6],
+      [-1.4, 1],
+      [-1.4, -1],
+    ],
     tall: 8.6,
     hp: 900,
     poise: 420,

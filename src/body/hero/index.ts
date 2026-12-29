@@ -6,7 +6,7 @@ import { settled, type Puppet } from '../core/puppet.ts'
 import { chain, frame } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import { husk, type Husk } from '../dead/risen.ts'
-import { knifeSheath, quiver, sheathAt } from '../gear/bow.ts'
+import { knifeSheath, quiver, shafts, spare, sheathAt } from '../gear/bow.ts'
 import { loot, lootAt } from '../gear/loot.ts'
 import type { Subject } from '../subject.ts'
 import { dressed, type Outfit } from './common.ts'
@@ -25,8 +25,10 @@ const kits: Readonly<
 > = {
   hunter: (out, p, d, s) => {
     out.put(knifeSheath(s.right?.item === 'knife'), chain(p.hips, sheathAt), d)
-    if (s.right?.item === 'bow' || s.back?.item === 'bow')
-      out.put(quiver(), chain(p.torso, frame(-0.17, 0.05, 0.2, 0, 0, 0.45)), d)
+    if (s.right?.item !== 'bow' && s.back?.item !== 'bow') return
+    const at = chain(p.torso, frame(-0.17, 0.05, 0.2, 0, 0, 0.45))
+    out.put(quiver(), at, d)
+    for (const v of shafts.slice(0, s.arrows)) out.put(spare(), chain(at, v), d)
   },
   robber: (out, p, d, s, m) => {
     // 倒れると袋の紐が切れ、体の横へ転がる。

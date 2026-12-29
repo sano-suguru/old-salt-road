@@ -100,33 +100,60 @@ const gorged = (): Volume => {
     },
   ])
 }
-// 首。裂けた口の根元で、縁に骨の輪がのぞく。
-const collar = (): Volume => {
-  const f = join(0.06, limb(0, 0, 0, -0.5, 0, 0, 0.4, 0.36), ball(0, 0, 0, 0.3, 0.46, 0.46))
-  const mouth = limb(0.3, 0, 0, -0.2, 0, 0, 0.36, 0.2)
-  return sculpt(
-    grain,
-    [-0.8, -0.56, -0.56],
-    [0.3, 0.56, 0.56],
-    [
-      {
-        field: carved(f, mouth),
-        ink: (x, y, z) =>
-          Math.sin(x * 26) < -0.6
-            ? shade(fold, 0.3)
-            : shade(pale, 0.55 + mottle(x, y, z, 4, 18) * 0.35, 3),
-      },
-      {
-        field: within(mouth, swell(f, -0.02)),
-        ink: (x, y, z) => {
-          const r = Math.sqrt(y * y + z * z)
-          if (x < -0.12) return r < 0.12 ? molten(0.1) : molten(0.7)
-          return Math.sin(angle(y, z) * 9) > 0.55 ? shade(ramps.ivory, 0.6) : tint(0x3a0f16, 1, 5)
-        },
-      },
-    ],
+// 死んだ節。溝の光が消え、張りを失って潰れ、上を向いた腹に短い疣足が並ぶ。
+const dull: Ramp = [0x17121a, 0x4a4246, 0x857a72]
+const slack: Field = (x, y, z) => rings(x, y * 0.92, z * 1.12 + 0.05 * mottle(x, y, 0, 4, 31))
+const husk = (): Volume => {
+  const feet = [-0.1, -0.24, -0.4, -0.54].flatMap((x, i) =>
+    [-1, 1].map((side): Layer => ({
+      field: limb(x, side * 0.17, 0.34, x - 0.05, side * (0.24 + 0.03 * (i % 2)), 0.5, 0.05, 0.02),
+      ink: (u, v, w) => shade(dull, 0.75 + mottle(u, v, w, 9, 33) * 0.3),
+    })),
   )
+  return sculpt(grain, sizes[0], sizes[1], [
+    {
+      field: slack,
+      ink: (x, y, z) => {
+        const v = (((-x / (pitch / 2)) % 1) + 1) % 1,
+          w = mottle(x, y, z, 3, 34)
+        if (Math.min(v, 1 - v) < 0.1) return shade(dull, 0.06)
+        // 腹の中央は薄い膜で、固まった血が黒く透ける。
+        if (z > 0.2 && Math.abs(y) < 0.13 + 0.04 * w) return shade(fold, 0.22 + w * 0.25, 4)
+        return shade(dull, 0.42 + (w - 0.5) * 0.45 + (z / round) * 0.14, 3)
+      },
+    },
+    ...feet,
+  ])
 }
+// 首。裂けた口の根元で、縁に骨の輪がのぞく。
+const collar =
+  (live = true) =>
+  (): Volume => {
+    const f = join(0.06, limb(0, 0, 0, -0.5, 0, 0, 0.4, 0.36), ball(0, 0, 0, 0.3, 0.46, 0.46))
+    const mouth = limb(0.3, 0, 0, -0.2, 0, 0, 0.36, 0.2)
+    return sculpt(
+      grain,
+      [-0.8, -0.56, -0.56],
+      [0.3, 0.56, 0.56],
+      [
+        {
+          field: carved(f, mouth),
+          ink: (x, y, z) =>
+            Math.sin(x * 26) < -0.6
+              ? shade(fold, 0.3)
+              : shade(pale, 0.55 + mottle(x, y, z, 4, 18) * 0.35, 3),
+        },
+        {
+          field: within(mouth, swell(f, -0.02)),
+          ink: (x, y, z) => {
+            const r = Math.sqrt(y * y + z * z)
+            if (x < -0.12) return live ? molten(r < 0.12 ? 0.1 : 0.7) : shade(fold, 0.1)
+            return Math.sin(angle(y, z) * 9) > 0.55 ? shade(ramps.ivory, 0.6) : tint(0x3a0f16, 1, 5)
+          },
+        },
+      ],
+    )
+  }
 const petalWide = (x: number) =>
   0.27 * Math.sin(Math.min(1, x / 0.3) * 1.2 + 0.35) * (1 - Math.max(0, x - 0.3) * 1.25)
 const flap: Field = (x, y, z) => {
@@ -141,35 +168,38 @@ const flap: Field = (x, y, z) => {
   )
 }
 // 裂けた口の一片。根元が原点で +x へ伸び、内側が -z を向く。
-const petal = (): Volume => {
-  const hooks = [
-    [0.14, 0.1],
-    [0.2, -0.12],
-    [0.34, 0.02],
-    [0.46, 0.13],
-    [0.5, -0.1],
-    [0.66, 0.02],
-  ].map(([x = 0, y = 0]): Layer => ({
-    field: limb(x, y, 0.06, x - 0.09, y * 0.9, -0.13, 0.034, 0.0149),
-    ink: shade(ramps.ivory, 0.78),
-  }))
-  return sculpt(
-    1 / 38,
-    [-0.08, -0.34, -0.2],
-    [0.9, 0.34, 0.24],
-    [
-      {
-        field: flap,
-        ink: (x, y, z) => {
-          const curve = 0.12 * Math.sin(Math.min(1, x / 0.8) * Math.PI) - (y / 0.3) ** 2 * 0.09
-          if (z > curve + 0.0) return shade(pale, 0.5 + mottle(x, y, z, 5, 22) * 0.4 - x * 0.2, 3)
-          return x < 0.16 ? molten(0.8) : tint(0x5a181c, 0.8 + 0.4 * mottle(x, y, z, 7, 23), 6)
+const petal =
+  (live = true) =>
+  (): Volume => {
+    const hooks = [
+      [0.14, 0.1],
+      [0.2, -0.12],
+      [0.34, 0.02],
+      [0.46, 0.13],
+      [0.5, -0.1],
+      [0.66, 0.02],
+    ].map(([x = 0, y = 0]): Layer => ({
+      field: limb(x, y, 0.06, x - 0.09, y * 0.9, -0.13, 0.034, 0.0149),
+      ink: shade(ramps.ivory, 0.78),
+    }))
+    return sculpt(
+      1 / 38,
+      [-0.08, -0.34, -0.2],
+      [0.9, 0.34, 0.24],
+      [
+        {
+          field: flap,
+          ink: (x, y, z) => {
+            const curve = 0.12 * Math.sin(Math.min(1, x / 0.8) * Math.PI) - (y / 0.3) ** 2 * 0.09
+            if (z > curve + 0.0) return shade(pale, 0.5 + mottle(x, y, z, 5, 22) * 0.4 - x * 0.2, 3)
+            if (live && x < 0.16) return molten(0.8)
+            return tint(live ? 0x5a181c : 0x34161c, 0.8 + 0.4 * mottle(x, y, z, 7, 23), 6)
+          },
         },
-      },
-      ...hooks,
-    ],
-  )
-}
+        ...hooks,
+      ],
+    )
+  }
 // 体が地面を破った所の、盛り上がった土と石。
 const spoil = (): Volume => {
   const heap: Layer[] = Array.from({ length: 11 }, (_, i) => {
@@ -184,5 +214,15 @@ const spoil = (): Volume => {
   })
   return sculpt(1 / 26, [-0.95, -0.95, -0.16], [0.95, 0.95, 0.3], heap)
 }
-const forms = { ring, bare, gorged, collar, petal, spoil }
+const forms = {
+  ring,
+  bare,
+  gorged,
+  husk,
+  collar: collar(),
+  collarDull: collar(false),
+  petal: petal(),
+  petalDull: petal(false),
+  spoil,
+}
 export const gut = (name: keyof typeof forms) => once(`foe/bowel/${name}`, forms[name])

@@ -67,6 +67,8 @@ export type Subject = {
   left?: Held | undefined
   back?: Held | undefined
   bag?: boolean
+  // 矢筒に残った矢の数。
+  arrows?: number
   // 鼓動の強さ（0〜1）と、直前の鼓動からの秒数。
   beat?: number
   // 傷と返り血（0〜1）、濡れ、神の血の影響の段階（0〜4）、息の荒さ（0〜1）。
@@ -82,6 +84,8 @@ export type Subject = {
   lost?: readonly string[]
   // 種類ごとの細かな状態（膨れ具合、隠れた深さなど）。
   form?: Readonly<Record<string, number>>
+  // 長い体が通った跡。頭の次から尾まで。
+  coil?: readonly { x: number; y: number }[]
   // 体から張った腱の先（世界の位置）。
   ties?: readonly { x: number; y: number; z: number }[]
   // 透け具合。1で全身が見える。

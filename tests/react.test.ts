@@ -74,6 +74,8 @@ function answers(o: ReturnType<typeof spots>[number], plan: Plan, back: number, 
     { r } = foeOf(o.kind),
     f = put(g, o.kind, r + 0.32 + o.gap, 0, hunting(g)),
     { hp } = f
+  // 腸の蛇が攻撃するのは、地上に出ている間だけ。
+  if (o.kind === 'bowel') f.form['deep'] = 0
   start(g, f, o.b)
   let hurt = false,
     seen = f.act,

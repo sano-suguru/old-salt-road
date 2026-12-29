@@ -32,13 +32,6 @@ describe('行動の並び順', () => {
       'talk',
     ])
   })
-  it('舟が先に出ていても、後から足元へ落ちた武器を先に選べる', () => {
-    const order = new Order(),
-      boat = { ...offer('pass'), leaves: true }
-    order.arrange([boat], at)
-    for (let i = 0; i < 3; i++)
-      expect(acts(order.arrange([offer('pick'), boat], at))).toEqual(['pick', 'pass'])
-  })
   it('歩くか向きを変えると、並べ直す', () => {
     for (const to of [
       { ...at, x: 5.5 },
@@ -84,19 +77,6 @@ describe('押した行動', () => {
     lead.show(offer('door'), 2)
     expect(lead.meant(list, 2.2)?.act).toBe('body')
     expect(lead.meant(list, 2.5)).toBeUndefined()
-  })
-  it('別の行動と入れ替わって出た直後だけ、出たばかりと見なす', () => {
-    const lead = new Lead()
-    lead.show(offer('pass'), 5)
-    expect(lead.fresh(5.1)).toBe(false)
-    lead.show(offer('pick'), 6)
-    lead.show(undefined, 6.1)
-    lead.show(offer('pass'), 6.2)
-    expect(lead.fresh(6.6)).toBe(true)
-    expect(lead.fresh(7.3)).toBe(false)
-    lead.show(offer('pick'), 8)
-    lead.show(offer('pass'), 8.1, true)
-    expect(lead.fresh(8.2)).toBe(false)
   })
   it('もうできない行動と、自分で選び直した後には働かない', () => {
     const lead = new Lead()

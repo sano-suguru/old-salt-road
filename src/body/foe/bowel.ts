@@ -1,4 +1,5 @@
 import { clamp, ease as smooth, mix, TAU } from '../../core/math.ts'
+import { back, wind, type Spot } from '../../core/coil.ts'
 import { trait } from '../../core/rng.ts'
 import { advance, approach, gaze, type Puppet } from '../core/puppet.ts'
 import { at, blend, chain, frame, pointing, sub, type Frame, type Vec } from '../core/rig.ts'
@@ -16,9 +17,8 @@ import { memory } from './giant/step.ts'
 // 潜る深さも頭から尾へ遅れて伝わるので、同じ穴へ順に吸い込まれて見える。
 const count = 12,
   neck = 6
-type Mark = { x: number; y: number }
 type Trace = {
-  path: Mark[]
+  path: Spot[]
   depth: number[]
   last: number[]
   from: number[]
@@ -33,52 +33,6 @@ const recall = memory((): Trace => ({
   mode: '',
   since: -9,
 }))
-const gap = 0.12
-function record(t: Trace, m: Puppet, s: Subject) {
-  const { path } = t
-  const head = path[0]
-  if (!head || Math.hypot(head.x - s.x, head.y - s.y) > 2) {
-    // 初めて見た時は、緩くうねった跡を後ろに置く。
-    path.length = 0
-    let { x, y } = s
-    const bend = trait(m.seed, 4) * TAU
-    for (let i = 0; i < (count * pitch) / gap + 8; i++) {
-      path.push({ x, y })
-      const a = m.angle + 0.75 * Math.sin(i * 0.085 + bend) - 0.75 * Math.sin(bend)
-      x -= Math.cos(a) * gap
-      y -= Math.sin(a) * gap
-    }
-    return
-  }
-  // 先頭は今の位置に合わせ続け、決まった長さごとに跡を固定する。
-  const next = path[1]!
-  path[0] = { x: s.x, y: s.y }
-  const far = Math.hypot(s.x - next.x, s.y - next.y)
-  if (far > gap) {
-    const n = Math.floor(far / gap)
-    for (let i = 1; i <= n; i++)
-      path.splice(1, 0, {
-        x: next.x + ((s.x - next.x) * i * gap) / far,
-        y: next.y + ((s.y - next.y) * i * gap) / far,
-      })
-    path.length = Math.min(path.length, Math.ceil((count * pitch) / gap) + 8)
-  }
-}
-// 先頭から d m 戻った跡の位置。
-function back(path: readonly Mark[], d: number): Mark {
-  let left = d
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1]!,
-      b = path[i]!
-    const n = Math.hypot(a.x - b.x, a.y - b.y)
-    if (left <= n || i === path.length - 1) {
-      const k = n ? left / n : 0
-      return { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k) }
-    }
-    left -= n
-  }
-  return path[0]!
-}
 // 首の起こし、節ごとの曲げ、頭の角度、左右、口の開き、前後の出、沈み、縮み
 const rest = [1.1, -0.36, 0.25, 0, 0.3, 0, 0, 0]
 const acts: Record<string, readonly Row[]> = {
@@ -114,12 +68,19 @@ const acts: Record<string, readonly Row[]> = {
   ],
 }
 const reeling = [0.05, 0.05, 0.1, 0.35, 0.7, -0.3, 0, 0.1]
+// 立ち上がってのたうち、頭から地面へ落ちて、口が開いたまま動かなくなる。
 const fallen: readonly Row[] = [
-  [0.4, 1.3, 0.05, -0.1, 0.2, 1.1, -0.2, 0, 0],
-  [0.95, 0.0, 0.0, 0.1, 0.35, 0.8, 0.2, 0, 0],
-  [1.15, 0.1, -0.06, 0.1, 0.35, 0.9, 0.2, 0, 0],
-  [1.35, 0.0, 0.0, 0.1, 0.38, 0.75, 0.2, 0, 0],
+  [0.4, 1.5, 0.05, -0.1, 0.3, 1.2, -0.2, 0, 0],
+  [0.7, 1.1, 0.12, 0.2, -0.9, 1.3, 0, 0, 0.05],
+  [1.0, 1.3, -0.1, -0.2, 0.9, 1.2, 0, 0, 0],
+  [1.3, 0.7, 0.05, 0.1, -0.6, 1.3, 0.1, 0, 0],
+  [1.6, 0.0, 0.0, 0.1, 0.5, 1.5, 0.2, 0, 0],
+  [1.75, 0.12, -0.06, 0.1, 0.5, 1.45, 0.2, 0, 0],
+  [2.0, 0.0, 0.0, 0.1, 0.55, 1.6, 0.2, 0, 0],
 ]
+// 頭から尾へ順に、体がねじれて腹を上に向ける。0 で生きた姿、1 で裏返った姿。
+const limp = (s: Subject, i: number) =>
+  s.dead === undefined ? 0 : smooth(clamp((s.dead - 1.5 - i * 0.11) / 0.5))
 function pick(s: Subject, m: Puppet, k: Trace): number[] {
   const live = s.dead === undefined
   const keys = s.act && acts[s.act.name]
@@ -131,7 +92,7 @@ function pick(s: Subject, m: Puppet, k: Trace): number[] {
   }
   let to = [...rest]
   if (mode === 'reel') to = [...reeling]
-  else if (!live) to = rung(clamp(s.dead!, 0.4, 1.35), fallen)
+  else if (!live) to = rung(clamp(s.dead!, 0.4, 2), fallen)
   else if (keys) to = rung(phased(s.act!), keys)
   if (live) {
     const t = m.time,
@@ -160,7 +121,9 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const size = s.size ?? 1
   advance(m, s, seconds, 1.6 * size, { turning: 5 })
   const k = recall(m)
-  record(k, m, s)
+  // 並べて見る道具は跡を持たないので、ここで作る。
+  if (!s.coil) wind(k.path, s, m.angle, m.seed)
+  const path = [{ x: s.x, y: s.y }, ...(s.coil ?? k.path)]
   const live = s.dead === undefined
   const [rise = 0, curl = 0, nod = 0, yaw = 0, gape = 0, push = 0, sink = 0, squash = 0] = pick(
     s,
@@ -176,15 +139,25 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   k.depth[0] = approach(k.depth[0]!, want, 14, m.dt)
   const rate = 7 + m.speed * 3
   for (let i = 1; i <= count; i++) k.depth[i] = approach(k.depth[i]!, k.depth[i - 1]!, rate, m.dt)
-  const flat = live ? 1 : mix(1, 0.62, smooth(clamp(s.dead! / 1.6)))
+  const flat = live ? 1 : mix(1, 0.62, smooth(clamp((s.dead! - 1.4) / 1.4)))
   const ground = (d: number) => s.z + mix(0.4 * flat, -1.15, d) * size
   const joints: Vec[] = []
   for (let i = 0; i <= count; i++) {
-    const p = back(k.path, i * pitch * size)
+    const p = back(path, i * pitch * size)
     const hump = Math.sin(m.phase - i * 1.3)
     // 進む間は、波が頭から尾へ抜けるように節が持ち上がる。
     const lift =
       0.13 * Math.max(0, hump) * m.go + (live ? 0.02 * Math.sin(m.time * 1.4 - i * 0.9) : 0)
+    // 倒れ切るまでは、体全体が左右へのたうつ。
+    const throe =
+      live || !i ? 0 : 0.3 * Math.sin(s.dead! * 15 - i * 0.9) * (1 - clamp(s.dead! / 1.7)) * size
+    const [ahead, behind] = [
+      back(path, (i - 0.5) * pitch * size),
+      back(path, (i + 0.5) * pitch * size),
+    ]
+    const way = Math.atan2(ahead.y - behind.y, ahead.x - behind.x) + Math.PI / 2
+    p.x += Math.cos(way) * throe
+    p.y += Math.sin(way) * throe
     joints.push([p.x, p.y, ground(k.depth[i]!) + (lift + (i === 0 ? 0.03 : 0)) * size])
   }
   const segment = (from: Vec, to: Vec, i: number, wave: number): Frame => {
@@ -204,7 +177,8 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     const wave =
       0.1 * Math.sin(m.phase - i * 1.3 + 0.6) * m.go +
       (live ? 0.02 * Math.sin(m.time * 1.7 - i * 0.8) : -0.06)
-    out.put(gut(kinds[(i + m.seed) % 6]!), segment(joints[i]!, joints[i + 1]!, i, wave), dress)
+    const part = limp(s, i) > 0.5 ? 'husk' : kinds[(i + m.seed) % 6]!
+    out.put(gut(part), segment(joints[i]!, joints[i + 1]!, i, wave), dress)
   }
   // 潜って進む時は首も寝かせ、頭だけが地上に残らないようにする。
   const up = 1 - (sink > 0.05 ? 0 : k.depth[0])
@@ -229,7 +203,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     // 潜って進む間は、土の盛り上がりが筋になって動く。突き上げる前は、頭の上が大きく膨らむ。
     const near = clamp((s.form?.['wait'] ?? 0) / 26)
     for (let i = 0; i < 6; i++) {
-      const p = back(k.path, i * 0.62 * size),
+      const p = back(path, i * 0.62 * size),
         quake = 0.05 * Math.sin(m.time * 23 + i * 2) * Math.max(m.go, near)
       const big = (i ? 0.95 - i * 0.12 : 1 + near * 0.55) * size
       out.put(
@@ -276,12 +250,13 @@ function fore(
       Math.max(f[11]!, s.dead === undefined && gape > -1 ? f[11]! : s.z + 0.3),
     ]
     const m2 = segment(to, from, 0, -0.03 * i + 0.05 * Math.sin(m.time * 2 + i))
-    out.put(gut(i % 2 ? 'bare' : 'ring'), m2, dress)
+    out.put(gut(limp(s, 0) > 0.5 ? 'husk' : i % 2 ? 'bare' : 'ring'), m2, dress)
     from = to
     f = [...f.slice(0, 9), ...to]
   }
   const head = chain(f, frame(0.16 * size, 0, 0, 0, -nod, 0, size))
-  out.put(gut('collar'), head, dress)
+  const dull = limp(s, 0) > 0.5
+  out.put(gut(dull ? 'collarDull' : 'collar'), head, dress)
   const sway = m.time * 1.1
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * TAU + 0.3
@@ -292,11 +267,11 @@ function fore(
       chain(head, frame(0.1, 0, 0, 0, 0, a)),
       frame(0, 0, 0.33, 0, 0.5 - open * 1.35, 0, own),
     )
-    out.put(gut('petal'), leaf, dress)
+    out.put(gut(dull ? 'petalDull' : 'petal'), leaf, dress)
   }
   return head
 }
 export const bowel: Body = {
   draw,
-  models: () => [{}, { form: { deep: 0.5 } }, { form: { deep: 1 } }],
+  models: () => [{}, { form: { deep: 0.5 } }, { form: { deep: 1 } }, { dead: 9 }],
 }

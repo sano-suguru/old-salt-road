@@ -5,7 +5,7 @@ import { rate, type Foe } from '../src/sim/state.ts'
 import { ring } from '../src/sim/bosses/sexton.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { mouths, seat, valves } from '../src/world/regions/heart/index.ts'
-import { core } from '../src/world/regions/heart/mains.ts'
+import { beside, core } from '../src/world/regions/heart/mains.ts'
 import { unreached } from './world-walk.ts'
 import { forked, go, hunting, input, order, put, run, village } from './sim-arena.ts'
 
@@ -26,7 +26,6 @@ const beat = (g: ReturnType<typeof land>['g']) => {
   const { n } = g.state.beat
   run(g, 12 * rate, {}, () => g.state.beat.n > n)
 }
-const hint = (said: readonly string[]) => said.filter((t) => t.includes('両手が届く')).length
 describe('心臓への道', () => {
   it('4本の楔を打つまで入口はなく、打てば二つの口からどこへでも歩いて行ける', () => {
     const { g } = land(),
@@ -179,13 +178,25 @@ describe('墓守', () => {
     run(g, 5)
     expect(g.state.hero.hp).toBe(100)
   })
-  it('心臓のそばまで来ると、手の届く所を教える。続けては出ない', () => {
-    const { g, at } = land()
-    g.set('heartOpen')
-    at(core.x + 20, core.y)
-    expect(hint(run(g, 2 * rate).said)).toBe(0)
-    at(core.x + 8, core.y)
-    expect(hint(run(g, 5 * rate).said)).toBe(1)
+  it('心臓へは、血の流れ込む西の門からだけ近づける。墓守が倒れると手前も開く', () => {
+    const { g } = land(),
+      layer = g.state.hero.layer
+    // 外の輪から心臓の脇まで、体の幅を保ってまっすぐ歩けるか。
+    const ways = () =>
+      Array.from({ length: 48 }, (_, i) => i * 7.5).filter((deg) => {
+        const a = (deg * Math.PI) / 180
+        for (let r = 12; r > 6.4; r -= 0.2) {
+          const x = core.x + Math.cos(a) * r,
+            y = core.y + Math.sin(a) * r
+          if (!g.space.free(layer, x, y, g.space.ground(layer, x, y), 0.3, 1.7)) return false
+        }
+        return true
+      })
+    expect(ways()).toContain(165)
+    expect(ways().filter((deg) => deg < 115 || deg > 205)).toEqual([])
+    g.set('sextonDown')
+    run(g, 2)
+    expect(ways().some((deg) => deg > 75 && deg < 105)).toBe(true)
   })
   it('閉じる弁に挟まれると、理由が出る', () => {
     const { g, at } = land(),
@@ -284,7 +295,7 @@ describe('墓守', () => {
     const [again, whole] = forked(g, 10 * rate)
     expect(again).toEqual(whole)
   })
-  it('刃で打っても止まらず、手を当てる所を知らせる', () => {
+  it('刃で打っても止まらない。場所の説明はしない', () => {
     const { g, at } = land()
     g.active = []
     for (const v of g.site.seats) g.state.spent[v.id] = 1
@@ -293,11 +304,11 @@ describe('墓守', () => {
     const said: string[] = []
     for (let i = 0; i < 3; i++)
       said.push(...run(g, 40, (t) => ({ attack: t === 0, aimed: true, aim: -Math.PI / 2 })).said)
-    expect(said.filter((v) => v.includes('両手が届く'))).toHaveLength(1)
+    expect(said.filter((v) => v.includes('刃では止まらない'))).toHaveLength(1)
   })
   it('倒さなくても、裏から心臓に手を当てれば静まる', () => {
     const { g, at } = land()
-    at(core.x - 7.4, core.y)
+    at(beside(7.6).x, beside(7.6).y)
     run(g, 3)
     const o = offers(g).find((v) => v.act === 'deed')!
     expect(o.text).toBe('両手を心臓に当てる')
@@ -313,7 +324,7 @@ describe('墓守', () => {
   })
   it('心臓に触れると墓守が歩いてくるが、気づかれずに触れた者は間に合う', () => {
     const { g, at } = land()
-    at(core.x - 7.4, core.y)
+    at(beside(7.6).x, beside(7.6).y)
     run(g, 30, { crouch: true }, () => !!boss(g))
     const o = offers(g).find((v) => v.act === 'deed')!
     order(g, { do: 'use', act: o.act, target: o.target })

@@ -222,7 +222,7 @@ describe('飛び道具', () => {
 })
 
 describe('矢の残り', () => {
-  it('あと3本になった時と、最後の1本を射た時だけ知らせる', () => {
+  it('減った分は矢筒の見た目で伝え、文は残り1本になった時だけ出す', () => {
     const g = archer()
     carry(g, 'arrow*5')
     const said: string[] = []
@@ -231,6 +231,6 @@ describe('矢の残り', () => {
       said.push(...run(g, 27, { draw: true, aimed: true, aim: 0 }).said)
       said.push(...run(g, 30, { aimed: true, aim: 0 }).said)
     }
-    expect(said.filter((s) => s.includes('矢'))).toEqual(['矢は、あと3本', '最後の矢を射た'])
+    expect(said.filter((s) => s.includes('矢'))).toEqual(['矢は、あと1本'])
   })
 })
