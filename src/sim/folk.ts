@@ -1,6 +1,6 @@
 import { clamp, dist, toward, turnTo } from '../core/math.ts'
 import { textOf, type Pos, type Post } from '../world/site.ts'
-import { barrier, doorState, middle, setDoor } from './doors.ts'
+import { barrier, doorState, inDoorway, middle, setDoor } from './doors.ts'
 import type { Game } from './game.ts'
 import { folkIds, hourOf, isNight, rate, type Folk, type FolkId } from './state.ts'
 import { hoists, keepOn, reached, stepOf } from './steps.ts'
@@ -237,15 +237,15 @@ export function closeUp(g: Game) {
       if (d.kind === 'door' && doorState(g, d).open) {
         const m = middle(d)
         if (dist(m, hero) <= 3) continue
-        // 次の人がくぐる途中なら待つ。
+        // 次の人がくぐる途中なら待つ。持ち場に着いた本人は戸板に重なる間だけ待つ。
         if (
           folkIds.some((who) => {
             const other = g.state.folk[who]
             return (
               other.alive &&
               other.layer === d.layer &&
-              Math.abs(other.z - d.z) < 1.6 &&
-              dist(other, m) < 0.8
+              Math.abs(other.z - d.z) < want.tall &&
+              (other === f ? inDoorway(d, other, want.r) : dist(other, m) < 0.8)
             )
           })
         )

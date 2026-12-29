@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { stackOf } from '../src/sim/bag.ts'
-import { batter, board, doorState, touchDoor } from '../src/sim/doors.ts'
+import { batter, board, doorState, inDoorway, touchDoor } from '../src/sim/doors.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { stroll } from '../src/sim/foes/dead.ts'
 import { offers } from '../src/sim/offers.ts'
@@ -27,6 +27,23 @@ const again = (o: Partial<Input>, every: number) => {
   let t = 0
   return () => (t++ % every === 0 ? { aim: 0, ...o } : { aim: 0 })
 }
+
+test('向きによらず、蝶番から戸の先まで体が重なっていれば閉めない', () => {
+  const { d } = shut()
+  for (const turn of [0, -Math.PI / 2, Math.PI / 4]) {
+    const door = { ...d, turn }
+    const at = (u: number, v: number) => ({
+      x: door.x + u * Math.cos(turn) - v * Math.sin(turn),
+      y: door.y + u * Math.sin(turn) + v * Math.cos(turn),
+    })
+    for (const u of [0, door.w / 2, door.w]) {
+      for (const side of [-1, 1]) {
+        expect(inDoorway(door, at(u, side * 0.3), 0.26)).toBe(true)
+        expect(inDoorway(door, at(u, side * 0.35), 0.26)).toBe(false)
+      }
+    }
+  }
+})
 
 test('道を歩く死者は升の境をまたいで、1.5 m 未満の閉じた門を配置順に開ける', () => {
   const g = arena({

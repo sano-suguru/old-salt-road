@@ -1,5 +1,5 @@
-import { clamp } from '../core/math.ts'
-import { namesIn, type Box, type Door, type Pos } from '../world/site.ts'
+import { clamp, type Spot } from '../core/math.ts'
+import { inBox, namesIn, type Box, type Door, type Pos } from '../world/site.ts'
 import type { Game } from './game.ts'
 import type { DoorState } from './state.ts'
 
@@ -23,6 +23,15 @@ export const middle = (d: Door): Pos => ({
   z: d.z,
 })
 export const swingMost = 1.75
+const halfDepth = 0.05
+// 閉じた戸板と体が重なるか。蝶番の近くでも同じ厚みで調べる。
+export const inDoorway = (d: Door, p: Spot, r: number) =>
+  inBox(
+    { ...middle(d), c: Math.cos(d.turn), s: Math.sin(d.turn), hw: d.w / 2, hd: halfDepth },
+    p.x,
+    p.y,
+    r,
+  )
 // 戸の外を向く角度。turn は蝶番から見た閉じた向き。
 export const outward = (d: Door) => d.turn + Math.PI / 2
 function lay(g: Game, d: Door) {
@@ -37,7 +46,7 @@ function lay(g: Game, d: Door) {
     c: Math.cos(turn),
     s: Math.sin(turn),
     hw: d.w / 2,
-    hd: 0.05,
+    hd: halfDepth,
     z0: d.z,
     z1: d.z + d.h,
     look: true,
