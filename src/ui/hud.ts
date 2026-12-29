@@ -18,6 +18,36 @@ const rows = 5
 type Say = { e: HTMLElement; until: number }
 // 画面の上での体の位置。y は頭、foot は足元。
 type Body = { x: number; y: number; foot: number }
+// 案内で相手を隠す時はすぐ移し、同じ対象のままなら一瞬空いただけでは戻さない。
+export class PromptSpot {
+  private below: { target: string; until: number } | undefined
+  reset() {
+    this.below = undefined
+  }
+  top(
+    at: { x: number; y: number },
+    own: Body,
+    foes: readonly Body[],
+    half: number,
+    tall: number,
+    height: number,
+    now: number,
+    target?: string,
+  ) {
+    const over = (y: number, p: Body, slack: number) =>
+      Math.abs(at.x - p.x) < (p.foot - p.y) * 0.25 + half + slack && y < p.foot && y + tall > p.y
+    const fits = (y: number) => y + tall <= height && !over(y, own, 4)
+    const free = (y: number) => fits(y) && !foes.some((p) => over(y, p, 0))
+    const low = own.foot + 10
+    const spots = [at.y, Math.max(8, own.y - tall - 6), low]
+    const best = spots.find(free) ?? spots.find(fits) ?? at.y
+    if (target && best === low) this.below = { target, until: now + 0.42 }
+    else if (this.below && this.below.target === target && now < this.below.until && free(low))
+      return low
+    else this.reset()
+    return best
+  }
+}
 const looming = (f: Foe) => f.dead === undefined && ['large', 'boss'].includes(foeOf(f.kind).size)
 export class Hud {
   readonly root = el('div', 'hud')
@@ -41,6 +71,7 @@ export class Hud {
   private quickKey = ''
   private quickUntil = 0
   private placeUntil = 0
+  private spot = new PromptSpot()
   private promptKey = ''
   // 行動の候補の文字に掛かる所か。照準に添える文字を重ねない。
   covers(x: number, y: number) {
@@ -68,6 +99,7 @@ export class Hud {
   reset(g: Game) {
     for (const s of this.list) s.e.remove()
     this.list = []
+    this.spot.reset()
     this.check = 0
     this.queue = []
     this.hint = undefined
@@ -190,20 +222,18 @@ export class Hud {
     this.prompt.style.display = (offers.length || caught || doing || cling) && at ? '' : 'none'
     let top = at?.y ?? 0
     if (at) {
-      // 主人公や敵に重なる時は、頭の上か足元へ逃がす。
-      const { offsetHeight: tall, firstElementChild: row } = this.prompt,
-        half = (row?.clientWidth ?? 0) / 2,
-        { x } = at
-      const over = (y: number, p: Body, slack: number) =>
-        Math.abs(x - p.x) < (p.foot - p.y) * 0.25 + half + slack && y < p.foot && y + tall > p.y
-      const spots = [at.y, Math.max(8, own.y - tall - 6), own.foot + 10]
-      const y =
-        spots.find((v) => !over(v, own, 4) && !foes.some((p) => over(v, p, 0))) ??
-        spots.find((v) => !over(v, own, 4)) ??
-        at.y
-      top = y
-      this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(y)}px)`
-    }
+      top = this.spot.top(
+        at,
+        own,
+        foes,
+        (this.prompt.firstElementChild?.clientWidth ?? 0) / 2,
+        this.prompt.offsetHeight,
+        innerHeight,
+        now,
+        offers[pick]?.target,
+      )
+      this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(top)}px)`
+    } else this.spot.reset()
     // 時間のかかる行動。
     const done = caught ? 1 - caught.pull / caught.full : doing ? doing.t / doing.need : undefined
     this.bar.style.display = done === undefined ? 'none' : ''

@@ -378,7 +378,14 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
     small = d.w <= 2 || !!d.house?.name.endsWith('小屋'),
     name = d.kind === 'door' ? leafName(g, d) : d.kind === 'gate' && small ? '戸' : kindName[d.kind]
   if (s.boards) {
-    out.push({ act: 'unboard', target: d.id, text: '打ち付けた板を外す', p, time: 60, rank: -0.5 })
+    out.push({
+      act: 'unboard',
+      target: d.id,
+      text: s.boards === 1 ? '最後の板を外す' : '板を一枚外す',
+      p,
+      time: 60,
+      rank: -0.5,
+    })
   } else if (s.hp > 0) {
     if (s.locked && d.bar) {
       const side = Math.sign(Math.cos(toward(p, h) - outward(d)))
