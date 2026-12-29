@@ -221,6 +221,16 @@ export function topicsFor(g: Game, who: FolkId): Topic[] {
       holds(g, who, t.if),
   )
 }
+// 前に聞いた話。言葉だけを聞き直せる。
+export const toldBy = (g: Game, who: FolkId) =>
+  topics.filter(
+    (t) =>
+      t.who === who &&
+      !t.again &&
+      !t.needs &&
+      t.ask !== '' &&
+      g.state.folk[who].heard.includes(t.id),
+  )
 export const greeting = (g: Game, who: FolkId): readonly string[] => {
   const f = g.state.folk[who]
   if (!f.met) {
@@ -404,7 +414,7 @@ export function words(g: Game, who: FolkId, id: string): readonly string[] {
       hour = hourOf(state)
     return t.day && hour > 5.6 && hour < 15 ? [t.day, ...t.lines.slice(1)] : t.lines
   }
-  return topicsFor(g, who).find((o) => o.id === id)?.lines ?? []
+  return [...topicsFor(g, who), ...toldBy(g, who)].find((o) => o.id === id)?.lines ?? []
 }
 // 話した事で変わる物を、確定させる。
 export function tell(g: Game, who: FolkId, id: string) {

@@ -340,6 +340,18 @@ export class Scene {
     }
     return { layer: h.layer, x: h.x, y: h.y, z: h.z, facing: h.facing, crouch }
   }
+  // 奥の壁の戸や窓から外を覗く時は、その壁が外に立つ者を隠すので、外の側を見せる。
+  private peep(g: Game, h: Was, room: Chamber) {
+    const { task } = g.state.hero,
+      d = task?.act === 'peeking' ? g.doorOf.get(task.target) : undefined
+    if (!d) return undefined
+    const m = middle(d),
+      { facing } = this.eyeOf(g, h),
+      p = { x: m.x + Math.cos(facing) * 0.95, y: m.y + Math.sin(facing) * 0.95, z: h.z }
+    if (g.site.room({ ...p, layer: d.layer, z: p.z + 0.3 }) || !behind(room, p, this.eye.angle))
+      return undefined
+    return { ...p, tall: 1.75 }
+  }
   frame(g: Game, k: number, seconds: number, dt: number, o: Look): Shot {
     const { state, site } = g,
       { hero } = state
@@ -454,6 +466,8 @@ export class Scene {
     range += stage * 0.7
     this.swarm = settle(this.swarm, swarmed(g), dt)
     range = veiled(range, this.swarm)
+    // 隠れた所からは、隙間から見える分しか見えない。
+    if (hero.hidden) range *= 0.6
     if (state.weather.kind === 'fog' && !indoors && !under) range *= 0.8
     const storey = `${eye.layer}/${room ? `${(room.house.joined?.[0] ?? room.house).id}/${room.z.toFixed(1)}` : ''}`
     this.sight.look(g.space, { ...eye, storey }, seconds, range)
@@ -669,6 +683,7 @@ export class Scene {
       sky,
       wilt: g.flag('flowerSpoilt') > 0,
       hero: { x: h.x, y: h.y, z: h.z, tall: 1.75 },
+      peep: room && this.peep(g, h, room),
       rival,
       indoors,
       things: this.things,

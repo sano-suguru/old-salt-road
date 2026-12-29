@@ -501,6 +501,7 @@ export class App {
     this.wait = 0
     this.controls.stand()
     this.scene.eye.zoom = 1
+    this.sound.forget()
     this.play = new Play(game, this.scene, this.hud, this.controls, this.sound, this.settings)
     this.play.onnews = (n) => this.news(n)
     this.hud.root.style.display = ''

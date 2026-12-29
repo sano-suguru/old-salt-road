@@ -18,7 +18,7 @@ export type Hint = {
   // 出す場面。省くと、計算側が知らせた時だけ出す。
   when?: (g: Game) => boolean
   // 済んだと見なす操作。
-  by?: readonly (Action | 'attack' | 'guard' | 'move' | 'aim')[]
+  by?: readonly (Action | 'attack' | 'guard' | 'move' | 'aim' | 'choose')[]
   long?: number
   // 敵が迫っている間は出さない。
   quiet?: boolean
@@ -86,6 +86,13 @@ export const hints: readonly Hint[] = [
     text: '血が出ている。{quick2} で包帯を巻く。包帯がなければ、同じキーで傷を手で押さえる。終わるまで動かない',
     by: ['quick2'],
     long: 9,
+  },
+  {
+    id: 'choose',
+    text: 'ホイールを回すと、{use} で何をするかを選べる',
+    by: ['choose'],
+    quiet: true,
+    long: 8,
   },
   {
     id: 'mend',

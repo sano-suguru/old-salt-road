@@ -4,7 +4,7 @@ import { residents } from '../src/sim/data/people.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, type FolkId } from '../src/sim/state.ts'
-import { stock, tell, topicsFor, words, worth } from '../src/sim/story.ts'
+import { stock, tell, toldBy, topicsFor, words, worth } from '../src/sim/story.ts'
 import { rng } from '../src/core/rng.ts'
 import { wound } from '../src/sim/hurt.ts'
 import { lose } from '../src/sim/night.ts'
@@ -47,6 +47,20 @@ describe('住民の会話', () => {
     f.mind = 'idle'
     f.aware = 0
     expect(talks().why).toBeUndefined()
+  })
+  it('前に聞いた話は、どの住民のどの話も、同じ言葉で聞き直せる', () => {
+    let n = 0
+    for (const id of folkIds) {
+      const g = visit(id),
+        f = g.state.folk[id]
+      f.met = true
+      f.heard = topics.filter((t) => t.who === id).map((t) => t.id)
+      for (const t of toldBy(g, id)) {
+        expect(words(g, id, t.id), t.id).toEqual(t.lines)
+        n++
+      }
+    }
+    expect(n).toBeGreaterThan(20)
   })
   it('初対面の話は一度だけで、渡される物も一度しか受け取れない', () => {
     for (const id of folkIds) {

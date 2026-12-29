@@ -24,7 +24,11 @@ import {
   touchDoor,
   unboard,
   isIron,
+  below,
 } from './doors.ts'
+import { stairs, tread } from './stairs.ts'
+import { lifts } from './foes/doorstep.ts'
+import { behind } from './foes/sense.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
 import { burns } from './lamps.ts'
@@ -78,17 +82,23 @@ const isDeed = (v: Post['data']): v is Deed => typeof v?.['verb'] === 'string'
 const deedOf = (p: Post) => (isDeed(p.data) ? p.data : undefined)
 const reachMost = 1.55
 const hand = (id: string) => itemOf(id).name
+const steep = ({ space, state: { hero: h } }: Game) =>
+  Math.abs(space.deck(h.layer, h.x, h.y, h.z)?.rise ?? 0) > 1
 export function offers(g: Game): Offer[] {
   const { state } = g,
     h = state.hero,
     out: Offer[] = []
-  if (h.dead !== undefined || h.held || h.asleep || h.climbing) return out
+  if (h.dead !== undefined || h.held || h.asleep || h.climbing || h.vz < -3) return out
   if (h.boat || h.cart) {
     worksOffers(g, out)
     return out
   }
+  // 隠れている間は、出ることだけを選べる。
+  const nook = h.hidden && g.site.posts.find((p) => p.id === h.hidden)
+  if (nook)
+    return [{ act: 'emerge', target: nook.id, text: `${nook.name}から出る`, p: nook, time: 8 }]
   // 階段の途中では、上と下の階の物を一緒に並べない。
-  const slope = Math.abs(g.space.deck(h.layer, h.x, h.y, h.z)?.rise ?? 0) > 1
+  const slope = steep(g)
   const close = (p: Pos, r = reachMost, up = 1.5) =>
     p.layer === h.layer && Math.abs(p.z - h.z) < (slope ? 0.9 : up) && dist(p, h) < r
   for (const d of doorsNear(g, h, 1.7)) if (!g.space.beneath(h, d)) doorOffers(g, d, out)
@@ -127,7 +137,8 @@ export function offers(g: Game): Offer[] {
     for (const side of ['a', 'b'] as const) {
       if (side === 'b' && p.oneWay) continue
       if (!close(p[side], r) || !g.space.touch(h, p[side])) continue
-      if (p.lock && !state.flags[`open/${p.id}`]) lockOffers(g, p.id, p.lock, p.name, p[side], out)
+      if (p.lock && !state.flags[`open/${p.id}`])
+        lockOffers(g, p.id, p.lock, p.name, p[side], out, p.stout)
       else
         out.push({
           act: 'pass',
@@ -190,6 +201,15 @@ export function offers(g: Game): Offer[] {
   }
   graveOffers(g, out)
   glowOffers(g, out)
+  const flight = h.led ? undefined : stairs(g)
+  if (flight)
+    out.push({
+      act: 'stairs',
+      target: 'stairs',
+      text: flight.up ? '上の階へ上がる' : '下の階へ下りる',
+      p: flight.p,
+      rank: 0.9,
+    })
   waterOffers(g, out)
   worksOffers(g, out)
   // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
@@ -205,7 +225,15 @@ export function offers(g: Game): Offer[] {
     // 戸口に立っている間は、出入りを眺める行動より先に出す。
     (atDoor && idle.has(o.act) ? 1.2 : 0) +
     // 追われている間は、逃げ道と戸を先に出す。
-    (hunted && !striking ? (o.act === 'pass' ? 2.6 : g.doorOf.has(o.target) ? 1.5 : 0) : 0) +
+    (hunted && !striking
+      ? o.act === 'pass'
+        ? 2.6
+        : o.act === 'stairs'
+          ? 2
+          : g.doorOf.has(o.target)
+            ? 1.5
+            : 0
+      : 0) +
     (striking && o.act === 'drive' ? 3 : 0)
   // 追われている間は、眺める行動を出さない。
   const open = hunted ? out.filter((o) => !idle.has(o.act)) : out,
@@ -236,7 +264,15 @@ const pries = (g: Game) => {
   const h = g.state.hero
   return h.cls === 'robber' || ['pickaxe', 'hatchet', 'mace', 'greataxe'].some((id) => has(h, id))
 }
-function lockOffers(g: Game, id: string, lock: string, name: string, p: Pos, out: Offer[]) {
+function lockOffers(
+  g: Game,
+  id: string,
+  lock: string,
+  name: string,
+  p: Pos,
+  out: Offer[],
+  stout = false,
+) {
   const h = g.state.hero
   if (has(h, lock))
     out.push({
@@ -248,7 +284,7 @@ function lockOffers(g: Game, id: string, lock: string, name: string, p: Pos, out
       time: 20,
       rank: 1,
     })
-  else if (pries(g))
+  else if (stout ? h.cls === 'robber' : pries(g))
     out.push({
       act: 'pry',
       target: id,
@@ -371,7 +407,9 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
     out.push(
       g.space.vaults.some((v) => v.id === d.id)
         ? { act: 'vault', target: d.id, text: '窓を乗り越える', p, rank: 0.6 }
-        : { act: 'none', target: d.id, text: '窓を乗り越える', p, why: '下の地面まで高すぎる' },
+        : below(g, d, h)
+          ? { act: 'jump', target: d.id, text: '窓から飛び降りる', p, rank: 0.6 }
+          : { act: 'none', target: d.id, text: '窓を乗り越える', p, why: '下の地面まで高すぎる' },
     )
   if (!s.boards && s.hp < d.hard * 0.6 && d.kind !== 'gate') {
     const need = lacks(h, 2)
@@ -415,6 +453,16 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
         p: f,
         time: 70,
         rank: 5,
+      })
+    if (lifts(g, f))
+      out.push({
+        act: 'lift',
+        target: f.id,
+        text: '腰の鍵を取る',
+        p: f,
+        time: 60,
+        rank: 5,
+        ...(behind(f, h) ? {} : { why: '見られる。背中側に回らないと取れない' }),
       })
     if (f.kind === 'dog' && !g.flag(`fed/${f.id}`)) {
       const food = scraps.find((id) => count(h.bag, id))
@@ -486,8 +534,8 @@ function glowOffers(g: Game, out: Offer[]) {
       !g.space.alive(l) ||
       Math.hypot(l.x - h.x, l.y - h.y) > 1.5 ||
       l.z - h.z > 2.4 ||
-      // 下の階の灯りに、床越しに触れない。
-      l.z - h.z < -0.6 ||
+      // 下の階の灯りに、床や階段の途中から触れない。
+      l.z - h.z < (steep(g) ? 0 : -0.6) ||
       l.layer !== h.layer ||
       !g.space.touch(h, { layer: l.layer, x: l.x, y: l.y, z: h.z })
     )
@@ -563,6 +611,8 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
   switch (p.use) {
     case 'well':
       add('draw', '井戸の水を汲む', { time: 90, rank: 1 })
+      // 血の匂いを追われている間は、洗えることを先に出す。
+      if (h.soaked > state.time) add('wash', '血を洗い流す', { time: 75, rank: 2 })
       break
     case 'hearth': {
       const lit = litNear(g, p)
@@ -594,7 +644,8 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
     case 'hide':
       if (!h.hidden)
         add('hide', `${p.name}に隠れる`, {
-          rank: 0.8,
+          // 近くで何かが動いている時は、戸や棚より先に選べる。
+          rank: danger(g) ? 2.4 : 0.8,
           time: 14,
           ...(chased(g) ? { why: '見られている' } : {}),
         })
@@ -722,18 +773,20 @@ const menace = (g: Game): Foe | undefined => {
   )
 }
 export const danger = (g: Game) => !!menace(g)
-// 眠りを覚ました物音と、その方角。音の方を向いて起きる。
+// 眠りを覚ました者。方角は、起きた体の向きと、続いている音で伝える。
 export function woken(g: Game) {
   const h = g.state.hero,
     f =
       menace(g) ??
       least(
-        g.active.filter((o) => o.dead === undefined && o.aware > 0.55 && dist(o, h) < 16),
+        g.active.filter(
+          (o) => o.dead === undefined && (o.aware > 0.55 || !!o.form['push']) && dist(o, h) < 16,
+        ),
         (o) => dist(o, h),
       )
   if (!f) return undefined
   h.facing = toward(h, f)
-  return `${wayTo(h, f)}の物音で目が覚めた`
+  return '物音で目が覚めた'
 }
 // 眠れない理由と、どちらに何がいるか。
 export function unrest(g: Game) {
@@ -827,6 +880,28 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       g.sound('cloth', h, 6, { by: 'hero' })
       return
     }
+    case 'jump': {
+      const to = door && below(g, door, h)
+      if (!to) return
+      // 窓枠を越えた所で足場を失い、後は落ちる。
+      h.act = {
+        name: 'climb',
+        t: 0,
+        beat: [6, 20, 2],
+        struck: [],
+        form: { x: to.x, y: to.y, z: h.z },
+      }
+      face(to)
+      g.sound('cloth', h, 6, { by: 'hero' })
+      return
+    }
+    case 'stairs':
+      tread(g)
+      return
+    case 'emerge':
+      delete h.hidden
+      g.sound('cloth', h, 3, { by: 'hero' })
+      return
     case 'pick': {
       const i = state.drops.findIndex((d) => String(d.id) === target)
       if (i < 0) return
@@ -902,6 +977,14 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       if (f && drainable(g, f)) drain(g, f)
       return
     }
+    case 'lift': {
+      const f = g.foe(target)
+      if (!f?.stock || !lifts(g, f) || !behind(f, h)) return
+      for (const v of f.stock) give(h.bag, v)
+      delete f.stock
+      g.sound('chain', f, 2, { by: 'hero' })
+      return
+    }
     case 'kindle': {
       if (data === 'fire') {
         if (!take(h.bag, 'wood') && !take(h.bag, 'charcoal')) return
@@ -941,6 +1024,11 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       give(h.bag, stackOf('waterskin'))
       h.drink = Math.min(100, h.drink + 22)
       g.sound('pour', h, 9, { by: 'hero' })
+      return
+    case 'wash':
+      h.soaked = 0
+      h.gore = Math.min(h.gore, 0.1)
+      g.sound('splash', h, 10, { by: 'hero' })
       return
     case 'dip':
       give(h.bag, stackOf('rawWater'))
@@ -1094,7 +1182,7 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
     h = state.hero,
     from = p[side],
     to = side === 'a' ? p.b : p.a
-  let behind = 0
+  let late = 0
   for (const f of p.hours ? [] : g.active) {
     const d = foeOf(f.kind)
     if (f.dead !== undefined || f.mind !== 'chase' || f.target !== 'hero' || dist(f, h) > 9)
@@ -1104,7 +1192,7 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
       foe: f.id,
       pass: id,
       side,
-      at: g.tick + Math.round((dist(f, from) / d.fast) * 30) + 150 + behind++ * 24,
+      at: g.tick + Math.round((dist(f, from) / d.fast) * 30) + 150 + late++ * 24,
     })
   }
   h.layer = to.layer

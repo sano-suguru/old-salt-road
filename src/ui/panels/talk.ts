@@ -3,7 +3,7 @@ import { itemOf } from '../../sim/data/items.ts'
 import { people } from '../../sim/data/people.ts'
 import type { Game } from '../../sim/game.ts'
 import type { FolkId } from '../../sim/state.ts'
-import { stock, topicsFor, words, worth } from '../../sim/story.ts'
+import { stock, toldBy, topicsFor, words, worth } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 import { icon } from '../icons.ts'
 import { stackWords } from '../words.ts'
@@ -14,6 +14,8 @@ export type TalkView = {
   who: FolkId
   lines: string[]
   at: number
+  // 前に聞いた話の一覧を開いているか。
+  past?: boolean
   trade?: { give: Map<number, number>; get: Map<string, number> }
 }
 // key は、押し続けて先へ進めるキーの名。
@@ -61,7 +63,23 @@ export function talkPanel(
         'main',
       ),
     )
-  else {
+  else if (v.past) {
+    for (const t of toldBy(g, who))
+      asks.append(
+        button(t.ask, () => {
+          v.lines = [...words(g, who, t.id)]
+          v.at = 0
+          delete v.past
+          redraw()
+        }),
+      )
+    asks.append(
+      button('戻る', () => {
+        delete v.past
+        redraw()
+      }),
+    )
+  } else {
     for (const t of topicsFor(g, who)) {
       const lack = t.needs?.find(([id, n]) => count(g.state.hero.bag, id) < n)
       asks.append(
@@ -78,6 +96,13 @@ export function talkPanel(
         ),
       )
     }
+    if (toldBy(g, who).length)
+      asks.append(
+        button('前に聞いた話', () => {
+          v.past = true
+          redraw()
+        }),
+      )
     if (f.met)
       asks.append(
         button('物を交換する', () => {

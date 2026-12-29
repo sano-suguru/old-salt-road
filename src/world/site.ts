@@ -173,6 +173,8 @@ export type Passage = {
   a: Pos & { turn: number }
   b: Pos & { turn: number }
   lock?: string
+  // 鉄で固めてあり、錠前破りの心得がないとこじ開けられない。
+  stout?: boolean
   when?: string
   oneWay?: boolean
   // 案内を出す距離。口の奥まで歩いて入れる所は広く取る。

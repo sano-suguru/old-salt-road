@@ -16,7 +16,7 @@ import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 21
+export const edition = 22
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate
@@ -115,6 +115,8 @@ export type Hero = Pos & {
   stone: number
   // 梯子の途中。
   climbing?: { x: number; y: number; z0: number; z1: number; turn: number; up: boolean; t: number }
+  // 選んだ階段を、反対の端まで歩いている途中。
+  led?: { way: { x: number; y: number }[]; left: number }
   // bed は寝台の上の、体を置く所と頭から足への向き。
   asleep?: { until: number; bed?: { x: number; y: number; z: number; turn: number } }
   hidden?: string

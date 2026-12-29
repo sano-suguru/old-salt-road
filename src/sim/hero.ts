@@ -1,6 +1,7 @@
 import { summit } from './climb.ts'
 import { clamp, dist, least, toward, turnTo, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
+import { tended } from './stairs.ts'
 import { bank, climbStep, slowed } from '../world/space.ts'
 import { count, load, take } from './bag.ts'
 import { vigor } from './body.ts'
@@ -63,6 +64,7 @@ export function moveHero(g: Game, i: Input) {
     if (Math.hypot(i.mx, i.my) > 0.5 || i.attack || i.dodge) delete h.asleep
     return
   }
+  i = tended(h, i)
   const wants = Math.hypot(i.mx, i.my)
   if (h.task && (wants > 0.3 || i.attack || i.heavy || i.dodge || i.shove || i.guard)) {
     delete h.task
@@ -154,6 +156,8 @@ export function moveHero(g: Game, i: Input) {
     }
   }
   h.gore = Math.max(0, h.gore - (deep > 0.5 ? 0.01 : 0.00001))
+  // 腰まで浸かれば、血の匂いも落ちる。
+  if (deep > 0.9 && h.soaked > g.state.time) h.soaked = g.state.time
 }
 const breathMost = (h: Hero) =>
   100 - (h.tired > 70 ? (h.tired - 70) * 1.2 : 0) - (h.warm < 30 ? 12 : 0)

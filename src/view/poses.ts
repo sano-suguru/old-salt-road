@@ -78,6 +78,8 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
     gore: h.gore,
     wet: clamp(h.wet / 100),
     vein: stageOf(h.vein),
+    // 棚や藁の中にいる間は、姿が見えない。
+    fade: h.hidden ? 0 : 1,
     breath: clamp(1 - h.breath / 60),
     worn: clamp(
       Math.max(
@@ -171,6 +173,7 @@ export function foeSubject(
   }
   if (f.kind === 'deserter') bandLook(s, f, form)
   else if (who) form['risen'] = 1
+  if (f.form['own'] && f.stock?.length) form['keys'] = 1
   if (own) {
     s.right = held(own.right)
     s.left = held(own.left)

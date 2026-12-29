@@ -114,6 +114,10 @@ export class Sound {
   resume() {
     if (this.#live?.state === 'suspended') void this.#live.resume().catch(() => undefined)
   }
+  // 次の人に替わったら、前の人が聞いた音は残さない。
+  forget() {
+    this.#log.clear()
+  }
   captions(): Line[] {
     return this.#log.read()
   }

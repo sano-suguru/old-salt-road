@@ -6,6 +6,11 @@ import type { Game } from '../game.ts'
 import { lightAt } from '../lamps.ts'
 import { isNight, rate, stageOf, type Foe } from '../state.ts'
 
+// 戸を破ろうとする音の主に付ける印。
+export const pounding = 'door/'
+// 帰って来た家の主は、家の中の者を探さない。灯りに照らされるか、触れるか、音を立てた時だけ気づく。
+const heedless = (f: Foe) => !!f.form['own'] && (f.form['step'] ?? 0) >= 2 && f.mind !== 'chase'
+const unseen = (g: Game, f: Foe, p: { x: number; y: number }) => dist(f, p) > 0.7 && g.shown < 0.6
 // 目、耳、鼻、神の血への反応。何を知っているかだけを決め、どう動くかは決めない。
 export type View = {
   // 主人公が見えているか、主人公までの距離、狙う相手。
@@ -119,7 +124,8 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
     const soft = h.crouch && !chasing && (d.helmed || (isDead(f.kind) && behind(f, h)))
     const close = away < d.r + 1 && !h.hidden && !soft
     if ((away < range && front) || close) {
-      if (g.space.ray(f.layer, eye, body) > 0.97) view.sees = true
+      if (!(heedless(f) && unseen(g, f, h)) && g.space.ray(f.layer, eye, body) > 0.97)
+        view.sees = true
     }
     if (view.sees) {
       const k = clamp(1 - away / Math.max(range, 1.8))
@@ -141,8 +147,11 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
   if (d.hear)
     for (const n of g.state.noises) {
       if (n.by === f.id || n.layer !== f.layer) continue
+      // 戸を破る音はほかの死者を呼ぶが、もう追っている者は相手から気を逸らさない。
+      const pounds = n.by.startsWith(pounding)
+      if (pounds && f.mind === 'chase') continue
       if (d.helmed && f.mind !== 'chase' && n.loud < 2.4) continue
-      const own = n.by !== 'hero' && n.by !== '' && !n.by.startsWith('folk')
+      const own = n.by !== 'hero' && n.by !== '' && !pounds && !n.by.startsWith('folk')
       if (own && !rivals[f.kind]) continue
       let far = n.loud * d.hear * muted(g, f, n, dull)
       const s = Math.hypot(n.x - f.x, n.y - f.y)
