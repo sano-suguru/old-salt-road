@@ -31,7 +31,8 @@ describe('鉱山の建物', () => {
     expect(near(a, { x: 1.6, y: 0, z: 2.4 }, 0.3)).toBe(true)
     expect(near(b, { x: 0.8, y: 0.6, z: 2.4 }, 0.3)).toBe(true)
     expect(near(b, { x: -0.4, y: -0.7, z: 4.7 }, 0.5), '見張り台').toBe(true)
-    expect(across('scaffoldBridge', { x: -2.3, y: 0, z: 2.4 }, { x: 2.3, y: 0, z: 2.4 })).toBe(true)
+    for (const part of ['scaffoldBridge', 'scaffoldRotten'])
+      expect(across(part, { x: -2.3, y: 0, z: 2.4 }, { x: 2.3, y: 0, z: 2.4 })).toBe(true)
   })
   test('かごは手前から乗れ、櫓は手前から竪穴の縁まで寄れる', () => {
     const cage = reach(stage('liftCage'), ground(0, 2))

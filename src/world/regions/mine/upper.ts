@@ -270,7 +270,7 @@ function rest(s: Site) {
 function hall(s: Site) {
   // 三枚目の橋は腐っている。渡ると落ち、底の者がいっせいに起きる。
   for (let i = 0; i < 5; i++)
-    s.put('scaffoldBridge', 1009.1 + i * 5, 461, {
+    s.put(i === 2 ? 'scaffoldRotten' : 'scaffoldBridge', 1009.1 + i * 5, 461, {
       z: spanZ,
       ...(i === 2 ? { when: '!mineFall' } : {}),
     })

@@ -48,6 +48,7 @@ export const mine: Parts = {
   scaffoldA: scaffoldA(),
   scaffoldB: scaffoldB(),
   scaffoldBridge: scaffoldBridge(),
+  scaffoldRotten: scaffoldBridge(true),
   boneway: boneway(),
   bonewayBend: bonewayBend(),
   sledge: sledge(),
