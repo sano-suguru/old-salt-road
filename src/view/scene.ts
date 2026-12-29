@@ -557,7 +557,8 @@ export class Scene {
       const vis = this.sight.sees(p) && !upstairs(g, eye, p)
       const fade = this.sight.fade(this.idOf(f.id), vis, seconds)
       if (fade <= 0.02) continue
-      this.person(folkSubject(g, f, p, k, beat, fade), seconds)
+      if (this.person(folkSubject(g, f, p, k, beat, fade), seconds))
+        this.shown.set(`folk/${f.id}`, true)
       figures.push({ x: p.x, y: p.y, z: p.z, tall: 1.7 })
     }
     for (const s of state.shots) {
