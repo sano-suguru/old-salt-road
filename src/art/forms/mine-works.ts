@@ -448,20 +448,23 @@ const rungs =
       )
   }
 
+// 腐った板の番号。
+const soft: readonly number[] = [4, 7, 10, 11, 15]
 // 板の橋。x の向きに 5 m、上面 z=2.4、幅 1.3 m。両端 x=±2.5 が足場の台へ付く。
-export function scaffoldBridge(): Part {
+// 腐った橋は、板が抜けて黒ずみ、手すりの縄が切れて垂れる。渡る前に見て分かるようにする。
+export function scaffoldBridge(rotten = false): Part {
   const top = {
     x0: -2.5,
     x1: 2.5,
     y0: -0.65,
     y1: 0.65,
     z: high,
-    along: 'x',
+    along: 'x' as const,
     seed: 21,
-    gone: [12],
-    short: [6],
-    rag: 0.2,
-  } as const
+    gone: rotten ? [2, ...soft, 9, 14, 17] : [12],
+    short: rotten ? [5, 12] : [6],
+    rag: rotten ? 0.34 : 0.2,
+  }
   return build(
     [-2.7, -1.1, 1.2],
     [2.7, 1.1, 3.7],
@@ -469,6 +472,18 @@ export function scaffoldBridge(): Part {
       {
         form: join(
           deck(top),
+          ...(rotten
+            ? [
+                deck({
+                  ...top,
+                  z: high - 0.05,
+                  stuff: stuff.dark,
+                  seed: 8,
+                  gone: [...Array(19).keys()].filter((i) => !soft.includes(i)),
+                  short: [10],
+                }),
+              ]
+            : []),
           poles([
             { a: [-2.6, 0.48, high - 0.16], b: [2.6, 0.48, high - 0.15], r: 0.1, bow: 0.03 },
             { a: [-2.6, -0.48, high - 0.15], b: [2.6, -0.48, high - 0.16], r: 0.105 },
@@ -488,8 +503,12 @@ export function scaffoldBridge(): Part {
           ]),
           ropes([
             { a: [-2.35, -0.68, 3.3], b: [-0.18, -0.68, 3.3], r: 0.04, sag: 0.16 },
-            { a: [-0.18, -0.68, 3.3], b: [2.36, -0.68, 3.3], r: 0.04, sag: 0.22 },
-            { a: [-2.35, -0.66, 2.9], b: [2.36, -0.66, 2.9], r: 0.032, sag: 0.16 },
+            ...(rotten
+              ? [{ a: [2.36, -0.68, 3.3], b: [1.5, -0.86, 1.5], r: 0.04, sag: 0.1 } as const]
+              : ([
+                  { a: [-0.18, -0.68, 3.3], b: [2.36, -0.68, 3.3], r: 0.04, sag: 0.22 },
+                  { a: [-2.35, -0.66, 2.9], b: [2.36, -0.66, 2.9], r: 0.032, sag: 0.16 },
+                ] as const)),
           ]),
         ),
         floors: [floorOf(top)],
@@ -508,7 +527,7 @@ export function scaffoldBridge(): Part {
         ],
       },
     ],
-    { moss: 0.12, seed: 21 },
+    { moss: rotten ? 0.55 : 0.12, seed: 21 },
   )
 }
 

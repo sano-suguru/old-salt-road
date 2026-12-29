@@ -6,7 +6,7 @@ import { at, beset, houseAt, leak, lodgeOf, porch, step } from '../foes/doorstep
 import { firstNight } from '../foes/vigil.ts'
 import { foeOf } from '../data/foes.ts'
 import { wants } from '../foes/move.ts'
-import { spawn } from '../foes/spawn.ts'
+import { goHome, spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
 import { stackOf } from '../bag.ts'
 import { hourOf, type Foe } from '../state.ts'
@@ -115,7 +115,8 @@ function back(g: Game) {
     delete f.form['shift']
     delete f.band
     if (f.dead !== undefined || (!f.hidden && f.mind !== 'wander')) continue
-    Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, mind: 'idle' })
+    goHome(f)
+    f.mind = 'idle'
     delete f.hidden
     delete f.passing
     delete f.rounds

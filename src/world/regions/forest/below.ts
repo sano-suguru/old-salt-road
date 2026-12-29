@@ -72,7 +72,7 @@ export function below(s: Site) {
       ['mushroomRing', 1291.4, 405, 0.4],
       ['corpseCloth', 1290.4, 402.6, 0.7],
       ['bones', 1298.4, 402.6, 2],
-      ['lanternHook', 1295.6, 404.8, 0, { lit: true }],
+      ['lanternPost', 1295.6, 404.8, 0, { lit: true }],
       // 声の部屋。連れて来られた者の持ち物が、髪に編み込まれている。
       ['skulls', 1279.6, 400, 0.4],
       ['boneHeap', 1274.6, 400.2, 1.1],

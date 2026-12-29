@@ -8,6 +8,7 @@ import {
   screen,
   start,
   title,
+  titleUI,
   walk,
   watch,
 } from './play.ts'
@@ -22,6 +23,22 @@ test('題名の画面を開いても、コンソールに誤りが出ない', as
   )
   if (!icon.startsWith('data:')) expect((await page.request.get(icon)).status()).toBe(200)
   expect(bad).toEqual([])
+})
+test('クラス選択の左右のキーは、「この人で始める」を選んでいても人を替える', async ({ page }) => {
+  await titleUI(page)
+  await pressIn(page, '世界を選ぶ')
+  await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).first().click()
+  const on = (cls: string) => expect(page.locator(`[data-cls="${cls}"]`)).toHaveClass(/on/)
+  await expect(page.locator('[data-cls="knight"]')).toBeVisible({ timeout: 60000 })
+  await on('knight')
+  await page.getByRole('button', { name: 'この人で始める' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await on('headsman')
+  await page.getByRole('button', { name: 'この人で始める' }).focus()
+  await page.keyboard.press('KeyD')
+  await on('hunter')
+  await page.keyboard.press('ArrowLeft')
+  await on('headsman')
 })
 test('マウスを止めたまま歩いた後も、重い一撃は照準へ振る', async ({ page }) => {
   await start(page, 'headsman')

@@ -1,6 +1,6 @@
 import { battered, deadArm, splinters, splitPlank } from '../forms/breakage.ts'
 import { legs, rails, slats, staves } from '../forms/wreckage.ts'
-import { rockOut, stairOut } from '../forms/rise.ts'
+import { rockOut, stairOut, tearOut } from '../forms/rise.ts'
 import { cell, hit, type Form } from '../bake.ts'
 import * as fit from '../forms/fittings.ts'
 import * as home from '../forms/furniture.ts'
@@ -338,6 +338,10 @@ export const furniture: Parts = {
   lanternHook: area(-0.17, 0.17, -0.05, 0.54, 2.25, fit.lanternHook, {
     glows: [{ x: 0, y: 0.36, z: 1.85, kind: 'fire', power: 1, reach: 6.5, flame: 0 }],
   }),
+  lanternPost: area(-0.26, 0.28, -0.34, 0.54, 2.4, fit.lanternPost, {
+    solids: [{ x: 0, y: -0.06, w: 0.2, d: 0.2, z0: 0, z1: 2.2, look: false }],
+    glows: [{ x: 0, y: 0.36, z: 1.85, kind: 'fire', power: 1, reach: 6.5, flame: 0 }],
+  }),
   sconce: area(-0.17, 0.17, -0.05, 0.33, 1.83, fit.sconce, {
     glows: [flame(0, 0.17, 1.77, 0.7, 5)],
   }),
@@ -359,6 +363,7 @@ export const furniture: Parts = {
 
   stairOut: stairOut(),
   rockOut: rockOut(),
+  tearOut: tearOut(),
   ladder: {
     ...thing(0.62, 0.25, 2.75, fit.ladder(2.75)),
     climbs: [{ x: 0, y: 0, z0: 0, z1: 2.75, turn: -Math.PI / 2 }],

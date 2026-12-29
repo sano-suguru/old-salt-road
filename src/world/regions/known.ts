@@ -93,6 +93,12 @@ const ways: Readonly<Record<string, readonly Way[]>> = {
         ['doorIron', 977, 309.3, 0.09],
         ['bier', 979, 302.2, 0.3],
         ['chopBlock', 975.2, 302.6, 0],
+        // 外側の戸は城壁の陰で見えない。陰にならない所へ、灯りと運び残した遺体を置く。
+        ['lanternPost', 978.8, 295.4, 0, { lit: true }],
+        ['corpseCloth', 976.4, 296, 0.3],
+        ['corpseCloth', 976.9, 297.5, 0.2],
+        ['stainB', 977, 299.6, 1.4],
+        ['stainB', 977.2, 301.4, 1.7],
       ],
     },
   ],

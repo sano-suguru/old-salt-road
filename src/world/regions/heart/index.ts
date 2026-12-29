@@ -162,6 +162,17 @@ function descent(s: Site) {
     text: '鼓動が響くと開き、すぐに閉じる。挟まれた腕が、指を開いたまま残っている。',
     reach: 1.8,
   })
+  // 血吸い虫が火を避けることを、虫に会う前に知らせる。
+  const p = on(road, 0.58),
+    x = p.x - Math.sin(p.turn) * 0.9,
+    y = p.y + Math.cos(p.turn) * 0.9
+  s.put('stainD', x, y, {})
+  s.put('bones', x, y, { turn: 0.5 })
+  s.store('burnt', '松明を握った骨', s.at(x, y), { fixed: ['torch*2'], reach: 1.6 })
+  s.post('burnt', 'sign', '床の焦げ跡', s.at(x + 0.4, y + 0.5), {
+    text: '燃え尽きた松明の周りに、丸く虫の死骸が積もっている。火の届いた内側には、一匹もいない。',
+    reach: 1.8,
+  })
   s.seat('leech1', 'leech', s.at(1002.6, 307.4))
 }
 // 国が血を採っていた場所。桶と帳面が、逃げ出した時のまま残る。

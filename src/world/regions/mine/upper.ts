@@ -189,7 +189,7 @@ function entry(s: Site) {
     ['propFrameWide', 998, 473, 0],
     ['propFrameWide', 997.2, 469.2, -0.3],
     ['propFrameWide', 994, 465.6, -0.9],
-    ['lanternHook', 995.5, 476, -quarter, { lit: true }],
+    ['lanternPost', 995.5, 476, -quarter, { lit: true }],
     ['brazier', 995.9, 478.1, 0, { lit: true }],
     ['corpseCloth', 1000, 477.4, 0.3],
     ['stainC', 997.2, 471, 0],
@@ -270,7 +270,7 @@ function rest(s: Site) {
 function hall(s: Site) {
   // 三枚目の橋は腐っている。渡ると落ち、底の者がいっせいに起きる。
   for (let i = 0; i < 5; i++)
-    s.put('scaffoldBridge', 1009.1 + i * 5, 461, {
+    s.put(i === 2 ? 'scaffoldRotten' : 'scaffoldBridge', 1009.1 + i * 5, 461, {
       z: spanZ,
       ...(i === 2 ? { when: '!mineFall' } : {}),
     })
@@ -283,7 +283,7 @@ function hall(s: Site) {
     ['propFrameWide', 1000.4, 461, quarter],
     ['propFrameWide', 1038, 461, quarter],
     ['sconce', 1003, 457.7, 0, { lit: true }],
-    ['lanternHook', 1035, 457.7, 0, { lit: true }],
+    ['lanternPost', 1035, 457.7, 0, { lit: true }],
     ['crate', 1001.4, 458.6, 0.1],
     ['barrel', 1005, 458.4, 0],
     ['ropeCoil', 1004.2, 459.2, 0],

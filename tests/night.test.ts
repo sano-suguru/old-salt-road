@@ -5,7 +5,7 @@ import { foeOf, foes } from '../src/sim/data/foes.ts'
 import { gather } from '../src/sim/foes/index.ts'
 import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
-import { through } from '../src/sim/offers.ts'
+import { offers, through } from '../src/sim/offers.ts'
 import { folkIds, hourTicks, isNight, rate, type Foe, type FolkId } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { fell } from '../src/sim/strike.ts'
@@ -55,6 +55,18 @@ const walked = (time: number) => {
   return far
 }
 
+describe('重なった遺体', () => {
+  it('近い方を調べ終えていても、まだ調べていない遺体を調べられる', () => {
+    const g = arena()
+    g.state.hero.left = { id: 'torch', n: 1, loaded: true }
+    const near = corpse(g, 0.31),
+      far = corpse(g, 1.5)
+    Object.assign(near, { searched: true, stock: [] })
+    expect(offers(g).find((o) => o.act === 'body')?.target).toBe(far.id)
+    Object.assign(far, { searched: true, stock: [] })
+    expect(offers(g).find((o) => o.act === 'burnBody')?.target).toBe(near.id)
+  })
+})
 describe('鼓動', () => {
   it('夕方の最初の鼓動は一晩に一度だけ鳴り、夜の間は鼓動が続き、昼は止む', () => {
     const g = dusk()
@@ -174,6 +186,27 @@ describe('起き上がり', () => {
       f = put(g, 'hound', 5, 0, dummy())
     fell(g, f, 0, 'hero')
     expect(rises(g, f, 30)).toBe(0)
+  })
+  it('同じ所で何人倒れても、前の主人公は一人しか起き上がらない。倒せば、次の夜に別の一人が起きる', () => {
+    const g = dusk(9)
+    for (const x of [0, 3, 6]) {
+      Object.assign(g.state.hero, { x: mid.x + x, y: mid.y })
+      die(g, { by: 'walker' })
+      run(g, 200)
+      succeed(g, 'hunter', { ...at(g), x: mid.x - 45, turn: 0 })
+      g.state.time = 9
+    }
+    const own = () => g.state.foes.filter((f) => f.who)
+    const up = () => own().filter((f) => f.dead === undefined)
+    const steady = () => up().forEach((f) => (f.form['fixed'] = 1))
+    expect(own()).toHaveLength(3)
+    wait(g, 30, steady)
+    expect(up()).toHaveLength(1)
+    const first = up()[0]!
+    fell(g, first, 0, 'hero')
+    wait(g, 54, steady)
+    expect(up()).toHaveLength(1)
+    expect(up()[0]).not.toBe(first)
   })
   it('前の主人公の遺体は次の夜に起き上がり、倒すと持ち物を取り戻せる', () => {
     const g = dusk(9),
@@ -446,6 +479,16 @@ describe('追跡と移動', () => {
       expect(f.x).toBeCloseTo(home.x, 0)
     },
   )
+  it('追って別の階へ来た死者は、諦めたら元の階の持ち場へ戻る', () => {
+    const g = arena(),
+      f = put(g, 'walker', 6, 0)
+    f.home = { ...f.home, layer: 3, z: 11 }
+    f.mind = 'wary'
+    f.form['lately'] = g.state.time - 2
+    run(g, 16)
+    expect([f.layer, f.x, f.z]).toEqual([3, f.home.x, 11])
+    expect(g.active).not.toContain(f)
+  })
   it('戸口を抜けても、追っていた死者は少し遅れてついて来て、増えも減りもしない', () => {
     const g = arena({
       time: 46,

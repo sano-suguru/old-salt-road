@@ -243,7 +243,9 @@ export function offers(g: Game): Offer[] {
   // 同じ言葉の候補は、いちばん合う一つだけを出す。戸と窓、遺体も、いちばん合う一つだけを扱う。
   const said = new Set<string>(),
     doorway = ranked.find(({ o }) => g.doorOf.has(o.target))?.o.target,
-    body = ranked.find(({ o }) => bodily.has(o.act))?.o.target
+    // 重なった遺体では、調べ終えた物より、まだ調べられる物を選ぶ。
+    body = (ranked.find(({ o }) => o.act === 'body') ?? ranked.find(({ o }) => bodily.has(o.act)))
+      ?.o.target
   return ranked.flatMap(({ o, s }) => {
     if (said.has(o.text) || (o.target !== doorway && g.doorOf.has(o.target))) return []
     if (o.target !== body && bodily.has(o.act)) return []

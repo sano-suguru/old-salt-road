@@ -20,7 +20,7 @@ export type Fall = {
   dust: readonly [number, number, number]
   // 下敷きになる範囲。向きに沿う長さと、中心線からの幅。
   hit: { readonly from: number; readonly to: number; readonly half: number }
-  // どれか1つの印が立った後、この近さに来た時に崩れ始める。
+  // どれか1つの印が立った後、倒れる所のどこかへこの近さに来た時に崩れ始める。画面に収まる近さにする。
   when: readonly string[]
   near: number
   // 火が付くと崩れる物の、火の届く近さ。
@@ -75,6 +75,13 @@ export function fling(f: Fall, i: number, t: number) {
     h: (0.5 + 4 * (1 + 1.6 * odd) * q) * left,
     spin: left * (5 + 6 * odd),
   }
+}
+// 倒れて着く所のうち、p に一番近い所。
+export function closest(f: Fall, p: { x: number; y: number }) {
+  const c = Math.cos(f.turn),
+    s = Math.sin(f.turn),
+    u = Math.min(f.hit.to, Math.max(0, (p.x - f.x) * c + (p.y - f.y) * s))
+  return { x: f.x + c * u, y: f.y + s * u }
 }
 export const begun = (f: Fall) => `fall/${f.id}`
 export const done = (f: Fall) => `fell/${f.id}`

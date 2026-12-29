@@ -6,6 +6,7 @@ import type { Game } from '../game.ts'
 import { drowsy, exposure, sense, type View } from './sense.ts'
 import { places } from '../../world/chart.ts'
 import { bossBrains } from '../bosses/index.ts'
+import { former } from '../former.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
 import { follow } from '../tracks.ts'
 import { lay } from '../lay.ts'
@@ -31,7 +32,7 @@ import { lodger } from './lodger.ts'
 import { thatcher } from './thatcher.ts'
 import * as small from './small.ts'
 import { wisp } from './wisp.ts'
-import { arise, calmed, settleSeat, spawn } from './spawn.ts'
+import { arise, calmed, goHome, settleSeat, spawn } from './spawn.ts'
 import { sewn, tailor } from './tailor.ts'
 
 // 敵全体の進行。主人公の近くだけを毎 tick 動かし、遠くは止めておく。
@@ -109,7 +110,7 @@ export function gather(g: Game) {
   for (const { f } of list) {
     if (f.dead === undefined && ++n > reach.most) continue
     if (f.dead === undefined && !isBoss(f.kind)) settleDown(g, f)
-    g.active.push(f)
+    if (f.layer === hero.layer) g.active.push(f)
   }
 }
 // 主人公が長く離れていた間に、敵は諦めて持ち場へ戻っている。
@@ -129,7 +130,7 @@ function settleDown(g: Game, f: Foe) {
   delete f.goal
   delete f.act
   dead.mood(g, f, 'idle')
-  if (!f.passing) Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, facing: f.home.turn })
+  if (!f.passing) goHome(f)
 }
 export function think(g: Game) {
   const { state } = g
@@ -350,10 +351,13 @@ function burst(g: Game, f: Foe) {
         })
     }
 }
+// 前の主人公は、この広さの中で一人だけ起き上がる。同じ所で倒れるたびに敵が増えると、挑むほど難しくなる。
+const alone = 70
 // 鼓動。人の形の遺体は、死んだ次の夜に一度だけ起き上がる。
 export function risers(g: Game) {
   const night = nightOf(g.state),
-    { hero } = g.state
+    { hero } = g.state,
+    up = g.state.foes.filter((f) => f.dead === undefined && !f.hidden && former(f))
   let n = 0
   for (const f of g.state.foes) {
     if (f.dead === undefined || f.still || f.hidden || f.burning || f.form['sham']) continue
@@ -362,6 +366,10 @@ export function risers(g: Game) {
     // 近くで一斉に起きないよう、鼓動ごとに分ける。
     if (dist(f, hero) < reach.wake && f.layer === hero.layer && n >= 3) continue
     if (trait(f.seed, 30 + g.state.beat.n) < 0.45) continue
+    if (former(f)) {
+      if (up.some((o) => o.layer === f.layer && dist(o, f) < alone)) continue
+      up.push(f)
+    }
     n++
     arise(g, f)
   }

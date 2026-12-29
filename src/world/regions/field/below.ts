@@ -151,7 +151,7 @@ export function below(s: Site) {
       ['propFrame', 552.1, 763.6, -0.2, { size: 0.76 }],
       ['propPost', 554.1, 751.8, 0.2],
       ['cot', 557.6, 751.9, 0],
-      ['lanternHook', 556.4, 751.5, 0, { lit: true }],
+      ['lanternPost', 556.4, 751.5, 0, { lit: true }],
       ['candles', 553.2, 766.6, 0, { lit: true }],
       ['pickaxe', 554.2, 754.3, 0.6],
       ['spade', 548.4, 772.4, 1.2],

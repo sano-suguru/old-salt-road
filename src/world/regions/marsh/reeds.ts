@@ -33,7 +33,7 @@ export function reeds(s: Site) {
     ['corpseCloth', 767, 609.6, 0.4],
     ['bones', 755, 607.6, 1],
     ['impaled', 783.6, 607, 0.4],
-    ['lanternHook', 757.8, 609.2, 0, { lit: false }],
+    ['lanternPost', 757.8, 609.2, 0, { lit: false }],
     ['fleshMound', 773.6, 603.6, 0.4],
     ['fleshMound', 776.4, 605.6, 2],
   ])
