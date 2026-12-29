@@ -40,10 +40,16 @@ jobs:
           key: parts-${{ hashFiles('src/art/**') }}
       - run: pnpm check
       - run: pnpm build
+      - name: 動画の結合テストに必要な FFmpeg を準備する
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -hide_banner -encoders | grep libx264
+          ffprobe -version
       - name: ブラウザを準備する
         timeout-minutes: 8
         run: pnpm exec playwright install --with-deps --only-shell chromium
-      - run: pnpm test:e2e --trace off
+      - run: pnpm test:e2e --trace off --reporter=list
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
