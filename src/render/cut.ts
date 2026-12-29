@@ -1,8 +1,19 @@
 import { clamp } from '../core/math.ts'
-import { partOf, type Chamber } from '../world/site.ts'
+import { partOf, type Chamber, type Item } from '../world/site.ts'
 import type { Cut, Plane } from './backdrop.ts'
 import { cosB, sinB } from './screen.ts'
 
+// 街灯のように、視線を遮らない細い柱。部屋や岩と同じだけ丸ごと抜くと姿が消える。
+export function slender(it: Pick<Item, 'part' | 'size'>) {
+  const { solids } = partOf(it.part)
+  if (solids?.length !== 1) return false
+  const post = solids[0]!
+  return (
+    post.look === false &&
+    Math.max(post.w, post.d) * it.size <= 0.35 &&
+    (post.z1 - post.z0) * it.size > 1.7
+  )
+}
 // 部屋の奥の壁の外にいるか。部屋の中を見せると、残した奥の壁が体を隠す。
 export function behind(r: Chamber, p: { x: number; y: number }, angle: number) {
   const { turn } = r.house.item,

@@ -9,7 +9,7 @@ import { Air, airStride } from './air.ts'
 import { Atlas } from './atlas.ts'
 import { Backdrop, bareSide, margin, Paint, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
-import { depart, tighten, type Opened } from './cut.ts'
+import { depart, slender, tighten, type Opened } from './cut.ts'
 import { Kit, supported, unit, type Program } from './gl.ts'
 import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
@@ -1006,7 +1006,16 @@ export class Stage {
     gl.uniform2i(copy.at('origin'), margin + at.x - backdrop.at.x, margin - (at.y - backdrop.at.y))
     const cx = hx - at.x + W / 2,
       cy = H / 2 - (hy - at.y)
-    gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * w.r * v.k : 0)
+    // 細い柱だけなら、顔と胴に重なる所を網点で透かし、上の灯りや柱の形を残す。
+    const pole =
+      this.hole > 0.03 &&
+      !room &&
+      this.dig === undefined &&
+      this.hiding.length > 0 &&
+      this.hiding.every(slender)
+    const radius = pole && !rival ? Math.min(w.r, 0.48 * hero.tall) : w.r
+    gl.uniform1f(copy.at('keep'), pole ? 0.25 : 0)
+    gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * radius * v.k : 0)
     if (s.throb) {
       const { x, y, z, rings } = s.throb
       gl.uniform3f(

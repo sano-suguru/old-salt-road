@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { behind, cutaway, severed, tighten } from '../src/render/cut.ts'
+import { behind, cutaway, severed, slender, tighten } from '../src/render/cut.ts'
 import { village } from './sim-arena.ts'
 
 const quarter = Math.PI / 6
@@ -77,4 +77,12 @@ describe('部屋の手前の壁と上の階を切る面', () => {
     expect(ceil(7.5)).toBeCloseTo(7.76)
     expect(cutaway(low, quarter, low.z + 1).cut.ceil).toBeCloseTo(low.z + low.tall - 0.24)
   })
+})
+
+it('街灯は空でも満ちても柱を薄く残し、建物や幅のある物には適用しない', () => {
+  for (const part of ['lampBlood', 'lampEmpty', 'lampOld', 'lampOldEmpty'])
+    expect(slender({ part, size: 1 })).toBe(true)
+  expect(slender({ part: 'lampBlood', size: 2 })).toBe(false)
+  for (const part of ['bloodTower', 'barrel', 'ladder'])
+    expect(slender({ part, size: 1 })).toBe(false)
 })
