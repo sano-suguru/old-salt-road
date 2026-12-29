@@ -1,6 +1,6 @@
 // oxlint-disable no-unsafe-type-assertion -- 使う機能だけを持つ代役を、描画の型として渡す。
 import { expect, it } from 'vitest'
-import { Volumes, type Volume } from '../src/body/core/volume.ts'
+import { bakeVolume, Volumes, type Volume } from '../src/body/core/volume.ts'
 import { bodies, Cast } from '../src/body/index.ts'
 import { Crowd, room } from '../src/render/crowd.ts'
 import type { Kit } from '../src/render/gl.ts'
@@ -31,6 +31,26 @@ const crowdOf = (...sizes: [number, number, number][]) => {
   for (const s of sizes) list.put(block(...s), unit)
   return list
 }
+const pixel = (data: Uint8Array, i: number) => [...data.subarray(i * 4, i * 4 + 4)]
+it('一画素の厚さの断面でも、縁と穴の周りで色と法線を保つ', () => {
+  const ink = new Uint32Array(6).fill(0x39223344)
+  ink[2] = 0
+  const v = bakeVolume(1, 2, 3, 0.02, [1, 0, 0], ink)
+  expect(pixel(v.colors, 0)).toEqual([34, 51, 68, 1])
+  expect(pixel(v.colors, 2)).toEqual([0, 0, 0, 0])
+  expect(Array.from(ink, (_, i) => pixel(v.normals, i))).toEqual([
+    [128, 30, 47, 255],
+    [128, 196, 21, 255],
+    [0, 0, 0, 0],
+    [128, 255, 128, 255],
+    [128, 30, 209, 255],
+    [128, 196, 235, 255],
+  ])
+  const cube = bakeVolume(3, 3, 3, 0.02, [0, 0, 0], new Uint32Array(27).fill(0x39223344))
+  expect(pixel(cube.normals, 0)).toEqual([55, 55, 55, 255])
+  expect(pixel(cube.normals, 13)).toEqual([0, 0, 0, 255])
+  expect(pixel(cube.normals, 26)).toEqual([201, 201, 201, 255])
+})
 it('低い部位から順に現れても、置き場に収まる群れは2コマ目から送り直さない', () => {
   const { count, crowd } = stand(),
     low = Array.from({ length: 60 }, (_, i): [number, number, number] => [20, 20, 5 + (i % 32)]),
