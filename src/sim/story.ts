@@ -96,6 +96,14 @@ export function grasp(g: Game) {
   if (task && lasting.has(task.act)) h.heave = { target: task.target, t: task.t, at: g.tick }
   if (g.flag('maulUp') !== up) g.set('maulUp', up)
 }
+// 大きな場面の後は、しばらく流れ込みを止め、近くの死者をよろめかせる。
+export function lull(g: Game) {
+  const { state } = g
+  state.flags['calm'] = state.time + 2.5
+  for (const f of g.active)
+    if (f.dead === undefined && dist(f, state.hero) < 26 && f.kind !== 'wolfram')
+      f.stagger = Math.max(f.stagger, 110)
+}
 function drivenDown(g: Game, id: string) {
   const { state } = g
   state.stakes.push(id)
@@ -110,12 +118,8 @@ function drivenDown(g: Game, id: string) {
       ? `楔が沈み、赤い光が消えた。残り${4 - n}本`
       : '最後の楔が沈み、赤い光が消えた。だが、都の方から鼓動がまだ聞こえる',
   )
-  // 大きな場面の後は、しばらく流れ込みを止める。
-  state.flags['calm'] = state.time + 2.5
   // 打った衝撃で、近くの死者は倒れる。
-  for (const f of g.active)
-    if (f.dead === undefined && dist(f, state.hero) < 26 && !['wolfram'].includes(f.kind))
-      f.stagger = Math.max(f.stagger, 110)
+  lull(g)
   if (n === 1) call(g)
   if (n === 4) {
     g.set('closing', 1)

@@ -17,7 +17,7 @@ const W = size.w * whole,
 // 今いる辺りだけを大きく描く時の縮尺。町の通りと建物を見分けられる大きさにする。
 const zoomed = 2.6
 // 地下では、通路の曲がりが分かる大きさにする。
-const below = 5
+export const below = 5
 // 大きく描く時に線で示す、城壁と柵。長さと厚さ（m）。
 const ramparts: Partial<Record<string, { long: number; thick: number }>> = {
   cityWall: { long: 8, thick: 1.6 },
@@ -402,6 +402,14 @@ function arrow(p: CanvasRenderingContext2D, x: number, y: number, facing: number
   p.fill()
   p.restore()
 }
+export type Label = { x: number; y: number; w: number }
+// 近い口の名が重なる時は、上へずらして全部読めるようにする。
+export function apart(taken: Label[], x: number, low: number, w: number) {
+  let y = low
+  while (taken.some((o) => Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < 16)) y -= 4
+  taken.push({ x, y, w })
+  return y
+}
 // 地下の、歩いた所の形。地上の絵を薄く残し、どの建物の下にいるかも分かるようにする。
 function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: number) {
   const { state, site } = g,
@@ -425,7 +433,9 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
   p.textAlign = 'center'
   p.textBaseline = 'middle'
   p.font = '13px "Text"'
-  const write = (text: string, x: number, y: number, ink: string) => {
+  const taken: Label[] = []
+  const write = (text: string, x: number, low: number, ink: string) => {
+    const y = apart(taken, x, low, p.measureText(text).width / 2 + 4)
     p.lineWidth = 3
     p.strokeStyle = 'rgba(214,194,150,.9)'
     p.strokeText(text, x, y)
@@ -436,6 +446,8 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
   for (const o of site.passages)
     for (const e of [o.a, o.b]) {
       if (e.layer !== hero.layer || !known(e.x, e.y) || (o.when && !g.space.on(o.when))) continue
+      p.fillStyle = '#4a2c16'
+      p.fillRect((e.x - X) * S - 2, (e.y - Y) * S - 2, 5, 5)
       write(o.name, (e.x - X) * S, (e.y - Y) * S - 14, '#4a2c16')
     }
   // 鼓動の来る方。床と壁の脈で分かる事を、地図にも残す。

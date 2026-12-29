@@ -529,6 +529,35 @@ describe('追跡と移動', () => {
     expect(f.x).toBeGreaterThan(290)
     expect(g.state.foes).toHaveLength(1)
   })
+  it('着いた所に死者が集まっていても、動き出せるようになるまでは掴まれない', () => {
+    const g = arena({
+      time: 46,
+      lay: (s) => {
+        s.pass('gate', '門', { layer: 0, x: 201, y: 900, z: 0 }, { layer: 0, x: 300, y: 900, z: 0 })
+      },
+    })
+    for (const [x, y] of [
+      [101, 0],
+      [100, 1],
+      [100, -1],
+    ] as const)
+      put(g, 'walker', x, y, { mind: 'chase', aware: 1, target: 'hero' })
+    through(g, g.site.passages[0]!.id, 'a')
+    const h = g.state.hero
+    run(g, 1.8 * rate, {}, () => !!h.held)
+    expect(h.held).toBeUndefined()
+    run(g, 10 * rate, {}, () => !!h.held)
+    expect(h.held).toBeDefined()
+  })
+  it('起き上がる途中で倒しても、立った姿で残らない', () => {
+    for (const kind of keysOf(foes)) {
+      const g = arena(),
+        f = put(g, kind, 6, 0)
+      f.rise = 0.5
+      fell(g, f, 0, 'hero')
+      expect(f.rise, kind).toBeUndefined()
+    }
+  })
   it('出入口をついて来た者は居場所を知らず、離れてしゃがんでいれば襲ってこない', () => {
     const g = arena({
         time: 46,
