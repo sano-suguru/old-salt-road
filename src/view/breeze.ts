@@ -18,7 +18,7 @@ export const gust = (t: number, x: number, y: number) =>
 export const heave = (t: number, wind: number, x: number, y: number) =>
   0.45 + (0.35 + 0.5 * wind) * gust(t, x, y) + 0.7 * wind
 // その場の、今の風の強さ。穏やかな日は0.1ほどで、強まると0.6、嵐では1を超える。
-export function strength(t: number, wind: number, x: number, y: number) {
+export function gale(t: number, wind: number, x: number, y: number) {
   const along = x * heading[0] + y * heading[1],
     side = y * heading[0] - x * heading[1],
     late = t - (along + 2.4 * Math.sin(side * 0.21)) / pace,
@@ -97,9 +97,7 @@ export class Breeze {
     for (let j = 0; j < knots; j++)
       for (let i = 0; i < knots; i++)
         this.wind[i + j * knots] =
-          wind === undefined
-            ? 0
-            : strength(t, wind, (i0 + i * coarse) * cell, (j0 + j * coarse) * cell)
+          wind === undefined ? 0 : gale(t, wind, (i0 + i * coarse) * cell, (j0 + j * coarse) * cell)
     for (let j = 0; j < cells; j++) {
       const v = j / coarse,
         q = Math.floor(v),

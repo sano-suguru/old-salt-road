@@ -37,7 +37,7 @@ import { burrowing, pressure, shows, upstairs } from './shows.ts'
 import { moths } from './moths.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
-import { Breeze, cells, gust, heading, metres, strength } from './breeze.ts'
+import { Breeze, cells, gust, gale, heading, metres } from './breeze.ts'
 
 const soaked = (kind: string) => kind === 'rain' || kind === 'storm'
 
@@ -760,7 +760,7 @@ export class Scene {
       // 屋外の炎は、先が風下へなびく。
       lean = open
         ? 7 *
-          strength(g.tick / rate, g.state.weather.wind, l.x, l.y) *
+          gale(g.tick / rate, g.state.weather.wind, l.x, l.y) *
           (heading[0] * Math.cos(this.eye.angle) - heading[1] * Math.sin(this.eye.angle))
         : 0
     // 器の縁が炎の根元を隠せるよう、手前へは少ししか寄せない。
@@ -801,7 +801,7 @@ export class Scene {
     const seconds = (g.tick + k) / rate,
       walkers = g.active
         .filter((f) => !f.hidden && !f.form['hidden'] && !(f.aloft ?? 0) && f.layer === h.layer)
-        .map((f) => ({ ...this.place(f.id, f, k), r: Math.min(1.6, foeOf(f.kind).r) }))
+        .map((f) => Object.assign({ r: Math.min(1.6, foeOf(f.kind).r) }, this.place(f.id, f, k)))
     walkers.push({ ...h, r: 0.3 })
     const { data } = this.breeze.update(h, seconds, dt, g.state.weather.wind, walkers)
     return { data, seconds }

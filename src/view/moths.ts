@@ -4,7 +4,7 @@ import type { Air } from '../render/air.ts'
 import type { Game, Lamp } from '../sim/game.ts'
 import { daylight } from '../sim/lamps.ts'
 import { hourOf } from '../sim/state.ts'
-import { heading, strength } from './breeze.ts'
+import { heading, gale } from './breeze.ts'
 
 // 夜の火に集まる蛾。神の血の灯りには、一匹も寄らない。
 const drawn = (l: Lamp) => !l.layer && l.by !== 'hero' && (l.kind === 'fire' || l.kind === 'torch')
@@ -15,13 +15,15 @@ export function moths(g: Game, t: number, air: Air, sees: (x: number, y: number)
   if (dark <= 0 || weather.kind === 'rain' || weather.kind === 'storm') return
   const far = (l: Lamp) => Math.hypot(l.x - hero.x, l.y - hero.y)
   let n = 0
-  for (const l of g.lamps.filter((v) => drawn(v) && far(v) < 16).sort((a, b) => far(a) - far(b))) {
+  for (const l of g.lamps
+    .filter((v) => drawn(v) && far(v) < 16)
+    .toSorted((a, b) => far(a) - far(b))) {
     if (n >= most) return
     if (g.site.room(l) || !sees(l.x, l.y)) continue
     const r = rng(Math.round(l.x * 7) * 7919 + Math.round(l.y * 7), 'moths'),
       big = l.flame > 0.25,
       count = (big ? 3 : 1) + Math.floor(r() * 3),
-      s = strength(t, weather.wind, l.x, l.y)
+      s = gale(t, weather.wind, l.x, l.y)
     for (let i = 0; i < count; i++, n++) {
       const [a, b, c, d] = [r() * 6.28, r() * 6.28, r(), r()],
         way = c < 0.5 ? 1 : -1,

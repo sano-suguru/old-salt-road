@@ -3,7 +3,7 @@ import { partOf } from '../src/world/site.ts'
 import { Air } from '../src/render/air.ts'
 import type { Lamp } from '../src/sim/game.ts'
 import { airs } from '../src/view/airs.ts'
-import { Breeze, cells, gust, metres, strength, surge } from '../src/view/breeze.ts'
+import { Breeze, cells, gust, metres, gale, surge } from '../src/view/breeze.ts'
 import { Effects } from '../src/view/effects.ts'
 import { moths } from '../src/view/moths.ts'
 import { regions } from '../src/world/regions/index.ts'
@@ -13,18 +13,18 @@ const span = (from: number, to: number, by: number) =>
   Array.from({ length: Math.ceil((to - from) / by) }, (_, i) => from + i * by)
 const times = span(0, 600, 0.5)
 // 図の中で、世界のその点にあたる升の、押される向き。
+const slot = (v: number) => ((Math.floor(v / (metres / cells)) % cells) + cells) % cells
 const lean = (data: Uint8Array, x: number, y: number) => {
-  const at = (v: number) =>
-      (((Math.floor(v / (metres / cells)) % cells) + cells) % cells) as number,
-    k = (at(x) + at(y) * cells) * 4
+  const k = (slot(x) + slot(y) * cells) * 4
   return [(data[k]! - 128) / 100, (data[k + 1]! - 128) / 100] as const
 }
 
+const mid = (v: readonly number[]) => v[v.length >> 1]!
+const breath = (t: number, x: number) => gale(t, 0.3, x, 0)
 describe('風', () => {
   it('普段は弱く、時々強まり、嵐ではいつも大きい', () => {
-    const calm = times.map((t) => strength(t, 0.18, 0, 0)).sort((a, b) => a - b),
-      storm = times.map((t) => strength(t, 1, 0, 0)).sort((a, b) => a - b),
-      mid = (v: number[]) => v[v.length >> 1]!
+    const calm = times.map((t) => gale(t, 0.18, 0, 0)).toSorted((a, b) => a - b),
+      storm = times.map((t) => gale(t, 1, 0, 0)).toSorted((a, b) => a - b)
     expect(mid(calm)).toBeLessThan(0.22)
     expect(calm.at(-1)).toBeGreaterThan(0.38)
     expect(mid(storm)).toBeGreaterThan(mid(calm) * 2.5)
@@ -33,12 +33,11 @@ describe('風', () => {
     expect(strong).toBeLessThan(0.4)
   })
   it('草地の全部が同時には揺れず、波が風下へ渡る', () => {
-    const at = (t: number, x: number) => strength(t, 0.3, x, 0)
     let same = 0,
       later = 0
     for (const t of times) {
-      same += Math.abs(at(t, 0) - at(t, 7))
-      later += Math.abs(at(t, 0) - at(t + (7 * 0.94) / 7, 7))
+      same += Math.abs(breath(t, 0) - breath(t, 7))
+      later += Math.abs(breath(t, 0) - breath(t + (7 * 0.94) / 7, 7))
     }
     expect(later).toBeLessThan(same * 0.6)
   })
@@ -61,7 +60,7 @@ describe('風の音', () => {
     const at = { x: 1200, y: 180 },
       loud = times.filter((t) => gust(t, at.x, at.y) > 0.6),
       mean = (list: number[]) =>
-        list.reduce((a, t) => a + strength(t, 0.3, at.x, at.y), 0) / list.length
+        list.reduce((a, t) => a + gale(t, 0.3, at.x, at.y), 0) / list.length
     expect(mean(loud)).toBeGreaterThan(mean(times) * 1.5)
   })
 })
@@ -92,11 +91,7 @@ const blown = (region: string, wind: number, seconds = 40) => {
       if (p.t > 0.4) high = Math.max(high, p.vx)
     }
   }
-  return {
-    count: seen.size,
-    high,
-    whats: new Set([...seen].map((p) => (p as { what: string }).what)),
-  }
+  return { count: seen.size, high }
 }
 describe('舞う物', () => {
   it('地上のどの地域にも、風で舞う物がある', () => {
@@ -119,18 +114,19 @@ describe('舞う物', () => {
   })
 })
 
+// 主人公の近くに灯りを1つ置いた時の、蛾の数。
+const count = (hour: number, more: Partial<Lamp>, weather = 'clear') => {
+  const g = arena({ time: hour }),
+    air = new Air(),
+    { x, y, z } = g.state.hero
+  Object.assign(g.state.weather, { kind: weather })
+  g.lamps = [
+    { layer: 0, x: x + 2, y, z: z + 1, kind: 'fire', power: 1.8, reach: 7, flame: 0.5, ...more },
+  ]
+  moths(g, 3, air, () => true)
+  return air.count
+}
 describe('火に寄る蛾', () => {
-  const count = (hour: number, more: Partial<Lamp>, weather = 'clear') => {
-    const g = arena({ time: hour }),
-      air = new Air(),
-      { x, y, z } = g.state.hero
-    Object.assign(g.state.weather, { kind: weather })
-    g.lamps = [
-      { layer: 0, x: x + 2, y, z: z + 1, kind: 'fire', power: 1.8, reach: 7, flame: 0.5, ...more },
-    ]
-    moths(g, 3, air, () => true)
-    return air.count
-  }
   it('夜の焚き火と松明に、数匹が寄る', () => {
     for (const kind of ['fire', 'torch'] as const) {
       expect(count(23, { kind })).toBeGreaterThan(0)

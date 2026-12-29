@@ -16,7 +16,7 @@ import { falls } from '../world/regions/falls.ts'
 import { partOf } from '../world/site.ts'
 import type { Drift } from './airs.ts'
 import { shaken } from './below.ts'
-import { heading, strength } from './breeze.ts'
+import { heading, gale } from './breeze.ts'
 
 // 火の粉、煙、血、水しぶき、雨、葉。見た目だけの粒で、状態には戻さない。
 type Rgb = readonly [number, number, number]
@@ -46,7 +46,7 @@ type Grain = {
   sink?: number
   // カメラの側へ寄せる距離。組み合った体に隠れてはいけない粒に使う。
   near: number
-  // 見えない側でも、足に伝わる揺れとして分かる物。
+  // 見えない側でも分かる物。足に伝わる揺れと、風に舞う物。
   felt?: boolean
 }
 const most = 1500
@@ -86,7 +86,7 @@ const drifting: Record<
   },
   grit: {
     calm: 3,
-    gust: 22,
+    gust: 30,
     kick: 0.7,
     grain: { sink: 0.5, light: 1.3, life: 2.6, tint: [0.72, 0.68, 0.62], alpha: 0.7 },
   },
@@ -835,14 +835,15 @@ export class Effects {
         water = g.space.water(h.layer, x, y)
       return water !== dry && water > ground ? water : ground
     }
-    this.blows = h.layer ? undefined : (x, y) => strength(seconds, weather.wind, x, y)
+    this.blows = h.layer ? undefined : (x, y) => gale(seconds, weather.wind, x, y)
     for (const kind of drift) {
       // 坑の中まで漂うのは、灰と胞子だけ。
       if (h.layer && kind !== 'ash' && kind !== 'spore') continue
       // 濡れた砂は舞わない。
       if (kind === 'grit' && (weather.kind === 'rain' || weather.kind === 'storm')) continue
-      const { calm, gust, kick, grain } = drifting[kind],
-        blow = clamp((strength(seconds, h.layer ? 0 : weather.wind, h.x, h.y) - 0.25) / 0.35)
+      const { calm, gust, kick } = drifting[kind],
+        grain = { ...drifting[kind].grain, felt: true },
+        blow = clamp((gale(seconds, h.layer ? 0 : weather.wind, h.x, h.y) - 0.25) / 0.35)
       const place = () => {
         const x = h.x + this.spread(13),
           y = h.y + this.spread(11)
@@ -859,7 +860,8 @@ export class Effects {
             ? ('fluff' as const)
             : ('dot' as const)
       const tint = () =>
-        grain.tint ?? (this.r() < 0.5 ? ([0.82, 0.41, 0.24] as const) : ([0.9, 0.66, 0.34] as const))
+        grain.tint ??
+        (this.r() < 0.5 ? ([0.82, 0.41, 0.24] as const) : ([0.9, 0.66, 0.34] as const))
       for (let n = this.due(kind, calm, dt); n > 0; n--) {
         const p = place()
         if (!p) continue
@@ -950,7 +952,7 @@ export class Effects {
     for (const p of this.list) {
       const u = p.t / p.life,
         frames = p.pace ? p.t * p.pace * 10 : u * 7.99
-      if (p.what !== 'rain' && p.what !== 'leaf' && !p.felt && !sees(p.x, p.y)) continue
+      if (p.what !== 'rain' && !p.felt && !sees(p.x, p.y)) continue
       const fade =
         p.what === 'smoke' || p.what === 'dust'
           ? Math.sin(Math.min(1, u * 1.1 + 0.08) * 3.14)
