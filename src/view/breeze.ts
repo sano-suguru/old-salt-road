@@ -4,20 +4,22 @@ import type { Pos } from '../world/site.ts'
 // 風の強さと、踏み分けた草。見た目だけで、足音や見つかりやすさは変えない。
 // 風は世界の +x へ吹き、強まった所が波になって渡る。
 const pace = 7
-const heading = [0.94, 0.34] as const
+export const heading = [0.94, 0.34] as const
 const wave = (v: number) => 0.5 + 0.5 * Math.sin(v)
 // 普段は静かで、時々強まる（0〜1）。
 export const surge = (t: number) => {
   const v = 0.5 * wave(t * 0.37) + 0.3 * wave(t * 0.83 + 1.7) + 0.2 * wave(t * 0.19 + 4)
   return clamp((v - 0.52) / 0.34) ** 1.5
 }
+// 吊った物の振れの大きさ。強まる時と嵐に、大きく振れる。
+export const heave = (t: number, wind: number) => 0.45 + (0.35 + 0.5 * wind) * surge(t) + 0.7 * wind
 // その場の、今の風の強さ。穏やかな日は0.1ほどで、強まると0.6、嵐では1を超える。
 export function strength(t: number, wind: number, x: number, y: number) {
   const along = x * heading[0] + y * heading[1],
     side = y * heading[0] - x * heading[1],
     late = t - (along + 2.4 * Math.sin(side * 0.21)) / pace,
     ripple = wave(late * 3.1 + Math.sin(side * 0.4 + t * 0.3)) * wave(late * 1.7 + side * 0.13 + 2)
-  return (0.12 + 0.95 * wind) * (0.22 + 0.55 * ripple + 0.6 * surge(late))
+  return (0.2 + 0.9 * wind) * (0.22 + 0.55 * ripple + 0.6 * surge(late))
 }
 
 export const cells = 112

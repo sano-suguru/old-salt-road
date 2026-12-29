@@ -1,3 +1,4 @@
+import { heave } from './breeze.ts'
 import { clamp } from '../core/math.ts'
 import { chance } from '../art/grain.ts'
 import type { Thing } from '../render/stage.ts'
@@ -47,7 +48,9 @@ function pump(g: Game, out: Thing[], tick: number, beat: number) {
             ? 1 - swell
             : swell
           : clamp(1.4 - Math.abs((tick - g.state.beat.last) / rate - p.wait) / 0.22, 0, 1),
-      sway = p.sway ?? [0, 0]
+      big = layer ? 1 : heave(tick / rate, g.state.weather.wind),
+      [sx, sy] = p.sway ?? [0, 0],
+      sway = [sx * big, sy * big] as const
     const { hang = 0 } = p,
       turn = p.turn + (p.twist ?? 0) * q,
       tilt = (p.tilt ?? 0) * q + sway[0] * Math.sin(tick * 0.043 + turn),

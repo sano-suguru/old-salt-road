@@ -96,6 +96,7 @@ async function night(closing: boolean) {
     under: false,
     day: 0,
     weather: 'cloud',
+    gust: 0.3,
     wind: 0.35,
     chased: 0,
     vein: 0,

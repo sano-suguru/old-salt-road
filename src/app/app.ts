@@ -214,6 +214,7 @@ export class App {
       day: 0,
       weather: 'cloud' as const,
       wind: 0.35,
+      gust: 0.3,
       chased: 0,
       vein: 0,
       health: 1,
