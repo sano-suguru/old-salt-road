@@ -9,18 +9,12 @@ import { newState } from '../src/sim/state.ts'
 import { begin } from '../src/sim/step.ts'
 import { build } from '../src/world/build.ts'
 import { drain, flood } from '../src/world/regions/marsh/land.ts'
-import { Site } from '../src/world/site.ts'
-import { survey } from '../src/world/survey.ts'
 import { forked, order, put, run, use } from './sim-arena.ts'
-import { unreached } from './world-walk.ts'
+import { fixedSite, unreached } from './world-walk.ts'
 
 type Start = { x: number; y: number; z?: number; time?: number; wild?: boolean }
-// 固定の配置だけを共有し、水位と旗の判定はゲームごとに分ける。
-let layout: Site | undefined
 function marsh(o: Start) {
-  layout ??= build(1)
-  const terrain = survey(1),
-    site = Object.assign(new Site(1, terrain), layout, { survey: terrain }),
+  const site = fixedSite(),
     state = newState(1, 'knight', { layer: 0, x: o.x, y: o.y, z: o.z ?? 0, turn: 0 })
   state.time = o.time ?? 36
   state.night.day = 1
@@ -81,7 +75,7 @@ describe('水位', () => {
     expect(second.space.water(0, here.x, here.y)).toBe(Math.fround(flood.low))
   })
   test('水を抜いた後も、底の道、家の中、暗渠まで行き止まりがない', () => {
-    const site = build(1)
+    const site = fixedSite()
     site.survey.land.levels[flood.name] = flood.low
     site.survey.land.levels[drain.name] = drain.low
     site.survey.land.refill()
@@ -313,7 +307,7 @@ describe('礼拝堂の壁', () => {
     }
   })
   test('水を抜いた後も、破れた口から歩いて出入りでき、行き止まりを作らない', () => {
-    const site = build(1)
+    const site = fixedSite()
     site.survey.land.levels[flood.name] = flood.low
     site.survey.land.levels[drain.name] = drain.low
     site.survey.land.refill()

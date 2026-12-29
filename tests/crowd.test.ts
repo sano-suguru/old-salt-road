@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { offers } from '../src/sim/offers.ts'
-import { build } from '../src/world/build.ts'
-import { unreached } from './world-walk.ts'
+import { fixedSite, unreached } from './world-walk.ts'
 import { bagAt, carry, hunting, put, reload, run, use, village, arena } from './sim-arena.ts'
 
 // 置いてある敵の数と、つながれた犬。
-const site = build(1)
+const site = fixedSite()
 const alone = new Set([
   'oswald',
   'congregation',
@@ -51,7 +50,7 @@ describe('敵の数', () => {
     }
   })
   it('足した敵の所へも歩いて行ける', () => {
-    expect(unreached(build(1), ['heartOpen', 'knellSits'])).toEqual([])
+    expect(unreached(fixedSite(), ['heartOpen', 'knellSits'])).toEqual([])
   })
 })
 describe('つながれた犬', () => {

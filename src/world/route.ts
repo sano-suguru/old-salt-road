@@ -40,6 +40,8 @@ export type Want = {
 }
 // x と y は体を置ける位置。狭い戸口では、升の中央から少しずらす。
 type Cell = {
+  key: number
+  next: Cell | undefined
   free: 0 | 1 | 2
   z: number
   x: number
@@ -68,6 +70,7 @@ const id = (i: number, j: number, z: number) => (i * 4096 + j) * 1024 + Math.rou
 export class Router {
   private space: Space
   private cache = new Map<number, Cell>()
+  private cacheSize = 0
   private version = -1
   // 調べた升の数。1 tick に求める経路の量を、呼ぶ側で限るのに使う。
   spent = 0
@@ -77,9 +80,10 @@ export class Router {
   // 升の足場と、体が入るか。2は壊せば通れる所。
   private cell(layer: number, i: number, j: number, from: number, w: Want): Cell {
     const { space } = this
-    if (space.version !== this.version || this.cache.size > 60000) {
+    if (space.version !== this.version || this.cacheSize > 60000) {
       this.version = space.version
       this.cache.clear()
+      this.cacheSize = 0
     }
     // 覚え書きが呼ぶ順番に左右されないように、高さを丸めてから調べる。
     const level = Math.round(from * 12),
@@ -88,26 +92,36 @@ export class Router {
       (((layer * 4096 + i) * 4096 + j) * 2048 + level + 512) * 16 +
       Math.round((w.float ?? 0) * 3) * 2 +
       (w.r > 0.5 ? 1 : 0)
-    let c = this.cache.get(k)
-    if (c) return c
+    // 升の位置を小さい整数で引き、高さや体格の異なる候補は元のキー全体で区別する。
+    const column = Math.floor(k / (2048 * 16)),
+      head = this.cache.get(column)
+    for (let c = head; c; c = c.next) if (c.key === k) return c
     const x = (i + 0.5) * unit,
       y = (j + 0.5) * unit
     const water = space.water(layer, x, y)
     const surface = w.float === undefined || water === dry ? dry : water - w.float,
       h = Math.max(surface, space.stand(layer, x, y, z))
     const r = w.r > 0.5 ? w.r * 0.8 : 0.22
-    c = { free: space.free(layer, x, y, h, r, w.tall) ? 1 : 0, z: h, x, y, off: false, water }
-    if (!c.free && space.passable(layer, x, y, h, r, w.tall)) c.free = 2
-    else if (!c.free)
+    const c: Cell = {
+      key: k,
+      next: head,
+      free: space.passage(layer, x, y, h, r, w.tall),
+      z: h,
+      x,
+      y,
+      off: false,
+      water,
+    }
+    if (!c.free)
       for (const [dx, dy] of shifts) {
         const q = Math.max(surface, space.stand(layer, x + dx, y + dy, z))
-        if (space.free(layer, x + dx, y + dy, q, r, w.tall)) c.free = 1
-        else if (space.passable(layer, x + dx, y + dy, q, r, w.tall)) c.free = 2
-        else continue
+        c.free = space.passage(layer, x + dx, y + dy, q, r, w.tall)
+        if (!c.free) continue
         Object.assign(c, { z: q, x: x + dx, y: y + dy, off: true })
         break
       }
-    this.cache.set(k, c)
+    this.cache.set(column, c)
+    this.cacheSize++
     return c
   }
   private sheer(c: Cell) {
@@ -140,7 +154,8 @@ export class Router {
       return Math.max(dx, dy) + 0.41 * Math.min(dx, dy) + Math.abs(z - b.z) * 0.9
     }
     start.f = left(start.i, start.j, start.z)
-    seen.set(id(start.i, start.j, start.z), start)
+    const origin = id(start.i, start.j, start.z)
+    seen.set(0, start)
     let best = start,
       bestLeft = start.f,
       count = 0
@@ -153,11 +168,15 @@ export class Router {
         )
       : []
     const vaults = w.vault
-      ? space.vaults.filter(
-          (v) =>
-            v.layer === a.layer &&
-            Math.hypot(v.a.x - b.x, v.a.y - b.y) < 24 &&
-            (w.break !== undefined || v.cost() < 6),
+      ? space.vaults.flatMap((v) =>
+          v.layer === a.layer &&
+          Math.hypot(v.a.x - b.x, v.a.y - b.y) < 24 &&
+          (w.break !== undefined || v.cost() < 6)
+            ? [
+                { p: v.a, q: v.b, v },
+                { p: v.b, q: v.a, v },
+              ]
+            : [],
         )
       : []
     while (heap.length && count++ < most) {
@@ -209,7 +228,7 @@ export class Router {
         // 足がようやく届く段は、横から乗ろうとして踏み外しやすい。ほかに道がある時は避ける。
         if (!jump && c.z - base > climbStep - 0.08) g += 3
         if (w.cost) g += w.cost(x, y, c.z)
-        const k = id(i, j, c.z)
+        const k = id(i, j, c.z) - origin
         const old = seen.get(k)
         if (old && old.g <= g) return true
         const node: Node = {
@@ -237,10 +256,10 @@ export class Router {
       if (e && u) visit(n.i + 1, n.j - 1, n.z, unit * Math.SQRT2)
       if (o && s) visit(n.i - 1, n.j + 1, n.z, unit * Math.SQRT2)
       if (o && u) visit(n.i - 1, n.j - 1, n.z, unit * Math.SQRT2)
+      const x = (n.i + 0.5) * unit,
+        y = (n.j + 0.5) * unit
       for (const c of climbs) {
-        const x = (n.i + 0.5) * unit,
-          y = (n.j + 0.5) * unit
-        if (Math.hypot(c.x - x, c.y - y) > 1.1) continue
+        if (Math.abs(c.x - x) > 1.1 || Math.hypot(c.x - x, c.y - y) > 1.1) continue
         const up = Math.abs(n.z - c.z0) < 0.8,
           down = Math.abs(n.z - c.z1) < 0.8
         if (!up && !down) continue
@@ -254,16 +273,13 @@ export class Router {
           true,
         )
       }
-      for (const v of vaults) {
-        const x = (n.i + 0.5) * unit,
-          y = (n.j + 0.5) * unit
-        for (const [p, q] of [
-          [v.a, v.b],
-          [v.b, v.a],
-        ] as const)
-          if (Math.hypot(p.x - x, p.y - y) < 0.6 && Math.abs(p.z - n.z) < 0.8)
-            visit(Math.floor(q.x / unit), Math.floor(q.y / unit), q.z + 0.2, v.cost(), true)
-      }
+      for (const { p, q, v } of vaults)
+        if (
+          Math.abs(p.x - x) < 0.6 &&
+          Math.abs(p.z - n.z) < 0.8 &&
+          Math.hypot(p.x - x, p.y - y) < 0.6
+        )
+          visit(Math.floor(q.x / unit), Math.floor(q.y / unit), q.z + 0.2, v.cost(), true)
     }
     this.spent += count
     if (best === start) return undefined
@@ -282,11 +298,8 @@ export class Router {
       const x = a.x + ((b.x - a.x) * i) / n,
         y = a.y + ((b.y - a.y) * i) / n,
         z = space.stand(layer, x, y, Math.max(a.z, b.z))
-      if (
-        !space.free(layer, x, y, z, r, w.tall) &&
-        !(w.break !== undefined && space.passable(layer, x, y, z, r, w.tall))
-      )
-        return false
+      const free = space.passage(layer, x, y, z, r, w.tall)
+      if (!free || (free === 2 && w.break === undefined)) return false
     }
     return true
   }

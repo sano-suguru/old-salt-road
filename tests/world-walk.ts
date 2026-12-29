@@ -1,8 +1,19 @@
+import { build } from '../src/world/build.ts'
 import { roads } from '../src/world/chart.ts'
 import { curved } from '../src/world/land.ts'
 import { Router } from '../src/world/route.ts'
-import { landing, meets, type Pos, type Site } from '../src/world/site.ts'
+import { landing, meets, type Pos, Site } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
+import { survey } from '../src/world/survey.ts'
+
+// 種 1 の配置を読むだけのテスト用。水位、地形の計算結果、旗の判定は毎回分ける。
+let layout: Site | undefined
+export function fixedSite(seed = 1) {
+  if (seed !== 1) return build(seed)
+  layout ??= build(1)
+  const terrain = survey(1)
+  return Object.assign(new Site(1, terrain), layout, { survey: terrain })
+}
 
 // 飛ぶ敵と水の中の敵は、歩いて行けない所にいてよい。
 const aloft = new Set(['harpy', 'wyvern', 'gargoyle', 'crow', 'flies'])

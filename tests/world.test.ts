@@ -3,7 +3,7 @@ import { foeOf } from '../src/sim/data/foes.ts'
 import { build, found, proven } from '../src/world/build.ts'
 import { toBlood } from '../src/world/land.ts'
 import { run, village } from './sim-arena.ts'
-import { unreached } from './world-walk.ts'
+import { fixedSite, unreached } from './world-walk.ts'
 
 // 岩が握り込む範囲の中か。
 const inside = (v: { layer: number; x: number; y: number }) =>
@@ -11,7 +11,7 @@ const inside = (v: { layer: number; x: number; y: number }) =>
 describe('世界の配置', () => {
   it.each([1, 7])('種 %i で、置き場と出入口と敵の所へ歩いて行ける', (seed) => {
     // 心臓への口は4本の楔を打つまで閉じ、鐘楼へは座っている昼の間だけ入れる。
-    expect(unreached(build(seed), ['heartOpen', 'knellSits'])).toEqual([])
+    expect(unreached(fixedSite(seed), ['heartOpen', 'knellSits'])).toEqual([])
   })
   it.each([1, 2, 3, 7])('種 %i で、設計した家具がすべて部屋に収まる', (seed) => {
     expect(build(seed).unfit).toEqual([])
@@ -55,16 +55,16 @@ describe('世界の配置', () => {
     expect(stuck).toEqual([])
   })
   it('岩が寄っている間も、村の中を歩ける', () => {
-    expect(unreached(build(1), ['closing', 'gripping'], 'village')).toEqual([])
+    expect(unreached(fixedSite(), ['closing', 'gripping'], 'village')).toEqual([])
   })
   it('岩が閉じた後は、村に人も敵も戸も残らず、岩の隙間から地下へ入れる', () => {
-    const site = build(1)
+    const site = fixedSite()
     expect(unreached(site, ['closing', 'closed'], 'village')).toEqual([])
     expect(site.seats.filter((s) => inside(s) && site.shown(s))).toEqual([])
     expect(site.doors.filter((d) => inside(d) && site.shown(d))).toEqual([])
   })
   it('屋内に入れない大きさの敵を、家の中に置かない', () => {
-    const site = build(1)
+    const site = fixedSite()
     const huge = site.seats.filter((v) => foeOf(v.kind).r > 0.6 && site.room(v))
     expect(huge.map((v) => v.id)).toEqual([])
   })
@@ -78,7 +78,7 @@ describe('世界の配置', () => {
     }
   })
   it('赤い木は、神の血が流れている所の近くにだけ生える', () => {
-    const above = build(1).items.filter((i) => !i.layer),
+    const above = fixedSite().items.filter((i) => !i.layer),
       wet = above.filter((i) => /^(blood|lampBlood|ribVein)/.test(i.part)),
       red = above.filter((i) => ['maple', 'bushRed'].includes(i.part))
     expect(red.length).toBeGreaterThan(100)
