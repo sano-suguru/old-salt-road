@@ -40,7 +40,7 @@ export type Piece = {
   at?: readonly [u: number, v: number, h: number]
 }
 // 落ちて止まる所を、倒れる向きに沿う長さと左右の幅で表す。turn は倒れる向きから測る。
-export type Shard = readonly [part: string, u: number, v: number, turn: number, size?: number]
+type Shard = readonly [part: string, u: number, v: number, turn: number, size?: number]
 const rate = 30
 // 傾き始めから t コマ目の、部品の向きと、原点からのずれ。
 export function pose(f: Fall, p: Piece, t: number) {

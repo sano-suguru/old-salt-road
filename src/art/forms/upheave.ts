@@ -6,7 +6,7 @@ import { tone } from '../tones.ts'
 const TAU = Math.PI * 2
 // 骨が地面を突き破った跡。土が骨に沿って盛り上がり、割れた敷石が外へめくれて立つ。
 // rx, ry は骨の根元の半径、reach は割れが届く幅、high は土の盛り上がり。
-export type Upheaval = {
+type Upheaval = {
   x?: number
   y?: number
   rx: number

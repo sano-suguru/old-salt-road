@@ -12,7 +12,7 @@ import type { P } from './village-kit.ts'
 
 // 髪を綱に撚る仕事場。西の骨の柱に束を掛けて櫛で梳き、三本を一本へ撚りながら東の柱へ渡す。
 // 綱は人の頭より高く張る。原点は西の柱の間で、+x が東。
-export const ropeLong = 11.4
+const ropeLong = 11.4
 const flesh = { look: false, stuff: 'flesh' } as const
 const post = (x: number, y: number, z1 = 2.6): Solid => ({
   x,

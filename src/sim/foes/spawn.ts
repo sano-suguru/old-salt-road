@@ -2,6 +2,7 @@ import { hash } from '../../core/rng.ts'
 import type { Pos, Seat } from '../../world/site.ts'
 import { bandArms, foeOf } from '../data/foes.ts'
 import type { Game } from '../game.ts'
+import { lay } from '../lay.ts'
 import type { Foe } from '../state.ts'
 import { hang } from './ceiling.ts'
 import { nook } from './day.ts'
@@ -65,6 +66,7 @@ export function settleSeat(g: Game, s: Seat) {
     f.dead = g.tick - 9999
     f.fell = s.turn
     f.form['sham'] = 1
+    if (foeOf(f.kind).size === 'human') for (let i = 0; i < 3; i++) lay(g, f, 1)
   }
   if (s.mood === 'hidden') {
     f.form['lurk'] = 1

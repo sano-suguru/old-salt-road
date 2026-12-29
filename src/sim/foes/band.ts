@@ -17,7 +17,7 @@ const deal = (g: Game) => g.flag('bandPaid') > 0 || g.flag('bandAwe') > 0
 const hostile = (g: Game) => g.flag('bandFoe') > 0
 
 // 主人公の弱み。1は深手、2は素手、3は神の血で変わり始めた体。
-export function weakness(g: Game) {
+function weakness(g: Game) {
   const h = g.state.hero
   if (stageOf(h.vein) >= 3) return 3
   if (h.hp < most(h) * 0.45) return 1

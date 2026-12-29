@@ -22,7 +22,7 @@ export function mood(g: Game, f: Foe, m: Mind) {
 }
 export const age = (g: Game, f: Foe) => (g.tick - f.since) / rate
 // 追う速さ。昼は歩けば離せる。夜は、歩いて離れる者に遅れずについてくる。
-export const hurry = (g: Game, f: Foe, d: FoeDef) =>
+const hurry = (g: Game, f: Foe, d: FoeDef) =>
   d.fast * (drowsy(g, f) ? 0.85 : isNight(g.state) ? 1.45 : 1)
 // 気づくまでと、見失ってからの流れ。どの死者も同じ順を通る。
 export function rouse(g: Game, f: Foe, v: View, o: { pause: number; lose: number }): boolean {

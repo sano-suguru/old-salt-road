@@ -49,7 +49,7 @@ const limbs = [
 const high = 14
 const roof = (g: Game, x: number, y: number) =>
   g.space.stand(0, x, y, g.space.ground(0, x, y) + high)
-export const wanderer = (g: Game) => g.state.foes.find((f) => f.kind === 'thatcher')
+const wanderer = (g: Game) => g.state.foes.find((f) => f.kind === 'thatcher')
 // 遠くにいる間と、主人公が眠っている間は、時刻だけで居場所を決める。
 export function wend(g: Game) {
   if (g.tick % 15) return
