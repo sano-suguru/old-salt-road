@@ -183,7 +183,9 @@ export class Watch {
       },
       dt,
     )
-    const to = hero.dead !== undefined ? { x: 0, y: 0 } : fight ? this.raise : this.pull
+    // 屋根より高い敵は、気づかれる前から全身を画面に入れる。
+    const to =
+      hero.dead !== undefined ? { x: 0, y: 0 } : fight || this.loom > 1 ? this.raise : this.pull
     this.lean = { x: chase(this.lean.x, to.x, 1.3, dt), y: chase(this.lean.y, to.y, 1.3, dt) }
     return { step, lean: this.lean }
   }
@@ -224,7 +226,7 @@ export class Watch {
       const back = (eye.x - f.x) * Math.sin(angle) + (eye.y - f.y) * Math.cos(angle)
       up = Math.max(
         up,
-        lift(tower ? under.k : looming.k, back, f.z + top - eye.z, tower ? 105 : looming.most),
+        lift(tower ? under.k : looming.k, back, f.z + top - eye.z, tower ? 150 : looming.most),
       )
     }
     this.loom = loom

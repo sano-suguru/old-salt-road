@@ -105,6 +105,13 @@ describe('カメラの引きと寄せ', () => {
     expect(front.step).toBe(steps.open - 1)
     expect(Math.abs(front.lean.y)).toBeLessThan(1)
   })
+  it('屋根より高い敵は、気づかれる前から中心を上げて全身を入れる', () => {
+    const calm = watch({ time: 24 + 22 }, (g) =>
+      put(g, 'thatcher', 0, -12, { aloft: 10, mind: 'wander' }),
+    )
+    expect(calm.step).toBe(steps.open - 2)
+    expect(calm.lean.y).toBeLessThan(-100)
+  })
   it('壁に挟まれた細長い所だけを廊下とみなす', () => {
     expect(corridor(1)).toBe(true)
     expect(corridor(2.5)).toBe(false)

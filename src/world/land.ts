@@ -364,7 +364,7 @@ const sea = 0
 
 // 一つの升に掛かる部品と道。升ごとに絞り、離れた場所の部品を調べない。
 type Lot = { ops: Op[]; ways: Way[]; blood: Trail[] }
-type Way = { t: Trail; z: number[]; step: number; wide: number }
+type Way = { t: Trail; z: number[]; step: number; wide: number; paved: boolean }
 type Tile = {
   // 1 m ごとの高さと水面。端は隣の升と共有する。
   h: Float32Array
@@ -401,7 +401,7 @@ export class Land {
       }
       for (let pass = 0; pass < 14; pass++)
         for (let i = 1; i < z.length - 1; i++) z[i] = (z[i - 1]! + z[i]! * 2 + z[i + 1]!) / 4
-      if (!closed.includes(r.id)) this.ways.push({ t, z, step, wide: r.wide })
+      if (!closed.includes(r.id)) this.ways.push({ t, z, step, wide: r.wide, paved: 'paved' in r })
     }
     // 道が揃う前に作った分は、道を含まない。
     this.lots.clear()
@@ -490,6 +490,13 @@ export class Land {
         f = 1 - smooth(r.wide / 2 - 0.5, r.wide / 2 + 0.9, d)
       w[soil.earth]! += 1.3 * f
       for (const k of [soil.wild, soil.gore, soil.heath, soil.reeds, soil.rock]) w[k]! *= 1 - f
+      if (r.paved) {
+        // 縁の石から剥がれる。
+        const bare = cloud(x * 0.16, y * 0.16, 47),
+          rag = d + (grain(x * 1.1, y * 1.1, 48) - 0.5) * 1.1 + (0.5 - bare) * 1.6
+        w[soil.cobble]! +=
+          3.4 * (1 - smooth(r.wide / 2 - 0.7, r.wide / 2 + 0.2, rag)) * clamp((bare - 0.22) * 6)
+      }
       // 車輪の跡に水が残る。
       w[soil.mud]! += f * clamp((cloud(x * 0.13, y * 0.13, 44) - 0.52) * 6)
     }

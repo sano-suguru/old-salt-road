@@ -89,7 +89,7 @@ export const ferry: Region = {
       'cobble',
       0.8,
     ),
-    ground.patch(140, 315, 4, 'mud', 1.2, 3),
+    ground.patch(140, 312.6, 2.6, 'mud', 1.2, 2),
   ],
   lay(s) {
     const hut = s.house('ferryHouse', '番小屋', 135.5, 309.5, { turn: 0.06 })

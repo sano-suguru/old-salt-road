@@ -20,7 +20,17 @@ import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { dressed, struck } from './giant/brute.ts'
 import { line, phased } from './giant/pose.ts'
-import { knuckle, nape, pole, length, relic, shoulder, span, type Lock } from './giant/thatcher.ts'
+import {
+  knuckle,
+  length,
+  nape,
+  pole,
+  relic,
+  shoulder,
+  span,
+  type Limb,
+  type Lock,
+} from './giant/thatcher.ts'
 import { both, memory } from './giant/step.ts'
 
 // 屋根葺き。長い手足で屋根から屋根へまたがり、ふだんは四つに這って進む。昼は草の山にしか見えない。
@@ -103,6 +113,22 @@ const drapes: readonly (readonly [Lock, Vec, number, number, boolean])[] = [
   ['wisp', [0.85, 0.75, 4], 0.35, 0.75, false],
   ['wisp', [0.85, -0.7, 4], -0.4, 0.8, false],
 ]
+const faces: readonly Limb[] = ['head0', 'head1', 'head2', 'head3', 'head4', 'head5']
+// 背負った針。[付け根の横、扇の開き、長いか、立つまでの遅れ]
+const quills: readonly (readonly [number, number, boolean, number])[] = [
+  [0.05, 0.06, true, 0],
+  [-0.3, -0.38, true, 0.3],
+  [0.35, 0.45, true, 0.2],
+  [-0.6, -0.85, false, 0.5],
+  [0.7, 0.98, true, 0.6],
+  [-0.9, -1.5, true, 0.8],
+  [1.0, 1.75, false, 0.9],
+]
+// 上へ伸びる部品を、向きに合わせて置く。
+const pointing = (from: Vec, way: Vec, ahead: Vec, size: number) => {
+  const f = bone(add(from, norm(way)), from, ahead, size)
+  return [...f.slice(0, 9), ...from]
+}
 function draw(all: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   // 部屋の中からは、屋根を貫いて来る針のほかは見えない。
   const out = s.form?.['inside'] ? new Volumes() : all
@@ -174,6 +200,21 @@ function draw(all: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const ahead = along(root, [1, 0, 0])
   out.put(relic('trunk'), trunk, dress)
   out.put(relic('mane'), trunk, dress)
+  // 背負った針は、ふだんは背に寝ていて、気づくと頭の後ろへ扇に立つ。
+  const fan = smooth(k.alert) * rise
+  quills.forEach(([y, wide, long, late], i) => {
+    const up = smooth(clamp(fan * (1 + late) - late)),
+      shiver = 0.03 * Math.sin(m.time * 7 + i * 2) * fan
+    const from = at(trunk, [-0.95, y, 4.1]),
+      way = along(trunk, [mix(-0.14, -0.5, up), mix(wide * 0.3, wide + shiver, up), mix(-1, 1, up)])
+    // 倒れた所から立つまで、背の後ろを回る。
+    const arc = along(trunk, [-1.6 * Math.sin(Math.PI * up), 0, 0])
+    out.put(
+      relic(long ? 'spareLong' : 'spareShort'),
+      pointing(from, add(way, arc), ahead, size),
+      dress,
+    )
+  })
   legs(out, hips, root, feet, k, dress, size, ahead)
   // 布は進む向きと逆へ遅れてなびく。
   const local: Vec = [
@@ -284,7 +325,7 @@ function face(
   )
   const end = at(neck, [0, 0, span.neck])
   out.put(relic('neck'), bone(end, from, ahead, size), dress)
-  // 見られている側へ顔を上げてから、のぞき込む。
+  // 見つけると顎を突き出し、顔を起こす。
   const down = look
     ? Math.atan2(end[2] - look.z, Math.max(2, Math.hypot(look.x - end[0], look.y - end[1])))
     : 0.4
@@ -295,18 +336,22 @@ function face(
       0,
       -0.1,
       0,
-      mix(0.55, clamp(down * 0.5, 0, 0.6), seek),
+      mix(0.55, clamp(down * 0.3, 0, 0.3) - 0.5, seek),
       0.16 * seek * (k.yaw > 0 ? 1 : -1),
     ),
   )
-  out.put(relic('head'), head, dress)
-  const gape = 0.12 + 0.5 * seek + 0.04 * Math.sin(m.time * 0.9)
-  out.put(relic('jaw'), chain(head, frame(0.1, 0, 0.06, 0, gape)), dress)
-  // 気づくと草が左右へ分かれ、白い顔が出る。
+  // 面の裂け目は、気づくにつれて開く。
+  const gap = Math.floor(clamp((seek - 0.25) / 0.7) * (faces.length - 1))
+  // 気づくと草が左右へ分かれ、黒い面が前へせり出す。
   const open = smooth(seek)
   out.put(
+    relic(faces[gap]!),
+    chain(head, frame(0.75 * open, 0, 0.1 * open, 0, 0, 0, 1 + 0.6 * open)),
+    dress,
+  )
+  out.put(
     relic('hood'),
-    chain(head, frame(-0.14 - 0.12 * open, 0, 0.05 + 0.06 * open, 0, -0.16 * open)),
+    chain(head, frame(-0.14 - 0.3 * open, 0, 0.05 + 0.1 * open, 0, -0.1 * open)),
     dress,
   )
   for (const [y, wide, own] of [
@@ -315,7 +360,7 @@ function face(
     [-0.02, 0.03, 0.86],
   ] as const) {
     const side = y < -0.1 ? -1 : 1,
-      p = at(head, [0.72 - 0.5 * open, y + side * 0.62 * open, 1.15])
+      p = at(head, [0.72 - 0.5 * open, y + side * 0.8 * open, 1.15])
     out.put(
       relic('fringe'),
       frame(

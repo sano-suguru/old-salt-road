@@ -12,7 +12,7 @@ import {
   type Ink,
 } from '../../core/sculpt.ts'
 import type { Volume } from '../../core/volume.ts'
-import { pit, shade, type Ramp } from './ink.ts'
+import { shade, tint, type Ramp } from './ink.ts'
 import { bald as bare, hide, layer, rough, weave } from './skin.ts'
 
 // 屋根葺きの部品。長さは m で、骨は原点から下へ伸びる。
@@ -311,91 +311,80 @@ const neck = () =>
       ),
     ],
   )
-// 目の落ちくぼんだ長い顔。原点は首の付け根、前が顔。
-function head(): Volume {
-  const skull = join(
-    0.18,
-    ball(-0.05, 0, 0.75, 0.62, 0.52, 0.62),
-    limb(0.3, 0, 0.55, 0.4, 0, 0.0, 0.36, 0.3),
-    limb(0.45, 0.3, 0.42, 0.2, 0.42, 0.5, 0.12, 0.12),
-    limb(0.45, -0.3, 0.42, 0.2, -0.42, 0.5, 0.12, 0.12),
-    limb(0.52, 0, 0.85, 0.7, 0.02, 0.32, 0.1, 0.12),
-    limb(0.5, -0.36, 0.86, 0.5, 0.36, 0.82, 0.11, 0.11),
+// 縦に長い黒い面。目も鼻も口もなく、額から顎へ通る裂け目が一本だけある。
+// 原点は首の付け根、前が顔。open は0〜5で、裂け目の開き。
+const husk: Ramp = [0x08070c, 0x26222c, 0x8d8390]
+// 裂け目の中心から縁までを1とした、横の隔たり。
+const cleft = (y: number, z: number, open: number) => {
+  const v = (z + 0.08) / 1.12,
+    mid = 0.05 * Math.sin(z * 3.1 + 0.6) + 0.03 * Math.sin(z * 7.3),
+    wide = (0.03 + 0.026 * open) * Math.sqrt(Math.max(0, 1 - v * v))
+  return wide < 0.012 ? 9 : Math.abs(y - mid) / wide
+}
+function head(open: number): Volume {
+  const wedge = join(
+    0.14,
+    ball(-0.1, 0, 0.75, 0.6, 0.5, 0.66),
+    limb(0.24, 0, 0.95, 0.42, 0, 0.1, 0.38, 0.34),
+    limb(0.42, 0, 0.1, 0.46, 0, -1.25, 0.32, 0.07),
   )
-  const eyes = join(
-    0,
-    ball(0.66, 0.26, 0.62, 0.24, 0.17, 0.15),
-    ball(0.66, -0.25, 0.6, 0.24, 0.16, 0.17),
-  )
-  const holes = join(
-    0,
-    ball(0.78, 0.06, 0.22, 0.1, 0.05, 0.08),
-    ball(0.78, -0.06, 0.22, 0.1, 0.05, 0.08),
-  )
-  const cheeks = join(
-    0,
-    ball(0.55, 0.45, 0.12, 0.22, 0.17, 0.26),
-    ball(0.55, -0.45, 0.12, 0.22, 0.17, 0.26),
+  // 裂け目を挟んで顎の先まで通る稜と、両脇の張り出し。
+  const ridges = join(
+    0.05,
+    ...[-1, 1].flatMap((s) => [
+      limb(0.62, 0.1 * s, 1.12, 0.74, 0.22 * s, 0.2, 0.07, 0.08),
+      limb(0.74, 0.22 * s, 0.2, 0.58, 0.05 * s, -1.2, 0.08, 0.03),
+      limb(0.62, 0.05 * s, 1, 0.45, 0.4 * s, 0.86, 0.06, 0.09),
+      limb(0.45, 0.4 * s, 0.86, 0.5, 0.36 * s, 0.05, 0.09, 0.06),
+      limb(0.5, 0.36 * s, 0.05, 0.54, 0.14 * s, -0.8, 0.06, 0.04),
+    ]),
   )
   return sculpt(
     0.05,
-    [-0.8, -0.65, -0.45],
-    [0.95, 0.65, 1.45],
+    [-0.85, -0.65, -1.4],
+    [1, 0.65, 1.5],
     [
-      layer(join(0, eyes, holes), () => pit),
-      layer(carved(skull, eyes, holes, cheeks), (x, y, z) => {
-        // 額と頬に深いしわを刻む。
-        // 髪の下は黒い。白いのは顔だけ。
-        if (x < 0.22 - 0.25 * Math.max(0, 0.5 - z) || z > 1.12) return shade(sable, 0.4)
-        const crease = Math.abs(
-          ((z + 0.22 * Math.abs(y) + 0.05 * mottle(x, y, z, 3, 61)) * 5.5) % 1,
-        )
-        return shade(
-          chalk,
-          0.86 +
-            (mottle(x, y, z, 3, 62) - 0.5) * 0.34 -
-            (x > 0.35 && crease < 0.2 ? 0.26 : 0) -
-            (x < 0 ? 0.3 : 0),
-          2,
-        )
+      layer(join(0.05, wedge, ridges), (x, y, z) => {
+        const d = x > 0.3 ? cleft(y, z, open) : 9
+        if (d < 1.4) {
+          if (!open || d > 1) return shade(husk, 0)
+          // 奥ほど明るい、地面の血脈と同じ火。
+          const heat = 1 - d + (mottle(x, y, z, 5, 64) - 0.5) * 0.9
+          return tint(heat > 0.85 ? 0xf0a860 : heat > 0.45 ? 0xb4511f : 0x5a1c10, 1, 5)
+        }
+        const rim = Math.max(0, 1 + ridges(x, y, z) / -0.05 - 0.6),
+          crack = Math.abs(mottle(x, y * 1.4, z * 0.7, 3.2, 62) - 0.5) < 0.035
+        if (crack) return shade(husk, 0.02)
+        const worn = (mottle(x, y, z, 2.6, 63) - 0.5) * 0.3
+        return shade(husk, 0.36 + 0.3 * Math.min(1, rim) + worn, 3)
       }),
     ],
   )
 }
-// 下顎。原点は顎の付け根。歯は不揃いに残る。
-const jaw = () =>
+// 背負った予備の針。原点は根元、上へ伸びる。
+const spare = (n: number, seed: number) =>
   sculpt(
-    0.05,
-    [-0.25, -0.5, -0.6],
-    [0.95, 0.5, 0.35],
+    grain,
+    [-0.3, -0.3, 0],
+    [0.3, 0.3, n + 0.05],
     [
       layer(
-        join(
-          0,
-          ...[-0.17, -0.07, 0.08, 0.16].map((y, i) =>
-            limb(
-              0.62 - Math.abs(y) * 0.6,
-              y,
-              -0.1,
-              0.66 - Math.abs(y) * 0.6,
-              y,
-              0.05 + (i % 3) * 0.05,
-              0.04,
-              0.03,
-            ),
+        rough(
+          lathe([
+            [0, 0.12, 0.1],
+            [n * 0.3, 0.16, 0.12, 0.05],
+            [n * 0.8, 0.1, 0.07, 0.08],
+            [n, 0.015, 0.015],
+          ]),
+          seed,
+          0.04,
+        ),
+        (x, y, z) =>
+          shade(
+            chalk,
+            0.3 + 0.55 * clamp(z / n) + (mottle(x, y, z * 0.2, 3, seed) - 0.5) * 0.35,
+            3,
           ),
-        ),
-        bald(66, 0.6),
-      ),
-      layer(
-        join(
-          0.1,
-          limb(0, 0.36, 0, 0.45, 0.22, -0.22, 0.09, 0.12),
-          limb(0, -0.36, 0, 0.45, -0.22, -0.22, 0.09, 0.12),
-          limb(0.45, 0.22, -0.22, 0.45, -0.22, -0.22, 0.12, 0.12),
-          limb(0.5, 0, -0.24, 0.62, 0, -0.38, 0.16, 0.13),
-        ),
-        bald(67, 0.74),
       ),
     ],
   )
@@ -508,7 +497,7 @@ function hood(): Volume {
   }
   const opening = join(
     0.2,
-    limb(0.9, 0, 0.75, 1.1, 0, -2.6, 0.42, 0.85),
+    limb(0.95, 0, 1.15, 1.1, 0, -2.6, 0.5, 0.85),
     ball(0.1, 0, 0.4, 0.75, 0.6, 0.8),
   )
   return sculpt(
@@ -615,8 +604,14 @@ const makers = {
   tip: () => finger(true),
   trunk,
   neck,
-  head,
-  jaw,
+  head0: () => head(0),
+  head1: () => head(1),
+  head2: () => head(2),
+  head3: () => head(3),
+  head4: () => head(4),
+  head5: () => head(5),
+  spareLong: () => spare(7.4, 90),
+  spareShort: () => spare(5.2, 91),
   hood,
   mane,
   needleLow: () => needle(false),
