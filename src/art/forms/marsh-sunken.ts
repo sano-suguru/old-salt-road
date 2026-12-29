@@ -1,7 +1,7 @@
 import { build, dwelling, join, move, type Bit, type Shape } from '../bits.ts'
 import { chance, cloud, fract } from '../grain.ts'
 import type { House } from '../house.ts'
-import type { Part, Solid } from '../part.ts'
+import { under, type Part, type Solid } from '../part.ts'
 import { box, dye, put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { pile } from './marsh-water.ts'
@@ -343,6 +343,7 @@ export function houseSunken(): Part {
     ...whole,
     rooms: whole.rooms!.filter((r) => dry(r.z)),
     nooks: whole.nooks!.filter((n) => dry(n.z)),
+    solids: [...whole.solids!, ...whole.floors!.filter((f) => dry(f.z)).map(under)],
     gaps: whole.gaps!.filter((g) => dry(g.z)),
     floors: whole.floors!.filter((f) => dry(f.z)),
   }
@@ -390,6 +391,7 @@ export function houseSunken(): Part {
           },
         ),
         floors: [floorOf(front)],
+        solids: [under(floorOf(front))],
       },
     ],
     { moss: 0.5, ivy: 0.1, seed: 92 },

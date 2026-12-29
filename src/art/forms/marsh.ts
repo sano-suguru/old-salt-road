@@ -1,6 +1,6 @@
 import { build, dwelling, join, move, type Bit, type Shape } from '../bits.ts'
 import { chance } from '../grain.ts'
-import type { Part } from '../part.ts'
+import { under, type Part } from '../part.ts'
 import { dye, egg, put, rod, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import {
@@ -175,7 +175,7 @@ export function stiltA(): Part {
       ]),
     ),
     floors: [floorOf(porch), floorOf(store)],
-    solids: [wallOf(right), wallOf(back)],
+    solids: [wallOf(right), wallOf(back), under(floorOf(porch)), under(floorOf(store))],
   }
   const lid = move(
     {
@@ -303,6 +303,7 @@ export function stiltB(): Part {
     ),
     floors: [floorOf(porch), floorOf(loft)],
     solids: [
+      under(floorOf(porch)),
       {
         x: 0.85,
         y: 3.6,
@@ -497,6 +498,7 @@ export function stiltC(): Part {
         ),
         floors: [floorOf(porch), floorOf(step), floorOf(sill)],
         solids: [
+          ...[porch, step, sill].map((o) => under(floorOf(o))),
           {
             x: -0.3,
             y: porch.y1 - 0.1,
@@ -623,6 +625,7 @@ export function stiltD(): Part {
           ropes([{ a: [0.12, 2.32, 3.8], b: [2.4, 3.2, 0.2], r: 0.045, sag: 0.1 }]),
         ),
         floors: [floorOf(porch), { x: 0.1, y: 0.1, w: 0.9, d: 1.5, z: top - 0.03, stuff: 'wood' }],
+        solids: [under(floorOf(porch))],
       },
       steps({
         x: -4.05,

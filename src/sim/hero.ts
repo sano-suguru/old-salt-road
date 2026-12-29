@@ -68,7 +68,8 @@ export function moveHero(g: Game, i: Input) {
     delete h.task
   }
   if (h.hidden && (wants > 0.3 || i.attack)) delete h.hidden
-  h.crouch = i.crouch
+  // 高床の下では、頭がつかえるので立ち上がれない。
+  h.crouch = i.crouch || (g.space.beneath(h, { ...h, z: h.z + 1.4 }) && !roomy(g, h))
   h.guard = i.guard && !h.act && h.stagger <= 0 && !h.cart && !h.boat && !h.task
   if (i.aimed && !h.act?.aim) h.facing = turnTo(h.facing, i.aim, 0.42)
   attack(g, h, i)
@@ -478,13 +479,14 @@ function round(g: Game, h: Hero, old: { x: number; y: number }, tall: number, sp
       return
     }
 }
+const roomy = (g: Game, h: Hero) => g.space.free(h.layer, h.x, h.y, h.z, heroR - 0.02, 1.7)
 // 壁に沿って動かし、足場の高さへ合わせる。段差が大きければ落ちる。
 export function slide(g: Game, h: Hero) {
   const { space } = g
   if (h.boat) return
   const parts = Math.max(1, Math.ceil((Math.hypot(h.vx, h.vy) * dt) / 0.2))
   // 坂や段で頭がつかえた時は、身をかがめて抜け出せる。
-  const tall = h.crouch || !space.free(h.layer, h.x, h.y, h.z, heroR - 0.02, 1.7) ? 1.1 : 1.7
+  const tall = h.crouch || !roomy(g, h) ? 1.1 : 1.7
   for (let k = 0; k < parts; k++) {
     const old = { x: h.x, y: h.y }
     h.x += (h.vx * dt) / parts
