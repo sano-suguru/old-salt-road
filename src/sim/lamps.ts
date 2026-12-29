@@ -50,8 +50,11 @@ export function gather(g: Game) {
   for (const i of g.glowsNear(hero, far)) {
     const s = g.site.glows[i]!
     if (!s.power && !s.flame) continue
+    const dx = s.x - hero.x,
+      dy = s.y - hero.y
+    if (Math.abs(dx) > far || Math.abs(dy) > far) continue
     if (!g.space.alive(s) || !burns(g, s.item, s.kind)) continue
-    if (Math.hypot(s.x - hero.x, s.y - hero.y) > far) continue
+    if (Math.hypot(dx, dy) > far) continue
     const item = g.item(s.item),
       tide =
         item && !s.layer && risesAtNight.has(item.part) ? ebb(hourOf(g.state), s.z - item.z) : 1
@@ -68,9 +71,9 @@ export function gather(g: Game) {
     })
   }
   const mine = shine(hero.left)
-  const side = hero.facing - 1.2,
-    arm = reachOf(g, side)
-  if (mine && hero.left?.loaded !== false && hero.dead === undefined)
+  if (mine && hero.left?.loaded !== false && hero.dead === undefined) {
+    const side = hero.facing - 1.2,
+      arm = reachOf(g, side)
     out.unshift({
       layer: hero.layer,
       x: hero.x + Math.cos(side) * arm,
@@ -82,6 +85,7 @@ export function gather(g: Game) {
       flame: 0,
       by: 'hero',
     })
+  }
   // 神の血を塗った刃も、弱く光る。
   if (hero.right?.coat && hero.dead === undefined)
     out.push({
@@ -173,12 +177,15 @@ export function gather(g: Game) {
 }
 // その場所の明るさ（0〜1）。壁を隔てた灯りは数えない。
 export function lightAt(g: Game, p: Pos) {
-  const room = g.site.room({ ...p, z: p.z + 0.2 })
+  const room = g.site.room({ layer: p.layer, x: p.x, y: p.y, z: p.z + 0.2 })
   let v = p.layer ? 0.02 : 0.1 + 0.9 * daylight(hourOf(g.state)) * (room ? 0.35 : 1)
   for (const l of g.lamps) {
-    if (l.layer !== p.layer) continue
-    const d = Math.hypot(l.x - p.x, l.y - p.y)
-    if (d > l.reach || Math.abs(l.z - p.z) > 4) continue
+    if (l.layer !== p.layer || Math.abs(l.z - p.z) > 4) continue
+    const dx = l.x - p.x,
+      dy = l.y - p.y
+    if (Math.abs(dx) > l.reach || Math.abs(dy) > l.reach) continue
+    const d = Math.hypot(dx, dy)
+    if (d > l.reach) continue
     const s = l.power * (1 - d / l.reach) ** 1.4
     if (s < 0.04) continue
     if (
