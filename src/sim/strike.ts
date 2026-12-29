@@ -4,7 +4,7 @@ import { trait } from '../core/rng.ts'
 import type { Box, Pos } from '../world/site.ts'
 import { drop, wornBy } from './bag.ts'
 import { grip, mark } from './body.ts'
-import { bandArms, foeOf, isAnimal, isDead, type Harm } from './data/foes.ts'
+import { bandArms, foeOf, isAnimal, isDead, type FoeDef, type Harm } from './data/foes.ts'
 import { itemOf, type Move, type Weapon } from './data/items.ts'
 import { sever } from './tendon.ts'
 import { barrier, batter } from './doors.ts'
@@ -263,6 +263,11 @@ export function wear(g: Game, h: Hero, by: number) {
   // 刃の傷みは画面では小さい。折れる前に持ち替えられるように、一度だけ言う。
   else if (before > 0.2 && s.wear! <= 0.2) g.say(`${itemOf(s.id).name}が折れかけている`)
 }
+// 刃や矢を止めるが、打撃なら通る体か。
+const blunter = ({ armour }: FoeDef, how: Cut['how']) =>
+  how !== 'burn' &&
+  how !== 'crush' &&
+  (armour?.blunt ?? 1) > Math.max(0.6, (armour?.[how] ?? 1) * 1.5)
 // 敵の傷。よろめき、部位、倒れ方をここで決める。
 export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   if (f.dead !== undefined) return false
@@ -270,9 +275,10 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   let { harm, weight } = c
   if (c.how !== 'burn' && c.how !== 'crush') harm *= d.armour?.[c.how] ?? 1
   const rear = Math.abs(wrap(c.from - f.facing)) < 1.15
-  const weak = d.weak
+  const weak = d.weak,
+    shield = f.guard && !rear && f.stagger <= 0
   // 正面で盾を構えている間は通さない。
-  if (f.guard && !rear && c.how !== 'burn' && f.stagger <= 0) {
+  if (shield && c.how !== 'burn') {
     if (c.zone === 'legs' && weak?.legs) harm *= weak.legs * 0.8
     else {
       harm *= 0.12
@@ -298,7 +304,9 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   const turned = c.how !== 'burn' && f.hp > 0 && harm < c.harm * 0.4
   if (turned) {
     f.form['turned'] = 1
-    if (c.by === 'hero' && !f.form['hair']) g.hint('turned')
+    if (c.by === 'hero' && !f.form['hair'])
+      if (shield) g.hint('turned')
+      else if (blunter(d, c.how)) g.hint('hard')
   } else delete f.form['turned']
   if (c.by) f.form['last'] = c.by === 'hero' ? 1 : 2
   if (f.poise >= d.poise) {
