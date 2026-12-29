@@ -136,3 +136,33 @@ test('手ぶらで降ろされ、足元へ投げられた武器を拾って始�
   await arm(page)
   expect((await hero(page)).right).toBe('greataxe')
 })
+test('文字を大きくしても、設定の説明と次の行が重ならず、値を読める', async ({ page }) => {
+  await titleUI(page)
+  await pressIn(page, '設定')
+  const size = page.getByRole('slider', { name: '文字と枠の大きさ' })
+  await size.press('End')
+  await expect(size).toHaveValue('2')
+  const options = page.locator('.options.scroll')
+  const check = async () => {
+    const clipped = await options.evaluate((list) => {
+      const rows = list.querySelectorAll('.option')
+      if (list.scrollWidth > list.clientWidth) return ['横にはみ出している']
+      return Array.from(rows).flatMap((row) => {
+        const box = row.getBoundingClientRect()
+        const fits = Array.from(row.children).every((el) => {
+          const r = el.getBoundingClientRect()
+          return r.top >= box.top && r.bottom <= box.bottom && r.right <= box.right
+        })
+        return fits ? [] : [row.textContent]
+      })
+    })
+    expect(clipped).toEqual([])
+  }
+  await check()
+  await page.setViewportSize({ width: 800, height: 450 })
+  await check()
+  await pressIn(page, '音')
+  await check()
+  await pressIn(page, '操作')
+  await check()
+})

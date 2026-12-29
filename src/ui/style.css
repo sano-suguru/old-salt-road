@@ -928,8 +928,9 @@ canvas.map {
   max-height: 72vh;
 }
 .option {
+  flex: none;
   display: grid;
-  grid-template-columns: calc(250 * var(--px)) 1fr calc(70 * var(--px));
+  grid-template-columns: min(45%, calc(250 * var(--px))) 1fr calc(70 * var(--px));
   align-items: center;
   gap: calc(10 * var(--px));
   min-height: calc(32 * var(--px));
@@ -944,6 +945,7 @@ canvas.map {
 }
 .option button {
   background: #1d171b;
+  overflow-wrap: anywhere;
 }
 .panel > .keys {
   display: grid;
