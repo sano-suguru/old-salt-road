@@ -165,7 +165,8 @@ export class Cave implements Hole {
     }
     for (const l of this.legs) {
       // 最も近い壁にも床の補間にも届かない通路は、線分まで調べなくてよい。
-      const pad = Math.max(best, blend) + 0.01 // 丸め誤差を見込んで 1 cm 広げる。
+      // 丸め誤差を見込んで 1 cm 広げる。
+      const pad = Math.max(best, blend) + 0.01
       if (x < l.x0 - pad || x > l.x1 + pad || y < l.y0 - pad || y > l.y1 + pad) continue
       let near = 1e18,
         s = 0
