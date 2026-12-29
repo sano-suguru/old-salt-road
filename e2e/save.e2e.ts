@@ -91,4 +91,5 @@ test('以前の版の記録は、開くことも書き出すこともできな�
   await expect(world.getByRole('button', { name: /^続きから/ })).toBeDisabled()
   await expect(world.getByRole('button', { name: /^ファイルへ書き出す/ })).toBeDisabled()
   await expect(world.getByRole('button', { name: '消す' })).toBeEnabled()
+  throw new Error('CI の検証用に、保存テストの検証後に失敗させます')
 })
