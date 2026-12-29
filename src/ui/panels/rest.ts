@@ -1,7 +1,7 @@
 import { boardsOf, guardMost } from '../../sim/night.ts'
 import { people } from '../../sim/data/people.ts'
 import type { Game } from '../../sim/game.ts'
-import { sleepHours } from '../../sim/body.ts'
+import { sleepHours, tillMorning } from '../../sim/body.ts'
 import { folkIds, hourOf, isNight } from '../../sim/state.ts'
 import { button, el } from '../dom.ts'
 import { partOfDay } from '../words.ts'
@@ -17,7 +17,8 @@ export function restPanel(
   bed: string,
 ) {
   const { state } = g,
-    hour = hourOf(state)
+    hour = hourOf(state),
+    morning = tillMorning(hour)
   if (!view.hours) view.hours = sleepHours(state.hero)
   const slide = el('input')
   slide.type = 'range'
@@ -32,6 +33,10 @@ export function restPanel(
     tell()
   })
   tell()
+  const lie = (hours: number) => {
+    send({ do: 'sleep', hours, bed })
+    close()
+  }
   const root = el(
     'div',
     'panel small',
@@ -40,13 +45,11 @@ export function restPanel(
     until,
     isNight(state) && el('p', 'warn', '夜の間は、眠りが浅い。物音がすれば目を覚ます'),
     !!state.flags['tapOpen'] && el('p', 'warn', '塔の血は、夜が明けると止まる'),
-    button(
-      '横になる',
-      () => {
-        send({ do: 'sleep', hours: view.hours, bed })
-        close()
-      },
-      'main',
+    el(
+      'div',
+      'row',
+      button('横になる', () => lie(view.hours), 'main'),
+      morning !== undefined && button('朝まで眠る', () => lie(morning), 'main'),
     ),
   )
   root.append(guardView(g, send, redraw))

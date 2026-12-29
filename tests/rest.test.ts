@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { spoiled } from '../src/sim/body.ts'
+import { spoiled, tillMorning } from '../src/sim/body.ts'
 import { itemOf } from '../src/sim/data/items.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers, unrest } from '../src/sim/offers.ts'
 import { wound } from '../src/sim/hurt.ts'
+import { hourOf } from '../src/sim/state.ts'
 import { heroSubject } from '../src/view/poses.ts'
 import type { Site } from '../src/world/site.ts'
 import {
@@ -171,6 +172,16 @@ describe('眠り', () => {
     // 起きた時は、寝台の脇に立っている。
     delete h.asleep
     expect(heroSubject(g, { ...h, aloft: 0 }, 1, 0).x).toBeCloseTo(p.x + 1.1)
+  })
+  it('夕方から夜のいつ横になっても、朝まで一度で眠れる', () => {
+    for (let hour = 16; hour < 29.6; hour += 0.2) {
+      const g = arena({ time: 24 + hour })
+      calm(g)
+      nap(g, tillMorning(hour % 24)!)
+      expect(hourOf(g.state), `${hour}`).toBeGreaterThanOrEqual(5.6)
+      expect(hourOf(g.state), `${hour}`).toBeLessThan(6.7)
+    }
+    expect(tillMorning(12)).toBeUndefined()
   })
   it('途中で起きる事を選べる', () => {
     const g = arena({ time: 45 })

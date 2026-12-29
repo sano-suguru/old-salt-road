@@ -3,7 +3,7 @@ import { has } from '../core/keys.ts'
 import { clamp, dist } from '../core/math.ts'
 import type { CueName } from '../sound/cue.ts'
 import { drop, give, takeAt } from './bag.ts'
-import { consume, press, refuse, stanch, tend, treat, treated } from './body.ts'
+import { consume, press, refuse, sleepMost, stanch, tend, treat, treated } from './body.ts'
 import { advance } from './clock.ts'
 import { stalk } from './bosses/wolfram.ts'
 import { itemOf } from './data/items.ts'
@@ -285,7 +285,7 @@ function command(g: Game, c: Command, i: Input, paused = false) {
       }
       {
         const bed = c.bed ? bedOf(g, c.bed) : undefined
-        h.asleep = { until: state.time + clamp(c.hours, 1, 12), ...(bed && { bed }) }
+        h.asleep = { until: state.time + clamp(c.hours, 1, sleepMost), ...(bed && { bed }) }
       }
       h.crouch = false
       delete h.task

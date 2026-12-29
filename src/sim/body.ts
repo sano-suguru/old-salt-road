@@ -369,6 +369,10 @@ export const refuse = (g: Game, why: string) => {
   return false
 }
 export const sleepHours = (h: Hero) => clamp(Math.ceil(h.tired / 11), 1, 10)
+// 夕方から夜の間に、朝まで眠る長さ。昼は、まだ朝を待つ時ではない。
+export const tillMorning = (hour: number) =>
+  hour >= 16 ? Math.ceil(29.6 - hour) : hour < 5.6 ? Math.ceil(5.6 - hour) : undefined
+export const sleepMost = 14
 export { foeOf, give, has }
 // 浴びた血の匂いは、残りの時間に足されていく。
 export function soak({ state: { hero: h, time } }: Game, hours: number) {
