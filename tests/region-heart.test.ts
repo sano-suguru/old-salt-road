@@ -321,6 +321,25 @@ describe('墓守', () => {
     run(g, 2 * rate)
     expect(Math.hypot(boss(g).x - x, boss(g).y - y)).toBeLessThan(0.1)
   })
+  it('追われている間は、足元に遺体があっても、手を当てる方を先に出す', () => {
+    const { g, at } = land()
+    const f = put(g, 'walker', 0, 0, { dead: 1 })
+    let n = 0
+    for (let a = 0; a < 2 * Math.PI; a += 0.5)
+      for (const r of [0.5, 1.5, 2.5]) {
+        at(beside(6.5).x + Math.cos(a) * r, beside(6.5).y + Math.sin(a) * r)
+        const h = g.state.hero
+        Object.assign(f, { layer: h.layer, x: h.x + 0.3, y: h.y, z: h.z })
+        const foe = put(g, 'walker', 9, 0, hunting(g))
+        g.active = [f, foe]
+        const list = offers(g).map((o) => o.act)
+        g.state.foes = g.state.foes.filter((o) => o !== foe)
+        if (!list.includes('deed') || !list.includes('body')) continue
+        n++
+        expect(list.indexOf('deed')).toBeLessThan(list.indexOf('body'))
+      }
+    expect(n).toBeGreaterThan(5)
+  })
   it('傷を受けて手が離れても、続きから当てられる。離れすぎると、初めからになる', () => {
     const { g, at } = land()
     g.active = []
