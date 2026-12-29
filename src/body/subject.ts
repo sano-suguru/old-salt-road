@@ -67,6 +67,8 @@ export type Subject = {
   left?: Held | undefined
   back?: Held | undefined
   bag?: boolean
+  // 矢筒に残った矢の数。
+  arrows?: number
   // 鼓動の強さ（0〜1）と、直前の鼓動からの秒数。
   beat?: number
   // 傷と返り血（0〜1）、濡れ、神の血の影響の段階（0〜4）、息の荒さ（0〜1）。

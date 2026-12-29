@@ -148,7 +148,7 @@ export function aimWord({ ending, flags, stakes, folk, notes }: State) {
     if (flags['been/heart'])
       return '都の地下の、いちばん奥で鼓動を止める。大聖堂の裏の墓地にも、下へ抜ける裂け目が開いた'
     const way = flags['read/sign/city/gate/scrap']
-      ? '正面を避けるなら、市場の北側の赤い屋根の酒場へ。厨房の床下から水路へ下り、東の端の縦穴へ'
+      ? '正面を避けるなら、酒場の厨房の床下から水路へ下り、東の端の縦穴へ'
       : '正面が塞がれていたら、町の下の水路を探す'
     return `4本の楔を打っても、鼓動は止まらない。都の大聖堂の床が裂け、地下への口が開いた。その奥へ下りる。${way}`
   }

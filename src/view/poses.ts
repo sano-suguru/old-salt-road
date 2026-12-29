@@ -4,6 +4,7 @@ import type { Act, Held, Mind, Subject } from '../body/index.ts'
 import { bandArms, foeOf } from '../sim/data/foes.ts'
 import { itemOf } from '../sim/data/items.ts'
 import type { Game } from '../sim/game.ts'
+import { count } from '../sim/bag.ts'
 import { broken } from '../sim/hurt.ts'
 import { pulse } from '../sim/foes/move.ts'
 import { rate, stageOf, type Act as Doing, type Foe, type Folk, type Stack } from '../sim/state.ts'
@@ -72,6 +73,7 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
     running: h.running,
     pitch: h.vz ? 0 : pitchOf(g, p, h),
     bag: h.bag.length > 3,
+    arrows: count(h.bag, 'arrow'),
     beat,
     gore: h.gore,
     wet: clamp(h.wet / 100),
