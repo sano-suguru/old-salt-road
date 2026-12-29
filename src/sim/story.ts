@@ -24,6 +24,7 @@ import {
   lasting,
   newHero,
   nightOf,
+  rate,
   stageOf,
   type ClassId,
   type Hero,
@@ -80,12 +81,12 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
 function sink(g: Game, id: string, n: number) {
   for (let k = 1; k < strokes; k++) g.set(`sunk/${id}/${k}`, k === n ? 1 : 0)
 }
-// 止められた行動を、どこから続けられるか。何度止められても少しずつ進み、離れすぎると初めからになる。
-const again = { share: 0.65, long: 12 * 30 } as const
+// 止められた行動は、止められた所から続く。相手を引き離して戻るだけの間は残り、長く離れると初めからになる。
+const spell = 30 * rate
 export function heaved(g: Game, target: string) {
   const { heave } = g.state.hero
-  if (!heave || heave.target !== target || g.tick - heave.at > again.long) return 0
-  return Math.floor(heave.t * again.share)
+  if (!heave || heave.target !== target || g.tick - heave.at > spell) return 0
+  return heave.t
 }
 // 振っている間は、根元の大槌を手に取っている。
 export function grasp(g: Game) {

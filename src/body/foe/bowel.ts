@@ -140,7 +140,11 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const rate = 7 + m.speed * 3
   for (let i = 1; i <= count; i++) k.depth[i] = approach(k.depth[i]!, k.depth[i - 1]!, rate, m.dt)
   const flat = live ? 1 : mix(1, 0.62, smooth(clamp((s.dead! - 1.4) / 1.4)))
-  const ground = (d: number) => s.z + mix(0.4 * flat, -1.15, d) * size
+  // 水の中では川底に隠れず、背が水面を割って進む。突き上げる前は、大きく浮いて波打つ。
+  const flood = live ? (s.form?.['flood'] ?? 0) : 0,
+    near = clamp((s.form?.['wait'] ?? 0) / 26),
+    low = flood ? flood / size - 0.52 + 0.16 * near : -1.15
+  const ground = (d: number) => s.z + mix(0.4 * flat, low, d) * size
   const joints: Vec[] = []
   for (let i = 0; i <= count; i++) {
     const p = back(path, i * pitch * size)
@@ -158,7 +162,12 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
     const way = Math.atan2(ahead.y - behind.y, ahead.x - behind.x) + Math.PI / 2
     p.x += Math.cos(way) * throe
     p.y += Math.sin(way) * throe
-    joints.push([p.x, p.y, ground(k.depth[i]!) + (lift + (i === 0 ? 0.03 : 0)) * size])
+    const heave = flood
+      ? k.depth[i]! *
+        (0.3 * Math.max(0, Math.sin(m.time * 3.4 - i * 1.3)) +
+          0.12 * near * Math.sin(m.time * 21 - i * 1.7))
+      : 0
+    joints.push([p.x, p.y, ground(k.depth[i]!) + (lift + heave + (i === 0 ? 0.03 : 0)) * size])
   }
   const segment = (from: Vec, to: Vec, i: number, wave: number): Frame => {
     // from が頭の側。長さに合わせて伸び縮みさせ、縮んだ分だけ太らせる。
@@ -173,7 +182,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   }
   const kinds = ['ring', 'bare', 'ring', 'gorged', 'ring', 'bare'] as const
   for (let i = 0; i < count; i++) {
-    if (k.depth[i]! > 0.97 && k.depth[i + 1]! > 0.97) continue
+    if (!flood && k.depth[i]! > 0.97 && k.depth[i + 1]! > 0.97) continue
     const wave =
       0.1 * Math.sin(m.phase - i * 1.3 + 0.6) * m.go +
       (live ? 0.02 * Math.sin(m.time * 1.7 - i * 0.8) : -0.06)
@@ -182,11 +191,12 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   }
   // 潜って進む時は首も寝かせ、頭だけが地上に残らないようにする。
   const up = 1 - (sink > 0.05 ? 0 : k.depth[0])
+  const [hx, hy, hz] = joints[0]!
   const head = fore(
     out,
     s,
     m,
-    joints[0]!,
+    [hx, hy, hz - (flood ? 0.75 * k.depth[0] * size : 0)],
     [rise * up, curl * up, nod * up, yaw + look * 0.7, gape, push * size, squash],
     dress,
     segment,
@@ -195,13 +205,13 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   // 地面を破っている所に土を盛る。
   const cross: number[] = []
   for (let i = 0; i < count; i++) if (k.depth[i]! > 0.5 !== k.depth[i + 1]! > 0.5) cross.push(i)
-  for (const i of cross.slice(0, 2)) {
-    const [x, y] = blend(joints[i]!, joints[i + 1]!, 0.5)
-    out.put(gut('spoil'), frame(x, y, s.z, i, 0, 0, size), dress)
-  }
-  if (deep > 0.9 && k.depth[0] > 0.9 && live) {
+  if (!flood)
+    for (const i of cross.slice(0, 2)) {
+      const [x, y] = blend(joints[i]!, joints[i + 1]!, 0.5)
+      out.put(gut('spoil'), frame(x, y, s.z, i, 0, 0, size), dress)
+    }
+  if (!flood && deep > 0.9 && k.depth[0] > 0.9 && live) {
     // 潜って進む間は、土の盛り上がりが筋になって動く。突き上げる前は、頭の上が大きく膨らむ。
-    const near = clamp((s.form?.['wait'] ?? 0) / 26)
     for (let i = 0; i < 6; i++) {
       const p = back(path, i * 0.62 * size),
         quake = 0.05 * Math.sin(m.time * 23 + i * 2) * Math.max(m.go, near)
@@ -212,7 +222,7 @@ function draw(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
         dress,
       )
     }
-  } else if (sink > 0.05 && sink < 2.3) {
+  } else if (!flood && sink > 0.05 && sink < 2.3) {
     out.put(gut('spoil'), frame(head[9]!, head[10]!, s.z, 1, 0, 0, size * clamp(sink * 2)), dress)
   }
   const mouth = at(head, [0.3, 0, 0])

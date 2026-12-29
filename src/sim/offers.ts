@@ -226,6 +226,8 @@ export function offers(g: Game): Offer[] {
     (o.why ? 1.5 : 0) -
     // 戸口に立っている間は、出入りを眺める行動より先に出す。
     (atDoor && idle.has(o.act) ? 1.2 : 0) +
+    // 追われている間は、足元の遺体や箱より、ほかの行動を先に出す。
+    (hunted && rummage.has(o.act) ? -2 : 0) +
     // 追われている間は、逃げ道と戸を先に出す。
     (hunted && !striking
       ? o.act === 'pass'
@@ -255,6 +257,7 @@ export function offers(g: Game): Offer[] {
   })
 }
 const idle = new Set(['look', 'gaze', 'read'])
+const rummage = new Set(['body', 'store'])
 const bodily = new Set(['body', 'nail', 'burnBody'])
 // 地下から地上へ戻る口には、入った時の名ではなく、出る先を書く。
 const wayOut = (g: Game, to: Pos) =>
