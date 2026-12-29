@@ -1,5 +1,5 @@
 import { chance, clamp, cloud, fract } from '../grain.ts'
-import { wrap, type Solid, type Parts } from '../part.ts'
+import { draped, wrap, type Solid, type Parts } from '../part.ts'
 import { box, egg, put, rod, stuff, dye } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { type Shape, lay, beam, tiles, boards } from './city.ts'
@@ -356,6 +356,7 @@ export const street: Parts = {
     floors: [{ x: 0, y: 0, w: 9.8, d: 5.5, z: 0.14, stuff: 'stone' }],
   },
   stallA: {
+    limber: draped(2.5, 1.1, 0.14),
     lo: [-1.7, -0.75, -0.1],
     hi: [1.7, 1.4, 2.6],
     form: wrap(stallOne),
@@ -372,6 +373,7 @@ export const street: Parts = {
     solids: [block(0, 0.1, 2.5, 0.95, 0.95, wood)],
   },
   stallC: {
+    limber: draped(2.5, 1.1, 0.14),
     lo: [-1.75, -1.1, -0.1],
     hi: [2.2, 1.45, 2.65],
     form: wrap(stallThree),

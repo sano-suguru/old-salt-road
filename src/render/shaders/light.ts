@@ -497,7 +497,7 @@ uniform sampler2D albedo,bearing,depth;
 out vec4 outputColor;
 void main(){
  ivec2 at=ivec2(gl_FragCoord.xy);
- if(texelFetch(albedo,at,0).a==0.){outputColor=vec4(0.);return;}
+ if(texelFetch(albedo,at,0).a<.47){outputColor=vec4(0.);return;}
  vec3 p=locate(gl_FragCoord.xy,front(depth,at));
  vec3 n=normalize(texelFetch(bearing,at,0).xyz*2.-1.);
  outputColor=vec4(layers(p+n*.32,n,.7+1.1*step(.2,n.z)*step(n.z,.78)));

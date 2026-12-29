@@ -1,5 +1,5 @@
 import { chance, clamp, cloud, fract } from '../grain.ts'
-import { wrap, type Part } from '../part.ts'
+import { draped, wrap, type Part } from '../part.ts'
 import { box, course, dye, egg, masonry, melt, put, rod, stuff, tube } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { canvas, hem } from './cloth.ts'
@@ -320,6 +320,7 @@ export const milestone: Part = {
 
 // 村の売り台。継ぎの当たった日除けが片側へ垂れる。
 export const stallVillage: Part = {
+  limber: draped(2.6, 1.5, 0.14),
   lo: [-1.7, -1.1, -0.5],
   hi: [1.75, 1.5, 2.85],
   form: wrap(

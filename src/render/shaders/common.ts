@@ -45,6 +45,11 @@ vec3 heading(){
  return -vec3(-projection.y*cosB,projection.x*cosB,sinB);
 }
 `
+// 風でしなる長さ。いちばん大きくしなる所（m）を1とし、描き置いた色の不透明度に、光る面（0から）と照らす面（1から）を分けて入れる。
+export const supplest = 1 / 3
+export const yields = `
+float yields(float a){return a<.47?a/.45:(1.-a)*2.;}
+`
 // 光線の当たった深さを書き込む。
 export const deepen = `
 void deepen(vec3 world){

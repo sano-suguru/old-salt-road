@@ -1,6 +1,6 @@
 import { chance, clamp, cloud } from '../grain.ts'
 import type { House } from '../house.ts'
-import type { Part, Parts } from '../part.ts'
+import { draped, type Part, type Parts } from '../part.ts'
 import { box, put, stuff } from '../shapes.ts'
 import { canvas, hem } from './cloth.ts'
 import {
@@ -553,7 +553,7 @@ const flat = (plan: House, add: Shape): Part =>
 
 export const lodges: Parts = {
   cityF: flat(planF, terrace('turret')),
-  cityK: flat(planK, over(terrace('fence'), drying)),
+  cityK: { ...flat(planK, over(terrace('fence'), drying)), limber: draped(7.6, 5.9, 0.16) },
   cityL: flat(planL, over(terrace('merlon'), bellcote)),
   cityG: only(
     shift(

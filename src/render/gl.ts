@@ -32,6 +32,7 @@ const units = [
   'isle',
   'isleGlow',
   'far',
+  'breeze',
 ] as const
 type Unit = (typeof units)[number]
 export const unit = tableOf(units, (_, i) => i)

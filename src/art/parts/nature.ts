@@ -47,8 +47,11 @@ import { tone } from '../tones.ts'
 const trunk = (r: number, tall: number, look = true): Solid[] => [
   { x: 0, y: 0, w: r * 1.8, d: r * 1.8, z0: -0.6, z1: tall, look, stuff: 'wood' },
 ]
+// 幹は動かさず、葉の色だけをしならせる。
+const leaves = ['moss', 'ivy', 'hay', 'clay', 'russet'] as const
 const standing = (p: Plant, r: number, tall: number, growth: Growth = {}): Part => ({
   ...p,
+  limber: { from: 1, give: 0.03, only: leaves },
   form: wrap(p.form),
   growth: { moss: 0.35, ...growth },
   slack: 0.1,
@@ -57,10 +60,16 @@ const standing = (p: Plant, r: number, tall: number, growth: Growth = {}): Part 
 // 踏み込める草。当たり判定は付けない。
 const herb = (p: Plant, growth: Growth = {}): Part => ({
   ...p,
+  limber: { from: 0.05, give: 0.24 },
   form: wrap(p.form),
   growth: { moss: 0, ...growth },
   slack: 0.08,
 })
+// 地面に張り付く物と、風では動かない硬い物。
+const low = (p: Plant, growth: Growth = {}): Part => {
+  const { limber: _, ...rest } = herb(p, growth)
+  return rest
+}
 // 地面の下から測ると背の低い物も目を遮るので、地上の高さで決める。
 const bulk = (
   w: number,
@@ -92,6 +101,8 @@ const bluff = (tall: number, seed: number): Part => ({
   growth: { moss: 0.4, ivy: 0.05, grass: 0.4, seed },
   solids: [{ x: 0, y: -0.3, w: 6, d: 2, z0: -0.6, z1: tall, stuff: 'stone' }],
 })
+// 背の高い茎。
+const stem = { from: 0.1, give: 0.13 }
 export const nature: Parts = {
   oakB: standing(broad(11, [tone.moss], tone.ivy), 0.42, 4, { ivy: 0.1, seed: 3 }),
   oakC: standing(
@@ -189,11 +200,11 @@ export const nature: Parts = {
       spread: 0.5,
     }),
   ),
-  reeds: herb(reeds(4, 0.08, 62)),
-  reedsB: herb(reeds(9, 0.34, 44)),
-  cattail: herb(cattail(3)),
+  reeds: { ...herb(reeds(4, 0.08, 62)), limber: stem },
+  reedsB: { ...herb(reeds(9, 0.34, 44)), limber: stem },
+  cattail: { ...herb(cattail(3)), limber: stem },
   waterWeed: herb(weed(3)),
-  lily: herb(lily(5)),
+  lily: low(lily(5)),
   nettle: herb(nettle(4)),
   thistle: herb(thistle(6)),
   flowersWhite: herb(flowers(3, 95, (q) => shade(tone.linen, 0.72 + 0.25 * q))),
@@ -205,15 +216,15 @@ export const nature: Parts = {
   ),
   wheat: herb(wheat(2, false)),
   wheatDead: herb(wheat(5, true)),
-  cabbagePatch: herb(cabbage(4)),
-  turnipPatch: herb(turnip(3)),
-  bareCrop: herb(stubble(4)),
-  mushroomRing: herb(mushroomRing(4)),
-  mushroomBig: { ...herb(mushroomBig(2), { moss: 0.4 }), solids: bulk(0.3, 0.3, 1, 'soft', false) },
-  ivyMat: herb(ivyMat(3)),
+  cabbagePatch: low(cabbage(4)),
+  turnipPatch: low(turnip(3)),
+  bareCrop: low(stubble(4)),
+  mushroomRing: low(mushroomRing(4)),
+  mushroomBig: { ...low(mushroomBig(2), { moss: 0.4 }), solids: bulk(0.3, 0.3, 1, 'soft', false) },
+  ivyMat: low(ivyMat(3)),
   mossMound: small(1.15, 0.65, mossMound(2), { growth: { moss: 0, grass: 0.32, seed: 3 } }),
-  rootTangle: { ...herb(roots(4), { moss: 0.5 }), solids: bulk(1.6, 1.6, 0.35, 'wood', false) },
-  leafPile: herb(leafPile(3)),
+  rootTangle: { ...low(roots(4), { moss: 0.5 }), solids: bulk(1.6, 1.6, 0.35, 'wood', false) },
+  leafPile: low(leafPile(3)),
 
   rockA: rock(0.95, 0.95, wrap(outcrop(0.62, 3, 2)), bulk(1, 0.8, 0.6, 'stone'), { seed: 1 }),
   rockB: rock(1.15, 1.1, wrap(outcrop(0.72, 8, 3)), bulk(1.2, 1, 0.7, 'stone'), {

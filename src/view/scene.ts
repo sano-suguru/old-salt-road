@@ -36,6 +36,7 @@ import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
+import { Breeze, cells, metres } from './breeze.ts'
 
 const soaked = (kind: string) => kind === 'rain' || kind === 'storm'
 
@@ -112,6 +113,7 @@ export class Scene {
   private scuffs = new Scuffs()
   private effects = new Effects()
   private figments = new Figments()
+  private breeze = new Breeze()
   private watch = new Watch()
   private was = new Map<string, Was>()
   private now = new Map<string, Was>()
@@ -706,6 +708,7 @@ export class Scene {
       quelled,
       leaks: room && leaks(g, room),
       throb: throb(g, k, o.shake),
+      breeze: under ? undefined : { ...this.stir(g, h, k, dt), cells, metres },
       gore: o.gore,
       aided: o.outline,
       plain: o.light,
@@ -781,6 +784,16 @@ export class Scene {
         vessel ? { glow, near: l.flame > 0.4 ? 0.45 : 0.03 } : { glow },
       )
     }
+  }
+  // 風と、体が押しのける草。隠れている者の居場所は、草の動きにも出さない。
+  private stir(g: Game, h: Was, k: number, dt: number) {
+    const seconds = (g.tick + k) / rate,
+      walkers = g.active
+        .filter((f) => !f.hidden && !f.form['hidden'] && !(f.aloft ?? 0) && f.layer === h.layer)
+        .map((f) => ({ ...this.place(f.id, f, k), r: Math.min(1.6, foeOf(f.kind).r) }))
+    walkers.push({ ...h, r: 0.3 })
+    const { data } = this.breeze.update(h, seconds, dt, g.state.weather.wind, walkers)
+    return { data, seconds }
   }
   // 鬼火の膜。燃え上がる前には、膨らんで白くなる。消える時は、縮みながら落ちる。
   private veil(

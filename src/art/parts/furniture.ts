@@ -5,7 +5,16 @@ import { cell, hit, type Form } from '../bake.ts'
 import * as fit from '../forms/fittings.ts'
 import * as home from '../forms/furniture.ts'
 import * as tool from '../forms/tools.ts'
-import { wrap, type Glow, type Nook, type Part, type Parts, type Solid } from '../part.ts'
+import {
+  dangling,
+  draped,
+  wrap,
+  type Glow,
+  type Nook,
+  type Part,
+  type Parts,
+  type Solid,
+} from '../part.ts'
 
 type Shape = (x: number, y: number, z: number) => void
 // 焼く升に端を揃え、薄い板や格子の濃さが部品の置き方で変わらないようにする。
@@ -205,6 +214,7 @@ export const furniture: Parts = {
   puddleRug: flat(1.75, 1, 0.13, home.puddleRug),
   painting: area(-0.42, 0.42, -0.1, 0.1, 0.92, home.painting),
   clothLine: thing(2.92, 0.5, 2, home.clothLine, {
+    limber: draped(1.8, 0.5, 0.26),
     growth: outdoors,
     solids: [solid(0.12, 0.12, 1.9, { x: -1.32 }), solid(0.12, 0.12, 1.9, { x: 1.32 })],
   }),
@@ -336,9 +346,11 @@ export const furniture: Parts = {
   }),
   // 原点は輪の高さで、天井の鎖が上へ1.2 m伸びる。
   lanternHook: area(-0.17, 0.17, -0.05, 0.54, 2.25, fit.lanternHook, {
+    limber: dangling,
     glows: [{ x: 0, y: 0.36, z: 1.85, kind: 'fire', power: 1, reach: 6.5, flame: 0 }],
   }),
   lanternPost: area(-0.26, 0.28, -0.34, 0.54, 2.4, fit.lanternPost, {
+    limber: dangling,
     solids: [{ x: 0, y: -0.06, w: 0.2, d: 0.2, z0: 0, z1: 2.2, look: false }],
     glows: [{ x: 0, y: 0.36, z: 1.85, kind: 'fire', power: 1, reach: 6.5, flame: 0 }],
   }),
@@ -409,6 +421,7 @@ export const furniture: Parts = {
     {
       ...one(0.35, 0.3, 1.7, { stuff: 'soft', look: false }),
       growth: outdoors,
+      limber: { from: 1, give: 0.08, only: ['linen', 'cloth', 'hay'] },
     },
     -0.1,
   ),

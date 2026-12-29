@@ -1,5 +1,14 @@
 import { H, W } from '../screen.ts'
-import { bayer, lampLimit, mapScale, mapSide, ringLimit, tallest, version } from './common.ts'
+import {
+  bayer,
+  lampLimit,
+  mapScale,
+  mapSide,
+  ringLimit,
+  tallest,
+  version,
+  yields,
+} from './common.ts'
 import { lamping, locate, seeing } from './light.ts'
 
 // 不動の面を余白付きの画像から写す。主人公を隠す物は、体の周りだけ抜く。
@@ -15,9 +24,50 @@ uniform vec3 pit;
 uniform float rings[${ringLimit}];
 uniform vec3 hole;
 uniform float keep;
+// 風と、踏み分けた跡。画面の画素から地面の位置を求める原点と、右と奥へ1画素進んだ時の動き。
+uniform sampler2D breeze;
+uniform vec2 rooted;
+uniform mat2 across;
+// 世界の向きから、画面の画素への変換。
+uniform mat2 pushed;
+uniform float seconds;
+uniform int windy;
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
 ${bayer}
+${yields}
+// 今ここに見えるべき画素を、風上へたどって探す。描き直さず、描き置いた画素をずらして写す。
+ivec2 swayed(ivec2 at,out float sheen){
+ vec2 g=rooted+across*gl_FragCoord.xy;
+ vec4 f=texture(breeze,g);
+ vec2 push=(f.xy*255.-128.)/100.;
+ // 葉先の細かな震え。
+ push+=vec2(.9,.4)*f.z*.3*sin(dot(g,vec2(1130.,790.))+seconds*7.);
+ sheen=f.z;
+ vec2 d=pushed*push;
+ float far=length(d);
+ if(far<.5)return at;
+ vec2 way=d/far;
+ int most=min(int(far+.5),9);
+ ivec2 best=at,back=at;
+ float near=2.,deep=-1.;
+ for(int i=0;i<=most;i++){
+  ivec2 from=at-ivec2(floor(way*float(i)+.5));
+  int go=int(yields(texelFetch(albedo,from,0).a)*far+.5);
+  if(i>0&&go==0)continue;
+  float z=texelFetch(depth,from,0).r;
+  if(go==i){if(z<near){near=z;best=from;}}
+  else if(z>deep){deep=z;back=from;}
+ }
+ if(near<2.)return best;
+ // しなって空いた所には、後ろの景色を見せる。
+ for(int i=1;i<=most;i++){
+  ivec2 from=at+ivec2(floor(way*float(i)+.5));
+  float z=texelFetch(depth,from,0).r;
+  if(yields(texelFetch(albedo,from,0).a)*far<.5||z>deep)return from;
+ }
+ return back;
+}
 void main(){
  ivec2 lift=ivec2(0);
  if(pit.z>0.){
@@ -43,7 +93,12 @@ void main(){
   }
  }
  at-=lift;
- surface=vec4(texelFetch(albedo,at,0).rgb,texelFetch(shade,at,0).r);
+ float sheen=0.;
+ if(windy>0)at=swayed(at,sheen);
+ vec4 c=texelFetch(albedo,at,0);
+ // 風の波が渡る所は、葉の裏が返って少し明るい。
+ if(sheen>0.&&c.a>=.47&&c.a<.999)c.rgb*=1.+.34*(sheen-.3)*min(1.,(1.-c.a)*8.);
+ surface=vec4(c.rgb,texelFetch(shade,at,0).r);
  facing=texelFetch(bearing,at,0);
  gl_FragDepth=texelFetch(depth,at,0).r-back;
 }

@@ -1,5 +1,14 @@
-import { special } from '../../art/tones.ts'
-import { bayer, deepen, opening, placing, shading, travelling, version } from './common.ts'
+import { special, steps } from '../../art/tones.ts'
+import {
+  bayer,
+  deepen,
+  opening,
+  placing,
+  shading,
+  supplest,
+  travelling,
+  version,
+} from './common.ts'
 
 // 建物と小物の断面。塊の表は部品ごとに一度だけ送り、置き方だけを毎回渡す。
 export const brickVertex =
@@ -92,7 +101,17 @@ export const brickColor = (moving: boolean) =>
 uniform sampler2D swatch;
 uniform int row;
 uniform float ghost;
-${moving ? `uniform vec3 hole;uniform vec4 front;\n${bayer}` : ''}
+${
+  moving
+    ? `uniform vec3 hole;uniform vec4 front;\n${bayer}`
+    : `// しなり始める高さ、1 mにつき動く長さ（吊った物は負）、吊った物の下の端と、しなる色の帯。
+uniform vec3 limber;
+uniform uint supple;
+float give(vec3 world,int which){
+ if(limber.y==0.||((supple>>uint((which-1)/${steps}))&1u)==0u||(limber.y<0.&&world.z<limber.z))return 0.;
+ return clamp((world.z-limber.x)*limber.y/${supplest},0.,1.);
+}`
+}
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
 void main(){
@@ -120,7 +139,7 @@ void main(){
  }
  vec4 c=texelFetch(swatch,ivec2(which,row),0);
  if(c.a>.99){
-  surface=vec4(c.rgb,0.);
+  surface=vec4(c.rgb,${moving ? '0.' : '.45*give(world,which)'});
   facing=vec4(.5,.5,1.,which>=${special.ember}&&which<=${special.spark}?.35:.25);
   return;
  }
@@ -134,7 +153,7 @@ void main(){
   n=normalize(v)+face*.12;
  }
  n=normalize(axes*n);
- surface=vec4(c.rgb,${moving ? 'layers(world+n*.32,n,.7+1.1*step(.2,n.z)*step(n.z,.78))' : '1.'});
+ surface=vec4(c.rgb,${moving ? 'layers(world+n*.32,n,.7+1.1*step(.2,n.z)*step(n.z,.78))' : '1.-.5*give(world,which)'});
  facing=vec4(n*.5+.5,c.a);
 }
 `

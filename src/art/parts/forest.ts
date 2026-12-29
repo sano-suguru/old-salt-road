@@ -58,7 +58,7 @@ export const forest: Parts = {
   kiln: kiln(),
   hairGate: hairGate(),
   hairKnot: hairKnot(),
-  hairCurtain: hairCurtain(),
+  hairCurtain: { ...hairCurtain(), limber: { from: 3.5, low: 0, give: 0.07 } },
   hairTunnel: hairTunnel(),
   mouthCluster: mouthCluster(),
   effigy: effigy(),
