@@ -199,11 +199,11 @@ const build = () =>
   })
 // 腹。左右の高さを変え、下へ垂らす。原点は胴の中心で、前へ張り出す。
 const sack: Field = join(
-  0.07,
-  ball(0.07, 0.01, 0.04, 0.175, 0.2, 0.18),
-  ball(0.15, 0.045, -0.13, 0.185, 0.19, 0.16),
-  ball(0.13, -0.11, -0.08, 0.14, 0.12, 0.15),
-  ball(0.2, 0.02, -0.22, 0.11, 0.13, 0.1),
+  0.08,
+  ball(0.1, 0.01, 0.05, 0.22, 0.26, 0.22),
+  ball(0.21, 0.06, -0.14, 0.24, 0.25, 0.21),
+  ball(0.18, -0.15, -0.09, 0.19, 0.17, 0.2),
+  ball(0.28, 0.02, -0.27, 0.16, 0.19, 0.13),
 )
 const rupture = (x: number, y: number, z: number) =>
   Math.abs(y - 0.02 + Math.sin(z * 17) * 0.03 + Math.sin(z * 43) * 0.012)
@@ -214,9 +214,10 @@ const paunch = (level: number) =>
     const reach = [0.06, 0.11, 0.2][level]!
     const ink: Ink = (x, y, z, d) => {
       const crack = rupture(x, y, z)
-      const near = Math.hypot(y - 0.02, (z + 0.1) * 0.75) + (mottle(x, y, z, 8, 3) - 0.5) * 0.2
+      const near =
+        Math.hypot(y - 0.02, (z + 0.12) * 0.75) * 0.78 + (mottle(x, y, z, 8, 3) - 0.5) * 0.2
       const front = x > 0.08
-      if (front && crack < (level > 1 ? 0.019 : 0.011) && z < 0.12 && z > -0.3) return hot
+      if (front && crack < (level > 1 ? 0.019 : 0.011) && z < 0.16 && z > -0.4) return hot
       if (front && crack < 0.03 && z < 0.17) return level ? warm : tint(0x7a3010, 1.2, 4)
       // 枝分かれした太い血管。細い網にすると点に散って見える。
       const vein = Math.abs(
@@ -226,18 +227,23 @@ const paunch = (level: number) =>
         return level > 1 ? hot : level ? warm : tint(0x8a3a12, 1, 4)
       if (front && near < reach) return tint(0x7e3f1c, level > 1 ? 1.25 : 0.95, 5)
       if (front && near < reach + 0.05) return tint(0x6a4640, 1, 4)
+      // 血は下へ溜まり、張った皮に大きなまだらで透ける。
+      const low = (mottle(x, y, z, 7, 8) - 0.5) * 0.6 - z * 0.9 + 0.17
+      if (low > 0.23) return dull(0x43303c, 2)
+      if (low > 0.1) return dull(0x6b4c58, 1)
+      if (low > 0.03) return dull(0x86707a, 1)
       return stretched(x, y, z, d)
     }
     return sculpt(
       unit,
-      [-0.16, -0.32, -0.38],
-      [0.44, 0.34, 0.3],
+      [-0.2, -0.42, -0.5],
+      [0.58, 0.44, 0.36],
       [
         { field: sack, ink },
         // 縁に貼り付いた服の残り。
         {
           field: within(swell(sack, 0.013), (x, y, z) =>
-            Math.max(x - 0.14 - Math.abs(y) * 0.5, 0.02 - z - y * 0.4),
+            Math.max(x - 0.16 - Math.abs(y) * 0.5, 0.05 - z - y * 0.4),
           ),
           ink: shirt,
         },
@@ -251,9 +257,9 @@ const flaps = () =>
   once('foe/bloated/burst', () => {
     const slack = join(
       0.05,
-      ball(0.06, 0.01, 0.06, 0.13, 0.19, 0.16),
-      ball(0.08, 0.13, -0.1, 0.09, 0.08, 0.15),
-      ball(0.09, -0.12, -0.08, 0.1, 0.07, 0.17),
+      ball(0.07, 0.01, 0.06, 0.16, 0.23, 0.19),
+      ball(0.1, 0.16, -0.12, 0.11, 0.1, 0.19),
+      ball(0.11, -0.15, -0.1, 0.12, 0.09, 0.21),
     )
     const layers: Layer[] = [
       {
@@ -267,7 +273,7 @@ const flaps = () =>
       },
       { field: swell(slack, -0.036), ink: (x) => (x > 0.085 ? tint(0x2c0f14, 1, 5) : pit) },
     ]
-    return sculpt(unit, [-0.16, -0.3, -0.36], [0.32, 0.3, 0.28], layers)
+    return sculpt(unit, [-0.2, -0.36, -0.44], [0.38, 0.36, 0.34], layers)
   })
 const hues: readonly Dress[] = [
   { skin: 0x9a9c94, cloth: 0x4a5a64, trim: 0x3c3530 },
@@ -280,7 +286,7 @@ function walk(d: Drive): Posed {
   const heave = Math.sin(d.t * 1.7)
   p.spine = add(p.spine, [-0.2 + 0.02 * heave, 0, 0])
   p.neck = add(p.neck, [-0.05, 0.22 * (d.seed % 2 ? 1 : -1), 0])
-  p.hands = [blend(p.hands[0], [0.33, -0.12, 0.74 + 0.012 * heave], 1 - 0.8 * d.hunt), p.hands[1]]
+  p.hands = [blend(p.hands[0], [0.44, -0.16, 0.7 + 0.012 * heave], 1 - 0.8 * d.hunt), p.hands[1]]
   return p
 }
 const swelling = (s: Subject) => {
@@ -360,7 +366,7 @@ export function bloated(out: Volumes, s: Subject, seconds: number, m: Puppet): D
       walk,
       acts,
       thick: 0.05,
-      wound: [0.3, 0, 0.05],
+      wound: [0.4, 0, 0.03],
       extra: (o, p, dress) => {
         const t = m.time
         const pulse = 0.5 + 0.5 * Math.sin(t * mix(1.9, 13, swollen) + s.seed)
