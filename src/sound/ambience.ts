@@ -64,7 +64,7 @@ export function scene(h: Hearing, t: number): Scene {
   }
   mix.fire = 0.5 * around.fire
   mix.blood += 0.45 * around.blood
-  // 群れは、近くに見えなくても低いうめきの塊として聞こえる。
+  // 見えている群れの声を低く重ねる。
   mix.crowd = 0.55 * around.crowd * covered
   const wet = h.weather === 'rain' ? 1 : h.weather === 'storm' ? 1.45 : 0
   if (wet && !h.under && !heart) {
