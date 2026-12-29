@@ -24,6 +24,7 @@ import {
   touchDoor,
   unboard,
   isIron,
+  below,
 } from './doors.ts'
 import { lifts } from './foes/doorstep.ts'
 import { behind } from './foes/sense.ts'
@@ -80,17 +81,23 @@ const isDeed = (v: Post['data']): v is Deed => typeof v?.['verb'] === 'string'
 const deedOf = (p: Post) => (isDeed(p.data) ? p.data : undefined)
 const reachMost = 1.55
 const hand = (id: string) => itemOf(id).name
+const steep = ({ space, state: { hero: h } }: Game) =>
+  Math.abs(space.deck(h.layer, h.x, h.y, h.z)?.rise ?? 0) > 1
 export function offers(g: Game): Offer[] {
   const { state } = g,
     h = state.hero,
     out: Offer[] = []
-  if (h.dead !== undefined || h.held || h.asleep || h.climbing) return out
+  if (h.dead !== undefined || h.held || h.asleep || h.climbing || h.vz < -3) return out
   if (h.boat || h.cart) {
     worksOffers(g, out)
     return out
   }
+  // 隠れている間は、出ることだけを選べる。
+  const nook = h.hidden && g.site.posts.find((p) => p.id === h.hidden)
+  if (nook)
+    return [{ act: 'emerge', target: nook.id, text: `${nook.name}から出る`, p: nook, time: 8 }]
   // 階段の途中では、上と下の階の物を一緒に並べない。
-  const slope = Math.abs(g.space.deck(h.layer, h.x, h.y, h.z)?.rise ?? 0) > 1
+  const slope = steep(g)
   const close = (p: Pos, r = reachMost, up = 1.5) =>
     p.layer === h.layer && Math.abs(p.z - h.z) < (slope ? 0.9 : up) && dist(p, h) < r
   for (const d of doorsNear(g, h, 1.7)) if (!g.space.beneath(h, d)) doorOffers(g, d, out)
@@ -382,7 +389,9 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
     out.push(
       g.space.vaults.some((v) => v.id === d.id)
         ? { act: 'vault', target: d.id, text: '窓を乗り越える', p, rank: 0.6 }
-        : { act: 'none', target: d.id, text: '窓を乗り越える', p, why: '下の地面まで高すぎる' },
+        : below(g, d, h)
+          ? { act: 'jump', target: d.id, text: '窓から飛び降りる', p, rank: 0.6 }
+          : { act: 'none', target: d.id, text: '窓を乗り越える', p, why: '下の地面まで高すぎる' },
     )
   if (!s.boards && s.hp < d.hard * 0.6 && d.kind !== 'gate') {
     const need = lacks(h, 2)
@@ -507,8 +516,8 @@ function glowOffers(g: Game, out: Offer[]) {
       !g.space.alive(l) ||
       Math.hypot(l.x - h.x, l.y - h.y) > 1.5 ||
       l.z - h.z > 2.4 ||
-      // 下の階の灯りに、床越しに触れない。
-      l.z - h.z < -0.6 ||
+      // 下の階の灯りに、床や階段の途中から触れない。
+      l.z - h.z < (steep(g) ? 0 : -0.6) ||
       l.layer !== h.layer ||
       !g.space.touch(h, { layer: l.layer, x: l.x, y: l.y, z: h.z })
     )
@@ -617,7 +626,8 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
     case 'hide':
       if (!h.hidden)
         add('hide', `${p.name}に隠れる`, {
-          rank: 0.8,
+          // 近くで何かが動いている時は、戸や棚より先に選べる。
+          rank: danger(g) ? 2.4 : 0.8,
           time: 14,
           ...(chased(g) ? { why: '見られている' } : {}),
         })
@@ -852,6 +862,25 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       g.sound('cloth', h, 6, { by: 'hero' })
       return
     }
+    case 'jump': {
+      const to = door && below(g, door, h)
+      if (!to) return
+      // 窓枠を越えた所で足場を失い、後は落ちる。
+      h.act = {
+        name: 'climb',
+        t: 0,
+        beat: [6, 20, 2],
+        struck: [],
+        form: { x: to.x, y: to.y, z: h.z },
+      }
+      face(to)
+      g.sound('cloth', h, 6, { by: 'hero' })
+      return
+    }
+    case 'emerge':
+      delete h.hidden
+      g.sound('cloth', h, 3, { by: 'hero' })
+      return
     case 'pick': {
       const i = state.drops.findIndex((d) => String(d.id) === target)
       if (i < 0) return

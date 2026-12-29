@@ -466,6 +466,8 @@ export class Scene {
     range += stage * 0.7
     this.swarm = settle(this.swarm, swarmed(g), dt)
     range = veiled(range, this.swarm)
+    // 隠れた所からは、隙間から見える分しか見えない。
+    if (hero.hidden) range *= 0.6
     if (state.weather.kind === 'fog' && !indoors && !under) range *= 0.8
     const storey = `${eye.layer}/${room ? `${(room.house.joined?.[0] ?? room.house).id}/${room.z.toFixed(1)}` : ''}`
     this.sight.look(g.space, { ...eye, storey }, seconds, range)

@@ -218,7 +218,7 @@ function pump(g: Game, on: boolean) {
   h.gore = Math.min(1, h.gore + 0.22)
   g.sound('pour', tap, loud[n] ?? 9, { by: 'hero' })
   g.news.push({ kind: 'shake', force: 0.12 + n * 0.14, long: 14 + n * 6 })
-  if (!n) g.say('血の匂いが服に染みた。水で落とせる')
+  if (!n) g.say('血の匂いが服に染みた。死者が嗅ぎつける。水で落とせる')
   if (n === most - 1) toll(g)
   else if (n)
     g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 0, { far: 14 + n * 8, vary: 0.9 })

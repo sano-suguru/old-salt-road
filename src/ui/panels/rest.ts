@@ -62,7 +62,11 @@ function guardView(g: Game, send: Send, redraw: () => void) {
     'section',
     'guard',
     el('h3', '', '今夜、守りを固める家'),
-    el('p', 'dim', `見回れるのは、ひと晩に${guardMost}軒。板を打った家は、破られにくい`),
+    el(
+      'p',
+      'dim',
+      `選んだ家を、寝る前に見回る。ひと晩に${guardMost}軒。戸や窓に板を打った家は、破られにくい`,
+    ),
   )
   for (const id of home) {
     const on = state.night.guard.includes(id),
@@ -79,7 +83,7 @@ function guardView(g: Game, send: Send, redraw: () => void) {
             ? '戸も窓も塞いである'
             : boards > 1
               ? 'いくらか塞いである'
-              : '何も打っていない',
+              : '戸も窓も、板を打っていない',
         ),
       ),
       () => {

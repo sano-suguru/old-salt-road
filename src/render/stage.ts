@@ -944,7 +944,8 @@ export class Stage {
         nearB: tighten(room.cut.nearB, hero, rival),
         farA: room.back[0],
         farB: room.back[1],
-        low: hero.z + 0.55,
+        // 上の階へ出る階段の途中では、足元より高い所に、いる部屋の床がある。
+        low: Math.max(hero.z + 0.55, room.cut.low - 0.4),
       }
       const omit = inner ? undefined : this.omit(this.hiding, hero, camera)
       // 覗いている戸の上に載る、上の階の家具は残さない。

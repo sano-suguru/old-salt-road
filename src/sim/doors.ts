@@ -59,6 +59,20 @@ function lay(g: Game, d: Door) {
   if (boxes.length) g.space.set(d.id, { boxes })
   else if (g.space.has(d.id)) g.space.set(d.id, undefined)
 }
+// 上の階の窓から飛び降りた時に、足の着く所。深い所と、別の部屋の中へは降りられない。
+const plunge = 4.4
+export function below(g: Game, d: Door, from: Pos): Pos | undefined {
+  const m = middle(d),
+    out = outward(d),
+    side = Math.cos(out) * (from.x - m.x) + Math.sin(out) * (from.y - m.y) > 0 ? -0.8 : 0.8,
+    x = m.x + Math.cos(out) * side,
+    y = m.y + Math.sin(out) * side,
+    p = { layer: d.layer, x, y, z: g.space.stand(d.layer, x, y, d.z - 0.4) }
+  const deep = from.z - p.z > plunge || p.z > from.z || g.space.depth(p) > 1.2
+  return deep || g.site.room({ ...p, z: p.z + 0.3 }) || !g.space.free(d.layer, x, y, p.z, 0.28)
+    ? undefined
+    : p
+}
 export function hang(g: Game) {
   for (const d of g.site.doors) {
     lay(g, d)

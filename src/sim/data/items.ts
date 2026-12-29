@@ -607,7 +607,7 @@ const defs = {
     kind: 'medicine',
     weight: 0.3,
     part: 'bottleBlood',
-    text: '瓶の中で、鼓動に合わせて赤橙に光る。飲めば傷が塞がり、灯りの油にもなる。',
+    text: '瓶の中で、鼓動に合わせて赤橙に光る。飲めば傷が塞がるが、続けて飲むと体が変わる。灯りの油にもなる。',
     stack: 8,
     worth: 20,
     medicine: 'blood',
