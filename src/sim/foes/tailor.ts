@@ -104,7 +104,6 @@ function stitch(g: Game, f: Foe, seconds: number) {
   form['sew'] = 1
   form['stitch'] = (form['stitch'] ?? 0) + 1
   if (form['stitch'] % 54 === 20) g.sound('tendon', f, 8, { who: f.kind, by: f.id })
-  if (dist(f, g.state.hero) < 13) g.hint('tailor')
   if (form['stitch'] < seconds * rate) return false
   delete form['stitch']
   return true
@@ -163,7 +162,6 @@ during['cast'] = (g, f, d) => {
   h.vx += Math.cos(back) * pull
   h.vy += Math.sin(back) * pull
   g.sound('tendon', h, 9, { by: f.id })
-  g.say('針の付いた糸が掛かり、引き寄せられた')
 }
 // 縫い合わせた遺体。体は重く、向きを変えるのが遅い。
 export function sewn(g: Game, f: Foe, d: FoeDef, v: View) {

@@ -83,11 +83,7 @@ export function eye(g: Game, f: Foe, d: FoeDef, _v: View) {
     f.form['phase'] = hurt
     g.sound('awaken', f, 0, { who: f.kind, far: 80 })
     g.news.push({ kind: 'shake', force: 0.7, long: 24 })
-    g.say(
-      hurt === 2
-        ? '眼が充血した。光が速くなり、途中で向きを変える'
-        : '眼の血管が膨れている。近くにいると、破れた血を浴びる',
-    )
+    g.say(hurt === 2 ? '眼が充血した' : '眼の血管が膨れている')
   }
   const wild = (f.form['phase'] ?? 1) > 1
   if (h.dead !== undefined) delete f.form['held']
@@ -136,11 +132,7 @@ function reflect(g: Game, f: Foe) {
       return
     }
     f.form['dark'] = g.tick + (n > 1 ? 24 : 18) * rate
-    g.say(
-      n > 1
-        ? '光が返り、眼がまた閉じた。血の涙が床へ落ちている。次で、開かなくなる'
-        : '鏡が光を返し、眼が閉じた。城から光が消えた。長くは続かない',
-    )
+    g.say(n > 1 ? '眼がまた閉じた。血の涙が床へ落ちている' : '眼が閉じた。長くは続かない')
     hurtFoe(g, f, { harm: 90, how: 'burn', weight: 0, from: way + Math.PI, by: '' })
     return
   }
@@ -165,7 +157,6 @@ function notice(g: Game, f: Foe) {
     mood(g, f, 'chase')
     g.sound('shriek', f, 0, { who: f.kind, far: 90 })
     if (g.once('fortressFound')) g.say('光が止まった。城中の足音が、こちらへ向きを変えた')
-    else g.say('光に捕まった。物陰へ入るまで、追ってくる')
   }
   const since = g.tick - f.seen!.t
   if (since > 4 * rate) {
@@ -173,7 +164,6 @@ function notice(g: Game, f: Foe) {
     f.form['caught'] = 0
     f.aware = 0
     mood(g, f, 'idle')
-    g.say('光が、また城内を探し始めた')
     return
   }
   if (hit && g.tick % 15 === 0) call(g, f, (g.tick - f.form['held']) / rate)

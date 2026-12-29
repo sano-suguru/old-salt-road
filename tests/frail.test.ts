@@ -28,7 +28,7 @@ test('傷んだ床は、歩くと軋み、ひびが入り、抜けて一度だ�
   expect(order[0]).toBeGreaterThanOrEqual(0)
   expect(order[1]).toBeGreaterThan(order[0]!)
   expect(order[2]).toBeGreaterThan(order[1]!)
-  expect(said).toEqual(['床板が沈む。重みを掛け続けると抜ける', '床板にひびが走った', '床が抜けた'])
+  expect(said).toEqual(['床板が、重みで沈む'])
   run(g, 40)
   expect(h.z).toBeLessThan(f.z - 1.5)
   const hp = h.hp

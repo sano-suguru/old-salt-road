@@ -134,17 +134,6 @@ export function swing(g: Game) {
   }
 }
 export const isIron = (d: Door) => d.part === 'doorIron' || d.part === 'doorCell'
-// 主人公が叩いた時だけ、破れるまでの進み具合を伝える。同じ段階では繰り返さない。
-function gauge(g: Game, d: Door, before: number, after: number) {
-  const name = d.kind === 'window' ? '窓板' : '戸板'
-  if (after <= 0) g.say(`${name}が破れた`)
-  else if (before > d.hard * 0.4 && after <= d.hard * 0.4)
-    g.say(`${name}が割れ始めた。もう少しで破れる`)
-  else if (before >= d.hard)
-    g.say(
-      isIron(d) ? '鉄の戸は、叩いてもほとんど歪まない' : `${name}がきしんだ。叩き続ければ破れる`,
-    )
-}
 // 叩く、斬る、体当たりする。板から先に割れる。
 export function batter(g: Game, d: Door, force: number, by = '') {
   const s = touchDoor(g, d),
@@ -159,15 +148,13 @@ export function batter(g: Game, d: Door, force: number, by = '') {
       s.boards--
       delete g.state.flags[`board/${d.id}`]
       g.sound('splinter', p, 18, { by, stuff: 'wood' })
-      if (by === 'hero')
-        g.say(s.boards ? `打ち付けた板が割れた。あと${s.boards}枚` : '打ち付けた板が、すべて割れた')
       lay(g, d)
       g.space.version++
     } else g.state.flags[`board/${d.id}`] = left
     return s.boards === 0 && s.hp <= 0
   }
   if (s.open) return true
-  if (by === 'hero') gauge(g, d, s.hp, s.hp - hit)
+  if (by === 'hero' && iron && s.hp >= d.hard) g.say('鉄の戸は、叩いてもほとんど歪まない')
   s.hp -= hit
   if (s.hp > 0) return false
   s.hp = 0

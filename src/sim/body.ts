@@ -110,7 +110,7 @@ export function tend(g: Game, hours: number) {
     (isNight(state) ? 1 : -4)
   h.dread = clamp(h.dread + hours * fright * 1.6, 0, 100)
   if (h.hp <= 0) harmHero(g, { harm: 1, how: 'cold', by: bleed > 0.1 ? 'bleed' : 'need' })
-  tell(g, h, { bleed, rot })
+  tell(g, h, { rot })
   // 灯りの燃料。
   const l = h.left
   const light = l && itemOf(l.id).light
@@ -120,7 +120,6 @@ export function tend(g: Game, hours: number) {
       l.wear = Math.max(0, l.wear - hours * wetting * 0.08)
     if (l.wear <= 0) {
       g.sound('douse', h, 3, { by: 'hero' })
-      g.say(`${itemOf(l.id).name}が燃え尽きた`)
       if (l.id !== 'lantern') {
         delete h.left
         const next = take(h.bag, l.id)
@@ -131,8 +130,8 @@ export function tend(g: Game, hours: number) {
 }
 export const most = (h: Hero) => 100 - Math.max(0, ...h.wounds.map((w) => w.rot)) * 40
 const step = (v: number, ...at: number[]) => at.filter((a) => v < a).length
-// 具合が変わった時だけ、短い言葉で知らせる。
-function tell(g: Game, h: Hero, o: { bleed: number; rot: number }) {
+// 具合が変わった時だけ、短い言葉で知らせる。続きは体の動きに出る。
+function tell(g: Game, h: Hero, o: { rot: number }) {
   const f = g.state.flags
   const level = (name: string, v: number, lines: readonly string[]) => {
     const old = f[`tell/${name}`] ?? 0
@@ -140,31 +139,16 @@ function tell(g: Game, h: Hero, o: { bleed: number; rot: number }) {
     if (v) f[`tell/${name}`] = v
     else delete f[`tell/${name}`]
   }
-  level('food', step(h.food, 32, 14, 6), [
-    '腹が減ってきた',
-    '空腹で手に力が入らない',
-    '飢えで体が弱っている',
-  ])
-  level('drink', step(h.drink, 32, 14, 6), [
-    '喉が渇いてきた',
-    '渇きで目がかすむ',
-    '渇きで体が弱っている',
-  ])
-  level('warm', step(h.warm, 36, 24, 14), [
-    '体が冷えてきた',
-    '寒さで手が震える',
-    '凍えて体が弱っている',
-  ])
-  level('tired', step(100 - h.tired, 34, 16), [
-    '疲れて足が重い',
-    '眠らないと、目を開けていられない',
-  ])
-  level('rot', step(1 - o.rot, 0.75, 0.5, 0.25), [
-    '傷が熱を持っている',
-    '傷が膿んでいる',
-    '膿んだ傷の熱で、足元が揺れる',
-  ])
-  level('wet', step(1 - h.wet, 0.4), ['服がずぶ濡れだ'])
+  // 絵だけでは区別しにくいので、主人公ごとに一度だけ言う。
+  const first = (name: string, on: boolean, line: string) => {
+    if (on && g.once(`felt/${h.nth}/${name}`)) g.say(line)
+  }
+  first('food', h.food < 32, '腹が減ってきた')
+  first('drink', h.drink < 32, '喉が渇いてきた')
+  first('warm', h.warm < 36, '体が冷えてきた')
+  first('tired', h.tired > 66, '疲れて足が重い')
+  level('rot', step(1 - o.rot, 0.75), ['傷が熱を持っている'])
+  level('dread', step(100 - h.dread, 30), ['いないはずの足音が聞こえる'])
   level('vein', stageOf(h.vein), [
     '手首の血管が、薄く琥珀色に光っている',
     '自分の鼓動が、地面の鼓動と重なって聞こえる',

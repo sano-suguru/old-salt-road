@@ -212,7 +212,7 @@ function toll(g: Game) {
 function pump(g: Game, on: boolean) {
   const { hero: h, time } = g.state,
     n = g.flag('tapDrawn')
-  if (g.flag('tapOpen') && !vigil(g) && !h.asleep) g.say('空が白んだ。塔の血が止まった')
+  if (g.flag('tapOpen') && !vigil(g)) g.sound('gurgle', tap, 0, { far: 30 })
   g.set('tapOpen', vigil(g) && n < most ? 1 : 0)
   g.set('tapFlow', on && n < most ? 1 : 0)
   g.set('tapTaut', on && n >= 2 && n < most ? 1 : 0)
@@ -223,7 +223,7 @@ function pump(g: Game, on: boolean) {
   h.gore = Math.min(1, h.gore + 0.22)
   g.sound('pour', tap, loud[n] ?? 9, { by: 'hero' })
   g.news.push({ kind: 'shake', force: 0.12 + n * 0.14, long: 14 + n * 6 })
-  if (!n) g.say('血の匂いが服に染みた。死者が嗅ぎつける。水で落とせる')
+  if (!n) g.say('血の匂いが服に染みた')
   if (n === most - 1) toll(g)
   else if (n)
     g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 0, { far: 14 + n * 8, vary: 0.9 })

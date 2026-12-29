@@ -1,7 +1,7 @@
 import { dist } from '../../core/math.ts'
 import { eyeGate } from '../../world/regions/fortress/socket.ts'
 import { seat } from '../../world/regions/fortress/land.ts'
-import { shining, strain, watcher } from '../bosses/eye.ts'
+import { strain, watcher } from '../bosses/eye.ts'
 import { doorState, middle, setDoor, touchDoor } from '../doors.ts'
 import { runner, scene } from '../events.ts'
 import { mood } from '../foes/dead.ts'
@@ -88,26 +88,6 @@ scene({
       at: 4,
       run: (g) =>
         g.sound('shriek', { layer: 0, x: 1184, y: 209, z: 31 }, 0, { who: 'harpy', far: 60 }),
-    },
-  ],
-})
-// 中庭へ入ると、先に歩いていた死者が光を避けて衝立へ寄る。避け方を、見て覚えられる。
-scene({
-  id: 'fortress/ward',
-  layer: 0,
-  // 南の門と、西の崩れた城壁のどちらから入っても通る。
-  x: 1178,
-  y: 188,
-  r: 21,
-  if: (g) => {
-    const f = watcher(g)
-    return !!f && shining(g, f)
-  },
-  beats: [
-    {
-      at: 0.4,
-      run: (g) =>
-        g.say('眼の光が中庭を掃いている。死者まで、照らされるのを嫌って、衝立の陰を選んで歩く'),
     },
   ],
 })

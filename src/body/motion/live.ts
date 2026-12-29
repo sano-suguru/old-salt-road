@@ -198,15 +198,33 @@ export function breathing(
   pose.hands[1] = add(pose.hands[1], [0.025 * rock * ward, 0.012 * roll * ward, 0])
   if (tool) tool.blade = add(tool.blade, [0.07 * rock * ward, 0.06 * roll * ward, 0])
 }
+// 寒さ。肩をすぼめて背を丸め、手と顎が細かく震える。震えは続けず、波のように来る。
+export function shiver(s: Subject, m: Puppet, pose: Pose, fixed: boolean) {
+  const k = clamp(s.chill ?? 0),
+    wave = 0.35 + 0.65 * clamp(Math.sin(m.time * 1.7 + m.seed) * 1.6 + 0.5),
+    shake = Math.sin(m.time * 62) * wave * k
+  pose.spine = add(pose.spine, [0.2 * k, 0.02 * shake, 0.03 * shake])
+  pose.neck = add(pose.neck, [0.16 * k, 0.05 * shake, 0])
+  for (const i of [0, 1] as const) {
+    if (!i && fixed) continue
+    const [x, y, z] = pose.hands[i]
+    pose.hands[i] = [x + 0.06 * k, y * (1 - 0.3 * k) + 0.02 * shake, z + 0.07 * k + 0.014 * shake]
+  }
+}
 // 打たれた反動。上体を折り、よろめく間は足を送って踏みとどまる。
 export function reel(s: Subject, m: Puppet, pose: Pose) {
   const since = s.hurt ?? 99
   const blow = since < 0.7 ? Math.min(1, since / 0.05) * (1 - since / 0.7) ** 1.6 : 0
-  const side = m.seed & 1 ? 1 : -1
+  const side = m.seed & 1 ? 1 : -1,
+    // 押された向きへ体が流れる。向きが分からない時は、後ろへのけぞる。
+    way = s.shoved === undefined ? Math.PI : wrap(s.shoved - m.angle),
+    fore = Math.cos(way),
+    left = Math.sin(way),
+    turned = s.shoved === undefined ? side * 0.45 : left
   if (blow > 0.02) {
-    pose.spine = add(pose.spine, [-0.42 * blow, 0.2 * blow * side, 0.22 * blow * side])
-    pose.neck = add(pose.neck, [0.5 * blow, -0.1 * blow * side, 0])
-    pose.hips = add(pose.hips, [-0.06 * blow, 0, -0.05 * blow])
+    pose.spine = add(pose.spine, [0.46 * fore * blow, 0.44 * turned * blow, 0.3 * turned * blow])
+    pose.neck = add(pose.neck, [-0.5 * fore * blow, -0.24 * turned * blow, 0])
+    pose.hips = add(pose.hips, [0.09 * fore * blow, 0.09 * left * blow, -0.05 * blow])
     // 空いた手が、釣り合いを取ろうと跳ねる。
     for (const i of [0, 1] as const)
       pose.hands[i] = add(pose.hands[i], [0.12 * blow, (i ? 0.1 : -0.1) * blow, 0.16 * blow])

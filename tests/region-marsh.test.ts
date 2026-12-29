@@ -253,9 +253,8 @@ describe('沼の会衆', () => {
     Object.assign(v, { x: 749, y: 564, z: 5.1 })
     g.state.hero.boat = v.id
     angry(g)
-    const log = run(g, 600, {}, () => !g.state.hero.boat)
+    run(g, 600, {}, () => !g.state.hero.boat)
     expect(g.state.hero.boat).toBeUndefined()
-    expect(log.said).toContain('舟がひっくり返った')
   })
 })
 const chased = (x: number, y: number, z: number) => {

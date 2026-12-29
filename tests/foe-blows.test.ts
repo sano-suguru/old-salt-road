@@ -402,13 +402,13 @@ describe('攻撃の前触れ', () => {
 const latched = () => {
   const g = arena(),
     f = put(g, 'leech', 1.2, 0, hunting(g))
-  const { said } = run(g, 200, {}, () => !!f.form['held'])
-  return { g, f, said }
+  run(g, 200, {}, () => !!f.form['held'])
+  return { g, f }
 }
 describe('血吸い虫', () => {
   it('噛むと体に取り付き、歩いてもついて来て血を吸い続ける', () => {
-    const { g, f, said } = latched()
-    expect(said).toContain('血吸い虫が取り付いた')
+    const { g, f } = latched()
+    expect(clinging(g)).toBe(true)
     g.state.hero.hp = 100
     run(g, 150, go(0))
     expect(f.x).toBeCloseTo(g.state.hero.x, 0)

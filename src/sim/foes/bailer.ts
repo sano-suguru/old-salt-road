@@ -21,7 +21,6 @@ export function bailer(g: Game, f: Foe, d: FoeDef, v: View) {
     if (form['crack'] ? g.tick > (form['urge'] ??= g.tick + 9 * rate) : form['fill'] < jet)
       form['thirst'] = 1
     if (form['thirst'] && !near && g.tick - f.hurt > rate) {
-      g.hint('bailer')
       if (!draw(g, f, d, d.fast)) return
       delete form['thirst']
       form['urge'] = g.tick + 14 * rate
@@ -119,6 +118,5 @@ during['spray'] = (g, f, d) => {
   if (l?.id === 'torch' && l.loaded !== false) {
     l.loaded = false
     g.sound('douse', h, 3, { by: 'hero' })
-    g.say('噴き出した血で、松明が消えた')
-  } else g.say('血を浴びた。匂いが取れない')
+  }
 }

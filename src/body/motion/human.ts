@@ -34,6 +34,7 @@ import {
   lean,
   living,
   reel,
+  shiver,
   running,
   vigour,
   waistline,
@@ -158,6 +159,7 @@ export function human(out: Volumes, s: Subject, m: Puppet, look: Look, seconds: 
   glanceUnless(manner, s, m, pose)
   reel(s, m, pose)
   breathing(s, m, pose, tool && !tool.sheathed ? tool : undefined, calm, lit)
+  if (s.chill && !s.seat && !s.act) shiver(s, m, pose, lit)
   if (!manner || manner.tall) settle(pose, bones)
   const strike = act && !deed
   change(
@@ -380,7 +382,7 @@ function dropped(
   m: Puppet,
 ) {
   if (held.item === 'sword' && m.bare < 0.45) {
-    sheath(out, p, dress, true, held.broken)
+    sheath(out, p, dress, true, held)
     return
   }
   const way = norm(blend([0.66, 0.1, -0.62], [0.94, 0.34, 0], drop))

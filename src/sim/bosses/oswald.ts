@@ -185,10 +185,10 @@ export function topple(g: Game) {
   if (!f) return
   f.hp -= 90
   f.stagger = 150
-  unwind(g, f, '杭が折れ、巻き上げ機が砕けた。つながった兵が、いっせいに倒れた')
+  unwind(g, f)
 }
 // 巻き上げ機を失う。以後は兵を起こせず、梃子の棒だけで襲ってくる。
-export function unwind(g: Game, f: Foe, say: string) {
+export function unwind(g: Game, f: Foe) {
   if (!strung(f)) return
   f.form['reel'] = 0
   f.form['phase'] = 2
@@ -197,7 +197,6 @@ export function unwind(g: Game, f: Foe, say: string) {
   g.set('reelLost', 1)
   release(g)
   g.sound('roar', f, 44, { who: f.kind, by: f.id })
-  g.say(say)
 }
 function release(g: Game) {
   for (const o of g.state.foes) {
@@ -226,7 +225,7 @@ export function smoulder(g: Game, f: Foe) {
   if (g.tick % 12 === 0) mark(g, 'ember', f, 0.12)
   if (f.form['burn'] >= 1) {
     f.stagger = 110
-    unwind(g, f, '巻いた腱が焼け切れた。つながった兵が、いっせいに倒れた')
+    unwind(g, f)
     return
   }
   if (lit > 3.2 * rate && f.stagger <= 0 && !f.act) {

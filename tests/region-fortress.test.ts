@@ -331,7 +331,7 @@ test('楔は、どの側に立っても打てる', () => {
   }
   expect(stood).toBeGreaterThanOrEqual(5)
 })
-test('楔の手前で打って眼に手を止められたら、光の届かない側を知らせる', () => {
+test('楔の手前で打つと眼に手を止められ、奥へ回れば打ち切れる', () => {
   const g = castle(1204, 182),
     f = eyeOf(g),
     p = g.site.posts.find((o) => o.id.endsWith('fortress/stake'))!
@@ -348,7 +348,7 @@ test('楔の手前で打って眼に手を止められたら、光の届かな�
     () => false,
   )
   expect(f.dead).toBeUndefined()
-  expect(said.join()).toContain('楔の奥へ回れば、光は届かない')
+  expect(said.join()).toContain('眼ににらまれ、手が止まった')
   // 奥へ回れば、にらまれずに打ち切れる。
   Object.assign(g.state.hero, { ...nook(g), vx: 0, vy: 0 })
   delete g.state.hero.task
@@ -462,15 +462,6 @@ test('裂け目へ逃げ込む動作は、途中で傷を受けても続く', ()
   expect(g.state.hero.layer).toBe(layer(g))
 })
 
-test('背後から傷を受けると、誰にどちらから受けたかを一度だけ知らせる', () => {
-  const g = castle(1169, 172),
-    f = put(g, 'ghoul', -1.2, 0)
-  g.state.hero.facing = 0
-  harmHero(g, { harm: 24, how: 'slash', by: f.id })
-  harmHero(g, { harm: 24, how: 'slash', by: f.id })
-  const told = g.news.flatMap((n) => (n.kind === 'say' && n.text.includes('食屍鬼') ? n.text : []))
-  expect(told).toEqual(['西から、食屍鬼に斬られた'])
-})
 test('主人公を倒したバジリスクは、次の主人公が来る時には巣で眠っている', () => {
   const g = castle(1169, 172, ['cave/basilisk'])
   move(g, 1184, 150, layer(g))

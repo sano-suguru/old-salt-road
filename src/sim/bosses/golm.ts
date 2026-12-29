@@ -125,7 +125,6 @@ function struggle(g: Game, f: Foe) {
   g.sound('collapse', f, 0, { stuff: 'stone', far: 40 })
   g.sound('roar', f, 0, { who: f.kind, far: 60 })
   g.news.push({ kind: 'shake', force: 0.8, long: 16 })
-  g.say('巨人が瓦礫をはねのけた')
 }
 function hunt(g: Game, f: Foe, d: FoeDef, v: View) {
   const to = f.seen
@@ -251,7 +250,6 @@ function breach(g: Game, f: Foe, d: FoeDef) {
     g.set('mineBreach', 1)
     g.sound('collapse', { ...p, y: 490 }, 0, { stuff: 'stone', far: 60 })
     g.news.push({ kind: 'shake', force: 0.9, long: 20 })
-    g.say('瓦礫が崩れ、巨人の腕が入ってきた')
     mood(g, f, 'chase')
     return
   }

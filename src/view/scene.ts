@@ -608,6 +608,7 @@ export class Scene {
     if (this.ghost) builtThings(this.ghost, this.things)
     this.effects.fires(g, dt, sees)
     this.effects.burrows(g, dt, sees)
+    this.effects.reek(g, dt)
     const local = airs[state.region] ?? airs['road']!
     const falling = state.region === 'flower' && g.flag('flowerSpoilt') ? 'ash' : local.falling
     this.effects.weather(g, dt, !indoors && !under, o.light || indoors ? '' : falling)

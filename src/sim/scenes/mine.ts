@@ -42,7 +42,6 @@ function bell(g: Game) {
   const p = g.site.posts.find((o) => o.id.endsWith('mine/bell'))
   if (!p) return
   g.sound('bell', p, 90, { stuff: 'metal' })
-  if (g.once('mineBellSaid')) g.say('作業場の死者が、交代の鐘へ顔を向けた')
 }
 // 三枚目の橋板。急いで渡ると割れ、しゃがんで渡れば持つ。
 const span = { x: 1019.1, y: 461 } as const
@@ -71,14 +70,13 @@ function rotten(g: Game, layer: number) {
   g.state.flags['mineCreak'] = n
   if (n <= by) {
     g.sound('creak', h, 6, { by: 'hero', stuff: 'wood' })
-    g.say('橋板が沈む。急ぐと割れる')
+    g.say('橋板が、重みで沈む')
   } else if (n % 9 < by) g.sound('crack', h, 7, { by: 'hero', stuff: 'wood' })
   if (n < 34) return
   g.set('mineFall', 1)
   // 音は橋の下で鳴る。眠っていた交代の者は、落ちた所へ集まる。
   g.sound('collapse', at(g, layer, span.x, span.y), 34, { stuff: 'wood' })
   g.news.push({ kind: 'shake', force: 0.8, long: 16 })
-  g.say('橋が割れた。下で、眠っていた坑夫たちが顔を上げた')
 }
 function falls(g: Game, layer: number) {
   const giant = digger(g)
@@ -108,7 +106,6 @@ function crush(g: Game, p: Pos, r: number, long: number, harm: number) {
     if (hurtFoe(g, f, { harm, how: 'crush', weight: 0, from, by: '' })) continue
     pin(g, f, long * again)
     g.sound('roar', f, 0, { who: f.kind, far: 60 })
-    g.say('巨人が瓦礫の下敷きになった。すぐに起き上がる')
   }
   if (h.layer === p.layer && dist(h, p) < 1.9)
     harmHero(g, {
@@ -167,7 +164,7 @@ function hush(g: Game, layer: number) {
   delete giant.act
   delete giant.path
   g.sound('moan', giant, 0, { who: giant.kind, far: 90 })
-  g.say('重い足音が、奥から近づいてくる。横穴に入って、動くな')
+  g.say('重い足音が、奥から近づいてくる')
 }
 function after(g: Game) {
   if (!g.flag('stake/mine') || !g.once('mineStill')) return

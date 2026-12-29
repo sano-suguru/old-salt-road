@@ -135,7 +135,7 @@ describe('徴兵官オズヴァルト', () => {
     Object.assign(g.state.hero, { x: 549, y: 762, z: g.space.ground(0, 549, 762) })
     const f = boss(g, 545, 748, hunting(g))
     f.hp = foeOf('oswald').hp * 0.5
-    const log = run(g, 1500, {}, () => {
+    run(g, 1500, {}, () => {
       g.state.hero.hp = 100
       g.state.hero.wounds = []
       return g.flag('mastDown') > 0
@@ -143,7 +143,6 @@ describe('徴兵官オズヴァルト', () => {
     expect(g.flag('mastDown')).toBe(1)
     expect(f.form['reel']).toBe(0)
     expect(f.stagger).toBeGreaterThan(60)
-    expect(log.said.join()).toContain('巻き上げ機')
   })
   it('倒すと、起きていた兵も倒れる', () => {
     const g = field(541, 660)
@@ -168,7 +167,7 @@ describe('徴兵官オズヴァルト', () => {
     expect(old.form).toEqual(f.form)
     expect(led(next)).toHaveLength(1)
     expect(next.flag('mastNotch')).toBe(1)
-    unwind(next, old, '')
+    unwind(next, old)
     expect(led(next)).toEqual([])
   })
 })

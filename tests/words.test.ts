@@ -7,9 +7,9 @@ import { aims } from '../src/sim/data/aims.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import { notes } from '../src/sim/data/notes.ts'
 import { perform } from '../src/sim/offers.ts'
-import { aimWord, gripWords } from '../src/ui/words.ts'
+import { aimWord } from '../src/ui/words.ts'
 import { places } from '../src/world/chart.ts'
-import { arena, put, village } from './sim-arena.ts'
+import { village } from './sim-arena.ts'
 
 // 画面に出る文章を、ソースの文字列から集める。
 const root = join(import.meta.dirname, '../src')
@@ -58,26 +58,6 @@ describe('画面の言葉', () => {
 it('用意した書き置きは、すべて世界のどこかで読める', () => {
   const placed = new Set(village().site.posts.map((p) => p.data?.['note'] ?? p.id))
   expect(Object.keys(notes).filter((id) => !placed.has(id))).toEqual([])
-})
-
-describe('掴まれている時の言葉', () => {
-  it('相手の名と、主人公から見た向きを出す', () => {
-    const g = arena(),
-      { hero } = g.state
-    hero.facing = 0
-    const f = put(g, 'walker', 0, 1)
-    expect(gripWords(g)).toBe('')
-    hero.held = { by: f.id, t: 0, pull: 100, full: 100 }
-    for (const [x, y, side] of [
-      [1, 0, '前'],
-      [0, 1, '右'],
-      [0, -1, '左'],
-      [-1, 0, '背後'],
-    ] as const) {
-      Object.assign(f, { x: hero.x + x, y: hero.y + y })
-      expect(gripWords(g)).toBe(`${side}から、歩く死者に掴まれている`)
-    }
-  })
 })
 
 describe('地図に出る今の目的', () => {

@@ -227,7 +227,7 @@ export function wyvern(g: Game, f: Foe, d: FoeDef, v: View) {
   } else if (f.aware >= 1 && v.target && !covered(g) && dist(f.home, h) < territory - 6) {
     mood(g, f, 'chase')
     g.sound('roar', f, 60, { who: f.kind, by: f.id })
-    if (g.once('wyvernSeen')) g.say('翼の主が、こちらへ向きを変えた。屋根の下までは追ってこない')
+    if (g.once('wyvernSeen')) g.say('翼の主が、こちらへ向きを変えた')
     // 吠えてから最初の急降下までに、物陰か屋根の下へ走れる間を置く。
     f.cool['swoop'] = g.tick + 5 * rate
     f.aloft = Math.max(0.3, f.aloft ?? 0)

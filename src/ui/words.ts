@@ -1,11 +1,8 @@
-import { wrap } from '../core/math.ts'
-import { foeOf } from '../sim/data/foes.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { freshWord, loadWord, wearWord, weightWord } from '../sim/data/words.ts'
 import { load } from '../sim/bag.ts'
 import { bleeding } from '../sim/hurt.ts'
 import { most } from '../sim/body.ts'
-import type { Game } from '../sim/game.ts'
 import type { Region } from '../world/region.ts'
 import { stageOf, type ClassId, type Hero, type Stack, type State } from '../sim/state.ts'
 
@@ -101,18 +98,15 @@ export function woundWord(w: Hero['wounds'][number]) {
   return { title: `${parts[w.part]}の${what}`, text: [how, rot].filter(Boolean).join('。') }
 }
 // 持ち物の画面で確かめる体の様子。悪い所から並べる。
-// told は、計算側が変わり目を別の言葉で知らせるもの。
-export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2; told: boolean }[] {
-  const out: { text: string; bad: 0 | 1 | 2; told: boolean }[] = []
-  let told = false
-  const add = (text: string, bad: 0 | 1 | 2) => out.push({ text, bad, told })
+export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2 }[] {
+  const out: { text: string; bad: 0 | 1 | 2 }[] = []
+  const add = (text: string, bad: 0 | 1 | 2) => out.push({ text, bad })
   const v = h.hp / most(h)
   if (h.hp < 25) add('立っているのがやっとだ', 2)
   else if (h.hp < 50) add('体がひどく弱り、力が入らない', 2)
   else if (v < 0.8) add('あちこちが痛む', 1)
   if (bleeding(h) > 0.6) add('血が流れ続けている', 2)
   else if (bleeding(h) > 0) add('血がにじんでいる', 1)
-  told = true
   if (h.drink < 15) add('喉が渇いて、目がかすむ', 2)
   else if (h.drink < 40) add('喉が渇いている', 1)
   if (h.food < 15) add('空腹で、手が震える', 2)
@@ -122,9 +116,7 @@ export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2; told: boolea
   if (h.wet > 60) add('服がずぶ濡れだ', 1)
   if (h.tired > 85) add('眠らないと倒れそうだ', 2)
   else if (h.tired > 60) add('疲れている', 1)
-  told = false
   if (h.dread > 70) add('いないはずの足音が聞こえる', 2)
-  told = true
   const stage = stageOf(h.vein)
   if (stage)
     add(
@@ -167,14 +159,4 @@ export function aimWord({ ending, flags, stakes, folk, notes, time }: State) {
   return flags['been/village']
     ? '日が落ちる前に、薬師のリーゼを訪ねる。広場の北の、石壁に赤い屋根の家にいる'
     : '石畳の道を東へたどり、五つ岩の村で最初の夜を越す。道の両側に灯りが続いている'
-}
-
-// 掴んでいる相手と、主人公から見た向き。大勢に囲まれた時、どれを斬れば離れるかを伝える。
-export function gripWords(g: Game) {
-  const { hero } = g.state,
-    f = g.active.find((o) => o.id === hero.held?.by)
-  if (!f) return ''
-  const a = wrap(Math.atan2(f.y - hero.y, f.x - hero.x) - hero.facing)
-  const side = Math.abs(a) < 0.8 ? '前' : Math.abs(a) > 2.3 ? '背後' : a > 0 ? '右' : '左'
-  return `${side}から、${foeOf(f.kind).name}に掴まれている`
 }

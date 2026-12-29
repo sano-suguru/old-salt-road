@@ -97,7 +97,6 @@ export function smash(g: Game, it: Item, force: number, by = '') {
   for (const d of g.state.drops)
     if (over(it, d, 0.1) && d.z > it.z + 0.1) d.z = g.space.stand(d.layer, d.x, d.y, it.z + 0.2)
   if (by !== 'hero') return true
-  if (load.length) g.say(`${inside[0]!.name}が割れ、中の物がこぼれた`)
   g.news.push({ kind: 'shake', force: hard > 50 ? 0.4 : 0.22, long: 6 })
   return true
 }

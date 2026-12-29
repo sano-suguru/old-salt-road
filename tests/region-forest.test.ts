@@ -226,7 +226,7 @@ describe('真似る声の主との戦い', () => {
     cut(g, f, 60)
     expect(was - f.hp).toBeGreaterThan(90)
   })
-  it('矢が髪で止まった時は、届いていないことと、髪を切るか焼けばよいことを知らせる', () => {
+  it('矢が髪で止まった時は、体まで届いていないことを知らせる', () => {
     const g = forest(1352, 367),
       f = beast(g, 3, hunting(g)),
       full = foeOf('caller').hp
@@ -235,7 +235,7 @@ describe('真似る声の主との戦い', () => {
     const log = run(g, 2, {}, safe)
     expect(full - f.hp).toBeLessThan(8)
     expect(f.form['hair']).toBe(1)
-    expect(log.said.join()).toMatch(/届かない.*髪を切るか/)
+    expect(log.said.join()).toContain('届かない')
     expect(g.news.some((n) => n.kind === 'hint' && n.id === 'turned')).toBe(false)
   })
   it('髪を失うたびに、いちばん遠い幹まで逃げて隠れる', () => {

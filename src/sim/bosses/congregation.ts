@@ -121,7 +121,7 @@ deeds['ram'] = (g, f) => {
     g.sound('splash', { ...gable, x: gable.x + 1.2, y: gable.y + y }, 0, { far: 40 })
   if (dist(gable, h) < 40) {
     g.news.push({ kind: 'shake', force: 1, long: 26 })
-    g.say('礼拝堂の西の壁が破れた。舟でも通れる')
+    g.say('礼拝堂の西の壁が破れた')
   }
   // 崩れた石と波は、壁際にいる者だけに届く。
   if (h.layer || dist(gable, h) > 3 || h.z > gable.z + 1.5) return
@@ -165,7 +165,6 @@ deeds['slam'] = (g, f) => {
   g.sound('splash', h, 20, { by: f.id })
   g.news.push({ kind: 'shake', force: 0.8, long: 14 })
   harmHero(g, { harm: 8, how: 'crush', by: f.id, from: toward(f, h) })
-  g.say('舟がひっくり返った')
 }
 function wail(g: Game, f: Foe) {
   f.cool['wail'] = g.tick + (f.form['phase'] === 2 ? 15 : 22) * rate
@@ -236,7 +235,6 @@ deeds['split'] = (g, f) => {
   f.hidden = true
   delete f.act
   f.vx = f.vy = 0
-  if (dist(f, g.state.hero) < 40) g.say('支える水をなくして、会衆が一人ずつに分かれた')
 }
 // 分かれている間の始末。全員を倒せば終わり、水が戻れば残りの者で集まり直す。
 export function regather(g: Game) {

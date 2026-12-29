@@ -35,12 +35,11 @@ export function strain(g: Game, f: Frail, by: number) {
   g.state.flags[key(f)] = now
   if (was === 0) {
     g.sound('creak', p, 8, { stuff: 'wood' })
-    if (near) g.say(f.split ? '床板が沈む。重みを掛け続けると抜ける' : '橋の桁が、重さで軋んだ')
+    if (near) g.say(f.split ? '床板が、重みで沈む' : '橋の桁が、重さで軋んだ')
   }
   if (was < most / 2 && now >= most / 2) {
     if (f.split) g.remove(f.whole.id)
     g.sound('crack', p, 12, { stuff: 'wood' })
-    if (near) g.say(f.split ? '床板にひびが走った' : '橋の桁にひびが走った')
   } else if (Math.floor(was / 9) !== Math.floor(now / 9)) g.sound('creak', p, 7, { stuff: 'wood' })
   if (now < most) return
   if (f.split) {
@@ -50,10 +49,7 @@ export function strain(g: Game, f: Frail, by: number) {
     g.remove(f.split.id)
   } else g.set(f.id)
   g.sound('collapse', p, 30, { stuff: 'wood' })
-  if (near) {
-    g.news.push({ kind: 'shake', force: 0.7, long: 14 })
-    g.say(f.split ? '床が抜けた' : '橋が落ちた')
-  }
+  if (near) g.news.push({ kind: 'shake', force: 0.7, long: 14 })
 }
 export function runFrail(g: Game) {
   const h = g.state.hero

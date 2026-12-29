@@ -26,7 +26,6 @@ export function lamplighter(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   if (g.tick - f.hurt > 2 * rate && f.hp < d.hp) {
     f.hp = Math.min(d.hp, f.hp + 5 / rate)
-    g.hint('lamplighter')
   }
   if (rouse(g, f, v, { pause: 0.9, lose: 8 })) {
     const t = v.target ?? f.seen
@@ -135,7 +134,6 @@ deeds['glare'] = (g, f) => {
   if (!lit) return
   h.stagger = Math.max(h.stagger, 14)
   h.breath = Math.max(0, h.breath - 20)
-  if (g.once('glared')) g.say('光を浴びせられた。周りの死者に居場所が知れた')
   for (const o of g.active)
     if (o !== f && o.dead === undefined && o.layer === h.layer && dist(o, h) < 24) {
       o.aware = Math.min(1, o.aware + 0.7)

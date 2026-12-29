@@ -157,6 +157,7 @@ if (import.meta.main) {
           item,
           lit: !flags.includes('out'),
           nocked: !flags.includes('empty'),
+          dull: flags.includes('dull'),
           broken: flags.includes('broken'),
         }
       : undefined

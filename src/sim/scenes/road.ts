@@ -1,4 +1,3 @@
-import { dist } from '../../core/math.ts'
 import { along } from '../../world/lay/wayside.ts'
 import { runner, scene } from '../events.ts'
 import { wend } from '../foes/thatcher.ts'
@@ -13,9 +12,6 @@ const ahead = (g: Game, v: Spot) => (abreast(g, v) > 0 ? -1 : 1)
 // 道に沿って測った、主人公のいる所。
 const abreast = (g: Game, v: Spot) =>
   (g.state.hero.x - v.x) * Math.cos(v.turn) + (g.state.hero.y - v.y) * Math.sin(v.turn)
-// 列が見える所まで来た時に、一度だけ文を出す。
-const sighted = (band: string) => (g: Game) =>
-  g.active.some((f) => f.band === band && f.mind === 'work' && dist(f, g.state.hero) < 11)
 const place = (
   g: Game,
   kind: string,
@@ -114,14 +110,6 @@ scene({
       },
     },
   ],
-})
-scene({
-  id: 'road/filesSeen',
-  layer: 0,
-  ...files,
-  r: 90,
-  if: sighted('files'),
-  beats: [{ at: 0, run: (g) => g.say('死者の列が、足並みを揃えて南へ帰っていく') }],
 })
 // 古戦場から沼への道。水から離れた所に、濡れた馬がいる。
 const wet = along('field-marsh', 0.6)
@@ -306,14 +294,6 @@ scene({
       },
     },
   ],
-})
-scene({
-  id: 'road/riderSeen',
-  layer: 0,
-  ...rider,
-  r: 40,
-  if: sighted('rider'),
-  beats: [{ at: 0, run: (g) => g.say('首のない乗り手が、走り去った馬を、歩いて追っていく') }],
 })
 // 城塞から森への道。何も現れない。同じ声が、道の両側から呼ぶ。
 const called = along('fortress-forest', 0.7)

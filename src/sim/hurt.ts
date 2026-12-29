@@ -1,6 +1,6 @@
 import { clamp, wrap } from '../core/math.ts'
 import type { Pos } from '../world/site.ts'
-import { causeOf, struckBy } from './cause.ts'
+import { causeOf } from './cause.ts'
 import { itemOf } from './data/items.ts'
 import { doorState } from './doors.ts'
 import type { Game } from './game.ts'
@@ -39,6 +39,8 @@ export const bleeding = (h: Hero) =>
   h.wounds.reduce((n, w) => (w.kind === 'break' || w.dressed ? n : n + w.grade), 0)
 export const broken = (h: Hero, part: Wound['part']) =>
   h.wounds.find((w) => w.kind === 'break' && w.part === part)
+// 血の飛ぶ傷。
+const cuts = new Set<Blow['how']>(['slash', 'pierce', 'bite', 'blunt'])
 export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
   const { state } = g,
     h = state.hero
@@ -59,7 +61,6 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
     const tool = h[ward.slot]!
     if (wornBy(tool, ward.wear * (0.6 + harm / 30) * heavy)) {
       g.sound('break', h, 14, { by: 'hero', stuff: 'wood' })
-      g.say(`${itemOf(tool.id).name}が壊れた`)
     }
     g.sound('block', h, 15, { by: 'hero', stuff: ward.slot === 'left' ? 'wood' : 'metal' })
     harm *= 1 - kept
@@ -85,9 +86,15 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
   if (h.cls === 'robber') harm *= 1.14
   h.hp -= harm
   h.hurt = state.tick
+  if (b.from === undefined) delete h.shoved
+  else h.shoved = b.from
   if (harm > 4) h.gore = clamp(h.gore + harm * 0.009)
   if (b.how !== 'cold' && b.how !== 'drown') {
-    g.sound('hurt', h, 7, { by: 'hero', who: h.cls })
+    g.sound('hurt', h, 7, {
+      by: 'hero',
+      who: h.cls,
+      ...(cuts.has(b.how) ? { stuff: 'flesh' } : {}),
+    })
     if (['slash', 'pierce', 'bite'].includes(b.how) && harm > 5) {
       const part = parts[r.int(parts.length)]!
       wound(g, b.how === 'bite' ? 'bite' : 'cut', part, clamp(harm / 34, 0.15, 1))
@@ -100,13 +107,11 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
     )
       wound(g, 'break', b.how === 'fall' || r() < 0.5 ? 'leg' : 'arm', 1)
     if (harm > 7) {
-      const from = struckBy(g, b)
-      if (from) g.say(from)
       if (h.task?.act === 'drive')
         g.say(
           g.foe(b.by)?.kind === 'eye'
-            ? '眼ににらまれ、手が止まった。楔の奥へ回れば、光は届かない'
-            : '手が止まった。すぐに構え直せば、続きから振れる',
+            ? '眼ににらまれ、手が止まった'
+            : '手が止まった。続きから振れる',
         )
       // 逃げ込む動作は、掴まれるまで続ける。
       if (h.task?.act !== 'pass') delete h.task

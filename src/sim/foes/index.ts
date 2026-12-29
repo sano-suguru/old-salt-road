@@ -328,7 +328,6 @@ function burst(g: Game, f: Foe) {
     hero.gore = Math.min(1, hero.gore + 0.3)
     hero.vein = Math.min(100, hero.vein + 2)
     g.news.push({ kind: 'shake', force: 0.5, long: 9 })
-    g.say('熱い神の血を浴びた。匂いが取れない')
   }
   for (const o of g.active)
     if (o !== f && o.dead === undefined && dist(o, f) < 2.6) {

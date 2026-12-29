@@ -92,7 +92,7 @@ test('暗い坑道で横穴に入って動かなければ、巨人は前を通�
   const g = mine('mine-deep', 1021, 499)
   move(g, 'mine-deep', 1031, 517.6)
   const { said } = run(g, 3)
-  expect(said.join()).toContain('横穴')
+  expect(said.join()).toContain('重い足音')
   move(g, 'mine-deep', 1034.4, 513)
   const f = digger(g)!
   let near = 99

@@ -100,6 +100,8 @@ export type Hero = Pos & {
   gore: number
   // 膨れた死者の血を浴びて、匂いが目立つ間の終わり。
   soaked: number
+  // 最後に打たれて押された向き。
+  shoved?: number
   act?: Act
   task?: Task
   // 途中で止められた大槌。すぐに戻れば、上げかけた所から振れる。
