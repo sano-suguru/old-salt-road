@@ -13,8 +13,17 @@ const quiet = new Set(
 export class Order {
   private keys: string[] = []
   private from: Place | undefined
+  // 続けて板を打てない時は、直前の成功を材料不足の表示で打ち消さない。
+  private finished: string | undefined
+  boarded(target?: string) {
+    this.finished = target
+  }
+  complete(o: Offer | undefined) {
+    return o?.act === 'board' && o.target === this.finished && !!o.why
+  }
   arrange(list: Offer[], h: Place, pressed = false) {
     if (pressed) list = list.filter((o) => !o.why && !quiet.has(o.act))
+    if (this.finished && !list.some((o) => this.complete(o))) this.finished = undefined
     const { from } = this
     if (
       from &&
@@ -30,6 +39,7 @@ export class Order {
       // 一時的に消えた行動も、戻った時に同じ順へ置く。
       this.keys.push(...list.map(keyOf).filter((k) => !this.keys.includes(k)))
     } else {
+      this.finished = undefined
       this.from = { layer: h.layer, x: h.x, y: h.y, facing: h.facing }
       list = this.settle(list)
       this.keys = list.map(keyOf)

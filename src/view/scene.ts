@@ -616,7 +616,7 @@ export class Scene {
     for (const s of boat?.riders ?? []) this.person(s, seconds)
 
     // 物と粒。
-    objects(g, this.things, (p) => this.sight.sees(p), k, beat)
+    objects(g, this.things, (p) => this.sight.sees(p), k, beat, this.effects.knocks)
     if (boat) this.things.push(...boat.thrown)
     marks(g, this.scuffs, o.gore)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))

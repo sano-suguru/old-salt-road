@@ -434,7 +434,7 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
       out.push({
         act: 'board',
         target: d.id,
-        text: `${name}に板を打つ`,
+        text: s.boards ? `${name}に板をもう一枚打つ` : `${name}に板を打つ`,
         p,
         time: 75,
         rank: -0.6,
@@ -848,7 +848,12 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       if (!door || !take(h.bag, 'plank')) return
       take(h.bag, 'nails', 3)
       board(g, door)
-      g.sound('nail', middle(door), 21, { by: 'hero', stuff: 'wood' })
+      g.sound('nail', middle(door), 21, {
+        by: 'hero',
+        stuff: 'wood',
+        door: door.id,
+        boards: doorState(g, door).boards,
+      })
       return
     case 'mend':
       if (!door || lacks(h, 2).length) return

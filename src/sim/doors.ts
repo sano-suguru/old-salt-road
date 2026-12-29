@@ -144,14 +144,14 @@ export function batter(g: Game, d: Door, force: number, by = '') {
     p = middle(d)
   const iron = isIron(d)
   const hit = iron ? force * 0.2 : force
-  g.sound('pound', p, 16, { by, stuff: iron ? 'metal' : 'wood' })
+  g.sound('pound', p, 16, { by, door: d.id, stuff: s.boards ? 'plank' : iron ? 'metal' : 'wood' })
   if (s.boards > 0) {
     s.hp -= hit * 0.15
     const left = (g.state.flags[`board/${d.id}`] ?? boardHard) - hit
     if (left <= 0) {
       s.boards--
       delete g.state.flags[`board/${d.id}`]
-      g.sound('splinter', p, 18, { by, stuff: 'wood' })
+      g.sound('splinter', p, 18, { by, stuff: 'wood', door: d.id, boards: s.boards })
       lay(g, d)
       g.space.version++
     } else g.state.flags[`board/${d.id}`] = left

@@ -9,6 +9,9 @@ export type Cue = {
   // 足元や相手の材。wood, stone, metal, flesh, soft, water, mud, grass, leaves, bone, snow など。
   // 住民を who にして 'caller' を渡すと、その住民の声を真似た呼び声になる。
   stuff?: string
+  // 叩いた戸。板を打った音と割れた音には、その直後の枚数を添える。
+  door?: string
+  boards?: number
   // 声の持ち主の種類（敵や住民の名）。
   who?: string
   // 音の高さや形の個体差（0〜1）。

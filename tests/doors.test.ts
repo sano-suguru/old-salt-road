@@ -4,6 +4,8 @@ import { batter, board, doorState, touchDoor } from '../src/sim/doors.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { stroll } from '../src/sim/foes/dead.ts'
 import type { Input } from '../src/sim/input.ts'
+import { Effects } from '../src/view/effects.ts'
+import { describe as caption } from '../src/sound/captions.ts'
 import { objects } from '../src/view/objects.ts'
 import type { Thing } from '../src/render/stage.ts'
 import { arena, mid, put, run } from './sim-arena.ts'
@@ -106,6 +108,34 @@ test('打ち付けた板は、叩かれた物から順に割れる', () => {
   expect(seen(g).filter((p) => p.startsWith('plank'))).toEqual(['plank', 'plank1'])
   batter(g, d, 20, 'foe')
   expect(seen(g).filter((p) => p.startsWith('plank'))).toEqual(['plank', 'plank2'])
+  batter(g, d, 15, 'foe')
+  expect(seen(g).filter((p) => p.startsWith('plank'))).toEqual(['plank'])
+  batter(g, d, 45, 'foe')
+  expect(seen(g).filter((p) => p.startsWith('plank'))).toEqual([])
+  batter(g, d, 1, 'foe')
+  const breaks = g.cues.filter((c) => c.name === 'splinter')
+  expect(breaks.map((c) => c.boards)).toEqual([1, 0])
+  expect(caption(breaks[0]!)).not.toBe(caption(breaks[1]!))
+  const hits = g.cues.filter((c) => c.name === 'pound')
+  expect(hits.map((c) => c.stuff)).toEqual(['plank', 'plank', 'plank', 'plank', 'wood'])
+})
+test('板にひびがあっても、戸が震えるのは叩かれた直後だけ', () => {
+  const { g, d } = shut()
+  const fx = new Effects()
+  const door = () => {
+    const out: Thing[] = []
+    objects(g, out, () => true, 0, 0, fx.knocks)
+    return out[0]!.turn
+  }
+  board(g, d)
+  batter(g, d, 10, 'foe')
+  const rest = door()
+  fx.react(g, g.cues)
+  expect(door()).not.toBe(rest)
+  run(g, 10)
+  fx.react(g, [])
+  expect(door()).toBe(rest)
+  expect(fx.knocks.size).toBe(0)
 })
 test('板の抜けた戸からは、向こうで叩いている死者の腕だけが入る', () => {
   const { g, d } = shut()

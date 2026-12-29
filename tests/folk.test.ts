@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { closeUp } from '../src/sim/folk.ts'
+import { doorState, middle, touchDoor } from '../src/sim/doors.ts'
 import { topics, wares } from '../src/sim/data/talk.ts'
 import { residents } from '../src/sim/data/people.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -175,6 +177,42 @@ describe('住民の会話', () => {
 })
 
 describe('住民の身の守り', () => {
+  it('夕方に家へ戻って戸を閉め、誰かが通る時は待つ', () => {
+    const g = village()
+    const { hero, folk } = g.state
+    const d = g.site.houses
+      .find((h) => h.name === 'ティルの家')!
+      .doors.find((door) => door.kind === 'door')!
+    Object.assign(hero, { x: 401, y: 237.9, z: d.z, layer: d.layer })
+    g.state.time = 18.4
+    let entered = false
+    const log = run(g, 480, {}, () => {
+      const open = doorState(g, d).open
+      if (open) entered = true
+      return entered && !open
+    })
+    expect(entered).toBe(true)
+    expect(doorState(g, d).open).toBe(false)
+    expect(log.cues.some((c) => c.name === 'doorShut')).toBe(true)
+    expect(folk.till.path).toBeUndefined()
+    const state = touchDoor(g, d)
+    state.open = true
+    const h = at(g)
+    Object.assign(hero, middle(d))
+    closeUp(g)
+    expect(state.open).toBe(true)
+    Object.assign(hero, h)
+    Object.assign(folk.liese, middle(d))
+    closeUp(g)
+    expect(state.open).toBe(true)
+    Object.assign(folk.liese, h)
+    closeUp(g)
+    expect(state.open).toBe(false)
+    state.open = true
+    g.state.time = 7
+    closeUp(g)
+    expect(state.open).toBe(true)
+  })
   it('主人公を追う敵がそばに来ると、住民は身をすくめる', () => {
     const g = visit('liese')
     g.state.time = 36
