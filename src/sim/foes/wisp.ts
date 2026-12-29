@@ -69,7 +69,6 @@ export function wisp(g: Game, f: Foe, d: FoeDef, v: View) {
       g.sound('whisper', f, 0, { who: f.kind, far: 12 })
     }
     glow(1)
-    if (v.d < 7 && h.layer === f.layer) g.hint('wisp')
     if ((g.tick + f.seed) % 95 === 0) g.sound('whisper', f, 0, { who: f.kind, far: 9 })
     // 今しがた音を立てた者のそばで、燃え上がる。
     const heard = g.tick - (f.form['yours'] ?? -linger) < recent

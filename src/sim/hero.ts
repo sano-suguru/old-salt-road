@@ -136,7 +136,7 @@ export function moveHero(g: Game, i: Input) {
     if (h.breath < 24) g.hint('breath')
     if (!h.breath && g.tick % 24 === 0) {
       harmHero(g, { harm: 6, how: 'drown', by: 'water' })
-      if (g.tick % 72 === 0) g.say('水を飲んだ。浅い所へ上がらないと溺れる')
+      if (g.tick % 72 === 0) g.say('水を飲んだ')
     }
   } else if (h.running)
     h.breath = Math.max(0, h.breath - (6.6 + bulk * 3) * dt * (h.cls === 'hunter' ? 0.85 : 1))

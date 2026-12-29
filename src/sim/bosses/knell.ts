@@ -218,7 +218,6 @@ export function stroll(g: Game) {
   if (sits !== !!g.flag('knellSits')) {
     g.set('knellSits', sits ? 1 : 0)
     if (aboard(g) && !sits && !down) {
-      g.say('床が片側へ持ち上がった。塔が、立った')
       g.news.push({ kind: 'shake', force: 1, long: 60 })
       g.sound('quake', h, 0, { far: 60 })
     }

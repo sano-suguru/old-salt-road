@@ -839,7 +839,6 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       if (!door) return
       touchDoor(g, door).locked = false
       g.sound('latch', middle(door), 7, { by: 'hero' })
-      g.say('閂を外した')
       return
     case 'board':
       if (!door || !take(h.bag, 'plank')) return

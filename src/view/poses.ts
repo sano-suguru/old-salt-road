@@ -42,7 +42,13 @@ const held = (s: Stack | undefined, o: Partial<Held> = {}): Held | undefined => 
   if (!s) return undefined
   const d = itemOf(s.id)
   const item = d.weapon?.held ?? d.light?.held ?? s.id
-  return { item, ...(d.light ? { lit: s.loaded !== false && (s.wear ?? 1) > 0 } : {}), ...o }
+  return {
+    item,
+    ...(d.light
+      ? { lit: s.loaded !== false && (s.wear ?? 1) > 0 }
+      : { dull: (s.wear ?? 1) <= 0.45, broken: (s.wear ?? 1) <= 0.2 }),
+    ...o,
+  }
 }
 // 時間のかかる行動の姿。終わりの決まらない動きとして渡す。
 // 手元の作業と同じ姿で見せる動作。
@@ -87,10 +93,11 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
         (h.tired - 55) / 60,
         h.wounds.length * 0.14,
         broken(h, 'leg') ? 0.7 : 0,
+        (20 - Math.min(h.food, h.drink)) / 24,
       ),
     ),
+    chill: clamp((38 - h.warm) / 26),
     right: held(h.right, {
-      broken: (h.right?.wear ?? 1) <= 0.2,
       nocked: !!h.act && h.act.name === 'draw',
     }),
     left: held(h.left),
@@ -103,6 +110,7 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
   }
   if (h.hurt && g.tick - h.hurt < 60) s.hurt = (g.tick - h.hurt - 1 + k) / rate
   if (h.stagger > 0) s.stagger = h.stagger / rate
+  if (h.shoved !== undefined) s.shoved = h.shoved
   if (h.dead !== undefined) {
     s.dead = (g.tick - h.dead - 1 + k) / rate
     if (h.fell !== undefined) s.fell = h.fell

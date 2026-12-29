@@ -351,6 +351,17 @@ export class Effects {
             this.dust(p, 6, 0.2)
           }
           break
+        case 'hurt':
+          // 打たれた側へ抜けるように、押された向きへ飛ぶ。
+          if (far < 0.1 && c.stuff === 'flesh')
+            this.blood({ ...p, z: p.z + 1.15 }, 22, hero.shoved, p.z)
+          break
+        case 'break':
+          // 折れた刃と割れた盾の破片が、手元から散る。
+          if (far > 0.1) break
+          this.chips({ ...p, z: p.z + 1.1 }, hero.facing)
+          if (c.stuff === 'metal') this.clash({ ...p, z: p.z + 1.1 }, hero.facing, 14)
+          break
         case 'block':
           // 敵が受けた時は、続く hit の合図で散らす。
           if (Math.hypot(c.x - hero.x, c.y - hero.y) > 0.1) break
@@ -467,6 +478,38 @@ export class Effects {
           alpha: 0.5,
         })
     }
+  }
+  // 浴びた神の血は、乾くまで服から滴り、熱い湯気を上げる。湯気の濃さで、匂いの残りが分かる。
+  reek(g: Game, dt: number) {
+    const h = g.state.hero,
+      left = h.soaked - g.state.time
+    if (left <= 0 || h.dead !== undefined || h.hidden) return
+    const k = Math.min(1, 0.35 + left * 0.6),
+      floor = g.space.stand(h.layer, h.x, h.y, h.z),
+      spot = (z: number) => ({
+        layer: h.layer,
+        x: h.x + this.spread(0.24),
+        y: h.y + this.spread(0.24),
+        z: h.z + z * (h.crouch ? 0.65 : 1),
+      })
+    for (let n = this.due('reekDrop', 22 * k, dt); n > 0; n--)
+      this.add('drop', spot(0.6 + this.r() * 0.6), {
+        fall: 9.8,
+        life: 0.7,
+        floor,
+        tint: red,
+        pace: 0.01,
+      })
+    for (let n = this.due('reekSteam', 15 * k, dt); n > 0; n--)
+      this.add('smoke', spot(1 + this.r() * 0.6), {
+        vx: this.spread(0.08),
+        vy: this.spread(0.08),
+        vz: 0.4 + this.r() * 0.25,
+        life: 1.1 + this.r() * 0.7,
+        tint: [1.7, 1.3, 1.1],
+        alpha: 0.55,
+        near: 0.6,
+      })
   }
   // 地面の下を進む者。土か水面が筋になって持ち上がり、突き上げる前は足元で激しく跳ねる。
   burrows(g: Game, dt: number, sees: (x: number, y: number) => boolean) {

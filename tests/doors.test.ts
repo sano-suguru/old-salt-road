@@ -23,15 +23,15 @@ const again = (o: Partial<Input>, every: number) => {
   return () => (t++ % every === 0 ? { aim: 0, ...o } : { aim: 0 })
 }
 
-test('閉じた戸は蹴っても破れ、破れるまでの進み具合が順に伝わる', () => {
+test('閉じた戸は蹴っても破れ、破れるまでの傷みが順に見える', () => {
   const { g, d } = shut()
-  const { news } = run(g, 30 * 60, again({ shove: true }, 60), () => doorState(g, d).hp <= 0)
+  const looks = new Set<string>()
+  run(g, 30 * 60, again({ shove: true }, 60), () => {
+    looks.add(seen(g)[0]!)
+    return doorState(g, d).hp <= 0
+  })
   expect(doorState(g, d).hp).toBe(0)
-  expect(says(news).filter((t) => t.startsWith('戸板'))).toEqual([
-    '戸板がきしんだ。叩き続ければ破れる',
-    '戸板が割れ始めた。もう少しで破れる',
-    '戸板が破れた',
-  ])
+  expect([...looks]).toEqual(['door', 'door1', 'door2', 'door3', 'door4'])
 })
 test('敵を押し返す時は、後ろの戸を叩かない', () => {
   const { g, d } = shut()
@@ -106,11 +106,10 @@ test('閉じた窓は、斬り続けると板が割れて破れ、音が響く',
     }),
     d = g.site.doors[0]!
   g.state.hero.right = { id: 'hatchet', n: 1, wear: 1 }
-  const { news, cues } = run(g, 30 * 60, again({ attack: true, aimed: true }, 40), () => {
+  const { cues } = run(g, 30 * 60, again({ attack: true, aimed: true }, 40), () => {
     g.state.hero.breath = 100
     return doorState(g, d).hp <= 0
   })
   expect(doorState(g, d).hp).toBe(0)
-  expect(says(news)).toContain('窓板が破れた')
   expect(cues.some((c) => c.name === 'crash' && c.loud > 14)).toBe(true)
 })

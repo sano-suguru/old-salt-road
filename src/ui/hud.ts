@@ -2,8 +2,6 @@ import { actions, keyName, type Action, type Settings } from '../app/settings.ts
 import { has } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
 import { foeOf } from '../sim/data/foes.ts'
-import { itemOf } from '../sim/data/items.ts'
-import { wearWord } from '../sim/data/words.ts'
 import { clinging } from '../sim/foes/small.ts'
 import type { Game } from '../sim/game.ts'
 import type { Foe } from '../sim/state.ts'
@@ -12,7 +10,6 @@ import type { Line } from '../sound/index.ts'
 import { el } from './dom.ts'
 import { hints, type Hint } from './hints.ts'
 import { icon } from './icons.ts'
-import { bodyWords, gripWords } from './words.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
 const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
@@ -26,7 +23,7 @@ export class Hud {
   readonly root = el('div', 'hud')
   private prompt = el('div', 'prompt')
   private says = el('div', 'says')
-  // 次に助言と体の不調を見直す時刻。
+  // 次に案内を見直す時刻。
   private check = 0
   private hintBox = el('div', 'hint')
   private placeBox = el('div', 'place')
@@ -43,8 +40,6 @@ export class Hud {
   private rest = 0
   private quickKey = ''
   private quickUntil = 0
-  private body = new Set<string>()
-  private wear = ''
   private placeUntil = 0
   private promptKey = ''
   // 行動の候補の文字に掛かる所か。照準に添える文字を重ねない。
@@ -79,9 +74,7 @@ export class Hud {
     this.hintBox.classList.remove('on')
     this.placeBox.className = 'place'
     this.quick.classList.remove('on')
-    this.body = new Set(bodyWords(g.state.hero).map((w) => w.text))
     this.quickKey = this.quickOf(g)
-    this.wear = ''
     this.rest = 0
   }
   say(text: string, now: number) {
@@ -147,7 +140,6 @@ export class Hud {
     const { hero } = g.state
     // 掴まれている間は振りほどくキーを、時間のかかる行動の間はその名を、進み具合と一緒に頭の上へ出す。
     const caught = hero.held,
-      grip = caught && gripWords(g),
       { task } = hero,
       doing = !caught && task && task.need > 8 && task.need <= 6000 ? task : undefined
     // 取り付いた虫は小さくて見えにくいので、払い落とすまで操作を出しておく。
@@ -159,7 +151,7 @@ export class Hud {
     // 行動。
     const most = calm ? rows : 1
     const key = caught
-      ? `held${grip}`
+      ? 'held'
       : cling
         ? 'cling'
         : doing
@@ -172,10 +164,9 @@ export class Hud {
         caught || cling
           ? el(
               'p',
-              'on',
+              caught ? 'on mash' : 'on',
               el('kbd', '', keyName(this.settings.keys.shove)),
-              caught ? '連打して振りほどく' : '血吸い虫を払い落とす',
-              grip && el('small', '', grip),
+              caught ? '振りほどく' : '血吸い虫を払い落とす',
             )
           : '',
         doing ? el('p', '', doing.name) : '',
@@ -232,18 +223,8 @@ export class Hud {
       for (const v of this.list.splice(0)) v.e.remove()
       this.hint = undefined
       this.hintBox.classList.remove('on')
-    }
-    // 体の不調と武器の傷みは、悪くなった時だけ伝える。描画が遅れて tick が飛んでも、間を空けすぎない。
-    else if (now >= this.check) {
+    } else if (now >= this.check) {
       this.check = now + 0.5
-      const words = bodyWords(hero)
-      for (const w of words) if (w.bad && !w.told && !this.body.has(w.text)) this.say(w.text, now)
-      this.body = new Set(words.map((w) => w.text))
-      const arm = hero.right
-      const worn = arm?.wear === undefined ? '' : `${arm.id}/${wearWord(arm.id, arm.wear)}`
-      if (this.wear && worn && worn !== this.wear && worn.split('/')[0] === this.wear.split('/')[0])
-        this.say(`${itemOf(arm!.id).name}は${worn.split('/')[1]}`, now)
-      this.wear = worn
       this.guide(g, now, calm)
     }
     const q = this.quickOf(g)

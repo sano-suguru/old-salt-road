@@ -25,6 +25,7 @@ import { greataxe, ribbons } from './greataxe.ts'
 import { candle, candleTip, lantern, lanternCore, torch, torchTip } from './lights.ts'
 import { hook, pick, rope } from './pickaxe.ts'
 import { scabbard, scabbardAt, shield, sword } from './sword.ts'
+import { battered } from './wear.ts'
 
 // 武器と灯りを、手や背や腰の部位に合わせて置く。
 const models: Readonly<Record<string, (broken: boolean) => Volume>> = {
@@ -43,13 +44,22 @@ const models: Readonly<Record<string, (broken: boolean) => Volume>> = {
 }
 export const isShield = (item?: string) => item === 'shield' || item === 'buckler'
 export const isLamp = (item?: string) => item === 'torch' || item === 'lantern' || item === 'candle'
-export const guardOf = (h: Held) => (h.item === 'buckler' ? buckler(h.broken) : shield(h.broken))
+type State = Pick<Held, 'broken' | 'dull'>
+const aged = (key: string, v: Volume, o: State) =>
+  o.dull ? battered(o.broken ? `${key}-` : key, v) : v
+const modelOf = (h: Held) => {
+  const make = models[h.item]
+  return make && aged(h.item, make(!!h.broken), h)
+}
+export const guardOf = (h: Held) =>
+  aged(h.item, h.item === 'buckler' ? buckler(h.broken) : shield(h.broken), h)
 
 // 引くほど上下の腕木を手前へ撓ませ、弦を腕木の先と指に掛ける。
-function strung(out: Volumes, m: Frame, dress: Dress, broken = false, fingers?: Vec, draw = 0) {
+function strung(out: Volumes, m: Frame, dress: Dress, o: State = {}, fingers?: Vec, draw = 0) {
+  const { broken = false } = o
   const ends = [true, false].map((up) => {
     const limb = chain(m, frame(0, 0, 0, 0, (up ? -0.24 : 0.24) * draw))
-    out.put(limbs(up, broken), limb, dress)
+    out.put(aged(`bow${up}`, limbs(up, broken), o), limb, dress)
     return at(limb, [nockAt, 0, up ? span : -span])
   })
   if (broken) return
@@ -58,10 +68,10 @@ function strung(out: Volumes, m: Frame, dress: Dress, broken = false, fingers?: 
 }
 const sheathed = ({ hips, size }: Placed) =>
   pointing(at(hips, scabbardAt.at), along(hips, scabbardAt.blade), along(hips, [0, 1, 0]), size)
-export function sheath(out: Volumes, p: Placed, dress: Dress, full: boolean, broken = false) {
+export function sheath(out: Volumes, p: Placed, dress: Dress, full: boolean, o: State = {}) {
   const m = sheathed(p)
   out.put(scabbard(), m, dress)
-  if (full) out.put(sword(false, broken), m, dress)
+  if (full) out.put(aged('hilt', sword(false, o.broken), o), m, dress)
 }
 // 右手に持つ物。返す位置は武器の先。
 export function present(
@@ -78,7 +88,7 @@ export function present(
   if (tool.bow) {
     const bow = pointing(palm(p.hands[0]), along(root, tool.blade), along(root, tool.bow.up), size)
     const { draw, arrow } = tool.bow
-    strung(out, bow, dress, broken, draw || arrow ? grip : undefined, draw)
+    strung(out, bow, dress, held, draw || arrow ? grip : undefined, draw)
     const far = at(bow, [0, 0.02, 0.03])
     if (arrow)
       out.put(
@@ -89,7 +99,7 @@ export function present(
     return far
   }
   if (tool.sheathed) {
-    sheath(out, p, dress, true, broken)
+    sheath(out, p, dress, true, held)
     return undefined
   }
   if (held.item === 'sword') sheath(out, p, dress, false)
@@ -102,7 +112,7 @@ export function present(
   if (held.item === 'crossbow') {
     const hand = tool.cocked !== undefined && tool.blade[2] < -0.5 ? palm(p.hands[0]) : grip
     const bow = pointing(hand, along(root, tool.blade), along(root, up), size)
-    out.put(crossbow(broken), bow, dress)
+    out.put(modelOf(held)!, bow, dress)
     const nut = at(bow, [prod.tip[0] - 0.29 * (tool.cocked ?? 0), 0, 0.035])
     if (!broken)
       for (const s of [-1, 1]) cord(out, nut, at(bow, [prod.tip[0], prod.tip[1] * s, 0.012]), dress)
@@ -110,7 +120,7 @@ export function present(
     return at(bow, [prod.x, 0, 0])
   }
   const slide = tool.slide ?? 0
-  const model = models[held.item]
+  const model = modelOf(held)
   if (!model) return undefined
   const m1 = pointing(
     slide ? blend(grip, add(grip, along(root, tool.blade)), slide) : grip,
@@ -118,7 +128,7 @@ export function present(
     along(root, up),
     size,
   )
-  out.put(model(broken), m1, dress)
+  out.put(model, m1, dress)
   if (held.item === 'greataxe')
     for (const [strip, at1] of ribbons(root, at(m1, [0.6, 0, 0]), m.bobs, m.dt))
       out.put(strip, at1, dress)
@@ -185,29 +195,24 @@ export function sling(out: Volumes, p: Placed, held: Held, dress: Dress, deep = 
     return
   }
   if (held.item === 'bow') {
-    strung(
-      out,
-      chain(p.torso, frame(-0.17 - deep, 0.02, 0.14, Math.PI, 0, 0.75)),
-      dress,
-      held.broken,
-    )
+    strung(out, chain(p.torso, frame(-0.17 - deep, 0.02, 0.14, Math.PI, 0, 0.75)), dress, held)
     return
   }
   if (held.item === 'sword') {
-    sheath(out, p, dress, true, held.broken)
+    sheath(out, p, dress, true, held)
     return
   }
-  const model = models[held.item]
+  const model = modelOf(held)
   if (!model) return
   const long = held.item === 'spear' || held.item === 'fork',
     short = held.item === 'knife' || held.item === 'hook' || held.item === 'torch'
   if (short) {
     // 短い物は腰の後ろへ差す。
-    out.put(model(!!held.broken), chain(p.hips, frame(-0.13, 0.05, 0.03, Math.PI / 2, 0.35)), dress)
+    out.put(model, chain(p.hips, frame(-0.13, 0.05, 0.03, Math.PI / 2, 0.35)), dress)
     return
   }
   out.put(
-    model(!!held.broken),
+    model,
     chain(
       p.torso,
       chain(
@@ -223,18 +228,14 @@ export function lay(out: Volumes, p: Pick<Placed, 'root' | 'size'>, held: Held, 
   const spot = at(p.root, [-0.15, 0.5, 0.05])
   if (held.item === 'bow') {
     const m = pointing(spot, along(p.root, [0, 1, 0]), along(p.root, [1, 0.1, 0]), p.size)
-    strung(out, m, dress, held.broken)
+    strung(out, m, dress, held)
     return
   }
   if (isShield(held.item)) {
     out.put(guardOf(held), chain(p.root, frame(-0.1, -0.55, 0.05, 0.3, -Math.PI / 2)), dress)
     return
   }
-  const model = models[held.item]
+  const model = modelOf(held)
   if (!model) return
-  out.put(
-    held.item === 'crossbow' ? crossbow(!!held.broken) : model(!!held.broken),
-    pointing(spot, along(p.root, [1, 0.12, 0.02]), [0, 0, 1], p.size),
-    dress,
-  )
+  out.put(model, pointing(spot, along(p.root, [1, 0.12, 0.02]), [0, 0, 1], p.size), dress)
 }

@@ -98,7 +98,6 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
       mood(g, f, 'notice')
       f.act = { name: 'point', t: 0, beat: [16, 30, 14], struck: [] }
       g.sound('growl', f, 0, { who: f.kind, far: 50 })
-      g.hint('wolfram')
       return
     }
     mood(g, f, 'chase')

@@ -290,7 +290,7 @@ describe('灯り', () => {
     order(g, { do: 'light' })
     g.state.hero.left!.wear = 0.0001
     const log = run(g, 60)
-    expect(log.said.length).toBeGreaterThan(0)
+    expect(log.cues.some((c) => c.name === 'douse')).toBe(true)
     expect(g.state.hero.left?.loaded).toBe(false)
     expect(census(g)['torch']).toBe(1)
   })

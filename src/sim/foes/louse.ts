@@ -130,7 +130,6 @@ during['press'] = (g, f) => {
   delete f.act
   g.sound('sizzle', f, 20, { who: f.kind, by: f.id })
   g.sound('shriek', f, 30, { who: f.kind, by: f.id })
-  g.hint('louse')
 }
 // 刺した相手の血で、腹が膨れて傷がふさがる。
 during['prick'] = (g, f, d) => {

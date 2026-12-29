@@ -57,7 +57,6 @@ export function sever(g: Game, h: Hero, reach: number, aim: number, lo: number, 
       if (!p) continue
       g.sound('tendon', { layer: h.layer, ...p }, 9, { by: 'hero' })
       drop(g, o)
-      if (g.once('tendonCut')) g.say('腱が切れると、つながっていた兵が崩れ落ちた')
     }
   for (const o of g.active) {
     const lamp = o.kind === 'lamplighter' && o.layer === h.layer && fed(o)
@@ -65,7 +64,6 @@ export function sever(g: Game, h: Hero, reach: number, aim: number, lo: number, 
     if (!p) continue
     g.sound('tendon', { layer: h.layer, ...p }, 9, { by: 'hero' })
     unplug(g, o)
-    if (g.once('hoseCut')) g.say('管が切れると、点灯夫の体から血が抜けていく')
   }
 }
 // 点灯夫へ血を送る灯りの頭。つながっていなければ undefined。

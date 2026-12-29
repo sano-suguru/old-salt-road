@@ -274,6 +274,17 @@ input[type='range']:focus-visible {
 .prompt p.on {
   color: #fff4d8;
 }
+/* 掴まれている間は、キーが繰り返し沈む。 */
+.prompt .mash kbd {
+  animation: mash 0.28s steps(2) infinite;
+  box-shadow: 0 calc(3 * var(--px)) 0 #6b6048;
+}
+@keyframes mash {
+  50% {
+    transform: translateY(calc(3 * var(--px)));
+    box-shadow: none;
+  }
+}
 .prompt p.no {
   color: #9a7c6c;
 }

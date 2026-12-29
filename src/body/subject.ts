@@ -3,8 +3,9 @@ import type { Pose } from './core/figure.ts'
 // 描く一体の状態。シミュレーションはこの形に直して渡し、描く側は中身を書き換えない。
 export type Held = {
   item: string
-  // 灯りに火が入っているか、折れているか、矢をつがえたか。
+  // 灯りに火が入っているか、刃が傷んでいるか、折れているか、矢をつがえたか。
   lit?: boolean
+  dull?: boolean
   broken?: boolean
   nocked?: boolean
 }
@@ -58,6 +59,8 @@ export type Subject = {
   // 打たれてからの秒数と、よろめいている秒数の残り。
   hurt?: number
   stagger?: number
+  // 打たれて押された向き（世界の角度）。
+  shoved?: number
   // 倒れてからの秒数。起き上がる途中は rise を 0〜1 で渡す。
   dead?: number
   rise?: number
@@ -78,6 +81,8 @@ export type Subject = {
   breath?: number
   // 傷や疲れの重さ（0〜1）。背の丸みと足取りに出す。
   worn?: number
+  // 寒さ（0〜1）。肩をすぼめ、手が震える。
+  chill?: number
   // 顔を向ける先。
   look?: { x: number; y: number; z: number } | undefined
   // 失った部位。head, armL, armR, legs など。

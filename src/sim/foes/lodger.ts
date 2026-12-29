@@ -41,7 +41,6 @@ export function lodge(g: Game, f: Foe, d: FoeDef, v: View): boolean {
     f.act = { name: 'grasp', t: 0, beat: [...grasp], struck: [] }
     form['aims'] = 1
     dust('hush', 10)
-    g.hint('lodger')
     return true
   }
   // じっとしている間も、時々埃をこぼす。
@@ -67,7 +66,6 @@ function lower(g: Game, f: Foe, d: FoeDef) {
       delete h.climbing
       f.act = { name: 'hold', t: 0, beat: [8, 9999, 10], struck: [] }
       g.sound('gasp', h, 9, { by: 'hero', who: h.cls })
-      g.hint('held')
       return
     }
   if (a.t < wind + hit + rest) return

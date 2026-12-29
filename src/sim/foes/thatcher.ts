@@ -303,7 +303,6 @@ export function thatcher(g: Game, f: Foe, d: FoeDef, v: View) {
     f.since = g.tick
     // 続いていた引きずる音が、ここで止む。
     g.sound('hush', { ...f, z: f.z + high }, 0, { who: f.kind, far: 60 })
-    g.hint('thatcher')
     return
   }
   // 道から離れた後は、まっすぐ道へ戻る。

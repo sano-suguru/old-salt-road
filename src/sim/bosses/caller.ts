@@ -124,7 +124,7 @@ function unfold(g: Game, f: Foe, ticks: number) {
   f.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: g.tick }
   mood(g, f, 'chase')
   g.sound('laugh', f, 24, { who: 'caller', by: f.id })
-  if (g.once('callerSeen')) g.say('幹が開き、いくつもの口が下りてきた')
+  g.set('callerSeen')
 }
 function fight(g: Game, f: Foe, d: FoeDef, v: View) {
   const t = v.target ?? f.seen,
@@ -215,7 +215,6 @@ export function tend(g: Game, f: Foe) {
     delete form['cut']
     if (hair > 0) {
       hair -= cut / 330
-      if (g.once('mimicCut')) g.say('髪が切れて落ちた。口が、少し下がってくる')
       g.sound('cloth', f, 0, { who: f.kind, far: 16 })
       mark(g, 'blood', f, 0.12)
     }
@@ -226,7 +225,7 @@ export function tend(g: Game, f: Foe) {
       g.sound('cloth', f, 0, { who: f.kind, far: 16 })
       if (g.tick >= (form['told'] ?? 0)) {
         form['told'] = g.tick + 25 * rate
-        g.say('髪の束に絡んで、体まで届かない。髪を切るか、火で焼くかだ')
+        g.say('髪の束に絡んで、体まで届かない')
       }
     }
   }
@@ -256,7 +255,6 @@ function shrink(g: Game, f: Foe, stage: number) {
   if (stage === 3) {
     f.act = { name: 'recoil', t: 0, beat: [12, 24, 60], struck: [] }
     f.form['hair'] = 0
-    g.say('髪がすべて落ち、喉が地面まで下がった')
     return
   }
   f.act = { name: 'recoil', t: 0, beat: [10, 18, 24], struck: [] }
@@ -274,11 +272,6 @@ function shrink(g: Game, f: Foe, stage: number) {
   }
   f.form['perch'] = best
   f.form['flee'] = 1
-  g.say(
-    stage === 1
-      ? '髪の束が落ちた。悲鳴を上げて、幹の間へ逃げていく'
-      : 'もう、口が手の届く高さにある',
-  )
   if (stage === 1) dogs(g, f)
   else villagers(g, f)
 }
@@ -293,7 +286,7 @@ function dogs(g: Game, f: Foe) {
 function villagers(g: Game, f: Foe) {
   if (g.flag('knotFeller')) return
   g.sound('call', f, 0, { who: 'mathis', stuff: 'caller', far: 60 })
-  g.say('「帰ったよ」。木こりの声に、立っていた者が振り向いた')
+  g.say('「帰ったよ」。木こりの声だ')
   rally(g, f, 'walker', 3)
 }
 function rally(g: Game, f: Foe, kind: string, n: number) {

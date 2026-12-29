@@ -198,26 +198,6 @@ describe('墓守', () => {
     run(g, 2)
     expect(ways().some((deg) => deg > 75 && deg < 105)).toBe(true)
   })
-  it('閉じる弁に挟まれると、理由が出る', () => {
-    const { g, at } = land(),
-      [v] = valves
-    g.set('heartOpen')
-    const said: string[] = []
-    // 開いている間に弁の間へ入り、閉じるまで待つ。
-    at(v.x, v.y)
-    run(
-      g,
-      14 * rate,
-      () => {
-        said.push(...g.news.flatMap((n) => (n.kind === 'say' ? [n.text] : [])))
-        return {}
-      },
-      () => g.state.hero.hp < 100,
-    )
-    said.push(...g.news.flatMap((n) => (n.kind === 'say' ? [n.text] : [])))
-    expect(g.state.hero.hp).toBeLessThan(100)
-    expect(said.some((t) => t.includes('閉じる弁に挟まれた'))).toBe(true)
-  })
   it('腸の蛇は、閉じた弁の向こうの相手には噛みつかない', () => {
     for (const shut of [true, false]) {
       const { g, at, layer } = land(),

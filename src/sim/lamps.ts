@@ -36,6 +36,14 @@ function reachOf(g: Game, side: number) {
     if (cave.open(h.x + Math.cos(side) * r, h.y + Math.sin(side) * r) < -0.08) return r
   return 0
 }
+// 血を汲む塔の光。夜が明けると血の引く上から順に消え、日が暮れると下から満ちる。
+export function ebb(hour: number, height: number) {
+  const up = clamp(height / 17),
+    out = clamp(((hour - 5) / 0.6) * 1.8 - (1 - up) * 0.8),
+    back = clamp((hour - 18) * 1.8 - up * 0.8)
+  return hour < 5 ? 1 : 1 - 0.85 * (hour < 12 ? out : 1 - back)
+}
+const risesAtNight = new Set(['bloodTower', 'tapFull', 'tapTaut'])
 export function gather(g: Game) {
   const { hero } = g.state,
     out: Lamp[] = []
@@ -44,13 +52,15 @@ export function gather(g: Game) {
     if (!s.power && !s.flame) continue
     if (!g.space.alive(s) || !burns(g, s.item, s.kind)) continue
     if (Math.hypot(s.x - hero.x, s.y - hero.y) > far) continue
+    const item = g.item(s.item),
+      tide = item && risesAtNight.has(item.part) ? ebb(hourOf(g.state), s.z - item.z) : 1
     out.push({
       layer: s.layer,
       x: s.x,
       y: s.y,
       z: s.z,
       kind: s.kind,
-      power: s.power,
+      power: s.power * tide,
       reach: s.reach,
       flame: s.flame ?? 0,
       item: s.item,

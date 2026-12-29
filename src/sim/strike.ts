@@ -259,11 +259,9 @@ export function wear(g: Game, h: Hero, by: number) {
   const s = h.right
   if (!s) return
   const before = s.wear ?? 1
-  if (wornBy(s, by)) {
-    g.sound('break', h, 12, { by: 'hero', stuff: 'metal' })
-    g.say(`${itemOf(s.id).name}が折れた`)
-  } else if (before > 0.2 && s.wear! <= 0.2) g.say(`${itemOf(s.id).name}が折れかけている`)
-  else if (before > 0.45 && s.wear! <= 0.45) g.say(`${itemOf(s.id).name}が傷んできた`)
+  if (wornBy(s, by)) g.sound('break', h, 12, { by: 'hero', stuff: 'metal' })
+  // 刃の傷みは画面では小さい。折れる前に持ち替えられるように、一度だけ言う。
+  else if (before > 0.2 && s.wear! <= 0.2) g.say(`${itemOf(s.id).name}が折れかけている`)
 }
 // 敵の傷。よろめき、部位、倒れ方をここで決める。
 export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
@@ -366,7 +364,6 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
     g.sound('splash', f, 0, { who: f.kind, far: 18 })
     for (let i = 0; i < 4; i++)
       mark(g, 'blood', { ...f, x: f.x + Math.cos(i * 1.6), y: f.y + Math.sin(i * 1.6) }, 0.5)
-    if (c.by === 'hero') g.say('桶が割れ、血が流れ出た')
   }
   // 縫い合わせた遺体は、斬り続けると束ねた腕の縫い目が裂ける。
   if (
@@ -390,7 +387,6 @@ export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
     f.stagger = 80
     delete f.act
     g.sound('fall', f, 14, { by: c.by, stuff: 'flesh', who: f.kind })
-    if (c.by === 'hero') g.say('縫い目が裂け、束ねた腕が落ちた')
   }
   if (f.hp <= 0) {
     fell(g, f, c.from, c.by, c.quiet)

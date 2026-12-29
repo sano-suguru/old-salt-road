@@ -30,7 +30,7 @@ it('ワイバーンは縄張りの中の者に吠え、最初の急降下まで�
   expect(roar).toBeGreaterThan(0)
   expect(dive - roar).toBeGreaterThanOrEqual(5 * rate)
 })
-it('吠えた時に、逃げ込む先を一度だけ伝える', () => {
+it('吠えて向かってくることを、一度だけ伝える', () => {
   const g = arena()
   for (const [i, want] of [1, 0].entries()) {
     const f = put(g, 'wyvern', 14 - i, 6, { ...hunting(g), mind: 'idle', aloft: 13 })
@@ -39,7 +39,7 @@ it('吠えた時に、逃げ込む先を一度だけ伝える', () => {
       return {}
     })
     expect(f.mind).toBe('chase')
-    expect(said.filter((t) => t.includes('屋根の下'))).toHaveLength(want)
+    expect(said.filter((t) => t.includes('翼の主'))).toHaveLength(want)
   }
 })
 it('縄張りの外にいる者は襲わない', () => {

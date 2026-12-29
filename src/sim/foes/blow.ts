@@ -243,8 +243,6 @@ export function strikeHero(g: Game, f: Foe, d: FoeDef, b: Blow) {
     delete h.climbing
     f.act = { name: 'hold', t: 0, beat: [8, 9999, 10], struck: [], aim: f.facing }
     g.sound('gasp', h, 9, { by: 'hero', who: h.cls })
-    if (small) g.say('足首を掴まれた')
-    g.hint('held')
     return
   }
   const r = harmHero(g, {
@@ -263,8 +261,6 @@ export function strikeHero(g: Game, f: Foe, d: FoeDef, b: Blow) {
   if (b.name === 'latch' && f.dead === undefined) {
     f.form['held'] = 1
     delete f.act
-    g.say('血吸い虫が取り付いた')
-    g.hint('leech')
   }
 }
 const strengthOf = (f: Foe) => (f.lost.includes('armR') ? 0.7 : 1) * (0.9 + trait(f.seed, 9) * 0.2)
