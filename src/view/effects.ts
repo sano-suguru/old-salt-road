@@ -64,7 +64,7 @@ const drifting: Record<
     calm: 3.5,
     gust: 24,
     kick: 1.5,
-    grain: { sink: 0.7, light: 0.85, pace: 5, life: 7, tint: [0.95, 0.86, 0.88] },
+    grain: { sink: 0.7, light: 0.85, pace: 5, life: 7, tint: [0.78, 0.55, 0.62] },
   },
   straw: {
     calm: 0.7,
@@ -839,6 +839,8 @@ export class Effects {
     for (const kind of drift) {
       // 坑の中まで漂うのは、灰と胞子だけ。
       if (h.layer && kind !== 'ash' && kind !== 'spore') continue
+      // 濡れた砂は舞わない。
+      if (kind === 'grit' && (weather.kind === 'rain' || weather.kind === 'storm')) continue
       const { calm, gust, kick, grain } = drifting[kind],
         blow = clamp((strength(seconds, h.layer ? 0 : weather.wind, h.x, h.y) - 0.25) / 0.35)
       const place = () => {
