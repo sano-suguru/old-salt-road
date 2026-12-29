@@ -5,6 +5,7 @@ import { bosses, foeOf, isAnimal, isDead, type Brain, type FoeDef } from '../dat
 import type { Game } from '../game.ts'
 import { drowsy, exposure, sense, type View } from './sense.ts'
 import { places } from '../../world/chart.ts'
+import type { Seat } from '../../world/site.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { former } from '../former.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
@@ -78,6 +79,33 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
 }
 // 離れても諦めず、片付けもしない者。
 const isBoss = (kind: string) => kind === 'thatcher' || (bosses as readonly string[]).includes(kind)
+// 敵がいない間は毎 tick 探す。主人公が同じ升にいる間は、その周りの配置だけを順に調べる。
+const nearby = new WeakMap<
+  Game,
+  { x: number; y: number; layer: number; count: number; list: Seat[] }
+>()
+function seatsNear(g: Game) {
+  const { hero } = g.state,
+    { seats } = g.site,
+    size = 16,
+    x = Math.floor(hero.x / size) * size,
+    y = Math.floor(hero.y / size) * size,
+    last = nearby.get(g)
+  if (
+    last &&
+    last.layer === hero.layer &&
+    last.x === x &&
+    last.y === y &&
+    last.count === seats.length
+  )
+    return last.list
+  const range = reach.seat + size
+  const list = seats.filter(
+    (s) => s.layer === hero.layer && Math.abs(s.x - x) <= range && Math.abs(s.y - y) <= range,
+  )
+  nearby.set(g, { x, y, layer: hero.layer, count: seats.length, list })
+  return list
+}
 // 近くの敵を選び直し、まだ現れていない配置を加える。
 export function gather(g: Game) {
   const { state } = g,
@@ -86,8 +114,7 @@ export function gather(g: Game) {
     g.active = g.active.filter((f) => !f.hidden || f.dead === undefined)
     return
   }
-  for (const s of g.site.seats) {
-    if (s.layer !== hero.layer) continue
+  for (const s of seatsNear(g)) {
     const dx = s.x - hero.x,
       dy = s.y - hero.y
     if (Math.abs(dx) > reach.seat || Math.abs(dy) > reach.seat || Math.hypot(dx, dy) > reach.seat)
