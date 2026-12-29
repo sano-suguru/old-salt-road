@@ -51,10 +51,12 @@ export class Effects {
   private r = rng(913, 'effects')
   private rainSeed = 0
   private debt = new Map<string, number>()
+  readonly knocks = new Map<string, number>()
   clear() {
     this.list.length = 0
     this.wave.t = 9
     this.debt.clear()
+    this.knocks.clear()
   }
   private add(
     what: Sprite,
@@ -325,6 +327,7 @@ export class Effects {
     const { hero } = g.state,
       { layer } = hero,
       room = g.site.room({ ...hero, z: hero.z + 0.2 })
+    for (const [door, at] of this.knocks) if (g.tick - at >= 9) this.knocks.delete(door)
     for (const c of cues) {
       const p = { layer, x: c.x, y: c.y, z: c.z }
       const far = Math.hypot(c.x - g.state.hero.x, c.y - g.state.hero.y),
@@ -399,8 +402,18 @@ export class Effects {
         case 'collapse':
           this.dust(p, c.name === 'collapse' ? 22 : 10, 0.9)
           break
-        case 'splinter':
+        case 'pound':
+          if (c.door) this.knocks.set(c.door, g.tick)
+          break
         case 'chop':
+        case 'splinter':
+          if (c.boards !== undefined && c.door) {
+            const d = g.doorOf.get(c.door)
+            if (d) {
+              this.chips({ ...p, z: p.z + d.h * (0.2 + 0.18 * c.boards) }, d.turn - Math.PI / 2)
+              break
+            }
+          }
           this.dust({ ...p, z: p.z + 0.9 }, 4, 0.2, [0.55, 0.42, 0.28])
           break
         case 'burst':

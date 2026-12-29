@@ -284,23 +284,36 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
   ],
   // 拳か体当たりで戸を打つ。戸の鳴りに金具の震えを足す。
   pound: (c) =>
-    ({
-      glass: [use('knock', 0.7, { rate: 1.2 }), use('pane', 0.2, { at: 0.02, length: 0.22 })],
-      metal: [use('doorBang', 0.6, { rate: 0.8 }), use('clank', 0.6, { rate: 0.7 })],
-      stone: [
-        use('rock', 0.6, { rate: 0.9, length: 0.5 }),
-        use('rubble', 0.3, { at: 0.1, length: 0.5 }),
-      ],
-    })[plain(c.stuff ?? 'wood')] ?? [
-      use('doorBang', 0.92),
-      use('bolt', 0.24, { at: 0.03, only: 1, length: 0.2 }),
-      use('bodyDeep', 0.25),
-    ],
-  splinter: [
-    use('splinter', 0.78),
-    use('crack', 0.35, { at: 0.05 }),
-    use('doorBang', 0.4, { rate: 1.1 }),
-  ],
+    c.stuff === 'plank'
+      ? [
+          use('knock', 0.67, { rate: 0.85 }),
+          use('boardCreak', 0.45, { at: 0.04, length: 0.38 }),
+          use('doorBang', 0.34, { low: 950 }),
+        ]
+      : ({
+          glass: [use('knock', 0.7, { rate: 1.2 }), use('pane', 0.2, { at: 0.02, length: 0.22 })],
+          metal: [use('doorBang', 0.6, { rate: 0.8 }), use('clank', 0.6, { rate: 0.7 })],
+          stone: [
+            use('rock', 0.6, { rate: 0.9, length: 0.5 }),
+            use('rubble', 0.3, { at: 0.1, length: 0.5 }),
+          ],
+        }[plain(c.stuff ?? 'wood')] ?? [
+          use('doorBang', 0.92),
+          use('bolt', 0.24, { at: 0.03, only: 1, length: 0.2 }),
+          use('bodyDeep', 0.25),
+        ]),
+  splinter: (c) =>
+    c.boards === 0
+      ? [
+          use('splinter', 0.88, { rate: 0.86 }),
+          use('timber', 0.57, { at: 0.11, length: 0.66 }),
+          use('bolt', 0.43, { at: 0.36, length: 0.26 }),
+        ]
+      : [
+          use('splinter', 0.78),
+          use('crack', 0.35, { at: 0.05 }),
+          use('doorBang', 0.4, { rate: 1.1 }),
+        ],
   crash: (c) =>
     plain(c.stuff ?? 'wood') === 'glass'
       ? [use('glass', 0.7), use('pane', 0.75), use('splinter', 0.3, { at: 0.03 })]
