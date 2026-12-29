@@ -321,6 +321,24 @@ describe('墓守', () => {
     run(g, 2 * rate)
     expect(Math.hypot(boss(g).x - x, boss(g).y - y)).toBeLessThan(0.1)
   })
+  it('手を当て終えると、そこから動かずに心臓へ手を伸ばせて、近くの死者はすぐには襲えない', () => {
+    let n = 0
+    for (let a = 0; a < 2 * Math.PI; a += 0.7)
+      for (const r of [0.5, 1.7, 2.9]) {
+        const { g, at } = land()
+        at(beside(6.5).x + Math.cos(a) * r, beside(6.5).y + Math.sin(a) * r)
+        if (!offers(g).some((o) => o.act === 'deed')) continue
+        n++
+        const foe = put(g, 'walker', 4, 0, hunting(g))
+        g.active = [foe]
+        g.set('sextonDown')
+        g.set('calmed')
+        expect(offers(g)[0]?.act, `${a} ${r}`).toBe('choose')
+        run(g, 2)
+        expect(foe.stagger).toBeGreaterThan(90)
+      }
+    expect(n).toBeGreaterThan(8)
+  })
   it('追われている間は、足元に遺体があっても、手を当てる方を先に出す', () => {
     const { g, at } = land()
     const f = put(g, 'walker', 0, 0, { dead: 1 })

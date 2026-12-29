@@ -419,6 +419,7 @@ export function fell(g: Game, f: Foe, from: number, by: string, quiet = false) {
   f.dead = g.tick
   f.fell = from
   f.stagger = 0
+  delete f.rise
   // 当たる瞬間まで来ていた攻撃は、同じ tick のうちに相手へ届く。
   const a = f.act,
     b = a && foeOf(f.kind).blows.find((o) => o.name === a.name)

@@ -1232,6 +1232,8 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
   h.z = to.z
   h.facing = to.turn
   h.vx = h.vy = h.vz = 0
+  // 着いた所に死者がいても、画面が開くまで掴まれないようにする。
+  h.loose = Math.max(h.loose, g.tick + 2 * rate)
   g.news.push({ kind: 'cut', long: p.hours ? 40 : 14 })
   g.sound('step', h, 3, { by: 'hero', stuff: p.hours ? 'water' : 'stone' })
   g.active = []

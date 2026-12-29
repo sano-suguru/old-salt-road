@@ -7,6 +7,7 @@ import { aims } from '../src/sim/data/aims.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import { notes } from '../src/sim/data/notes.ts'
 import { perform } from '../src/sim/offers.ts'
+import { apart, below, type Label } from '../src/ui/panels/map.ts'
 import { aimWord } from '../src/ui/words.ts'
 import { places } from '../src/world/chart.ts'
 import { village } from './sim-arena.ts'
@@ -40,7 +41,11 @@ describe('画面の言葉', () => {
     const late = /^(world\/regions\/heart|sim\/scenes\/heart|sim\/bosses\/sexton|app\/app)/
     const rest = hits(/心臓/, (f) => late.test(f.replaceAll('\\', '/')))
     expect(new Set(rest.map((l) => l.split(': ')[1]))).toEqual(
-      new Set(['あとは心臓だけだ', '心臓に手を伸ばす']),
+      new Set([
+        'あとは心臓だけだ',
+        '心臓に手を伸ばす',
+        '墓守は、もう動かない。広間の心臓に手を伸ばし、鼓動を止める',
+      ]),
     )
     const after = topics.filter((t) => [t.ask, ...t.lines].some((l) => l.includes('心臓')))
     for (const t of after) expect(t.if, t.id).toContain('heartOpen')
@@ -124,6 +129,24 @@ describe('地図に出る今の目的', () => {
     const paper = g.site.posts.find((p) => p.data?.['note'] === 'refuge')!
     perform(g, 'read', paper.id)
     expect(aimWord(g.state)).not.toContain('大聖堂')
+  })
+  it('墓守が動かなくなった後は、心臓に手を伸ばすことを示す', () => {
+    const g = village()
+    for (const v of ['heartOpen', 'been/heart', 'sextonDown']) g.set(v)
+    expect(aimWord(g.state)).toContain('心臓に手を伸ば')
+  })
+  it('地下の地図で、近い出口の名は重ならない', () => {
+    const { site } = village()
+    for (const { plan } of site.survey.caves) {
+      const layer = site.survey.caves.findIndex((c) => c.plan === plan) + 1,
+        taken: Label[] = []
+      for (const o of site.passages)
+        for (const e of [o.a, o.b])
+          if (e.layer === layer) apart(taken, e.x * below, e.y * below, (o.name.length * 13) / 2)
+      for (const [i, a] of taken.entries())
+        for (const b of taken.slice(i + 1))
+          expect(Math.abs(a.x - b.x) >= a.w + b.w || Math.abs(a.y - b.y) >= 14, plan.id).toBe(true)
+    }
   })
   it('楔を打ち終えた後は、正面のほかの道を示し、書き置きを読むと詳しくなる', () => {
     const g = village()

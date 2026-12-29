@@ -136,6 +136,7 @@ export const burden = (h: Hero) => loadWord(load(h))
 // 地図の下に出す、今の目的。
 export function aimWord({ ending, flags, stakes, folk, notes, time }: State) {
   if (ending) return ''
+  if (flags['sextonDown']) return '墓守は、もう動かない。広間の心臓に手を伸ばし、鼓動を止める'
   if (flags['heartOpen']) {
     if (flags['been/heart'])
       return '都の地下の、いちばん奥で鼓動を止める。大聖堂の裏の墓地にも、下へ抜ける裂け目が開いた'

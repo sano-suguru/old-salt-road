@@ -5,6 +5,7 @@ import { runner } from '../events.ts'
 import type { Game } from '../game.ts'
 import { harmHero } from '../hurt.ts'
 import { rate } from '../state.ts'
+import { lull } from '../story.ts'
 
 const under = (g: Game) =>
   g.state.hero.layer > 0 && g.site.cave(g.state.hero.layer)?.plan.region === 'heart'
@@ -25,6 +26,10 @@ runner((g) => {
   if (boss?.dead !== undefined && !g.flag('sextonDown')) {
     g.set('sextonDown')
     g.say('骨が崩れ、心臓までの道が開いた')
+  }
+  if (g.flag('sextonDown') && !g.flag('hushed')) {
+    g.set('hushed')
+    lull(g)
   }
   // 神の血に浸かっている間は、体が変わっていく。
   if (h.dead === undefined && g.space.depth(h) > 0.2) h.vein = Math.min(100, h.vein + 1.8 / rate)

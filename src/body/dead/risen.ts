@@ -174,6 +174,13 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     const down =
       lying(s).lie === 'back' && s.fell !== undefined ? corpse(s.seed, 'back') : laid(s.seed)
     if (look.thick) down.hips = add(down.hips, [0, 0, look.thick])
+    // 腕の長い者は、人の幅に手を置くと肘が張り、立って構えたように見える。地面へ投げ出す。
+    const spare = look.build.bones.upper + look.build.bones.fore - 0.56
+    if (spare > 0)
+      down.hands = [
+        add(down.hands[0], [0, -spare * 2.6, 0]),
+        add(down.hands[1], [0, spare * 2.6, 0]),
+      ]
     const drop = look.drop ?? fallTime
     if (!m.from || s.dead >= drop) return (m.last = down)
     return (m.last = between(m.from, down, (s.dead / drop) ** 2))

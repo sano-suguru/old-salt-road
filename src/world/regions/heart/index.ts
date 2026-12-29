@@ -193,6 +193,11 @@ function bleeding(s: Site) {
     reach: 1.8,
   })
   s.store('stock', '薬の箱', s.at(1010.4, 306), { fixed: ['bandage*3', 'salve', 'torch*2'] })
+  // 墓守とは戦わずに済むことを、会う前に知らせる。
+  s.post('shift', 'sign', '当番の書き置き', s.at(1009.6, 302.4), {
+    text: '「骨を着た番人は足が遅い。広間の手前へ引き付け、血の口から裏へ回れ。心臓に手を当てていれば、おとなしくなる」',
+    reach: 1.6,
+  })
   s.post('tally', 'sign', '採取量の札', s.at(1018, 304.2), {
     text: '「楔を緩める前　日に40桶。抜いた後　日に600桶」。最後の行には「止まらない」とだけある。',
     reach: 2,
@@ -308,11 +313,12 @@ function chamber(s: Site) {
       time: 150,
       sets: { sextonDown: 1, calmed: 1 },
       sound: 'awaken',
-      say: '手の下で、鼓動が一つ遅れた。墓守が、膝をついて動かなくなった',
+      say: '手の下で、鼓動が一つ遅れた。墓守が膝をつき、心臓までの道が開いた',
     },
   })
   s.during('sextonDown', () => {
     s.post('choose', 'core', '心臓', s.at(core.x, core.y + 6.2), { reach: 2.6 })
-    s.post('chooseWest', 'core', '心臓', s.at(beside(6.5).x, beside(6.5).y), { reach: 2.2 })
+    // 両手を当てていた所から、動かずに続けられるようにする。
+    s.post('chooseWest', 'core', '心臓', s.at(beside(6.5).x, beside(6.5).y), { reach: 3 })
   })
 }
