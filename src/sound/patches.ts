@@ -167,6 +167,38 @@ const own = {
   choir: (r) => chorus(r, 98, 2.6, 7, 'open'),
   choirLow: (r) => chorus(r, 55, 3, 6, 'vast'),
   choirBack: (r) => reverse(chorus(r, 73, 2.4, 6, 'back')),
+  // 口を閉じる音と開く音を交互に重ね、一人ずつ息継ぎをずらす。
+  prayer: (r) => {
+    const out = blank(2.5)
+    for (const base of [102, 124, 157, 185]) {
+      let t = r() * 0.28
+      for (const [mouth, s] of [
+        ['shut', 0.4],
+        ['back', 0.31],
+        ['shut', 0.55],
+        ['open', 0.35],
+        ['shut', 0.65],
+      ] as const) {
+        const f = base * (0.95 + r() * 0.1)
+        const part = voice(r, mouth, {
+          pitch: [
+            [0, f],
+            [0.45, f * 1.04],
+            [1, f * 0.89],
+          ],
+          s,
+          attack: 0.09,
+          breath: 0.19,
+          rough: 0.025,
+          curve: 0.86,
+          edge: 0.21,
+        })
+        add(out, part, t, mouth === 'shut' ? 1 : 0.72)
+        t += s * (0.74 + r() * 0.2)
+      }
+    }
+    return out
+  },
   earth: (r) => rumble(r, 3.4, 170, 9),
   bodyDeep: (r) => thud(r, { f: 78, end: 30, s: 0.85, grit: 0.9, tone: 320 }),
   // 楔。木槌ではなく鉄の柱の鳴りにする。

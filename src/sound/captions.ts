@@ -357,6 +357,7 @@ const struck: Record<string, Partial<Record<CueName, string>>> = {
   plank: { pound: '板を叩く音' },
   ceiling: { crawl: '天井を引っ掻く音', hush: '頭の上で止まる音' },
   song: { mutter: '壁の奥の低い歌声' },
+  prayer: { mutter: '低く重なる声', whisper: '重なるささやき声' },
   stone: { crack: '石にひびの走る音', pound: '石壁を打つ音' },
 }
 
@@ -370,8 +371,8 @@ export function describe(cue: Cue, floor = 0): string | undefined {
   const text =
     cue.stuff === 'caller'
       ? voiced.caller![name]
-      : cue.stuff === 'ceiling'
-        ? struck['ceiling']![name]
+      : cue.stuff === 'ceiling' || cue.stuff === 'prayer'
+        ? struck[cue.stuff]![name]
         : ((who ? voiced[who]?.[name] : undefined) ?? struck[cue.stuff ?? '']?.[name])
   const said =
     name === 'splinter' && cue.boards === 0 ? '最後の板が割れる音' : (text ?? sounds[name])

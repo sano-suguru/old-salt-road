@@ -158,7 +158,7 @@ scene({
     {
       at: 0.8,
       run: (g, p) => {
-        g.sound('whisper', p, 0, { who: 'drowned', far: 20 })
+        g.sound('whisper', p, 0, { who: 'drowned', stuff: 'prayer', far: 20 })
         g.say('死者たちが、水の引いた祭壇で、楔へ向かって祈り続けている')
       },
     },

@@ -105,6 +105,10 @@ scene({
   beats: [
     { at: 0.5, run: (g, p) => g.sound('hush', { ...p, y: 350 }, 0, { far: 30 }) },
     { at: 4, run: (g, p) => g.sound('pound', { ...p, y: 349.6 }, 0, { far: 34 }) },
-    { at: 9, run: (g, p) => g.sound('mutter', { ...p, y: 352 }, 0, { who: 'walker', far: 30 }) },
+    {
+      at: 9,
+      run: (g, p) =>
+        g.sound('mutter', { ...p, y: 352 }, 0, { who: 'walker', stuff: 'prayer', far: 30 }),
+    },
   ],
 })
