@@ -1,9 +1,11 @@
-import { chase, clamp, toward, wrap, type Spot } from '../core/math.ts'
+import { chase, clamp, smooth, toward, wrap, type Spot } from '../core/math.ts'
 import { cosB, sinB } from '../render/screen.ts'
 import type { Sight } from '../render/sight.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
 import { rate, type Foe } from '../sim/state.ts'
+import { begun, done, ends } from '../world/fall.ts'
+import { falls } from '../world/regions/falls.ts'
 import { partOf, type Item, type Site } from '../world/site.ts'
 import { dir8, ladder, steps } from './camera.ts'
 
@@ -14,6 +16,7 @@ export type Around = {
   fight: boolean
   // 引いて見せると決めた場所。
   vast: boolean
+  falling?: boolean
   // 巨大な敵か、大きな建物の前。
   grand: boolean
   // 見上げるほど高い塔の近く。
@@ -29,7 +32,7 @@ export class Framing {
   private held = 0
   step(a: Around, dt: number) {
     const base = a.indoors || (a.under && !a.fight && !a.vast) ? steps.indoors : steps.open
-    const want = a.fight
+    const usual = a.fight
       ? a.loom
         ? -a.loom
         : 0
@@ -40,6 +43,8 @@ export class Framing {
           : a.narrow
             ? 1
             : 0
+    // 着地を見届ける前に、追跡によって倒れる先が画面から外れないようにする。
+    const want = a.falling ? Math.min(-1, usual, this.mood) : usual
     if (want === this.mood) this.held = 0
     else {
       this.held += dt
@@ -126,6 +131,27 @@ export function narrow(sight: Pick<Sight, 'free'>, was = false) {
   }
   return least < (was ? 3.6 : 2.9) && long > Math.max(5, least * 2.2)
 }
+// 土煙の中で足場を見つけた頃に、徐々に進行方向へ戻す。
+export function tumbling(g: Game) {
+  const h = g.state.hero
+  if (h.layer || h.dead !== undefined) return undefined
+  for (const f of falls) {
+    const start = g.flag(begun(f))
+    if (!start) continue
+    const landed = g.flag(done(f)) ? (g.tick - start - ends(f)) / rate : 0
+    if (landed >= 1.25) continue
+    const mid = (f.hit.from + f.hit.to) / 2,
+      x = f.x + Math.cos(f.turn) * mid - h.x,
+      y = f.y + Math.sin(f.turn) * mid - h.y,
+      d = Math.hypot(x, y)
+    if (d >= 26) continue
+    const k =
+      Math.min(0.5, 5 / Math.max(1, d)) * (1 - smooth(20, 26, d)) * (1 - smooth(0.55, 1.25, landed))
+    return { x: x * k, y: y * k }
+  }
+  return undefined
+}
+
 const slowly = 0.25
 export class Watch {
   private framing = new Framing()
@@ -171,9 +197,11 @@ export class Watch {
         g.site.shown(z) &&
         Math.hypot(z.x - eye.x, z.y - eye.y) < z.r,
     )
+    const fall = where.indoors ? undefined : tumbling(g)
     const step = this.framing.step(
       {
         ...where,
+        falling: !!fall,
         fight,
         vast,
         grand: this.grand,
@@ -187,7 +215,7 @@ export class Watch {
     const to =
       hero.dead !== undefined ? { x: 0, y: 0 } : fight || this.loom > 1 ? this.raise : this.pull
     this.lean = { x: chase(this.lean.x, to.x, 1.3, dt), y: chase(this.lean.y, to.y, 1.3, dt) }
-    return { step, lean: this.lean }
+    return { step, lean: this.lean, fall }
   }
   private survey(
     g: Game,
