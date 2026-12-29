@@ -335,6 +335,28 @@ describe('流入', () => {
     expect(g.state.foes.map((f) => f.seat)).toEqual([edge, asleep, far, left, right])
     expect(g.active.map((f) => f.seat)).toEqual([left, right, far])
   })
+  it('同じ升で距離と旗が変わった時も、隣の升や別の層に移った時も、新たな配置を拾う', () => {
+    const g = arena(),
+      { hero } = g.state
+    const seat = (id: string, x: number, layer = 0, when?: string) =>
+      g.site.seat(id, 'walker', { layer, x, y: mid.y, z: 0 }, when ? { when } : {}).id
+    const edge = seat('edge', 275),
+      hidden = seat('hidden', 211, 0, 'open'),
+      next = seat('next', 283),
+      below = seat('below', 211, 1)
+    gather(g)
+    expect(g.state.foes).toEqual([])
+    hero.x = 201
+    g.set('open')
+    gather(g)
+    expect(g.state.foes.map((f) => f.seat)).toEqual([edge, hidden])
+    hero.x = 209
+    gather(g)
+    expect(g.state.foes.map((f) => f.seat)).toEqual([edge, hidden, next])
+    hero.layer = 1
+    gather(g)
+    expect(g.active.map((f) => f.seat)).toEqual([below])
+  })
   it('一度に動く敵の数には上限があり、保存した直後も変わらない', () => {
     const g = arena({ time: 36 })
     for (let i = 0; i < 70; i++) put(g, 'walker', 20 + (i % 10) * 1.5, Math.floor(i / 10) * 1.5)
