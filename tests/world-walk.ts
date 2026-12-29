@@ -5,12 +5,13 @@ import { Router } from '../src/world/route.ts'
 import { landing, meets, type Pos, Site } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
 import { survey } from '../src/world/survey.ts'
+import { villageSite } from './village.ts'
 
 // 種 1 の配置を読むだけのテスト用。水位、地形の計算結果、旗の判定は毎回分ける。
 let layout: Site | undefined
 export function fixedSite(seed = 1) {
   if (seed !== 1) return build(seed)
-  layout ??= build(1)
+  layout ??= villageSite()
   const terrain = survey(1)
   return Object.assign(new Site(1, terrain), layout, { survey: terrain })
 }

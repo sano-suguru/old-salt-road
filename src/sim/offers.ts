@@ -13,6 +13,7 @@ import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
 import { notes } from './data/notes.ts'
 import { itemOf } from './data/items.ts'
+import { former } from './former.ts'
 import {
   board,
   boardsMost,
@@ -434,7 +435,7 @@ function doorOffers(g: Game, d: Door, out: Offer[]) {
       out.push({
         act: 'board',
         target: d.id,
-        text: `${name}に板を打つ`,
+        text: s.boards ? `${name}に板をもう一枚打つ` : `${name}に板を打つ`,
         p,
         time: 75,
         rank: -0.6,
@@ -482,14 +483,22 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
     return
   }
   if (f.hidden || (d.size === 'small' && !d.loot)) return
-  if (d.loot && (!f.searched || f.stock?.length))
+  if (d.loot && (!f.searched || f.stock?.length)) {
+    const own = former(f)
+    const arm = own?.right ?? own?.back ?? own?.left
+    const label = arm
+      ? `${itemOf(arm.id).name}を持つ遺体`
+      : f.who
+        ? `${known(g, f.who)}遺体`
+        : d.name
     out.push({
       act: 'body',
       target: f.id,
-      text: f.who ? `${known(g, f.who)}遺体を調べる` : `${d.name}を調べる`,
+      text: `${label}を調べる`,
       p: f,
       time: f.searched ? 0 : 45,
     })
+  }
   if (!d.rises || f.still || f.burning) return
   if (f.risen && !f.form['sham']) return
   const ways: [string, string, string | undefined, number][] = [
@@ -848,7 +857,12 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       if (!door || !take(h.bag, 'plank')) return
       take(h.bag, 'nails', 3)
       board(g, door)
-      g.sound('nail', middle(door), 21, { by: 'hero', stuff: 'wood' })
+      g.sound('nail', middle(door), 21, {
+        by: 'hero',
+        stuff: 'wood',
+        door: door.id,
+        boards: doorState(g, door).boards,
+      })
       return
     case 'mend':
       if (!door || lacks(h, 2).length) return

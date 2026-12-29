@@ -9,7 +9,7 @@ import { Air, airStride } from './air.ts'
 import { Atlas } from './atlas.ts'
 import { Backdrop, bareSide, margin, Paint, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
-import { depart, tighten, type Opened } from './cut.ts'
+import { blockers, depart, poles, tighten, type Opened } from './cut.ts'
 import { Kit, supported, unit, type Program } from './gl.ts'
 import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
@@ -388,7 +388,7 @@ export class Stage {
   }
   // 状態が変わって現れた、または消えた物の周りを描き直す。
   mend(item: Item) {
-    this.backdrop.mend(item)
+    this.backdrop.mend(item, true)
   }
   // 火が消えている物を伝え、変わった物だけを塗り直す。
   chill(cold: ReadonlySet<number>, turned: readonly Item[]) {
@@ -906,7 +906,7 @@ export class Stage {
       sunk = this.sunk(spot, camera),
       hidden = sunk !== undefined || hiders.length > 0
     if (hidden) {
-      this.hiding = hiders
+      this.hiding = room || sunk !== undefined ? hiders : blockers(hiders)
       this.dig = sunk
     }
     this.hole += ((hidden ? 1 : 0) - this.hole) * (1 - Math.exp(-dt * 9))
@@ -1006,7 +1006,11 @@ export class Stage {
     gl.uniform2i(copy.at('origin'), margin + at.x - backdrop.at.x, margin - (at.y - backdrop.at.y))
     const cx = hx - at.x + W / 2,
       cy = H / 2 - (hy - at.y)
-    gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * w.r * v.k : 0)
+    // 細い柱だけなら、顔と胴に重なる所を網点で透かし、上の灯りや柱の形を残す。
+    const pole = this.hole > 0.03 && !room && this.dig === undefined && poles(this.hiding)
+    const radius = pole && !rival ? Math.min(w.r, 0.48 * hero.tall) : w.r
+    gl.uniform1f(copy.at('keep'), pole ? 0.25 : 0)
+    gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * radius * v.k : 0)
     if (s.throb) {
       const { x, y, z, rings } = s.throb
       gl.uniform3f(

@@ -48,7 +48,15 @@ export class Game {
   shown = 0
   readonly doorOf = new Map<string, Door>()
   private readonly entrances = new Map<number, Door[]>()
-  readonly glowAt = new Map<number, number[]>()
+  private readonly glowAt = new Map<number, number[]>()
+  private glowRange?: {
+    layer: number
+    x0: number
+    x1: number
+    y0: number
+    y1: number
+    indices: number[]
+  }
   constructor(state: State, site: Site = build(state.seed)) {
     this.state = state
     this.site = site
@@ -84,11 +92,27 @@ export class Game {
   entrancesAt(p: Spot): readonly Door[] {
     return this.entrances.get(this.cellKey(0, p.x, p.y)) ?? []
   }
-  glowsNear(p: Pos, r: number) {
+  // 灯りの配置は固定。調べる升が同じ間は候補の並びだけを使い回す。
+  glowsNear(p: Pos, r: number): readonly number[] {
+    const x0 = Math.floor((p.x - r) / cell),
+      x1 = Math.floor((p.x + r) / cell),
+      y0 = Math.floor((p.y - r) / cell),
+      y1 = Math.floor((p.y + r) / cell),
+      last = this.glowRange
+    if (
+      last &&
+      last.layer === p.layer &&
+      last.x0 === x0 &&
+      last.x1 === x1 &&
+      last.y0 === y0 &&
+      last.y1 === y1
+    )
+      return last.indices
     const out: number[] = []
-    for (let i = Math.floor((p.x - r) / cell); i <= Math.floor((p.x + r) / cell); i++)
-      for (let j = Math.floor((p.y - r) / cell); j <= Math.floor((p.y + r) / cell); j++)
+    for (let i = x0; i <= x1; i++)
+      for (let j = y0; j <= y1; j++)
         out.push(...(this.glowAt.get((p.layer * 256 + i) * 256 + j) ?? []))
+    this.glowRange = { layer: p.layer, x0, x1, y0, y1, indices: out }
     return out
   }
   random(purpose: string): Rng {

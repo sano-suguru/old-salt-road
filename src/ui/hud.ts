@@ -136,6 +136,7 @@ export class Hud {
     foes: readonly Body[],
     lines: readonly Line[],
     calm: boolean,
+    boarded = false,
   ) {
     const { hero } = g.state
     // 掴まれている間は振りほどくキーを、時間のかかる行動の間はその名を、進み具合と一緒に頭の上へ出す。
@@ -156,7 +157,7 @@ export class Hud {
         ? 'cling'
         : doing
           ? doing.name
-          : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}`
+          : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}/${boarded}`
     if (key !== this.promptKey) {
       this.promptKey = key
       const first = clamp(pick - most + 1, 0, Math.max(0, offers.length - most))
@@ -172,13 +173,15 @@ export class Hud {
         doing ? el('p', '', doing.name) : '',
         ...offers
           .map((o, i) =>
-            el(
-              'p',
-              `${i === pick ? 'on' : ''}${o.why ? ' no' : ''}`,
-              i === pick && el('kbd', '', keyName(this.settings.keys.use)),
-              o.text,
-              i === pick && o.why ? el('small', '', o.why) : undefined,
-            ),
+            i === pick && boarded
+              ? el('p', 'on', '板を打った')
+              : el(
+                  'p',
+                  `${i === pick ? 'on' : ''}${o.why ? ' no' : ''}`,
+                  i === pick && el('kbd', '', keyName(this.settings.keys.use)),
+                  o.text,
+                  i === pick && o.why ? el('small', '', o.why) : undefined,
+                ),
           )
           .slice(first, first + most),
       )

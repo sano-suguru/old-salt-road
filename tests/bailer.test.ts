@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { settleSeat } from '../src/sim/foes/spawn.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
-import { build } from '../src/world/build.ts'
 import { arena, mid, run, wall, type Arena } from './sim-arena.ts'
+import { villageSite } from './village.ts'
 
 // 持ち場は mid、注ぐ所はその3 m先。主人公は x だけ離れて立つ。
 const lay = (o: { x: number; walled?: boolean } & Arena) => {
@@ -83,7 +83,7 @@ describe('汲み手', () => {
     expect(f.form['fill']).toBe(0)
   })
   it('鉱山の三か所にいて、神の血を持っている', () => {
-    const list = build(1).seats.filter((v) => v.kind === 'bailer')
+    const list = villageSite().seats.filter((v) => v.kind === 'bailer')
     expect(list).toHaveLength(3)
     expect(list.every((v) => v.drops?.includes('bloodVial'))).toBe(true)
   })

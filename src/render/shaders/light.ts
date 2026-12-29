@@ -461,6 +461,13 @@ void main(){
  vec3 past=dull*mix(dim,vec3(.43,.42,.41),day)*(.3+.7*max(n.z,.3+.35*max(0.,-n.x+n.y)))*mix(1.,familiar,mix(.52,.88,day*eye.w))*mix(2.8-1.05*eye.w,mix(4.2,3.,eye.w),day);
  // 昼の屋外では、まだ見ていない先も黒い穴にせず、煤の靄に沈める。
  past+=eye.w*fogColor*mix(.75,1.,day)*(.2+mix(1.4,.3,day)*grey*open)*(1.-familiar);
+ // 目が慣れるのは足元と傍の壁まで。火の色や、見えない通路の先には足さない。
+ float dark=(1.-day*(1.-.18*cover))*(1.-smoothstep(.04,.44,fire));
+ float nearby=(1.-smoothstep(1.45,4.35,r))*(1.-smoothstep(.85,2.15,abs(tall)));
+ float shadowed=1.-smoothstep(.08,.32,max(c.r,max(c.g,c.b)));
+ vec3 detail=(.32*c+vec3(.011,.016,.021))*dark*nearby*shadowed;
+ c+=detail;
+ past+=detail*.45*familiar;
  // 明るい面は色を残したまま頭を抑え、白い布や骨の凹凸を飛ばさない。
  float top=max(c.r,max(c.g,c.b));
  if(top>.62)c*=(.62+.38*(1.-exp(-(top-.62)/.5)))/top;

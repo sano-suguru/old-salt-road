@@ -31,3 +31,23 @@ it('武器が落ちる前に保存しても、読み直した後に落ちる', (
   run(next, cast.gone)
   expect(next.state.ashore).toBeUndefined()
 })
+it.each(classes)('%sの舟で鎖が鳴り、投げた武器が足元で一度だけ鳴る。敵は呼ばない', (cls) => {
+  const g = arena({ cls })
+  const { x } = g.state.hero,
+    from = g.tick
+  maroon(g)
+  const { cues } = run(g, cast.land + 2)
+  const chain = cues.filter((c) => c.name === 'chain')
+  const landed = cues.filter((c) => c.name === 'cast')
+  expect(chain).toHaveLength(1)
+  expect(chain[0]!.t - from).toBe(cast.throw)
+  expect(chain[0]!.x).toBeLessThan(x)
+  expect(landed).toHaveLength(1)
+  expect(landed[0]!).toMatchObject({
+    t: from + cast.land,
+    x: g.state.drops[0]!.x,
+    stuff: cls === 'hunter' ? 'wood' : 'metal',
+  })
+  expect(cues.some((c) => c.name === 'block')).toBe(false)
+  expect(g.state.noises).toEqual([])
+})

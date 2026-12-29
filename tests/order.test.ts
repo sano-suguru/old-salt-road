@@ -12,6 +12,26 @@ const scored = (act: string, score: number) => ({ ...offer(act), score })
 const at = { layer: 0, x: 5, y: 5, facing: 0 }
 const acts = (l: Offer[]) => l.map((o) => o.act)
 describe('行動の並び順', () => {
+  it('最後の釘を使った直後だけ成功を残し、選び直しや移動で不足の表示に戻す', () => {
+    const order = new Order()
+    const board = offer('board')
+    const more = { ...board, why: '釘が足りない' }
+    const other = { ...more, target: '別の戸' }
+    order.arrange([board], at)
+    order.boarded(board.target)
+    expect(order.arrange([more, other], at)).toEqual([more, other])
+    expect(order.complete(more)).toBe(true)
+    expect(order.complete(board)).toBe(false)
+    expect(order.complete(other)).toBe(false)
+    order.boarded()
+    expect(order.complete(more)).toBe(false)
+    order.boarded(board.target)
+    order.arrange([more], { ...at, x: at.x + 1 })
+    expect(order.complete(more)).toBe(false)
+    order.boarded(board.target)
+    order.arrange([board], at)
+    expect(order.complete(more)).toBe(false)
+  })
   it('立ち止まっている間は、相手が動いても先頭が入れ替わらず、増えた候補は後ろに付く', () => {
     const order = new Order()
     order.arrange([offer('talk'), offer('sleep')], at)

@@ -44,6 +44,12 @@ function play(s: Subject, name: string) {
 }
 const facings = [0, 1, 2, 3].map((i) => (i * TAU) / 4)
 
+const workingHands = (routine: string, scared = false) => {
+  const cast = new Cast()
+  const s = subject('liese', { routine })
+  if (scared) s.act = { name: 'cower', t: 1, wind: 0.2, hit: 10, rest: 0.2, power: 0 }
+  return cast.draw(new Volumes(), s, 4).hands
+}
 describe('体の姿', () => {
   test.each([...kinds, ...foes])('%s は、どの動作と向きでも行列が有限になる', (kind) => {
     const names = foes.includes(kind) ? seizes : [...deeds, ...strikes]
@@ -75,6 +81,11 @@ describe('体の姿', () => {
   test('知らない種類は、名前を挙げて知らせる', () => {
     expect(() => new Cast().draw(new Volumes(), subject('nobody'), 0)).toThrow('nobody')
     expect(Object.keys(bodies)).toEqual(expect.arrayContaining([...kinds, ...foes]))
+  })
+  test('リーゼは持ち場で手を動かし、身をすくめる時は作業を止める', () => {
+    expect(workingHands('tend')).not.toEqual(workingHands(''))
+    expect(workingHands('wash')).not.toEqual(workingHands('tend'))
+    expect(workingHands('tend', true)).toEqual(workingHands('', true))
   })
   test('住民は、死後の姿も先に彫る', () => {
     const keys = Cast.models('berta', 3).map(([key]) => key)

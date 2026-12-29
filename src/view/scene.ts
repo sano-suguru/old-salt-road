@@ -35,7 +35,7 @@ import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
-import { burrowing, shows, upstairs } from './shows.ts'
+import { burrowing, pressure, shows, upstairs } from './shows.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
 
@@ -616,7 +616,7 @@ export class Scene {
     for (const s of boat?.riders ?? []) this.person(s, seconds)
 
     // 物と粒。
-    objects(g, this.things, (p) => this.sight.sees(p), k, beat)
+    objects(g, this.things, (p) => this.sight.sees(p), k, beat, this.effects.knocks)
     if (boat) this.things.push(...boat.thrown)
     marks(g, this.scuffs, o.gore)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
@@ -857,13 +857,7 @@ export class Scene {
     const { state } = g,
       h = state.hero,
       hour = hourOf(state)
-    const chased = g.active.reduce(
-      (v, f) =>
-        f.dead === undefined && f.mind === 'chase'
-          ? Math.max(v, clamp(1.3 - Math.hypot(f.x - h.x, f.y - h.y) / 22))
-          : v,
-      0,
-    )
+    const { chased, crowd } = pressure(g, this.shown)
     const near = (r: number, test: (l: Game['lamps'][number]) => boolean) =>
       g.lamps.reduce(
         (v, l) => (test(l) ? Math.max(v, clamp(1 - Math.hypot(l.x - h.x, l.y - h.y) / r)) : v),
@@ -877,7 +871,6 @@ export class Scene {
         if (g.space.water(0, h.x + Math.cos(a) * r, h.y + Math.sin(a) * r) !== dry)
           water = Math.max(water, 1 - r / 18)
       }
-    const lively = g.active.filter((f) => f.dead === undefined).length
     return {
       x: h.x,
       y: h.y,
@@ -900,7 +893,7 @@ export class Scene {
         fire: near(9, (l) => l.kind === 'fire' || l.kind === 'blaze'),
         trees: ['forest', 'village', 'flower'].includes(state.region) ? 0.8 : 0.3,
         blood: near(8, (l) => l.kind === 'blood'),
-        crowd: clamp(lively / 14),
+        crowd,
       },
       paused,
     }

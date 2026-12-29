@@ -14,6 +14,7 @@ uniform ivec2 bareFrom;
 uniform vec3 pit;
 uniform float rings[${ringLimit}];
 uniform vec3 hole;
+uniform float keep;
 layout(location=0) out vec4 surface;
 layout(location=1) out vec4 facing;
 ${bayer}
@@ -32,7 +33,8 @@ void main(){
  if(hole.z>0.){
   vec2 d=(gl_FragCoord.xy-hole.xy)*vec2(1.,.86);
   ivec2 q=at&3;
-  if(length(d)+(bayer[q.x+4*q.y]/16.-.5)*hole.z*.4<hole.z){
+  float dotAt=bayer[q.x+4*q.y]/16.;
+  if(dotAt>=keep && length(d)+(dotAt-.5)*hole.z*.4<hole.z){
    ivec2 to=ivec2(gl_FragCoord.xy)-bareFrom-lift;
    surface=vec4(texelFetch(bareAlbedo,to,0).rgb,texelFetch(bareShade,to,0).r);
    facing=texelFetch(bareBearing,to,0);

@@ -125,6 +125,7 @@ export class Play {
     const { game } = this
     this.scene.tick(game)
     this.cues.push(...game.cues)
+    for (const c of game.cues) if (c.name === 'nail' && c.door) this.order.boarded(c.door)
     for (const n of game.news) {
       if (n.kind === 'say') this.hud.say(n.text, this.seconds)
       else if (n.kind === 'hint') this.hud.ask(game, n.id)
@@ -138,6 +139,7 @@ export class Play {
     return !!right && !!itemOf(right.id).weapon?.shot
   }
   use() {
+    this.order.boarded()
     const o = this.lead.meant(offers(this.game), this.seconds) ?? this.list[this.pick]
     const { task } = this.game.state.hero
     // 続けて押した時に同じ行動ができるよう、選んだ物を保つ。覗いた後は、戸を開ける方へ戻す。
@@ -160,6 +162,7 @@ export class Play {
   choose(by: number) {
     if (this.list.length) this.chose = this.seconds
     if (this.list.length < 2) return this.seconds - this.chose < 1.5
+    this.order.boarded()
     this.hud.did(this.game, 'choose')
     this.pick = (Math.max(this.pick, by < 0 ? 0 : -1) + by + this.list.length) % this.list.length
     this.pinned = keyOf(this.list[this.pick]!)
@@ -278,6 +281,8 @@ export class Play {
         (f) =>
           f.dead === undefined &&
           (f.mind === 'chase' || f.act) &&
+          !f.form['hidden'] &&
+          this.scene.seen(f.id) &&
           f.layer === hero.layer &&
           dist(f, hero) < 6,
       )
@@ -300,6 +305,7 @@ export class Play {
       }),
       this.sound.captions(),
       now > this.alarm,
+      this.order.complete(this.list[this.pick]),
     )
     this.reticle()
   }

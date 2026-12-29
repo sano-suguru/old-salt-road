@@ -51,6 +51,16 @@ const residents: Readonly<Record<string, Resident>> = {
       if (!s.right) settleHand(pose, 1, [0.17, 0.05, 1.0], rest)
       pose.elbows[1] = blend(pose.elbows[1], [-0.6, 1, -0.5], rest)
       if (!s.left) settleHand(pose, 0, [0.18, -0.03, 0.97], rest * (1 - touch))
+      if ((s.routine === 'tend' || s.routine === 'wash') && !s.left && !s.right) {
+        // 作業台や畝では、片手で押さえてもう一方の手を動かす。首元を直す間は休む。
+        const k = idle(s, m) * (1 - touch)
+        const rub = s.routine === 'wash'
+        const stroke = Math.sin(m.time * (rub ? 4.8 : 2.6))
+        pose.spine = add(pose.spine, [(rub ? 0.38 : 0.27) * k, 0, 0.08 * stroke * k])
+        pose.neck = add(pose.neck, [0.18 * k, 0, 0])
+        settleHand(pose, 0, [0.43, -0.11, 0.88], k)
+        settleHand(pose, 1, [0.44 + 0.12 * stroke, 0.09, 0.93 - 0.08 * stroke], k)
+      }
     },
     way: 'mimicking',
   },

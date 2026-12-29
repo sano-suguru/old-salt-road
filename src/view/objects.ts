@@ -193,7 +193,14 @@ function tumble(g: Game, c: Collapse, t: number, out: Thing[], sees: Sees) {
     })
   }
 }
-export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) {
+export function objects(
+  g: Game,
+  out: Thing[],
+  sees: Sees,
+  k: number,
+  beat = 0,
+  knocks?: ReadonlyMap<string, number>,
+) {
   const { state, site, space } = g,
     h = state.hero
   out.length = 0
@@ -219,17 +226,18 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) 
       continue
     }
     const stage = wear(d, s.hp),
-      left = state.flags[`board/${d.id}`]
+      left = state.flags[`board/${d.id}`],
+      at = knocks?.get(d.id),
+      t = at === undefined ? 0 : g.tick + k - at,
+      shake = at === undefined ? 0 : Math.cos(t * 1.43) * 0.062 * clamp(1 - t / 9) ** 2
     if (s.hp > 0 || stage) {
-      // 傷んだ戸は、叩かれるたびに揺れる。
-      const shake = left ? Math.sin(g.tick * 1.9) * 0.012 : 0
       out.push({
         part: stage ? d.part + stage : d.part,
         ...(stage && { until: stage > 1 ? d.part + (stage - 1) : d.part }),
         x: d.x,
         y: d.y,
         z: d.z,
-        turn: d.turn - a + shake,
+        turn: d.turn - a + shake / d.w,
         roll: stage > 1 && stage < 4 ? 0.03 : 0,
         size: 1,
       })
@@ -239,13 +247,14 @@ export function objects(g: Game, out: Thing[], sees: Sees, k: number, beat = 0) 
         q = Math.sin(d.turn)
       for (let i = 0; i < s.boards; i++) {
         const lift = d.h * (0.2 + (0.72 * i) / 4),
+          offset = 0.1 + shake * (i === s.boards - 1 ? 1.5 : 0.5),
           // いちばん上の一枚から割れていく。
           split = i < s.boards - 1 || left === undefined ? '' : left > boardHard * 0.5 ? '1' : '2'
         out.push({
           part: 'plank' + split,
           until: 'plank',
-          x: d.x + (c * d.w) / 2 + q * 0.1,
-          y: d.y + (q * d.w) / 2 - c * 0.1,
+          x: d.x + (c * d.w) / 2 + q * offset,
+          y: d.y + (q * d.w) / 2 - c * offset,
           z: d.z + lift,
           turn: d.turn,
           tilt: (chance(i, Math.round(d.x * 7), 2) - 0.5) * 0.24 + (split === '2' ? 0.14 : 0),

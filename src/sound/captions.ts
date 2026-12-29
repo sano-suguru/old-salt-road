@@ -48,6 +48,7 @@ export const sounds: Record<CueName, string> = {
   paper: '紙の音',
   pot: '壺の割れる音',
   glass: 'ガラスの割れる音',
+  cast: '板の上に物が落ちる音',
   chain: '鎖の音',
   tendon: '腱の切れる音',
   winch: '巻き上げ機の音',
@@ -259,6 +260,8 @@ const voiced: Record<string, Said> = {
   },
   golm: {
     step: '岩を踏む巨大な足音',
+    breath: '太く息を吐く音',
+    drag: '岩を擦る足音',
     sniff: '長く吸う息',
     moan: '坑道に響く低い声',
     roar: '坑道を揺らす咆哮',
@@ -297,6 +300,7 @@ const voiced: Record<string, Said> = {
     moan: '濡れた巨大な物が回る音',
   },
   wolfram: {
+    heave: '重い鉄を振り下ろす音',
     step: '片足を引く重い足音',
     drag: '引きずる鉄の音',
     breath: '血の泡立つ長い息',
@@ -345,6 +349,7 @@ const own = new Set<CueName>([
 const struck: Record<string, Partial<Record<CueName, string>>> = {
   glass: { pound: '窓を叩く音', crash: '窓の破れる音' },
   metal: { pound: '鉄の戸を叩く音' },
+  plank: { pound: '板を叩く音' },
   ceiling: { crawl: '天井を引っ掻く音', hush: '頭の上で止まる音' },
   stone: { crack: '石にひびの走る音', pound: '石壁を打つ音' },
 }
@@ -362,7 +367,8 @@ export function describe(cue: Cue, floor = 0): string | undefined {
       : cue.stuff === 'ceiling'
         ? struck['ceiling']![name]
         : ((who ? voiced[who]?.[name] : undefined) ?? struck[cue.stuff ?? '']?.[name])
-  const said = text ?? sounds[name]
+  const said =
+    name === 'splinter' && cue.boards === 0 ? '最後の板が割れる音' : (text ?? sounds[name])
   if (!said) return undefined
   if (floor > 0) return '上の階の' + said
   if (floor < 0) return '下の階の' + said

@@ -3,15 +3,42 @@ import { foeOf } from '../src/sim/data/foes.ts'
 import { build, found, proven } from '../src/world/build.ts'
 import { toBlood } from '../src/world/land.ts'
 import { run, village } from './sim-arena.ts'
+import { villageSite } from './village.ts'
 import { fixedSite, unreached } from './world-walk.ts'
 
 // 岩が握り込む範囲の中か。
 const inside = (v: { layer: number; x: number; y: number }) =>
   !v.layer && Math.hypot(v.x - 431, v.y - 235) < 30
+
+// 世界全体と敵の配置を同じ条件で調べる。旗や地形は残さず、届かなかった場所だけを共有する。
+const reports = new Map<number, readonly string[]>()
+function walk(seed: number) {
+  const saved = reports.get(seed)
+  if (saved) return saved
+  // 心臓への口は4本の楔を打つまで閉じ、鐘楼へは座っている昼の間だけ入れる。
+  const lost = Object.freeze(unreached(fixedSite(seed), ['heartOpen', 'knellSits']))
+  reports.set(seed, lost)
+  return lost
+}
+
 describe('世界の配置', () => {
+  it('同じ配置から作っても家と部屋の参照は世界ごとに閉じ、変更はほかの世界に移らない', () => {
+    const a = villageSite(),
+      b = villageSite(),
+      house = b.houses.find((h) => h.rooms.length)!
+    a.on = () => true
+    a.survey.land.levels['test'] = 1
+    a.unfit.push('机')
+    expect(b.on('test')).toBe(false)
+    expect(b.survey.land.levels['test']).toBeUndefined()
+    expect(b.unfit).toEqual([])
+    expect(house).not.toBe(a.houses[b.houses.indexOf(house)])
+    expect(house.rooms[0]!.house).toBe(house)
+    expect(b.items[house.item.id]!.house).toBe(house)
+  })
+
   it.each([1, 7])('種 %i で、置き場と出入口と敵の所へ歩いて行ける', (seed) => {
-    // 心臓への口は4本の楔を打つまで閉じ、鐘楼へは座っている昼の間だけ入れる。
-    expect(unreached(fixedSite(seed), ['heartOpen', 'knellSits'])).toEqual([])
+    expect(walk(seed)).toEqual([])
   })
   it.each([1, 2, 3, 7])('種 %i で、設計した家具がすべて部屋に収まる', (seed) => {
     expect(build(seed).unfit).toEqual([])
@@ -86,5 +113,11 @@ describe('世界の配置', () => {
       (i) => toBlood(i.x, i.y) > 24 && !wet.some((w) => Math.hypot(w.x - i.x, w.y - i.y) < 24),
     )
     expect(dry.map((i) => `${i.part} ${i.x.toFixed(0)},${i.y.toFixed(0)}`)).toEqual([])
+  })
+})
+
+describe('敵の数', () => {
+  it('足した敵の所へも歩いて行ける', () => {
+    expect(walk(1)).toEqual([])
   })
 })

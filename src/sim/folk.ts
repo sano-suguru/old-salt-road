@@ -1,6 +1,6 @@
 import { clamp, dist, toward, turnTo } from '../core/math.ts'
 import { textOf, type Pos, type Post } from '../world/site.ts'
-import { barrier, doorState, setDoor } from './doors.ts'
+import { barrier, doorState, middle, setDoor } from './doors.ts'
 import type { Game } from './game.ts'
 import { folkIds, hourOf, isNight, rate, type Folk, type FolkId } from './state.ts'
 import { hoists, keepOn, reached, stepOf } from './steps.ts'
@@ -105,6 +105,8 @@ export function runFolk(g: Game) {
     }
     if (Math.hypot(f.x - p.x, f.y - p.y) < 0.45 && Math.abs(f.z - p.z) < 1) {
       f.vx = f.vy = 0
+      // 持ち場には経路の終点より少し手前で着く。歩行中の印を残すと戸を閉められない。
+      delete f.path
       delete f.goal
       const r = textOf(p, 'routine')
       if (r) f.routine = r
@@ -128,12 +130,13 @@ function apart(g: Game, f: Folk) {
   f.y += Math.sin(a) * gap * 0.25
   g.space.push(f, 0.26, 1.6)
 }
+const evening = 18.4
 const post = (g: Game, f: Folk, hour: number) => {
   if (f.spot) return g.site.posts.find((p) => p.id === f.spot)
   // 条件の付いた居場所は、満たす間だけ使う。
   const list = spotsOf(g, f.id, f.place).filter((p) => !p.when || g.space.on(p.when))
   if (!list.length) return undefined
-  const night = hour >= 18.4 || hour < 6.2
+  const night = hour >= evening || hour < 6.2
   const fit = list.filter((p) => !!p.data?.['night'] === night)
   const use = fit.length ? fit : list
   return use[Math.floor(hour / 2.3) % use.length]
@@ -218,17 +221,36 @@ export function walk(g: Game, f: Folk, to: Pos, speed: number) {
   const floor = space.stand(f.layer, f.x, f.y, f.z, stepOf(hoists(f, next)))
   f.z += clamp(floor - f.z, -0.2, 0.26)
 }
-// 夜、家に入った後は戸を閉める。
+// 夕方、帰宅した人から戸を閉める。夜が明けたら閉め直さない。
 export function closeUp(g: Game) {
-  if (!isNight(g.state) || g.tick % 45) return
+  if (g.tick % 45) return
+  const { hero } = g.state,
+    hour = hourOf(g.state)
+  if (hour < evening && !isNight(g.state)) return
+  const inside = g.site.room({ ...hero, z: hero.z + 0.2 })?.house
   for (const id of folkIds) {
     const f = g.state.folk[id]
-    if (!f.alive || f.path || f.layer !== g.state.hero.layer) continue
+    if (!f.alive || f.path || f.goal || f.follow || f.layer !== hero.layer) continue
     const room = g.site.room({ ...f, z: f.z + 0.2 })
-    if (!room || g.site.room({ ...g.state.hero, z: g.state.hero.z + 0.2 })?.house === room.house)
-      continue
+    if (!room || inside === room.house) continue
     for (const d of room.house.doors)
-      if (d.kind === 'door' && doorState(g, d).open && dist(d, g.state.hero) > 3)
+      if (d.kind === 'door' && doorState(g, d).open) {
+        const m = middle(d)
+        if (dist(m, hero) <= 3) continue
+        // 次の人がくぐる途中なら待つ。
+        if (
+          folkIds.some((who) => {
+            const other = g.state.folk[who]
+            return (
+              other.alive &&
+              other.layer === d.layer &&
+              Math.abs(other.z - d.z) < 1.6 &&
+              dist(other, m) < 0.8
+            )
+          })
+        )
+          continue
         setDoor(g, d, false, 0.6, `folk/${id}`)
+      }
   }
 }
