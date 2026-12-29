@@ -179,7 +179,7 @@ export function topple(g: Game) {
   g.set('mastDown', 1)
   const at = { layer: 0, ...mast, z: g.space.ground(0, mast.x, mast.y) },
     f = bearer(g)
-  g.sound('collapse', at, 34, { by: '', stuff: 'wood' })
+  g.sound('crack', at, 34, { by: '', stuff: 'wood' })
   g.news.push({ kind: 'shake', force: 0.8, long: 24 })
   if (f?.dead !== undefined || f?.act?.name !== 'anchor') return
   if (!f) return

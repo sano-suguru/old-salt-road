@@ -3,6 +3,7 @@ import { stackOf } from '../src/sim/bag.ts'
 import { batter, board, doorState, touchDoor } from '../src/sim/doors.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { stroll } from '../src/sim/foes/dead.ts'
+import { offers } from '../src/sim/offers.ts'
 import type { Input } from '../src/sim/input.ts'
 import { Effects } from '../src/view/effects.ts'
 import { describe as caption } from '../src/sound/captions.ts'
@@ -166,4 +167,16 @@ test('閉じた窓は、斬り続けると板が割れて破れ、音が響く',
   })
   expect(doorState(g, d).hp).toBe(0)
   expect(cues.some((c) => c.name === 'crash' && c.loud > 14)).toBe(true)
+})
+
+test('板が最後の一枚になると、同じ戸の操作で分かる', () => {
+  const { g, d } = shut(0.4)
+  const take = () => offers(g).find((o) => o.act === 'unboard' && o.target === d.id)
+  board(g, d)
+  board(g, d)
+  expect(take()?.text).toBe('板を一枚外す')
+  batter(g, d, 45)
+  expect(take()?.text).toBe('最後の板を外す')
+  batter(g, d, 45)
+  expect(take()).toBeUndefined()
 })
