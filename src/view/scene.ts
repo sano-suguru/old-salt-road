@@ -3,7 +3,7 @@ import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { stride } from '../body/core/volume.ts'
 import { Air } from '../render/air.ts'
 import { fireOf, frames, wispOf } from '../render/sprites.ts'
-import { cutaway, severed } from '../render/cut.ts'
+import { behind, cutaway, severed } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
@@ -297,6 +297,8 @@ export class Scene {
         }
       }
     }
+    // 奥の戸から出たら、戸が開いていても外の景色に戻す。
+    if (room && behind(room, eye, this.eye.angle)) room = undefined
     return (this.inside = room)
   }
   private eyeOf(g: Game, h: Was): Pos & { facing: number; crouch: boolean } {

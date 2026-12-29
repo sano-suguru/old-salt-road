@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutaway, severed, tighten } from '../src/render/cut.ts'
+import { behind, cutaway, severed, tighten } from '../src/render/cut.ts'
 import { village } from './sim-arena.ts'
 
 const quarter = Math.PI / 6
@@ -45,6 +45,26 @@ describe('部屋の手前の壁と上の階を切る面', () => {
       })
     expect(severed(cut, away(14, 1.3), quarter)).toBe(false)
     expect(severed(cut, away(8, 6), quarter)).toBe(true)
+  })
+  it('奥の壁の外へ出たら部屋の中を見せず、戸口と手前の壁の外では見せ続ける', () => {
+    const { turn } = low.house.item,
+      at = (u: number, v: number) => ({
+        x: low.cx + u * Math.cos(turn) - v * Math.sin(turn),
+        y: low.cy + u * Math.sin(turn) + v * Math.cos(turn),
+      })
+    for (const [u, v] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const out = (far: number) => at(u * (low.w / 2 + far), v * (low.d / 2 + far)),
+        p = out(0.8),
+        near = (p.x - low.cx) * Math.sin(quarter) + (p.y - low.cy) * Math.cos(quarter) > 0
+      expect(behind(low, out(-0.5), quarter)).toBe(false)
+      expect(behind(low, out(0.2), quarter)).toBe(false)
+      expect(behind(low, p, quarter)).toBe(!near)
+    }
   })
   it('狭くて高い部屋では、上るほど切る高さが上がり、天井は越えない', () => {
     const tower = { ...low, w: 4, d: 4, tall: 8 }
