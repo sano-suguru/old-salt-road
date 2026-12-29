@@ -62,6 +62,8 @@ export type Wound = {
   // 膿み具合（0〜1）。
   rot: number
 }
+// 途中で止められても、続きから始められる行動。
+export const lasting = new Set(['drive', 'deed'])
 type Task = {
   act: string
   target: string
@@ -104,7 +106,7 @@ export type Hero = Pos & {
   shoved?: number
   act?: Act
   task?: Task
-  // 途中で止められた大槌。すぐに戻れば、上げかけた所から振れる。
+  // 途中で止められた行動。すぐに戻れば、少し戻った所から続けられる。
   heave?: { target: string; t: number; at: number }
   // よろめき、打たれた時刻、掴まれている相手。
   stagger: number

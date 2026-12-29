@@ -8,6 +8,7 @@ import { isDead } from '../sim/data/foes.ts'
 import { inReach } from '../sim/smash.ts'
 import { isNight } from '../sim/state.ts'
 import { unaware } from '../sim/strike.ts'
+import { clinging } from '../sim/foes/small.ts'
 import { dist } from '../core/math.ts'
 
 // 初めての時だけ出す案内。一度に1件とし、済んだ操作は二度と出さない。
@@ -183,8 +184,19 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'turned',
-    text: '盾や甲は、{shove} で崩せる',
+    text: '構えた盾は、{shove} で崩せる',
     long: 7,
+  },
+  {
+    id: 'hard',
+    text: '刃や矢を通さない体には、槌や石が効く',
+    long: 8,
+  },
+  {
+    id: 'leech',
+    text: '血吸い虫は、松明の火に寄ってこない',
+    when: clinging,
+    long: 9,
   },
   {
     id: 'behind',
