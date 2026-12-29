@@ -82,7 +82,7 @@ const drifting: Record<
     calm: 5,
     gust: 30,
     kick: 0.8,
-    grain: { sink: 0.1, light: 0.8, life: 7, tint: [0.92, 0.9, 0.84], alpha: 0.85 },
+    grain: { sink: 0.1, light: 0.8, life: 7, pace: 0.2, tint: [0.62, 0.6, 0.52], alpha: 0.8 },
   },
   grit: {
     calm: 3,
@@ -94,7 +94,7 @@ const drifting: Record<
     calm: 3,
     gust: 30,
     kick: 0.9,
-    grain: { sink: 0.5, light: 0.9, life: 5, tint: [0.86, 0.9, 0.92], alpha: 0.8 },
+    grain: { sink: 0.5, light: 0.9, life: 5, pace: 0.2, tint: [0.62, 0.66, 0.68], alpha: 0.8 },
   },
   spore: {
     calm: 7,
@@ -854,11 +854,11 @@ export class Effects {
         kind === 'leaf' || kind === 'petal' || kind === 'straw'
           ? ('leaf' as const)
           : kind === 'fluff' || kind === 'foam'
-            ? ('speck' as const)
+            ? ('fluff' as const)
             : ('dot' as const)
       const tint = () =>
         grain.tint ??
-        (this.r() < 0.5 ? ([0.72, 0.28, 0.12] as const) : ([0.76, 0.48, 0.16] as const))
+        (this.r() < 0.5 ? ([0.52, 0.27, 0.16] as const) : ([0.58, 0.42, 0.2] as const))
       for (let n = this.due(kind, calm, dt); n > 0; n--) {
         const p = place()
         if (!p) continue

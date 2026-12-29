@@ -36,7 +36,7 @@ export function moths(g: Game, t: number, air: Air, sees: (x: number, y: number)
         l.x + Math.cos(turn) * out + heading[0] * s * 0.5,
         l.y + Math.sin(turn) * out + heading[1] * s * 0.5,
         l.z + up + (big ? 0.3 : 0),
-        { tint: [1, 0.93, 0.78], alpha: 0.85 * clamp(dark) },
+        { tint: [0.74, 0.65, 0.5], alpha: 0.85 * clamp(dark) },
       )
     }
   }
