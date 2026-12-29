@@ -505,6 +505,7 @@ const screen = new Set<CueName>([
 const wide = new Set<CueName>(['quake', 'fingers', 'awaken', 'thunder', 'heartbeat'])
 // 誰の音でも危険を知らせるもの。
 const alarms: Partial<Record<CueName, number>> = {
+  block: 0.85,
   pound: 0.85,
   splinter: 0.95,
   crash: 0.8,

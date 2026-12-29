@@ -45,9 +45,21 @@ export function lull(g: Game, f: Foe, long: number) {
 }
 function stride(g: Game, f: Foe) {
   const s = Math.hypot(f.vx, f.vy)
+  // 少なくとも一歩進んでから足が止まった時にだけ、息を吐く。
+  if (s < 0.35 && f.form['walking']) {
+    delete f.form['walking']
+    if (!f.form['pinned']) g.sound('breath', f, 0, { who: f.kind, far: 19 })
+  }
   f.form['stride'] = (f.form['stride'] ?? 0) + s / rate
   if (f.form['stride'] < (f.running ? 2 : 1.5)) return
   f.form['stride'] = 0
+  // 進む向きが一歩前と逆になったら、靴底が岩を擦る。探している先は参照しない。
+  const way = Math.atan2(f.vy, f.vx),
+    last = f.form['stepWay']
+  if (last !== undefined && Math.cos(way - last) < -0.4)
+    g.sound('drag', f, 0, { who: f.kind, far: 24 })
+  f.form['stepWay'] = way
+  f.form['walking'] = 1
   g.sound('step', f, 0, {
     who: f.kind,
     stuff: g.space.footing(f).stuff,

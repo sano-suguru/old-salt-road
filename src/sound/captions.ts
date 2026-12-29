@@ -259,6 +259,8 @@ const voiced: Record<string, Said> = {
   },
   golm: {
     step: '岩を踏む巨大な足音',
+    breath: '太く息を吐く音',
+    drag: '岩を擦る足音',
     sniff: '長く吸う息',
     moan: '坑道に響く低い声',
     roar: '坑道を揺らす咆哮',

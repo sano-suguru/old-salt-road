@@ -633,6 +633,14 @@ export const creatures: Record<string, Creature> = {
       use('rubble', 0.3, { at: 0.4 }),
     ],
     says: {
+      breath: [
+        use('wheeze', 0.62, { rate: 0.59, attack: 0.055, length: 0.95, high: 95 }),
+        use('deep', 0.34, { rate: 0.85, length: 0.75, at: 0.06 }),
+      ],
+      drag: [
+        use('drag', 0.74, { rate: 0.68, high: 160, length: 0.6 }),
+        use('chain', 0.46, { rate: 0.72, at: 0.16, length: 0.52 }),
+      ],
       // 音を探す時は、長く吸って止める。
       sniff: [
         use('heave', 0.9, { rate: 0.42, high: 120 }),
@@ -642,7 +650,7 @@ export const creatures: Record<string, Creature> = {
     step: () => [
       use('rock', 0.85, { rate: 0.6 }),
       use('earth', 0.45, { length: 0.9 }),
-      use('chainDrag', 0.3, { at: 0.2, rate: 0.7, length: 0.8 }),
+      use('chainDrag', 0.23, { at: 0.15, rate: 0.7, length: 0.48 }),
     ],
   },
   knell: {
