@@ -84,6 +84,14 @@ describe('地図に出る今の目的', () => {
   it('降りた時は、村へ行く道の方角を示す', () => {
     expect(aimWord(village().state)).toContain('道を東へ')
   })
+  it('夜が明ければ、最初の夜の目的を残さない', () => {
+    const { state } = village()
+    state.folk.liese.met = true
+    expect(aimWord(state)).toContain('最初の夜')
+    state.time = 24 + 7
+    expect(aimWord(state)).not.toContain('最初の夜')
+    expect(aimWord(state)).toContain('リーゼ')
+  })
   it('目的の文に書いた方角は、実際の地形と合う', () => {
     const at = new Map([
       ['五つ岩の村', 'village'],

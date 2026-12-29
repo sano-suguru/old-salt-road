@@ -142,7 +142,7 @@ export function bodyWords(h: Hero): { text: string; bad: 0 | 1 | 2; told: boolea
 }
 export const burden = (h: Hero) => loadWord(load(h))
 // 地図の下に出す、今の目的。
-export function aimWord({ ending, flags, stakes, folk, notes }: State) {
+export function aimWord({ ending, flags, stakes, folk, notes, time }: State) {
   if (ending) return ''
   if (flags['heartOpen']) {
     if (flags['been/heart'])
@@ -161,6 +161,7 @@ export function aimWord({ ending, flags, stakes, folk, notes }: State) {
     return `地鳴りを止めるため、抜かれた4本の楔を打ち直す。${left > 1 ? `残り${left}本。どれから行ってもいい` : '残りは、あと1本'}。大槌は楔の根元にある${told}`
   }
   if (flags['lost/liese']) return '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
+  if (folk.liese.met && time > 24 + 5.6) return '薬師のリーゼに、地鳴りの話を聞く'
   if (folk.liese.met)
     return `最初の夜を、五つ岩の村で越す。${flags['tapOpen'] ? '塔の血を汲めるのは、夜明けまで。' : ''}朝になったら、薬師のリーゼに地鳴りの話を聞く`
   return flags['been/village']
