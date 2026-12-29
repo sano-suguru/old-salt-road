@@ -21,7 +21,12 @@ const settle = (f: Framing, o: Partial<Around>, seconds: number) => {
   return step
 }
 // 主人公の目で見渡した後の、段とずれ。
-const watch = (o: Arena, set: (g: ReturnType<typeof arena>) => void = () => {}, seconds = 5) => {
+const watch = (
+  o: Arena,
+  set: (g: ReturnType<typeof arena>) => void = () => {},
+  seconds = 5,
+  indoors = false,
+) => {
   const g = arena(o),
     { hero } = g.state,
     eye = { layer: 0, x: hero.x, y: hero.y, z: hero.z }
@@ -31,9 +36,11 @@ const watch = (o: Arena, set: (g: ReturnType<typeof arena>) => void = () => {}, 
   sight.look(g.space, { ...eye, facing: 0, storey: '', crouch: false }, 1, 18)
   let out = { step: 0, lean: { x: 0, y: 0 } }
   for (let t = 1; t < 1 + seconds; t += 1 / 30)
-    out = w.look(g, eye, sight, () => true, { indoors: false, under: false, angle: 0 }, t, 1 / 30)
+    out = w.look(g, eye, sight, () => true, { indoors, under: false, angle: 0 }, t, 1 / 30)
   return out
 }
+const come = (g: ReturnType<typeof arena>) =>
+  put(g, 'thatcher', 0, -12, { aloft: 10, mind: 'wander' })
 const tower = (turn: number) =>
   watch({ lay: (s) => s.put('bloodTower', mid.x, mid.y - 9) }, (g) => {
     g.state.hero.facing = turn
@@ -106,11 +113,12 @@ describe('カメラの引きと寄せ', () => {
     expect(Math.abs(front.lean.y)).toBeLessThan(1)
   })
   it('屋根より高い敵は、気づかれる前から中心を上げて全身を入れる', () => {
-    const calm = watch({ time: 24 + 22 }, (g) =>
-      put(g, 'thatcher', 0, -12, { aloft: 10, mind: 'wander' }),
-    )
+    const calm = watch({ time: 24 + 22 }, come)
     expect(calm.step).toBe(steps.open - 2)
     expect(calm.lean.y).toBeLessThan(-100)
+    // 家に隠れている間は、主人公を画面の下へ追いやらない。
+    const hiding = watch({ time: 24 + 22 }, come, 5, true)
+    expect(Math.abs(hiding.lean.y)).toBeLessThan(47)
   })
   it('壁に挟まれた細長い所だけを廊下とみなす', () => {
     expect(corridor(1)).toBe(true)

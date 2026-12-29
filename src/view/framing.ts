@@ -217,8 +217,10 @@ export class Watch {
       attract(f, 46)
       const top = foeOf(f.kind).tall + (f.aloft ?? 0),
         tower = top > 16
+      // 家の中からは、屋根より高い体は見えない。
       if (
         top < looming.tall ||
+        (tower && indoors) ||
         Math.hypot(f.x - eye.x, f.y - eye.y) > looming.near * (tower ? 1.5 : 1)
       )
         continue

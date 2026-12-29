@@ -140,7 +140,7 @@ function shipped(s: Site) {
 function toCity(s: Site) {
   s.seat('thatcher', 'thatcher', { ...s.at(604, 206), turn: -0.02 })
   s.post('mound', 'sign', '黒い草の山', s.at(606.4, 209.6), {
-    text: '森の草と同じ黒さで、家ほどの高さに積み上がっている。脇に、先を尖らせた長い骨が横たわる。下の土だけが、温かい。',
+    text: '森の草と同じ黒さで、家ほどの高さに積み上がっている。先を尖らせた長い骨が、何本も横たわる。下の土だけが、温かい。',
     reach: 2.6,
   })
   let v = verge(s, 'village-city', 0.17)

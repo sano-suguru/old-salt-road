@@ -200,13 +200,20 @@ function draw(all: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const ahead = along(root, [1, 0, 0])
   out.put(relic('trunk'), trunk, dress)
   out.put(relic('mane'), trunk, dress)
-  // 背負った針は、ふだんは背に寝ていて、気づくと頭の後ろへ扇に立つ。
+  // 背負った針は、眠る間は後ろの地面へ寝て、歩く間は背に沿い、気づくと頭の後ろへ扇に立つ。
   const fan = smooth(k.alert) * rise
   quills.forEach(([y, wide, long, late], i) => {
     const up = smooth(clamp(fan * (1 + late) - late)),
       shiver = 0.03 * Math.sin(m.time * 7 + i * 2) * fan
-    const from = at(trunk, [-0.95, y, 4.1]),
-      way = along(trunk, [mix(-0.14, -0.5, up), mix(wide * 0.3, wide + shiver, up), mix(-1, 1, up)])
+    const from = at(trunk, [-0.95, y, mix(2.6, 4.1, rise)]),
+      borne = along(trunk, [
+        mix(-0.14, -0.5, up),
+        mix(wide * 0.3, wide + shiver, up),
+        mix(-1, 1, up),
+      ]),
+      // 先が地面へ着く傾き。
+      lain = along(root, [-1, wide * 0.22, (k.floor + 0.2 - from[2]) / ((long ? 7 : 5) * size)])
+    const way = blend(norm(lain), norm(borne), rise)
     // 倒れた所から立つまで、背の後ろを回る。
     const arc = along(trunk, [-1.6 * Math.sin(Math.PI * up), 0, 0])
     out.put(
