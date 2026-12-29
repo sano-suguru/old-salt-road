@@ -5,7 +5,7 @@ import { foeOf, foes } from '../src/sim/data/foes.ts'
 import { gather } from '../src/sim/foes/index.ts'
 import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
-import { through } from '../src/sim/offers.ts'
+import { offers, through } from '../src/sim/offers.ts'
 import { folkIds, hourTicks, isNight, rate, type Foe, type FolkId } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { fell } from '../src/sim/strike.ts'
@@ -55,6 +55,18 @@ const walked = (time: number) => {
   return far
 }
 
+describe('重なった遺体', () => {
+  it('近い方を調べ終えていても、まだ調べていない遺体を調べられる', () => {
+    const g = arena()
+    g.state.hero.left = { id: 'torch', n: 1, loaded: true }
+    const near = corpse(g, 0.31),
+      far = corpse(g, 1.5)
+    Object.assign(near, { searched: true, stock: [] })
+    expect(offers(g).find((o) => o.act === 'body')?.target).toBe(far.id)
+    Object.assign(far, { searched: true, stock: [] })
+    expect(offers(g).find((o) => o.act === 'burnBody')?.target).toBe(near.id)
+  })
+})
 describe('鼓動', () => {
   it('夕方の最初の鼓動は一晩に一度だけ鳴り、夜の間は鼓動が続き、昼は止む', () => {
     const g = dusk()
