@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { scenes, type Scene } from '../src/sim/events.ts'
 import type { Game } from '../src/sim/game.ts'
+import { describe as caption } from '../src/sound/captions.ts'
+import { recipe } from '../src/sound/recipes.ts'
 import { along } from '../src/world/lay/wayside.ts'
 import { calm, reload, run, village } from './sim-arena.ts'
 
@@ -12,6 +14,36 @@ const stand = (g: Game, s: Scene, x: number, y: number) => {
 }
 const all = [...scenes.values()]
 describe('一度だけの出来事', () => {
+  it('大聖堂と水の引いた祭壇では祈る息が重なり、ほかの場所のうめきと区別できる', () => {
+    const g = village()
+    for (const [id, at, name, far] of [
+      ['city/hush', 9, 'mutter', 30],
+      ['marshNave', 0.8, 'whisper', 20],
+      ['fortress/novice', 0.4, 'mutter', 9],
+    ] as const) {
+      const s = scenes.get(id)!
+      stand(g, s, s.x, s.y)
+      const n = g.state.noises.length
+      const from = g.cues.length
+      s.beats.find((b) => b.at === at)!.run(g, g.state.hero)
+      expect(g.state.noises).toHaveLength(n)
+      expect(g.cues).toHaveLength(from + 1)
+      const heard = g.cues[from]!
+      expect(heard).toMatchObject({ name, loud: far })
+      const clips = recipe(heard).layers.map((l) => l.clip)
+      if (id === 'fortress/novice') {
+        expect(clips).not.toContain('whisper')
+        expect(caption(heard)).toContain('うめき')
+      } else {
+        expect(clips).toContain('prayer')
+        expect(clips).toContain('whisper')
+        expect(caption(heard)).toContain('重なる')
+        const usual = recipe({ ...heard, stuff: '' })
+        expect(usual.layers.some((l) => l.clip === 'prayer')).toBe(false)
+        expect(recipe(heard).danger).toBe(usual.danger)
+      }
+    }
+  })
   it('屋内の出来事は、壁の外から近づいても始まらない', () => {
     const g = village(),
       rooms = all.filter((s) => s.indoors)

@@ -173,6 +173,15 @@ function person(who: Folk, cue: Cue): Stuff | undefined {
   }
 }
 
+const prayer: Stuff = [
+  use('prayer', 0.38, { low: 2100 }),
+  ...hushed(0.145, { rate: 0.99, at: 0.19 }),
+]
+const waterPrayer: Stuff = [
+  ...vary(prayer, { gain: 0.68, rate: 1.06 }),
+  use('gurgle', 0.09, { at: 0.31, rate: 0.86, low: 890 }),
+]
+
 const gentle: readonly [number, number] = [0.4, 1.6]
 const steady: readonly [number, number] = [-0.12, -0.04]
 
@@ -677,7 +686,9 @@ export function recipe(cue: Cue): Recipe {
   const human = cue.who ? folk[cue.who] : undefined
   const base = things[name]
   let layers = typeof base === 'function' ? base(cue) : base
-  if (name === 'call' && (cue.who === 'caller' || cue.stuff === 'caller'))
+  if (cue.stuff === 'prayer' && (name === 'mutter' || name === 'whisper'))
+    layers = name === 'whisper' ? waterPrayer : prayer
+  else if (name === 'call' && (cue.who === 'caller' || cue.stuff === 'caller'))
     layers = mimicry((cue.who ? calls[cue.who] : undefined) ?? layers)
   else if (name === 'call' && cue.who && calls[cue.who]) layers = calls[cue.who]!
   else if (human) {
