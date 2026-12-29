@@ -83,6 +83,7 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
   if (a.name === 'hold') return hold(g, f, d)
   const b = d.blows.find((o) => o.name === a.name)
   const [wind, hit, rest] = a.beat
+  const advancing = !a.stay
   if (a.stay) a.stay--
   else {
     a.t++
@@ -99,6 +100,10 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
     }
     return false
   }
+  // 楔は溜めの最後から振り下ろす。命中や地面に当たる音とは別に鳴らす。
+  const lead = f.kind === 'wolfram' && a.name === 'heavy' ? hit : 0
+  if (advancing && hit && a.t === wind - lead)
+    g.sound(b.how === 'crush' ? 'heave' : 'swing', f, 0, { by: f.id, who: f.kind })
   if (a.t < wind) {
     // 終わり際は狙いを変えない。横へ避ければ外れる。
     if (v.target && a.t < wind * 0.72)
@@ -109,9 +114,6 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
     return false
   }
   if (a.t < wind + hit) {
-    if (a.t === wind) {
-      g.sound(b.how === 'crush' ? 'heave' : 'swing', f, 0, { by: f.id, who: f.kind })
-    }
     if (b.dash) {
       const v0 = Math.min((b.dash / hit) * rate, spare(g, f, d, a.aim!) * rate)
       f.vx = Math.cos(a.aim!) * v0

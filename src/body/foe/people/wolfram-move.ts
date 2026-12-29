@@ -142,10 +142,12 @@ export const acts: Record<string, (calm: Posed, d: Drive, act: Act) => Posed> = 
       [0.4, 0, 1],
       [1, 0, -0.5],
     ]
+    const level: Vec = [1, 0, -0.12]
     return strike(
       calm,
       act,
       {
+        lead: act.hit,
         coil: {
           hips: [-0.16, 0, d.hip - 0.06],
           hipTurn: [-0.12, 0, 0.1],
@@ -167,6 +169,17 @@ export const acts: Record<string, (calm: Posed, d: Drive, act: Act) => Posed> = 
           grip: [true, true],
         },
         hit: {
+          hips: [0.12, 0, d.hip - 0.26],
+          hipTurn: [0.26, 0, 0],
+          spine: [0.5, 0.05, 0],
+          neck: [-0.38, 0, 0],
+          feet: step,
+          hands: both([0.16, 0.04, 0.78], level),
+          aim: level,
+          aim2: side,
+          grip: [true, true],
+        },
+        follow: {
           hips: [0.16, 0, d.hip - 0.34],
           hipTurn: [0.35, 0, 0],
           spine: [0.62, 0.05, 0],
@@ -179,7 +192,7 @@ export const acts: Record<string, (calm: Posed, d: Drive, act: Act) => Posed> = 
             [0, 0, 0],
             [0.7, 0, 0.2],
           ],
-          hands: both([0.6, 0.04, 0.78], c!),
+          hands: both([0.34, 0.04, 0.78], c!),
           aim: c!,
           aim2: side,
           grip: [true, true],

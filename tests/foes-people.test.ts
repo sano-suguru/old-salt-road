@@ -1,4 +1,8 @@
 import { expect, test } from 'vitest'
+import { at as point } from '../src/body/core/rig.ts'
+import { dragged } from '../src/body/foe/people/wolfram-carve.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
+import { rate } from '../src/sim/state.ts'
 import { people } from '../src/body/foe/people.ts'
 import { Cast, register, Volumes, type Subject } from '../src/body/index.ts'
 import { finite, numbers } from './body-frame.ts'
@@ -150,4 +154,38 @@ test('首は投げると手を離れ、拾うと戻る', () => {
   expect(at('toss', 0.6, 0)).toBe(gone)
   expect(at('stoop', 0.1, 1)).toBe(gone)
   expect(at('stoop', 0.9, 1)).toBe(held)
+})
+
+test('ヴォルフラムの楔が最初の判定で既に胸の高さを通り、踏み込みの終わりに地面に届く', () => {
+  const cast = new Cast()
+  const out = new Volumes()
+  const put = out.put.bind(out)
+  let weapon: number[] = []
+  out.put = (v, m, ...args) => {
+    if (v === dragged()) weapon = Array.from(m)
+    put(v, m, ...args)
+  }
+  const {
+    beat: [wind, hit, rest],
+  } = foeOf('wolfram').blows.find((b) => b.name === 'heavy')!
+  for (let i = 0; i <= wind + hit; i++) {
+    const t = i / rate
+    const act = { name: 'heavy', t, wind: wind / rate, hit: hit / rate, rest: rest / rate }
+    out.count = 0
+    weapon = []
+    cast.draw(out, subject('wolfram', { facing: 0, mind: 'chase', act }), t)
+    const tip = point(weapon, [1.42, 0, 0])
+    if (i === wind - hit) expect(tip[0]).toBeLessThan(0)
+    if (i === wind - 2) expect(tip[2]).toBeGreaterThan(2)
+    // 直前のコマとの補間は t = (判定時刻 - 1) / rate から始まる。
+    if (i >= wind - 1 && i < wind + hit) {
+      expect(tip[0]).toBeGreaterThanOrEqual(3)
+      for (const x of [1.4, 2, 3]) {
+        const z = point(weapon, [(x - weapon[9]!) / weapon[0]!, 0, 0])[2]
+        expect(z).toBeGreaterThan(0)
+        expect(z).toBeLessThan(1.7)
+      }
+    }
+    if (i === wind + hit - 1) expect(tip[2]).toBeLessThan(0.3)
+  }
 })

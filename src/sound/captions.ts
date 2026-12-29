@@ -299,6 +299,7 @@ const voiced: Record<string, Said> = {
     moan: '濡れた巨大な物が回る音',
   },
   wolfram: {
+    heave: '重い鉄を振り下ろす音',
     step: '片足を引く重い足音',
     drag: '引きずる鉄の音',
     breath: '血の泡立つ長い息',
