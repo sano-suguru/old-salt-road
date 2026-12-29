@@ -842,7 +842,7 @@ export class Effects {
       // 濡れた砂は舞わない。
       if (kind === 'grit' && (weather.kind === 'rain' || weather.kind === 'storm')) continue
       const { calm, gust, kick } = drifting[kind],
-        grain = { ...drifting[kind].grain, felt: true },
+        grain = { glow: 3 as const, felt: true, ...drifting[kind].grain },
         blow = clamp((gale(seconds, h.layer ? 0 : weather.wind, h.x, h.y) - 0.25) / 0.35)
       const place = () => {
         const x = h.x + this.spread(13),
@@ -882,20 +882,31 @@ export class Effects {
       for (let n = this.due(`${kind}/up`, gust * blow, dt); n > 0; n--) {
         const p = place()
         if (!p) continue
-        if (kind === 'grit' && this.r() < 0.6) {
-          this.add(
-            'dust',
-            { ...p, z: p.z + 0.2 },
-            {
-              ...grain,
-              sink: 0,
-              vz: 0.25,
-              vx: 2.5 * (this.blows?.(p.x, p.y) ?? 0),
-              life: 1.8,
-              tint: tint(),
-              alpha: 0.45,
-            },
-          )
+        // 砂は、地面を這う薄い煙の帯に見せる。
+        if (kind === 'grit' && this.r() < 0.5) {
+          for (let i = 0; i < 7; i++) {
+            const off = this.spread(1.6),
+              side = this.spread(0.25)
+            this.add(
+              'smoke',
+              {
+                ...p,
+                x: p.x + heading[0] * off - heading[1] * side,
+                y: p.y + heading[1] * off + heading[0] * side,
+                z: p.z + 0.2 + this.r() * 0.3,
+              },
+              {
+                ...grain,
+                sink: 0,
+                vz: 0.12,
+                vx: 2.5 * (this.blows?.(p.x, p.y) ?? 0),
+                life: 2 + this.r() * 0.8,
+                near: 0.6,
+                tint: [1.8, 1.45, 1.05],
+                alpha: 0.4,
+              },
+            )
+          }
           continue
         }
         // 数枚ずつ、ひとかたまりで舞い上がる。

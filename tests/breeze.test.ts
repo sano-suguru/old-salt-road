@@ -123,7 +123,7 @@ const count = (hour: number, more: Partial<Lamp>, weather = 'clear') => {
   g.lamps = [
     { layer: 0, x: x + 2, y, z: z + 1, kind: 'fire', power: 1.8, reach: 7, flame: 0.5, ...more },
   ]
-  moths(g, 3, air, () => true)
+  moths(g, 3, air)
   return air.count
 }
 describe('火に寄る蛾', () => {

@@ -9,7 +9,7 @@ import { heading, gale } from './breeze.ts'
 // 夜の火に集まる蛾。神の血の灯りには、一匹も寄らない。
 const drawn = (l: Lamp) => !l.layer && l.by !== 'hero' && (l.kind === 'fire' || l.kind === 'torch')
 const most = 14
-export function moths(g: Game, t: number, air: Air, sees: (x: number, y: number) => boolean) {
+export function moths(g: Game, t: number, air: Air) {
   const { weather, hero } = g.state,
     dark = 1 - daylight(hourOf(g.state)) * 2.5
   if (dark <= 0 || weather.kind === 'rain' || weather.kind === 'storm') return
@@ -19,7 +19,7 @@ export function moths(g: Game, t: number, air: Air, sees: (x: number, y: number)
     .filter((v) => drawn(v) && far(v) < 16)
     .toSorted((a, b) => far(a) - far(b))) {
     if (n >= most) return
-    if (g.site.room(l) || !sees(l.x, l.y)) continue
+    if (g.site.room(l)) continue
     const r = rng(Math.round(l.x * 7) * 7919 + Math.round(l.y * 7), 'moths'),
       big = l.flame > 0.25,
       count = (big ? 3 : 1) + Math.floor(r() * 3),
@@ -38,7 +38,7 @@ export function moths(g: Game, t: number, air: Air, sees: (x: number, y: number)
         l.x + Math.cos(turn) * out + heading[0] * s * 0.5,
         l.y + Math.sin(turn) * out + heading[1] * s * 0.5,
         l.z + up + (big ? 0.3 : 0),
-        { tint: [0.74, 0.65, 0.5], alpha: 0.85 * clamp(dark) },
+        { tint: [0.74, 0.65, 0.5], alpha: 0.85 * clamp(dark), glow: 3 },
       )
     }
   }

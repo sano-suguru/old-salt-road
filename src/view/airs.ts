@@ -84,7 +84,7 @@ export const airs: Record<string, AirOf> = {
       moon: 0.88,
     },
     under: cave([0.012, 0.014, 0.018]),
-    drift: ['grit'],
+    drift: ['grit', 'leaf'],
   },
   flower: {
     cast: {

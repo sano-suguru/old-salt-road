@@ -619,7 +619,7 @@ export class Scene {
     // 風は画面の時計でなく、ゲームの時計で吹く。草、布、粒、炎、音の強まりをそろえる。
     const windTime = (g.tick + k) / rate
     this.effects.weather(g, windTime, dt, !indoors && !under, o.light || indoors ? [] : drifts)
-    if (!indoors && !under) moths(g, windTime, this.air, sees)
+    if (!indoors && !under) moths(g, windTime, this.air)
     this.effects.brace(g, dt, sees)
     this.effects.step(dt, eye.layer)
     this.effects.draw(this.air, sees)
