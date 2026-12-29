@@ -47,18 +47,17 @@ export async function pickClass(page: Page, cls: ClassId) {
   await expect(b).toHaveClass(/on/)
   await pressIn(page, 'この人で始める')
 }
-// 題名から世界とクラスを選び、操作できるまで進む。
-export async function start(page: Page, cls: ClassId = 'knight', world = 0) {
+// 題名からクラスを選び、操作できるまで進む。
+export async function start(page: Page, cls: ClassId = 'knight') {
   await title(page)
-  await enter(page, cls, world)
+  await enter(page, cls)
 }
 export async function startUI(page: Page, cls: ClassId = 'knight') {
   await titleUI(page)
-  await enter(page, cls, 0)
+  await enter(page, cls)
 }
-async function enter(page: Page, cls: ClassId, world: number) {
-  await pressIn(page, '世界を選ぶ')
-  await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).nth(world).click()
+async function enter(page: Page, cls: ClassId) {
+  await pressIn(page, 'はじめから')
   await pickClass(page, cls)
   await playing(page)
   await arm(page)
@@ -117,7 +116,7 @@ export async function walk(page: Page, key: string, ticks = 27) {
 // 一時停止から題名へ戻る。続きは保存される。
 export async function leave(page: Page) {
   await page.keyboard.press('Escape')
-  await pressIn(page, '保存してタイトルへ戻る')
+  await pressIn(page, 'セーブしてタイトルへ戻る')
   await expect(page.getByRole('heading', { name: 'HERZGRAB' })).toBeVisible({ timeout: 20000 })
 }
 export async function resume(page: Page) {

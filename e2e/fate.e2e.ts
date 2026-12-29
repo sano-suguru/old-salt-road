@@ -70,15 +70,18 @@ test('倒れると次のクラスを選び、前の主人公の遺体が残っ�
     .toBe(2)
   expect(bad).toEqual([])
 })
-test('心臓を止めた後は同じ世界を歩け、選ぶ前の記録へも戻れる', async ({ page }) => {
+test('心臓を止めた後は同じ世界を歩け、選ぶ前のセーブからもやり直せる', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)
   await choose(page, '4本の楔を、心臓まで打ち込む')
-  await pressIn(page, '静かになった世界を歩く')
+  await pressIn(page, '静かになった島を歩く')
   await playing(page)
   await leave(page)
-  await pressIn(page, '世界を選ぶ')
-  await pressIn(page, '記録した時へ戻る')
+  await pressIn(page, 'セーブデータ')
+  await pressIn(page, 'セーブした所から再開')
+  // 今の続きが消えることを、先に確かめる。
+  await expect(screen(page, 'ask')).toContainText('進めた分は消える')
+  await pressIn(page, '再開する')
   await playing(page)
   expect(await page.evaluate(() => window.app.play!.game.state.ending)).toBeUndefined()
   expect(bad).toEqual([])
@@ -106,7 +109,7 @@ test('番人になった後は、次の主人公で続ける。題名へ戻っ�
       { timeout: 30000 },
     )
     .toBeGreaterThan(0)
-  if (await screen(page, 'ending').count()) await pressIn(page, '次の舟を待つ')
+  if (await screen(page, 'ending').count()) await pressIn(page, '次の人で続ける')
   await pickClass(page, 'hunter')
   await playing(page)
   expect((await hero(page)).nth).toBe(2)
@@ -116,7 +119,7 @@ test('神が目を覚ました後の世界は、続きから歩けない。選�
   await startUI(page)
   await choose(page, '4本の楔を、すべて抜く')
   await pressIn(page, 'タイトルへ戻る')
-  await expect(page.getByRole('button', { name: '世界を選ぶ' })).toBeVisible({ timeout: 20000 })
+  await expect(page.getByRole('button', { name: 'セーブデータ' })).toBeVisible({ timeout: 20000 })
   const go = page.getByRole('button', { name: /^続きから/ }).first()
   if (await go.count()) {
     await go.click()
@@ -125,7 +128,10 @@ test('神が目を覚ました後の世界は、続きから歩けない。選�
     expect(await page.evaluate(() => window.app.mode)).not.toBe('play')
     await titleUI(page)
   }
-  await pressIn(page, '世界を選ぶ')
-  await pressIn(page, '記録した時へ戻る')
+  await pressIn(page, 'セーブデータ')
+  await pressIn(page, 'セーブした所から再開')
+  // 今の続きが消えることを、先に確かめる。
+  await expect(screen(page, 'ask')).toContainText('進めた分は消える')
+  await pressIn(page, '再開する')
   await playing(page)
 })

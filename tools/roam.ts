@@ -63,8 +63,7 @@ const press = (t: string) =>
     .click({ timeout: 90_000 })
 try {
   await page.goto(`http://localhost:${port}/`)
-  await press('世界を選ぶ')
-  await press('ここで始める')
+  await press('はじめから')
   await press('この人で始める')
   await page.waitForFunction(() => window.app.mode === 'play', undefined, { timeout: 120_000 })
   await page.evaluate(() => {

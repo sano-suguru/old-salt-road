@@ -622,10 +622,10 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       if (lit) {
         add('craft', '火を使って作る', { data: 'hearth', rank: 1.4 })
         if (g.site.room({ ...p, z: p.z + 0.4 }) || p.layer)
-          add('record', 'ここまでを記録する', {
+          add('record', 'セーブする', {
             rank: 1.2,
             time: 40,
-            ...(danger(g) ? { why: '敵が近くにいて記録できない' } : {}),
+            ...(danger(g) ? { why: '敵が近くにいてセーブできない' } : {}),
           })
         if (count(h.bag, 'wood') || count(h.bag, 'charcoal'))
           add('feed', '薪をくべる', { rank: 0.3 })

@@ -28,7 +28,7 @@ let stage: Stage, carver: Carver
 
 const noop = () => {}
 export async function title() {
-  const panel = titlePanel({ worlds: noop, settings: noop, about: noop })
+  const panel = titlePanel({ fresh: noop, saves: noop, settings: noop, about: noop })
   // 撮影では本編の画面調整を通らないので、題字にも内部の1画素の幅と上端を渡す。
   const view = viewport(innerWidth, innerHeight)!
   panel.style.setProperty('--dot', `${view.scale}px`)

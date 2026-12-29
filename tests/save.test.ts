@@ -4,8 +4,9 @@ import { Broken, check, Old } from '../src/save/check.ts'
 import { pack, Shelf, slots, unpack } from '../src/save/shelf.ts'
 import { Game } from '../src/sim/game.ts'
 import { die, wound } from '../src/sim/hurt.ts'
-import type { State } from '../src/sim/state.ts'
+import { newState, type State } from '../src/sim/state.ts'
 import { apply, begin } from '../src/sim/step.ts'
+import { regionNames } from '../src/ui/words.ts'
 import { FakeDb } from './fake-db.ts'
 import { arena, calm, carry, copy, go, hunting, plain, put, run } from './sim-arena.ts'
 
@@ -33,6 +34,13 @@ const spoil = (key: string) => {
 }
 
 describe('世界の保存', () => {
+  it('着いてすぐに保存しても、居る土地の名を見せられる', async () => {
+    const g = new Game(newState(1, 'knight', { layer: 0, x: 0, y: 0, z: 0, turn: 0 }), plain())
+    begin(g, true)
+    await shelf.write(1, 'now', g.state)
+    const [first] = await shelf.list()
+    expect(Object.keys(regionNames)).toContain(first!.now!.region)
+  })
   it('書いた世界を、同じ形で読み戻せる', async () => {
     const { state } = played()
     await shelf.write(1, 'now', state)

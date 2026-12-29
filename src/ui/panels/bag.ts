@@ -79,7 +79,7 @@ export function bagPanel(
       el(
         'li',
         '',
-        button('手で押さえて血を減らす', () => {
+        button('傷を押さえて出血を抑える', () => {
           send({ do: 'press' })
           close()
         }),
@@ -148,7 +148,7 @@ export function bagPanel(
         // ボタンが出ない理由が分かるように、使い時を書く。
         if (!fits) act.append(el('p', 'dim', idle[how]))
       }
-      if (how === 'herb') act.append(button('噛む', go({ do: 'consume', index }, true)))
+      if (how === 'herb') act.append(button('食べる', go({ do: 'consume', index }, true)))
       if (s.id === 'bloodVial' || s.id === 'tonic')
         act.append(button('飲む', go({ do: 'consume', index }, true)))
       if (s.id === 'bloodVial' && coatable(h.right))

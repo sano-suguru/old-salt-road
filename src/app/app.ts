@@ -20,7 +20,7 @@ import { outlookPanel } from '../ui/panels/outlook.ts'
 import { restPanel } from '../ui/panels/rest.ts'
 import { storePanel } from '../ui/panels/store.ts'
 import { talkPanel, type TalkView } from '../ui/panels/talk.ts'
-import { classPanel, titlePanel, worldsPanel } from '../ui/panels/title.ts'
+import { classPanel, savesPanel, titlePanel } from '../ui/panels/title.ts'
 import { Screens, type Screen } from '../ui/screens.ts'
 import { Carver } from '../view/carver.ts'
 import { Passage } from '../view/passage.ts'
@@ -253,7 +253,8 @@ export class App {
         ...(newest?.now
           ? { resume: { brief: newest.now, run: () => void this.open(newest.id, 'now') } }
           : {}),
-        worlds: () => this.worlds(),
+        fresh: () => void this.anew(),
+        saves: () => this.saves(),
         settings: () => this.openOptions(),
         about: () => this.about(),
       }),
@@ -277,7 +278,7 @@ export class App {
         el(
           'header',
           '',
-          el('h2', '', '素材と権利'),
+          el('h2', '', 'クレジット'),
           el('span', 'grow'),
           button('閉じる', () => this.screens.pop(), 'plain'),
         ),
@@ -291,32 +292,55 @@ export class App {
       ),
     )
   }
-  private worlds(note = '') {
+  // 空いているデータで始める。空きがなければ、消す物を選んでもらう。
+  private async anew() {
+    // 別のタブで進めた続きに、重ねて始めない。
+    await this.refresh()
+    const free = this.slots.find((s) => !s.now && !s.mark)
+    if (free) await this.choose(free.id, () => this.title())
+    else this.saves('空きがない。どれかを削除すると、はじめから遊べる')
+  }
+  private saves(note = '') {
     const draw = (text = note) =>
-      worldsPanel(
+      savesPanel(
         this.slots,
         {
-          start: (slot) => void this.choose(slot),
-          open: (slot, kind) => void this.open(slot, kind),
+          start: (slot) =>
+            // 一覧から来たので、そこへ戻す。
+            void this.choose(slot, () => {
+              this.title()
+              this.saves()
+            }),
+          open: (slot, kind) => {
+            const go = () => void this.open(slot, kind)
+            if (kind === 'mark' && this.slots.find((s) => s.id === slot)?.now)
+              this.ask(
+                'セーブした所から再開',
+                ['セーブした後に進めた分は消える。元には戻せない'],
+                '再開する',
+                go,
+              )
+            else go()
+          },
           out: (slot) => void this.write(slot),
           load: (slot) => this.load(slot),
           drop: (slot) =>
             this.ask(
-              '世界を消す',
-              ['この世界の続きと、記録を消す。元には戻せない'],
-              '消す',
+              'セーブデータを削除',
+              [`データ${slot}の、オートセーブとセーブを両方消す。元には戻せない`],
+              '削除する',
               async () => {
                 await this.shelf.remove(slot)
                 await this.refresh()
-                this.screens.swap('worlds', draw(''), true)
+                this.screens.swap('saves', draw(''), true)
               },
             ),
           back: () => this.screens.pop(),
         },
         text,
       )
-    if (this.screens.has('worlds')) this.screens.swap('worlds', draw())
-    else this.screens.push({ name: 'worlds', root: draw(), back: () => this.screens.pop() })
+    if (this.screens.has('saves')) this.screens.swap('saves', draw())
+    else this.screens.push({ name: 'saves', root: draw(), back: () => this.screens.pop() })
   }
   private ask(title: string, lines: string[], yes: string, run: () => void | Promise<void>) {
     this.screens.push({
@@ -359,20 +383,25 @@ export class App {
       try {
         await this.shelf.write(slot, 'now', unpack(await file.text()))
         await this.refresh()
-        this.worlds('読み込んだ')
+        this.saves('読み込んだ')
       } catch (e) {
-        this.tell('読み込めない', this.why(e))
+        this.tell(
+          '読み込めない',
+          e instanceof Broken ? 'セーブデータのファイルではないか、壊れている' : this.why(e),
+        )
       }
     })
     f.click()
   }
   private why(e: unknown) {
     if (e instanceof Old)
-      return `${e.message}の記録なので、この版では開けない。記録はそのまま残してある`
-    if (e instanceof Broken) return `記録が壊れている（${e.message}）`
+      return `${e.message}のセーブデータなので、この版では開けない。データはそのまま残してある`
+    // 壊れた所の名は、遊ぶ人には役に立たない。調べる時のために残す。
+    console.warn(e)
+    if (e instanceof Broken) return 'セーブデータが壊れている'
     if (e instanceof DOMException && e.name === 'QuotaExceededError')
-      return '保存する場所が足りない'
-    return e instanceof Error && e.message ? e.message : '保存先を使えない'
+      return 'セーブデータを置く場所が足りない'
+    return 'ブラウザの保存領域を使えない'
   }
   private tell(title: string, text: string) {
     this.screens.push({
@@ -387,9 +416,9 @@ export class App {
   }
 
   // クラスを選ぶ。初めての時と、次の主人公が着く時に使う。
-  private async choose(slot: number) {
+  private async choose(slot: number, back: () => void) {
     if (!(await this.shelf.claim(slot))) {
-      this.tell('開けない', 'この世界は、別のタブで開いている')
+      this.tell('開けない', 'このデータは、別のタブで開いている')
       return
     }
     this.slot = slot
@@ -400,11 +429,7 @@ export class App {
         const seed = Math.floor(Math.random() * 2 ** 31)
         void this.enter(newState(seed, cls, landing(this.site)), true)
       },
-      // 世界の一覧から来たので、そこへ戻す。
-      () => {
-        this.title()
-        this.worlds()
-      },
+      back,
     )
   }
   private pickClass(nth: number, go: (c: ClassId) => void, back?: () => void) {
@@ -463,7 +488,7 @@ export class App {
   // 世界へ入る。
   private async open(slot: number, kind: Kind) {
     if (!(await this.shelf.claim(slot))) {
-      this.tell('開けない', 'この世界は、別のタブで開いている')
+      this.tell('開けない', 'このデータは、別のタブで開いている')
       return
     }
     this.slot = slot
@@ -492,9 +517,10 @@ export class App {
         state.seed = site.seed
       } else site = state.seed === this.site.seed ? this.site : build(state.seed)
     } catch (e) {
-      // 記録には触れず、題名へ戻る。
+      // セーブデータには触れず、タイトルへ戻る。
+      console.warn(e)
       this.title()
-      this.tell('世界を作れない', this.why(e))
+      this.tell('ゲームを始められない', 'もう一度始めても直らない時は、ページを読み込み直す')
       return
     }
     const start = landing(site)
@@ -550,7 +576,7 @@ export class App {
       (state.ending === 'guard' && state.flags['ending/guard'] === state.hero.nth)
     )
       this.ending()
-    if (this.older) this.hud.say('新しい記録が壊れていたので、一つ前から始めた', this.last / 1000)
+    if (this.older) this.hud.say('オートセーブが壊れていたので、一つ前から始めた', this.last / 1000)
     this.older = false
   }
 
@@ -566,7 +592,7 @@ export class App {
         this.full = false
         return true
       } catch (e) {
-        if (!this.full) this.hud.say(`保存できない。${this.why(e)}`, this.last / 1000)
+        if (!this.full) this.hud.say(`セーブできない。${this.why(e)}`, this.last / 1000)
         this.full = true
         return false
       }
@@ -638,7 +664,7 @@ export class App {
         ),
       )
     } else if (panel === 'record')
-      void this.save('mark').then((ok) => ok && this.hud.say('ここまでを記録した', play.seconds))
+      void this.save('mark').then((ok) => ok && this.hud.say('セーブした', play.seconds))
     else if (panel === 'sign') {
       const p = game.site.posts.find((v) => v.id === target)
       this.panel('sign', () =>
@@ -773,7 +799,7 @@ export class App {
           lost
             ? why || '画面の描画が止まった'
             : this.full
-              ? '保存できていない。ファイルへ書き出しておくと、ここから続けられる'
+              ? 'セーブできていない。ファイルへ書き出しておくと、ここから続けられる'
               : '',
         ].filter(Boolean),
         [
@@ -787,7 +813,7 @@ export class App {
           { text: '操作の一覧', run: () => this.keys() },
           { text: 'ファイルへ書き出す', run: () => void this.write(this.slot) },
           {
-            text: '保存してタイトルへ戻る',
+            text: 'セーブしてタイトルへ戻る',
             run: () => void this.leave(),
           },
         ],
@@ -810,7 +836,8 @@ export class App {
       this.title()
     }
     if (ok) await go()
-    else this.ask('保存できていない', ['このまま戻ると、最後に保存した所からになる'], '戻る', go)
+    else
+      this.ask('セーブできていない', ['このまま戻ると、最後にセーブした所からになる'], '戻る', go)
   }
   private keys() {
     const { keys } = this.settings,
@@ -889,7 +916,7 @@ export class App {
       if (!(await this.save('mark')))
         return this.tell(
           '選べない',
-          '選ぶ前の状態を記録できない。保存する場所を空けてから、もう一度選ぶ',
+          '選ぶ前の状態をセーブできない。セーブデータを置く場所を空けてから、もう一度選ぶ',
         )
       this.screens.clear()
       play.send({ do: 'choose', id: e })
@@ -940,7 +967,7 @@ export class App {
         e === 'stop'
           ? [
               {
-                text: '静かになった世界を歩く',
+                text: '静かになった島を歩く',
                 main: true,
                 run: () => {
                   this.veil.className = 'veil'
@@ -951,7 +978,7 @@ export class App {
               home,
             ]
           : e === 'guard'
-            ? [{ text: '次の舟を待つ', main: true, run: () => this.next() }, home]
+            ? [{ text: '次の人で続ける', main: true, run: () => this.next() }, home]
             : [home]
       this.screens.push({ name: 'ending', ...endingPanel(e, endingText(game), choices) })
     }, 3600)
@@ -1026,7 +1053,7 @@ export class App {
           name: 'tell',
           root: plainPanel(
             '読み込めない',
-            ['通信が途切れて、世界の一部を受け取れなかった'],
+            ['通信が途切れて、データの一部を受け取れなかった'],
             [
               {
                 text: 'もう一度読み込む',

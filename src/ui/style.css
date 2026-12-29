@@ -56,7 +56,7 @@ small {
   font-size: inherit;
   color: var(--dim);
 }
-.world,
+canvas.world,
 .cover,
 .veil,
 .hud,
@@ -1019,22 +1019,13 @@ div.title {
   line-height: 1.5;
   color: #b0a58e;
 }
-.world {
-  position: static;
-}
-canvas.world {
-  position: fixed;
-}
-section.world {
+section.save {
   border-top: calc(1 * var(--px)) solid var(--line);
   padding-top: calc(8 * var(--px));
 }
-header + section.world {
+header + section.save {
   border-top: 0;
   padding-top: 0;
-}
-.world .mark {
-  color: var(--dim);
 }
 .screen.classes {
   place-items: stretch;

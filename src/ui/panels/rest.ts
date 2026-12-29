@@ -48,7 +48,7 @@ export function restPanel(
     el(
       'div',
       'row',
-      button('横になる', () => lie(view.hours), 'main'),
+      button('選んだ時間だけ眠る', () => lie(view.hours), 'main'),
       morning !== undefined && button('朝まで眠る', () => lie(morning), 'main'),
     ),
   )
