@@ -31,7 +31,7 @@ test('題名へ戻り、開き直しても、同じ所から同じ持ち物で�
   expect(now.bag).toEqual(old.bag)
   expect(bad).toEqual([])
 })
-test('同じ世界を別のタブで開くと断られ、先に開いた方は続けられる', async ({ page, context }) => {
+test('同じデータを別のタブで開くと断られ、先に開いた方は続けられる', async ({ page, context }) => {
   await startUI(page)
   await page.evaluate(() => window.app.save())
   const other = await context.newPage()
@@ -47,7 +47,7 @@ test('同じ世界を別のタブで開くと断られ、先に開いた方は�
   await playing(page)
   expect(await walk(page, 'KeyD')).toBeGreaterThan(0.5)
 })
-test('最後の記録が壊れていても一つ前から始まり、その事が画面に出る', async ({ page }) => {
+test('最後のオートセーブが壊れていても一つ前から始まり、その事が画面に出る', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)
   await page.evaluate(() => window.app.save())
@@ -69,37 +69,57 @@ test('最後の記録が壊れていても一つ前から始まり、その事�
   await expect(page.locator('body')).toContainText('一つ前から始めた')
   expect(bad).toEqual([])
 })
-test('世界をファイルへ書き出し、消した後で読み込んで続けられる', async ({ page }) => {
+test('ファイルへ書き出し、削除した後で読み込んで続けられる', async ({ page }) => {
   const bad = watch(page)
   await startUI(page, 'robber')
   await leave(page)
-  await pressIn(page, '世界を選ぶ')
+  await pressIn(page, 'セーブデータ')
   const file = page.waitForEvent('download')
   await pressIn(page, 'ファイルへ書き出す')
   const path = await (await file).path()
   expect((await readFile(path)).length).toBeGreaterThan(1000)
-  await pressIn(page, '消す')
-  await screen(page, 'ask').getByRole('button', { name: '消す' }).click()
-  await expect(page.getByRole('button', { name: 'ここで始める' })).toHaveCount(3)
+  await pressIn(page, '削除')
+  await screen(page, 'ask').getByRole('button', { name: '削除する' }).click()
+  await expect(screen(page, 'saves').getByRole('button', { name: 'はじめから' })).toHaveCount(3)
   const chooser = page.waitForEvent('filechooser')
   await pressIn(page, 'ファイルから読み込む')
   await (await chooser).setFiles(path)
-  await screen(page, 'worlds').getByRole('button', { name: '続きから' }).click()
+  await screen(page, 'saves').getByRole('button', { name: '続きから' }).click()
   await playing(page)
   expect((await hero(page)).cls).toBe('robber')
   expect(bad).toEqual([])
 })
-test('以前の版の記録は、開くことも書き出すこともできないと示し、消せる', async ({ page }) => {
+test('以前の版のデータは、開くことも書き出すこともできないと示し、削除できる', async ({ page }) => {
   await startUI(page)
   await page.evaluate(() => {
     window.app.play!.game.state.edition--
   })
   await leave(page)
   await titleUI(page)
-  await pressIn(page, '世界を選ぶ')
-  const world = screen(page, 'worlds').locator('.world').first()
-  await expect(world).toContainText('以前の版の記録なので開けません')
-  await expect(world.getByRole('button', { name: /^続きから/ })).toBeDisabled()
-  await expect(world.getByRole('button', { name: /^ファイルへ書き出す/ })).toBeDisabled()
-  await expect(world.getByRole('button', { name: '消す' })).toBeEnabled()
+  await pressIn(page, 'セーブデータ')
+  const save = screen(page, 'saves').locator('.save').first()
+  await expect(save).toContainText('以前の版のセーブデータなので開けない')
+  await expect(save.getByRole('button', { name: /^続きから/ })).toBeDisabled()
+  await expect(save.getByRole('button', { name: /^ファイルへ書き出す/ })).toBeDisabled()
+  await expect(save.getByRole('button', { name: '削除' })).toBeEnabled()
+})
+test('「はじめから」は空いているデータで始まり、空きがなければ削除を促す', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page)
+  await leave(page)
+  await startUI(page, 'hunter')
+  const held = () =>
+    page.evaluate(async () => {
+      const list = await window.app.shelf.list()
+      return list.map((s) => s.now?.cls)
+    })
+  expect(await held()).toEqual(['knight', 'hunter', undefined])
+  await leave(page)
+  await page.evaluate(async () => {
+    const { shelf } = window.app
+    await shelf.write(3, 'now', (await shelf.read(1, 'now')).state)
+  })
+  await pressIn(page, 'はじめから')
+  await expect(screen(page, 'saves')).toContainText('空きがない')
+  expect(bad).toEqual([])
 })

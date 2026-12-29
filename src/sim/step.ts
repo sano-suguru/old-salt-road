@@ -35,7 +35,7 @@ import { moveHero } from './hero.ts'
 import { harmHero } from './hurt.ts'
 import { still, type Command, type Input } from './input.ts'
 import { gather } from './lamps.ts'
-import { remember } from './map.ts'
+import { regionAt, remember } from './map.ts'
 import { shade } from './shade.ts'
 import { travel } from './journey.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
@@ -56,6 +56,8 @@ export function begin(g: Game, fresh: boolean) {
   for (const v of g.state.vehicles) if (v.id !== g.state.hero.cart) park(g, v)
   for (const b of g.state.built) raise(g, b)
   if (fresh) {
+    // 着いてすぐにセーブしても、居る土地の名が残るようにする。
+    g.state.region = regionAt(g)
     for (const p of g.site.posts)
       if (p.use === 'vehicle')
         g.state.vehicles.push({

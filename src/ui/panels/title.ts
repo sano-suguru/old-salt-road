@@ -5,10 +5,11 @@ import { button, el } from '../dom.ts'
 import { wordmark } from '../wordmark.ts'
 import { classNames, kanji, partOfDay, regionNames } from '../words.ts'
 
-// タイトル、世界を選ぶ、クラスを選ぶ。
+// タイトル、セーブデータ、クラスを選ぶ。
 type TitleActs = {
   resume?: { brief: Brief; run: () => void }
-  worlds: () => void
+  fresh: () => void
+  saves: () => void
   settings: () => void
   about: () => void
 }
@@ -26,9 +27,10 @@ export function titlePanel(a: TitleActs) {
           a.resume.run,
           'main',
         ),
-      button('世界を選ぶ', a.worlds),
+      button('はじめから', a.fresh, a.resume ? '' : 'main'),
+      button('セーブデータ', a.saves),
       button('設定', a.settings),
-      button('素材と権利', a.about, 'plain'),
+      button('クレジット', a.about, 'plain'),
     ),
   )
 }
@@ -37,7 +39,7 @@ const briefParts = (b: Brief) => [
   `${regionNames[b.region]}　楔 ${b.stakes} / 4`,
 ]
 const briefWords = (b: Brief) => briefParts(b).join('　')
-type WorldActs = {
+type SaveActs = {
   start: (slot: number) => void
   open: (slot: number, kind: 'now' | 'mark') => void
   out: (slot: number) => void
@@ -47,29 +49,29 @@ type WorldActs = {
 }
 const when = (ms: number) => {
   const d = new Date(ms)
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分に保存`
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`
 }
-export function worldsPanel(slots: readonly Slot[], a: WorldActs, note = '') {
+export function savesPanel(slots: readonly Slot[], a: SaveActs, note = '') {
   return el(
     'div',
-    'panel wide worlds',
+    'panel wide saves',
     el(
       'header',
       '',
-      el('h2', '', '世界を選ぶ'),
+      el('h2', '', 'セーブデータ'),
       el('span', 'grow'),
       button('戻る', a.back, 'plain'),
     ),
     note && el('p', 'warn', note),
     ...slots.map((s) => {
-      const box = el('section', 'world', el('h3', '', `世界${kanji(s.id)}`))
+      const box = el('section', 'save', el('h3', '', `データ${s.id}`))
       if (!s.now && !s.mark) {
         box.append(
-          el('p', 'dim', 'まだ誰も着いていない'),
+          el('p', 'dim', '空き'),
           el(
             'div',
             'acts',
-            button('ここで始める', () => a.start(s.id), 'main'),
+            button('はじめから', () => a.start(s.id), 'main'),
             button('ファイルから読み込む', () => a.load(s.id)),
           ),
         )
@@ -78,20 +80,34 @@ export function worldsPanel(slots: readonly Slot[], a: WorldActs, note = '') {
       if (s.why) box.append(el('p', 'warn', s.why))
       const acts = el('div', 'acts')
       if (s.now) {
-        box.append(el('p', '', briefWords(s.now), el('small', '', `　${when(s.now.saved)}`)))
+        box.append(
+          el(
+            'p',
+            '',
+            `オートセーブ　${briefWords(s.now)}`,
+            el('small', '', `　${when(s.now.saved)}`),
+          ),
+        )
         acts.append(
           button('続きから', () => a.open(s.id, 'now'), 'main', s.why ? '開けない' : false),
         )
       }
       if (s.mark) {
-        box.append(el('p', 'mark', `記録した時　${briefWords(s.mark)}`))
+        box.append(
+          el('p', '', `セーブ　${briefWords(s.mark)}`, el('small', '', `　${when(s.mark.saved)}`)),
+        )
         acts.append(
-          button('記録した時へ戻る', () => a.open(s.id, 'mark'), '', s.why ? '開けない' : false),
+          button(
+            'セーブした所から再開',
+            () => a.open(s.id, 'mark'),
+            '',
+            s.why ? '開けない' : false,
+          ),
         )
       }
       acts.append(
         button('ファイルへ書き出す', () => a.out(s.id), '', s.why ? '開けない' : false),
-        button('消す', () => a.drop(s.id)),
+        button('削除', () => a.drop(s.id)),
       )
       box.append(acts)
       return box

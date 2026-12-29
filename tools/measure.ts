@@ -63,8 +63,7 @@ async function run(name: string, spot: Spot) {
       .getByRole('button', { name: t, exact: true })
       .first()
       .click({ timeout: 90_000 })
-  await press('世界を選ぶ')
-  await press('ここで始める')
+  await press('はじめから')
   await press('この人で始める')
   const playing = () =>
     page.waitForFunction(() => window.app.mode === 'play', undefined, { timeout: 120_000 })

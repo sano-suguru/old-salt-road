@@ -135,7 +135,7 @@ export class Shelf {
         try {
           check(JSON.parse(row.text))
         } catch (e) {
-          if (e instanceof Old) out.why = `${e.message}の記録なので開けません`
+          if (e instanceof Old) out.why = `${e.message}のセーブデータなので開けない`
         }
       }
       return out

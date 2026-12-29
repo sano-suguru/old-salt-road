@@ -95,7 +95,7 @@ test('保存する場所が足りないと知らせ、前の記録を残した�
     })
     return window.app.save()
   })
-  await expect(page.locator('body')).toContainText('保存する場所が足りない')
+  await expect(page.locator('body')).toContainText('セーブデータを置く場所が足りない')
   expect(await page.evaluate(async () => (await window.app.shelf.read(1, 'now')).state.tick)).toBe(
     old,
   )

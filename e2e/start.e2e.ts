@@ -5,7 +5,6 @@ import {
   pickClass,
   playing,
   pressIn,
-  screen,
   start,
   title,
   titleUI,
@@ -26,8 +25,7 @@ test('題名の画面を開いても、コンソールに誤りが出ない', as
 })
 test('クラス選択の左右のキーは、「この人で始める」を選んでいても人を替える', async ({ page }) => {
   await titleUI(page)
-  await pressIn(page, '世界を選ぶ')
-  await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).first().click()
+  await pressIn(page, 'はじめから')
   const on = (cls: string) => expect(page.locator(`[data-cls="${cls}"]`)).toHaveClass(/on/)
   await expect(page.locator('[data-cls="knight"]')).toBeVisible({ timeout: 60000 })
   await on('knight')
@@ -56,7 +54,7 @@ test('マウスを止めたまま歩いた後も、重い一撃は照準へ振�
   })
   expect(off).toBeLessThan(0.3)
 })
-test('題名から世界とクラスを選んで始め、歩いて攻撃できる', async ({ page }) => {
+test('題名からクラスを選んで始め、歩いて攻撃できる', async ({ page }) => {
   const bad = watch(page)
   await start(page, 'headsman')
   expect((await hero(page)).cls).toBe('headsman')
@@ -96,8 +94,6 @@ test('キーボードだけで、題名から始めるところまで進める',
   const bad = watch(page)
   await title(page)
   await page.keyboard.press('Enter')
-  await expect(page.locator('[data-screen="worlds"]')).toBeVisible()
-  await page.keyboard.press('Enter')
   await expect(page.locator('[data-cls="knight"]')).toBeVisible({ timeout: 60000 })
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('[data-cls="headsman"]')).toBeFocused()
@@ -109,8 +105,7 @@ test('キーボードだけで、題名から始めるところまで進める',
 test('姿を押すとその人が話し、指しただけでは変わらず、キーでも選べる', async ({ page }) => {
   const bad = watch(page)
   await title(page)
-  await pressIn(page, '世界を選ぶ')
-  await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).first().click()
+  await pressIn(page, 'はじめから')
   const one = (cls: string) => page.locator(`[data-cls="${cls}"]`),
     told = page.locator('.told')
   await expect(one('knight')).toHaveClass(/on/, { timeout: 60000 })
@@ -128,13 +123,12 @@ test('姿を押すとその人が話し、指しただけでは変わらず、�
   await page.keyboard.press('ArrowRight')
   await expect(told).toContainText('墓荒らし')
   await pressIn(page, '戻る')
-  await expect(page.locator('[data-screen="worlds"]')).toBeVisible()
+  await expect(page.locator('[data-screen="title"]')).toBeVisible()
   expect(bad).toEqual([])
 })
 test('手ぶらで降ろされ、足元へ投げられた武器を拾って始める', async ({ page }) => {
   await title(page)
-  await pressIn(page, '世界を選ぶ')
-  await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).first().click()
+  await pressIn(page, 'はじめから')
   await pickClass(page, 'headsman')
   await playing(page)
   expect((await hero(page)).right).toBeUndefined()
