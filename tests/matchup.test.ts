@@ -48,12 +48,24 @@ function hit(id: ItemId, kind: FoeKind, o: Case = {}) {
   return { harm, gasp: log.cues.some((c) => c.name === 'gasp') }
 }
 
+// 向きと武器の比較で同じ正面攻撃を使う。ゲームの状態は残さず、傷の深さだけを覚える。
+const damage = new Map<string, number>()
+function frontHit(id: ItemId, kind: FoeKind) {
+  const key = `${id}/${kind}`
+  let harm = damage.get(key)
+  if (harm === undefined) {
+    harm = hit(id, kind).harm
+    damage.set(key, harm)
+  }
+  return harm
+}
+
 describe('武器と敵の組み合わせ', () => {
   it.each(arms)(
     '%sは、どの敵にも正面と横と背中から当たり、背中の弱い敵には背中が深く入る',
     (id) => {
       for (const kind of kinds) {
-        const front = hit(id, kind).harm,
+        const front = frontHit(id, kind),
           side = hit(id, kind, { side: Math.PI / 2 }).harm,
           back = hit(id, kind, { side: Math.PI }).harm
         // 虫の群れは、突いても隙間を抜ける。
@@ -78,7 +90,7 @@ describe('武器と敵の組み合わせ', () => {
     }
   })
   it.each(kinds)('%sには、武器の種類によって傷の深さに差が出る', (kind) => {
-    const all = arms.map((id) => hit(id, kind).harm)
+    const all = arms.map((id) => frontHit(id, kind))
     expect(Math.max(...all) / Math.min(...all)).toBeGreaterThan(1.5)
   })
 })
