@@ -159,6 +159,7 @@ export class Play {
   choose(by: number) {
     if (this.list.length) this.chose = this.seconds
     if (this.list.length < 2) return this.seconds - this.chose < 1.5
+    this.hud.did(this.game, 'choose')
     this.pick = (this.pick + by + this.list.length) % this.list.length
     this.pinned = keyOf(this.list[this.pick]!)
     this.lead.show(this.list[this.pick], this.seconds, true)
@@ -204,6 +205,7 @@ export class Play {
       if (at >= 0) this.near = { x: hero.x, y: hero.y, layer: hero.layer }
       else if (this.near.layer !== hero.layer || dist(this.near, hero) > 1.6) this.pinned = ''
       this.lead.show(this.list[this.pick], this.seconds)
+      if (this.list.length > 1) this.hud.ask(this.game, 'choose')
       if (this.paused) break
     }
   }

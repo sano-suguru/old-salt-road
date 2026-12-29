@@ -104,7 +104,7 @@ export class Hud {
   ask(g: Game, id: string) {
     if (!g.state.hints.includes(id) && !this.queue.includes(id)) this.queue.push(id)
   }
-  did(g: Game, a: Action | 'attack' | 'guard' | 'move') {
+  did(g: Game, a: Action | 'attack' | 'guard' | 'move' | 'choose') {
     for (const h of hints)
       if (h.by?.includes(a) && !g.state.hints.includes(h.id)) {
         if (this.hint?.h === h) this.hint.until = Math.min(this.hint.until, this.clock + 0.5)

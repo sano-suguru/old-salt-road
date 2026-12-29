@@ -154,6 +154,8 @@ export function moveHero(g: Game, i: Input) {
     }
   }
   h.gore = Math.max(0, h.gore - (deep > 0.5 ? 0.01 : 0.00001))
+  // 腰まで浸かれば、血の匂いも落ちる。
+  if (deep > 0.9 && h.soaked > g.state.time) h.soaked = g.state.time
 }
 const breathMost = (h: Hero) =>
   100 - (h.tired > 70 ? (h.tired - 70) * 1.2 : 0) - (h.warm < 30 ? 12 : 0)

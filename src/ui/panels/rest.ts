@@ -39,6 +39,7 @@ export function restPanel(
     slide,
     until,
     isNight(state) && el('p', 'warn', '夜の間は、眠りが浅い。物音がすれば目を覚ます'),
+    !!state.flags['tapOpen'] && el('p', 'warn', '塔の血は、夜が明けると止まる'),
     button(
       '横になる',
       () => {

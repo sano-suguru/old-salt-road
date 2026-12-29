@@ -1,4 +1,4 @@
-import { dist } from '../../core/math.ts'
+import { dist, toward } from '../../core/math.ts'
 import { tap, tower } from '../../world/regions/village/tower.ts'
 import { mark } from '../body.ts'
 import { runner } from '../events.ts'
@@ -71,7 +71,7 @@ function shift(g: Game) {
         !o.passing &&
         !o.form['pent'] &&
         ['idle', 'work', 'wander'].includes(o.mind) &&
-        dist(o.home, tap) < 17,
+        dist(o.home, tap) < 22,
     )
   if (!f) return
   // 柵に囲われて出られない者は、そこに残る。
@@ -86,12 +86,32 @@ function shift(g: Game) {
   const way = n % 3 === 1 ? lane.slice(0, 5).toReversed() : lane.slice(4)
   Object.assign(f, { passing: true, rounds: way.map(({ x, y }) => ({ x, y })), mind: 'wander' })
   f.form['shift'] = 1
+  f.band = 'eve'
   delete f.routine
+  // 見ていない間に日が暮れていれば、もう出て行った後。
+  if (g.state.time > 20.5 && dist(f, g.state.hero) > 26) f.hidden = true
 }
 function back(g: Game) {
+  // 夜の間に歩いていた者は、夜が明ければ村を出て行く。見えない所にいれば、もう去った後。
+  const h = g.state.hero
+  for (const f of g.state.foes)
+    if (
+      (f.band === 'eve' || (f.form['own'] && f.form['step'] !== step.sit)) &&
+      f.dead === undefined &&
+      f.mind !== 'chase' &&
+      (h.asleep || dist(f, h) > 26)
+    )
+      f.hidden = true
+  const own = g.state.foes.find((f) => f.form['own'] && f.form['step'] === step.knock)
+  if (own) {
+    own.rounds = lane.slice(4).map(({ x, y }) => ({ x, y }))
+    own.form['step'] = step.away
+    delete own.path
+  }
   for (const f of g.state.foes) {
     if (!f.form['shift'] || (f.dead === undefined && dist(f.home, g.state.hero) < 24)) continue
     delete f.form['shift']
+    delete f.band
     if (f.dead !== undefined || (!f.hidden && f.mind !== 'wander')) continue
     Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, mind: 'idle' })
     delete f.hidden
@@ -148,22 +168,33 @@ function arrive(g: Game, v: Visit, last: boolean) {
     Object.assign(f.form, { door: g.site.doors.indexOf(door) + 1, wait: listen, stir: sure })
     return
   }
+  // 戸を叩く音で、一度は目が覚める。それでも眠り直せば、朝まで戸の前に立っている。
+  const first = v.who === 'own' && !g.flag('eveCalled')
+  if (v.who === 'own') g.set('eveCalled')
   for (let i = 0; i < (v.n ?? 1); i++) {
     const f = enter(g, v, i)
     if (!f || v.who !== 'own') continue
     if (last) f.form['last'] = 1
-    // 眠っている間に帰って来た者は、朝まで戸の前に立っている。
     const own = h.asleep && f.dead === undefined && f.form['step'] !== step.sit && lodgeOf(g),
       p = own && porch(g, own.front)
     if (p) {
       Object.assign(f, p, { facing: Math.PI / 2 })
-      Object.assign(f.form, { step: step.knock, last: 1 })
+      f.form['step'] = step.knock
+      delete f.form['wait']
+      if (!first) f.form['last'] = 1
+      else if (houseAt(g, h) === own.house) {
+        delete h.asleep
+        h.facing = toward(h, p)
+        g.say('戸を叩く音で目が覚めた')
+      }
     }
   }
 }
 // 一晩に汲める数。汲むたびに音が大きくなり、最後は塔の鐘が鳴る。
 export const most = 4
 const loud = [9, 15, 22, 60] as const
+// 匂いの残る長さ（ゲーム内の時間）。1本なら帰り着く頃に薄れ、欲張るほど長く追われる。
+const reek = [0.3, 0.5, 0.8, 1.2] as const
 // 塔の鐘は村の外まで届き、両側の門から塔へ寄って来る。
 function toll(g: Game) {
   g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 60, { by: 'hero', stuff: 'metal' })
@@ -183,11 +214,11 @@ function pump(g: Game, on: boolean) {
   if (!g.flag('tapped')) return
   g.set('tapped', 0)
   g.set('tapDrawn', n + 1)
-  h.soaked = Math.max(h.soaked, time) + 0.8
+  h.soaked = Math.max(h.soaked, time) + (reek[n] ?? 0.3)
   h.gore = Math.min(1, h.gore + 0.22)
   g.sound('pour', tap, loud[n] ?? 9, { by: 'hero' })
   g.news.push({ kind: 'shake', force: 0.12 + n * 0.14, long: 14 + n * 6 })
-  if (!n) g.say('血の匂いが、服に染みた')
+  if (!n) g.say('血の匂いが服に染みた。水で落とせる')
   if (n === most - 1) toll(g)
   else if (n)
     g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 0, { far: 14 + n * 8, vary: 0.9 })
@@ -204,10 +235,10 @@ runner((g) => {
   const dusk = g.state.night.day <= 0 && g.state.time < 24 + 5.6 && hourOf(g.state) >= 18
   pump(g, (dusk || vigil(g)) && !g.flag('closed'))
   if (!vigil(g)) {
-    if (g.flag('eveShift') && hourOf(g.state) > 5.6 && hourOf(g.state) < 18) back(g)
+    if (g.flag('eve') && hourOf(g.state) > 5.6 && hourOf(g.state) < 18) back(g)
     return
   }
-  if (g.state.time < 20 && g.tick % 150 === 0) shift(g)
+  if (g.tick % 150 === 0) shift(g)
   // 遠くへ行った者は動かないので、道の途中に残さない。
   if (g.tick % 60 === 0)
     for (const f of g.state.foes)

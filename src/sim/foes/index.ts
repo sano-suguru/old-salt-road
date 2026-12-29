@@ -174,7 +174,9 @@ export function think(g: Game) {
     else if (ceiling(g, f, d, v)) continue
     else if (lured(g, f, d, v)) delete f.goal
     else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
-    else if (!f.form['fixed'] && drowsy(g, f) && linger(g, f, d, v)) {
+    else if (!vigil(g) && f.rounds && (f.form['own'] || f.band === 'eve') && call(g, f, d, v)) {
+      // 夜の道を歩いていた者は、夜が明けても、そのまま村を出て行く。
+    } else if (!f.form['fixed'] && drowsy(g, f) && linger(g, f, d, v)) {
       // 昼の死者の動きは linger が決める。
     } else if (vigil(g) && call(g, f, d, v)) {
       // 夜の戸口での動きは call が決める。

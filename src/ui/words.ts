@@ -50,7 +50,7 @@ export const kanji = (n: number): string => {
 export const partOfDay = (hour: number) =>
   hour < 4
     ? '真夜中'
-    : hour < 6
+    : hour < 5.6
       ? '夜明け前'
       : hour < 9
         ? '朝'
@@ -162,7 +162,7 @@ export function aimWord({ ending, flags, stakes, folk, notes }: State) {
   }
   if (flags['lost/liese']) return '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
   if (folk.liese.met)
-    return '最初の夜を、五つ岩の村で越す。朝になったら、薬師のリーゼに地鳴りの話を聞く'
+    return `最初の夜を、五つ岩の村で越す。${flags['tapOpen'] ? '塔の血を汲めるのは、夜明けまで。' : ''}朝になったら、薬師のリーゼに地鳴りの話を聞く`
   return flags['been/village']
     ? '日が落ちる前に、薬師のリーゼを訪ねる。広場の北の、石壁に赤い屋根の家にいる'
     : '石畳の道を東へたどり、五つ岩の村で最初の夜を越す。道の両側に灯りが続いている'

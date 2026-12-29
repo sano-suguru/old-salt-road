@@ -8,6 +8,7 @@ import { rate, type Foe } from '../state.ts'
 import { mood } from './dead.ts'
 import { face, go, halt, lurch } from './move.ts'
 import type { View } from './sense.ts'
+import { vigil } from './vigil.ts'
 
 // 戸口で耳を澄ます長さと、その後に戸板を押し始めてから破りにかかるまで。灯りを消すか、裏口から出る間になる。
 export const listen = 5 * rate
@@ -47,7 +48,7 @@ const shutUp = (g: Game, d: Door) => {
 // 浴びた血の匂いが、壁越しに届く距離。汲んだ分だけ長く残り、遠くまで届く。
 const whiff = (g: Game) => {
   const left = g.state.hero.soaked - g.state.time
-  return left > 0 ? 7 + 4 * Math.min(2, left) : 0
+  return left > 0 ? 4 + 5 * Math.min(2, left) : 0
 }
 // 主人公が灯している火のある家。村に初めから灯っている物は、死者も見慣れている。
 export function aglow(g: Game) {
@@ -312,7 +313,7 @@ function lodge(g: Game, f: Foe, d: FoeDef, v: View): boolean {
       return true
     default:
       delete f.routine
-      if (open && dist(f, p) < 8) {
+      if (open && vigil(g) && dist(f, p) < 8) {
         to(step.come)
         return true
       }

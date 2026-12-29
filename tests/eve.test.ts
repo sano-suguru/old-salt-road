@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Pos } from '../src/world/site.ts'
 import { bagAt, calm, order, reload, run, use, village } from './sim-arena.ts'
 import { doorState, setDoor } from '../src/sim/doors.ts'
-import { lodgeOf, porch, step } from '../src/sim/foes/doorstep.ts'
+import { lodgeOf, step } from '../src/sim/foes/doorstep.ts'
 import type { Game } from '../src/sim/game.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { wants } from '../src/sim/foes/move.ts'
@@ -10,7 +10,8 @@ import { offers } from '../src/sim/offers.ts'
 import { most, visits } from '../src/sim/scenes/firstnight.ts'
 import { stackOf } from '../src/sim/bag.ts'
 import { rate, type ClassId, type Foe } from '../src/sim/state.ts'
-import { succeed } from '../src/sim/story.ts'
+import { topics } from '../src/sim/data/talk.ts'
+import { succeed, trade } from '../src/sim/story.ts'
 import { tap } from '../src/world/regions/village/tower.ts'
 
 // 五つ岩の村の最初の夜。来る者は主人公の居場所を知らず、灯り、物音、血の匂いで寄って来る。
@@ -256,7 +257,7 @@ describe('塔の血', () => {
     expect(after - before).toBe(most)
     // 鐘は、門から死者を呼ぶ。
     expect(g.state.foes.filter((f) => f.band === 'eve').length).toBeGreaterThan(1)
-    expect(h.soaked).toBeGreaterThan(g.state.time + 2)
+    expect(h.soaked).toBeGreaterThan(g.state.time + 1.5)
     // 一晩の分を汲み切ると、管が萎びる。
     run(g, 5)
     expect(offers(g).some((o) => o.target.endsWith('/tap'))).toBe(false)
@@ -298,21 +299,54 @@ const nap = (g: Game) => {
   order(g, { do: 'sleep', hours: 9 })
   run(g, 60 * rate, {}, () => !g.state.hero.asleep)
 }
+describe('最初の夜が明ける', () => {
+  it('夜に歩いていた者も、戸の前の持ち主も、朝のうちに村を出て行く', () => {
+    const g = night(26)
+    until(g, 3.6 * 80, () => g.state.time > 29.55)
+    expect(near(g, 20).filter((f) => f.band === 'eve' || f.form['own'])).not.toEqual([])
+    until(g, 150, () => false)
+    expect(near(g, 20).filter((f) => f.band === 'eve' || f.form['own'])).toEqual([])
+    expect(g.state.hero.hp).toBe(100)
+  }, 120_000)
+})
+describe('夜に出る理由', () => {
+  it('リーゼが、塔の血と、それで何が得られるかを話す。話の値で、買い付け人は鎖帷子を渡す', () => {
+    const g = night(18.2),
+      topic = topics.find((t) => t.who === 'liese' && t.id === 'liese/night')!
+    expect(topic.lines.join('')).toMatch(/塔の管.*2本で鎖帷子/)
+    const bag = g.state.hero.bag
+    bag.push(stackOf('bloodVial', 2))
+    expect(trade(g, 'buyer', [[bag.length - 1, 2]], [['mail', 1]])).toBe(true)
+  })
+})
 describe('最初の夜に眠る', () => {
-  it('暗く静かなら朝まで眠れて、体が治る代わりに、血と鍵の機会を失う', () => {
+  it('戸を叩く音で一度は目が覚め、戸を開けるか、黙っているかを選べる', () => {
+    const g = night(20)
+    nap(g)
+    expect(g.state.hero.asleep).toBeUndefined()
+    expect(g.state.time).toBeLessThan(21.5)
+    expect(own(g)!.form['step']).toBe(step.knock)
+    // 目が覚めてから、返事を待つ間が30秒はある。
+    until(g, 30, () => false)
+    expect(own(g)!.form['step']).toBe(step.knock)
+    stand(g, inside)
+    setDoor(g, front(g), true)
+    expect(until(g, 40, () => own(g)!.form['step'] === step.sit)).toBe(true)
+  }, 60_000)
+  it('眠り直せば朝まで眠れて、体が治る代わりに、血と鍵の機会を失う', () => {
     const g = night(20)
     g.state.hero.hp = 45
+    nap(g)
     nap(g)
     expect(g.state.time).toBeGreaterThan(28.8)
     expect(g.state.hero.hp).toBeGreaterThan(85)
     expect(bagAt(g, 'innKey')).toBe(-1)
-    // 持ち主は、戸の前に立ったまま朝を迎える。
-    expect(own(g)!.form['step']).toBe(step.knock)
-    const p = porch(g, front(g))!
-    expect(Math.hypot(own(g)!.x - p.x, own(g)!.y - p.y)).toBeLessThan(1)
+    // 持ち主は、夜が明けるまで戸の前に立ち、明ければ去る。
+    expect(own(g)!.form['step']).toBe(step.away)
   }, 60_000)
   it('灯りをつけたまま眠ると、戸を押す音で目が覚める', () => {
-    const g = night(20)
+    const g = night(21.2)
+    g.set('eveCalled')
     light(g)
     nap(g)
     expect(g.state.time).toBeLessThan(28)
