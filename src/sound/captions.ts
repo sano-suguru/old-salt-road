@@ -114,7 +114,12 @@ export const sounds: Record<CueName, string> = {
 type Said = Partial<Record<CueName, string>>
 // 聞き分けられる違いだけを、言葉でも分ける。
 const voiced: Record<string, Said> = {
-  walker: { step: '引きずる足音', growl: '喉の奥の唸り声', breath: 'かすれた息' },
+  walker: {
+    step: '引きずる足音',
+    growl: '喉の奥の唸り声',
+    breath: 'かすれた息',
+    mutter: '低く続くうめき声',
+  },
   runner: {
     step: '乱れた駆け足',
     moan: '荒い息',
@@ -230,7 +235,7 @@ const voiced: Record<string, Said> = {
   tailor: {
     step: '裾を引く足音',
     growl: '縫った口の奥の唸り',
-    moan: '縫った口の鼻歌',
+    moan: '鼻の息と衣擦れの音',
     breath: '鼻から漏れる息',
     tendon: '糸を引き締める音',
     drag: '遺体を担ぎ上げる音',
@@ -351,6 +356,7 @@ const struck: Record<string, Partial<Record<CueName, string>>> = {
   metal: { pound: '鉄の戸を叩く音' },
   plank: { pound: '板を叩く音' },
   ceiling: { crawl: '天井を引っ掻く音', hush: '頭の上で止まる音' },
+  song: { mutter: '壁の奥の低い歌声' },
   stone: { crack: '石にひびの走る音', pound: '石壁を打つ音' },
 }
 

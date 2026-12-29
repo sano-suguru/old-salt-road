@@ -491,7 +491,7 @@ export class Sound {
     this.#nextFar -= dt
     if (this.#nextFar > 0) return
     this.#nextFar = 8 + this.#rng() * 19
-    if (h.paused || h.chased > 0.2 || this.#alarm > 0.35 || this.#still) return
+    if (h.paused || h.lull || h.chased > 0.2 || this.#alarm > 0.35 || this.#still) return
     const list = distant(h)
     if (!list.length) return
     const channel = this.#open('far')
