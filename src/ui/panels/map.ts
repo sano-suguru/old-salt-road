@@ -149,6 +149,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   p.restore()
   if (near && at.layer) {
     cellar(g, p, X, Y, S)
+    north(p)
     return
   }
   p.save()
@@ -356,6 +357,32 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     }
   }
   arrow(p, me.x, me.y, at.facing)
+  p.restore()
+  north(p)
+}
+// 文と道しるべは方角で書く。画面の上は北ではないので、地図に北を示す。
+function north(p: CanvasRenderingContext2D) {
+  p.save()
+  p.translate(W - 26, 38)
+  p.fillStyle = p.strokeStyle = 'rgba(60,34,18,.9)'
+  p.lineWidth = 1.2
+  p.beginPath()
+  p.moveTo(0, -11)
+  p.lineTo(5, 9)
+  p.lineTo(0, 5)
+  p.lineTo(-5, 9)
+  p.closePath()
+  p.stroke()
+  p.beginPath()
+  p.moveTo(0, -11)
+  p.lineTo(0, 5)
+  p.lineTo(-5, 9)
+  p.closePath()
+  p.fill()
+  p.font = '13px "Text"'
+  p.textAlign = 'center'
+  p.textBaseline = 'middle'
+  p.fillText('北', 0, -21)
   p.restore()
 }
 // 今いる所と向き。

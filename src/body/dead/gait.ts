@@ -438,6 +438,40 @@ export function rouse(m: Drive, near: number, full: number): Pose {
   }
   return between(still, coiled, e)
 }
+// 跳ぶ前の溜め。片手を地面に突き、腰を高く残して体を縮める。
+export function coil(m: Drive): Pose {
+  const s = 0.03 * shiver(m.t, 9)
+  return {
+    ...base(m.hip),
+    hips: [-0.24, 0, m.hip * 0.6],
+    hipTurn: [0.5, -0.25, 0],
+    spine: [0.75, -0.2, 0],
+    neck: [-0.95, 0.15, m.turn],
+    feet: both([-0.5, -0.17, ankle + 0.05], [0.06, 0.18, ankle]),
+    toes: both([0.7, 0, 0], [0, 0, 0.2]),
+    hands: both([0.42, -0.16 + s, 0.06], [-0.55, 0.42, 0.95 + s]),
+    elbows: both([-0.4, -1, 0.3], [-0.6, 0.6, 0.6]),
+    knees: mirror(1, 0.45, 0.1),
+    lock: 1,
+  }
+}
+// 跳んだ勢いのまま膝と両手で滑り、すぐには立てない。
+export function skid(m: Drive): Pose {
+  const s = 0.03 * shiver(m.t, 7)
+  return {
+    ...base(m.hip),
+    hips: [0, 0, m.hip * 0.42],
+    hipTurn: [0.95, 0.12, 0],
+    spine: [0.45, 0.1, 0],
+    neck: [0.25 + s, 0.35, 0.2],
+    feet: both([-0.62, -0.2, ankle], [-0.4, 0.2, ankle]),
+    toes: both([1.1, 0, 0], [0.9, 0, 0]),
+    hands: both([0.62, -0.3, 0.05], [0.48, 0.34, 0.05]),
+    elbows: mirror(-0.3, 1, 0.4),
+    knees: mirror(1, 0.4, -0.4),
+    lock: 1,
+  }
+}
 // 全速から跳びかかる。体を伸ばして宙に浮き、両手と口から先に届く。
 export function pounce(m: Drive): Pose {
   const s = 0.04 * shiver(m.t, 6)

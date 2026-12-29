@@ -1,10 +1,14 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { keysOf } from '../src/core/keys.ts'
+import { wrap } from '../src/core/math.ts'
+import { aims } from '../src/sim/data/aims.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import { notes } from '../src/sim/data/notes.ts'
 import { perform } from '../src/sim/offers.ts'
 import { aimWord, gripWords } from '../src/ui/words.ts'
+import { places } from '../src/world/chart.ts'
 import { arena, put, village } from './sim-arena.ts'
 
 // 画面に出る文章を、ソースの文字列から集める。
@@ -77,6 +81,36 @@ describe('掴まれている時の言葉', () => {
 })
 
 describe('地図に出る今の目的', () => {
+  it('降りた時は、村へ行く道の方角を示す', () => {
+    expect(aimWord(village().state)).toContain('道を東へ')
+  })
+  it('目的の文に書いた方角は、実際の地形と合う', () => {
+    const at = new Map([
+      ['五つ岩の村', 'village'],
+      ['沼', 'marsh'],
+      ['都', 'city'],
+    ] as const)
+    // 図の上は北で、y は南へ増える。
+    const ways = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']
+    const from = (a: keyof typeof places, b: keyof typeof places, way: string) =>
+      Math.abs(
+        wrap(
+          Math.atan2(places[b].y - places[a].y, places[b].x - places[a].x) -
+            (ways.indexOf(way) * Math.PI) / 4,
+        ),
+      )
+    expect(from('ferry', 'village', '東')).toBeLessThan(0.6)
+    let told = 0
+    for (const id of keysOf(aims))
+      for (const { text } of aims[id].steps) {
+        const m = /^(五つ岩の村|沼|都)(?:から|の)([東西南北]{1,2})/.exec(text)
+        if (!m) continue
+        told++
+        const a = [...at].find(([name]) => name === m[1])![1]
+        expect(from(a, id, m[2]!), text).toBeLessThan(0.6)
+      }
+    expect(told).toBe(4)
+  })
   it('都の門の札を読むと大聖堂の聞き書きを示し、読み終えると消える', () => {
     const g = village()
     g.set('stakesKnown')

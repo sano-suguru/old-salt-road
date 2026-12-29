@@ -67,6 +67,18 @@ const hues = {
 function scorch(bodies: Volumes, from: number, much: number) {
   for (let i = from; i < bodies.count; i++) bodies.data[i * stride + 25] = -clamp(much)
 }
+// 攻撃の溜めを、体の縁の光で見せる。始まりですぐ気付かせ、当たり終わると消して、斬り返せる時を示す。
+export function warn(f: Foe, k: number) {
+  const { act } = f
+  if (!act || f.dead !== undefined || act.struck[0] === '#door') return 0
+  if (!foeOf(f.kind).blows.some((b) => b.name === act.name)) return 0
+  const [wind, hit] = act.beat,
+    t = act.t - 1 + k
+  return t < 0 || t >= wind + hit ? 0 : mix(0.45, 1, clamp(t / wind))
+}
+function kindle(bodies: Volumes, from: number, much: number) {
+  for (let i = from; i < bodies.count; i++) bodies.data[i * stride + 26] = -much
+}
 // 喉の光は、噛む前と息を吐く前に強まる。暗い所でも、頭の向きと攻撃の前触れを読ませる。
 function throatGlow(f: Foe, k: number, seconds: number) {
   const { act } = f,
@@ -497,6 +509,8 @@ export class Scene {
         drawn = this.person(s, seconds)
       if (f.form['char'] || f.still === 'burnt')
         scorch(bodies, first, f.still === 'burnt' ? 1 : f.form['char']! / (7 * rate))
+      const alarm = warn(f, k)
+      if (alarm) kindle(bodies, first, alarm)
       // 闇の中では、獣の目だけが先に見える。
       if (drawn?.eyes && (under || day < 0.35) && f.dead === undefined)
         for (const [x, y, z] of drawn.eyes)

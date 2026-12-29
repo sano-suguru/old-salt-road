@@ -470,7 +470,7 @@ export const foes = {
         dash: 3,
         cool: 90,
       },
-      { name: 'bite', beat: [12, 4, 16], reach: 0.95, arc: 1, harm: 17, how: 'bite', cool: 50 },
+      { name: 'bite', beat: [12, 4, 22], reach: 0.95, arc: 1, harm: 17, how: 'bite', cool: 50 },
     ],
     climb: true,
     drop: 3,

@@ -180,7 +180,7 @@ export class Hud {
               'p',
               'on',
               el('kbd', '', keyName(this.settings.keys.shove)),
-              caught ? '振りほどく' : '血吸い虫を払い落とす',
+              caught ? '連打して振りほどく' : '血吸い虫を払い落とす',
               grip && el('small', '', grip),
             )
           : '',
