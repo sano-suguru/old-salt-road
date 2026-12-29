@@ -32,9 +32,24 @@ export function bakeVolume(
   const n = w * d * h
   const colors = new Uint8Array(n * 4),
     normals = new Uint8Array(n * 4)
-  const layer = w * d
-  const solid = (x: number, y: number, z: number) =>
-    x >= 0 && y >= 0 && z >= 0 && x < w && y < d && z < h && ink[x + y * w + z * layer]! !== 0
+  // 外に空の 2 画素を足し、縁でも同じ添字の差で周囲を調べる。
+  const row = w + 4,
+    layer = row * (d + 4),
+    solid = new Uint8Array(layer * (h + 4))
+  for (let z = 0, i = 0; z < h; z++)
+    for (let y = 0; y < d; y++) {
+      const start = (z + 2) * layer + (y + 2) * row + 2
+      for (let x = 0; x < w; x++, i++) if (ink[i]) solid[start + x] = 1
+    }
+  // 足し合わせる順と精度を保つため、z、y、x の順に倍精度のまま並べる。
+  const samples: { offset: number; x: number; y: number; z: number }[] = []
+  for (let z = -2; z <= 2; z++)
+    for (let y = -2; y <= 2; y++)
+      for (let x = -2; x <= 2; x++) {
+        const r = x * x + y * y + z * z
+        if (r && r <= 6)
+          samples.push({ offset: x + y * row + z * layer, x: x / r, y: y / r, z: z / r })
+      }
   for (let z = 0, i = 0; z < h; z++)
     for (let y = 0; y < d; y++)
       for (let x = 0; x < w; x++, i++) {
@@ -48,27 +63,25 @@ export function bakeVolume(
         colors[at + 3] = which || 255
         normals[at + 3] = Math.round(((c >>> 27) * 255) / 7)
         // 表面だけ、周囲5画素の空きから滑らかな向きを求める。
+        const p = x + 2 + (y + 2) * row + (z + 2) * layer
         if (
-          solid(x - 1, y, z) &&
-          solid(x + 1, y, z) &&
-          solid(x, y - 1, z) &&
-          solid(x, y + 1, z) &&
-          solid(x, y, z - 1) &&
-          solid(x, y, z + 1)
+          solid[p - 1] &&
+          solid[p + 1] &&
+          solid[p - row] &&
+          solid[p + row] &&
+          solid[p - layer] &&
+          solid[p + layer]
         )
           continue
         let nx = 0,
           ny = 0,
           nz = 0
-        for (let c0 = -2; c0 <= 2; c0++)
-          for (let b0 = -2; b0 <= 2; b0++)
-            for (let a0 = -2; a0 <= 2; a0++) {
-              const r = a0 * a0 + b0 * b0 + c0 * c0
-              if (!r || r > 6 || solid(x + a0, y + b0, z + c0)) continue
-              nx += a0 / r
-              ny += b0 / r
-              nz += c0 / r
-            }
+        for (const s of samples) {
+          if (solid[p + s.offset]) continue
+          nx += s.x
+          ny += s.y
+          nz += s.z
+        }
         const length = Math.hypot(nx, ny, nz) || 1
         const flat = length < 0.8 ? 0 : 1 / length
         normals[at] = 128 + Math.round(nx * flat * 127)
