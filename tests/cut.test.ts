@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { behind, cutaway, severed, slender, tighten } from '../src/render/cut.ts'
+import { behind, cutaway, severed, blockers, poles, tighten } from '../src/render/cut.ts'
 import { village } from './sim-arena.ts'
 
 const quarter = Math.PI / 6
@@ -81,8 +81,18 @@ describe('部屋の手前の壁と上の階を切る面', () => {
 
 it('街灯は空でも満ちても柱を薄く残し、建物や幅のある物には適用しない', () => {
   for (const part of ['lampBlood', 'lampEmpty', 'lampOld', 'lampOldEmpty'])
-    expect(slender({ part, size: 1 })).toBe(true)
-  expect(slender({ part: 'lampBlood', size: 2 })).toBe(false)
+    expect(poles([{ part, size: 1 }])).toBe(true)
+  expect(poles([{ part: 'lampBlood', size: 2 }])).toBe(false)
   for (const part of ['bloodTower', 'barrel', 'ladder'])
-    expect(slender({ part, size: 1 })).toBe(false)
+    expect(poles([{ part, size: 1 }])).toBe(false)
+})
+
+it('建物の端と街灯が重なる瞬間だけ街灯全体を消さない', () => {
+  const lamp = { part: 'lampBlood', size: 1 }
+  const shop = { part: 'physic', size: 1 }
+  expect(poles([])).toBe(false)
+  expect(blockers([shop, lamp])).toEqual([shop])
+  expect(blockers([lamp, shop])).toEqual([shop])
+  expect(blockers([lamp, lamp])).toEqual([lamp, lamp])
+  expect(poles(blockers([lamp]))).toBe(true)
 })
