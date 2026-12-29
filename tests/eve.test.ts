@@ -152,6 +152,22 @@ describe('帰って来る家の持ち主', () => {
     expect(f.routine).toBe('sit')
     expect(doorState(g, front(g)).open).toBe(false)
   }, 60_000)
+  it('暗い部屋では、すぐ前に立っていても気づかず、灯りを持っていれば気づく', () => {
+    for (const lit of [false, true]) {
+      const g = night(20.65)
+      knock(g)
+      stand(g, { ...inside, x: 448.4, y: 244 })
+      setDoor(g, front(g), true)
+      let seen = false
+      run(g, 25 * rate, {}, () => {
+        const f = own(g)!
+        // 戸をくぐってから灯す。
+        if (lit && f.form['step'] === step.enter) light(g)
+        return (seen ||= f.mind === 'chase' || f.mind === 'notice')
+      })
+      expect(seen).toBe(lit)
+    }
+  }, 60_000)
   it('背中側からなら腰の鍵を取れ、床の上げ戸が開く', () => {
     const g = night(20.65),
       f = seated(g)

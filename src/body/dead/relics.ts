@@ -155,6 +155,28 @@ export const purse = relic('purse', () =>
     ],
   ),
 )
+// 腰の後ろに下がる、輪に通した大きな鍵。離れていても、鍵だと分かる大きさにする。
+export const keys = relic('keys', () => {
+  const brass = tint(0xb08a3c, 1.25, 1)
+  return sculpt(
+    grain,
+    [-0.04, -0.12, -0.36],
+    [0.04, 0.12, 0.03],
+    [
+      { field: (x, y, z) => Math.hypot(Math.hypot(y, z + 0.05) - 0.055, x) - 0.013, ink: brass },
+      {
+        // 握りの輪、軸、歯。
+        field: join(
+          0,
+          (x, y, z) => Math.hypot(Math.hypot(y - 0.02, z + 0.14) - 0.034, x) - 0.013,
+          limb(0, 0.02, -0.17, 0, 0.02, -0.33, 0.015),
+          slab(0, 0.055, -0.3, 0.012, 0.035, 0.03),
+        ),
+        ink: brass,
+      },
+    ],
+  )
+})
 // 体に刺さったままの矢。
 export const dart = relic('dart', () =>
   sculpt(

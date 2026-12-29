@@ -199,6 +199,9 @@ export class Play {
         hero.dead === undefined && !this.placing
           ? this.order.arrange(offers(game), hero, pressed)
           : []
+      // 覗いている間は、その戸でできることだけを出す。
+      const eyed = hero.task?.act === 'peeking' ? hero.task.target : undefined
+      if (eyed) this.list = this.list.filter((o) => o.target === eyed && o.act !== 'peek')
       const at = this.list.findIndex((o) => keyOf(o) === this.pinned)
       this.pick = Math.max(0, at)
       // 掴まれるなどで一度消えた行動は、戻るまで覚えておく。離れたら忘れる。
@@ -250,7 +253,13 @@ export class Play {
     if (hidden) return
     const o = this.list[this.pick]
     const at = o
-      ? this.page(o.p.x, o.p.y, (o.p.layer === hero.layer ? o.p.z : hero.z) + 1.15)
+      ? this.page(
+          o.p.x,
+          o.p.y,
+          // 覗いた先に立つ者の顔に重ねない。
+          (o.p.layer === hero.layer ? o.p.z : hero.z) +
+            (hero.task?.act === 'peeking' ? -0.6 : 1.15),
+        )
       : undefined
     const body = (p: { x: number; y: number; z: number }, tall: number) => ({
       ...this.page(p.x, p.y, p.z + tall),

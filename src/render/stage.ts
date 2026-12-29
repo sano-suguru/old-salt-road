@@ -109,6 +109,8 @@ export type Shot = {
   lit: boolean
   sky: Sky
   hero: { x: number; y: number; z: number; tall: number }
+  // 戸や窓から覗いている、壁の向こうの所。体の周りの代わりに、ここを見せる。
+  peep?: Shot['hero'] | undefined
   // 間合いに入っている敵と、主人公からの距離。
   rival?: { x: number; y: number; z: number; tall: number; far: number } | undefined
   indoors: boolean
@@ -896,9 +898,12 @@ export class Stage {
       oy = -at.y
 
     // 隠れている間だけ、体の周りの手前の物を抜く。
-    const { hero } = s
-    const hiders = this.hiders({ ...s, camera }),
-      sunk = this.sunk(s, camera),
+    const hero = s.peep ?? s.hero,
+      room = s.peep ? undefined : s.cut,
+      rival = s.peep ? undefined : s.rival,
+      spot = { ...s, camera, hero, rival, cut: room }
+    const hiders = this.hiders(spot),
+      sunk = this.sunk(spot, camera),
       hidden = sunk !== undefined || hiders.length > 0
     if (hidden) {
       this.hiding = hiders
@@ -911,8 +916,7 @@ export class Stage {
     this.loom += (s.loomed - this.loom) * (1 - Math.exp(-dt * 9))
     this.gap += ((leaf || hidden ? 1 : 0) - this.gap) * (1 - Math.exp(-dt * 9))
     // 敵が間合いに入ったら、二人が入る広さまで抜く。
-    const { rival } = s,
-      w = this.window,
+    const w = this.window,
       ease = 1 - Math.exp(-dt * 7)
     w.x += ((rival ? (rival.x - hero.x) / 2 : 0) - w.x) * ease
     w.y += ((rival ? (rival.y - hero.y) / 2 : 0) - w.y) * ease
@@ -934,15 +938,17 @@ export class Stage {
         front = rival ? Math.max(deep, rival.x * px + rival.y * py) : deep
       const plane = [-px, -py, -(front + 0.12)] as const
       // 部屋の中では、切る面を主人公のすぐ手前まで寄せる。床と奥の壁は残る。
-      const inner = s.cut && {
-        ...s.cut.cut,
-        nearA: tighten(s.cut.cut.nearA, hero, rival),
-        nearB: tighten(s.cut.cut.nearB, hero, rival),
-        farA: s.cut.back[0],
-        farB: s.cut.back[1],
+      const inner = room && {
+        ...room.cut,
+        nearA: tighten(room.cut.nearA, hero, rival),
+        nearB: tighten(room.cut.nearB, hero, rival),
+        farA: room.back[0],
+        farB: room.back[1],
         low: hero.z + 0.55,
       }
       const omit = inner ? undefined : this.omit(this.hiding, hero, camera)
+      // 覗いている戸の上に載る、上の階の家具は残さない。
+      const above = s.peep && s.cut ? s.cut.cut.ceil - 0.2 : Infinity
       backdrop.uncover(
         hx,
         hy,
@@ -959,8 +965,8 @@ export class Stage {
           // 物に隠れただけの時は、足元の地面や低い入口まで消さない。
           ...(this.dig === undefined && { only: (it: Item) => this.hiding.includes(it) }),
         },
-        `${this.dig?.toFixed(2) ?? ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}/${omit?.key}`,
-        omit?.skip ?? (() => false),
+        `${this.dig?.toFixed(2) ?? ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}/${omit?.key}/${above}`,
+        (it) => it.z > above || !!omit?.skip(it),
       )
     }
 

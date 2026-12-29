@@ -8,10 +8,9 @@ import { isNight, rate, stageOf, type Foe } from '../state.ts'
 
 // 戸を破ろうとする音の主に付ける印。
 export const pounding = 'door/'
-// 帰って来た家の主は、前しか見ていない。正面に立つか、触れるか、大きな音を立てた時だけ気づく。
+// 帰って来た家の主は、家の中の者を探さない。灯りに照らされるか、触れるか、音を立てた時だけ気づく。
 const heedless = (f: Foe) => !!f.form['own'] && (f.form['step'] ?? 0) >= 2 && f.mind !== 'chase'
-const unseen = (f: Foe, p: { x: number; y: number }) =>
-  dist(f, p) > 0.7 && (Math.abs(wrap(toward(f, p) - f.facing)) > 0.8 || dist(f, p) > 2.6)
+const unseen = (g: Game, f: Foe, p: { x: number; y: number }) => dist(f, p) > 0.7 && g.shown < 0.6
 // 目、耳、鼻、神の血への反応。何を知っているかだけを決め、どう動くかは決めない。
 export type View = {
   // 主人公が見えているか、主人公までの距離、狙う相手。
@@ -125,7 +124,8 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
     const soft = h.crouch && !chasing && (d.helmed || (isDead(f.kind) && behind(f, h)))
     const close = away < d.r + 1 && !h.hidden && !soft
     if ((away < range && front) || close) {
-      if (!(heedless(f) && unseen(f, h)) && g.space.ray(f.layer, eye, body) > 0.97) view.sees = true
+      if (!(heedless(f) && unseen(g, f, h)) && g.space.ray(f.layer, eye, body) > 0.97)
+        view.sees = true
     }
     if (view.sees) {
       const k = clamp(1 - away / Math.max(range, 1.8))

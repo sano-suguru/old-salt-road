@@ -171,6 +171,7 @@ export function foeSubject(
   }
   if (f.kind === 'deserter') bandLook(s, f, form)
   else if (who) form['risen'] = 1
+  if (f.form['own'] && f.stock?.length) form['keys'] = 1
   if (own) {
     s.right = held(own.right)
     s.left = held(own.left)

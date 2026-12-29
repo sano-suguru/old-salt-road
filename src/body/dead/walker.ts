@@ -9,7 +9,9 @@ import type { Way } from './gait.ts'
 import { choose, husk, type Husk } from './risen.ts'
 import { shapes, type Frame, type Shape } from './shapes.ts'
 import { trades, type Trade } from './trades.ts'
-import type { Garb } from './garb.ts'
+import { sway, type Garb } from './garb.ts'
+import { keys } from './relics.ts'
+import { chain, frame as spot } from '../core/rig.ts'
 
 // 歩く死者と走る死者。体つき、仕事、色、歩き方を個体の番号で決める。
 // 場所に合わせたいときは form.trade（仕事の番号）と form.way（歩き方の番号）で指定する。
@@ -94,6 +96,18 @@ export function walker(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
       dash: Math.floor(trait(s.seed, 24) * 4),
       ...(shape.lost && { lost: shape.lost }),
       ...(grip && { grip }),
+      extra: (o, p, dress, who, own) => {
+        if (!who.form?.['keys']) return
+        const [model, to] = sway(
+          keys(),
+          chain(p.hips, spot(-0.17, -0.09, 0.02)),
+          'keys',
+          [0, 0, -0.2],
+          own.bobs,
+          own.dt,
+        )
+        o.put(model, to, dress)
+      },
     }
   })
   return husk(out, s, m, look, seconds)
