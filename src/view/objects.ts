@@ -39,7 +39,12 @@ function pump(g: Game, out: Thing[], tick: number, beat: number) {
     if (layer !== h.layer || Math.hypot(p.x - h.x, p.y - h.y) > (p.near ?? 40)) continue
     if (!g.site.shown(p)) continue
     const at = p.base ?? p,
-      q = p.late ? 1 - swell : swell,
+      q =
+        p.wait === undefined
+          ? p.late
+            ? 1 - swell
+            : swell
+          : clamp(1.4 - Math.abs((tick - g.state.beat.last) / rate - p.wait) / 0.22, 0, 1),
       sway = p.sway ?? [0, 0]
     const { hang = 0 } = p,
       turn = p.turn + (p.twist ?? 0) * q,

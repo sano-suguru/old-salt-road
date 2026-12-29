@@ -22,6 +22,8 @@ export type Pulse = {
   lift?: number
   // 鼓動で縦の軸のまわりへ回る角度。
   twist?: number
+  // 鼓動の何秒後に光るか。並べた物へ順に付けると、光が流れて見える。
+  wait?: number
   // 鼓動と逆に動く。
   late?: boolean
   // 風と重みで揺れる角度。

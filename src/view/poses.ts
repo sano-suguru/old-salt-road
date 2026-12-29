@@ -191,6 +191,7 @@ export function foeSubject(
     if (f.fell !== undefined) s.fell = f.fell
   }
   if (f.rise !== undefined) s.rise = f.rise
+  if (f.coil) s.coil = f.coil
   // 眼は、光の向きと同じ方を見る。
   if (f.kind === 'eye') {
     const a = f.facing + (f.form['yaw'] ?? 0)

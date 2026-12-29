@@ -33,6 +33,14 @@ describe('屋根葺き', () => {
     g.state.time = 48 + 5
     expect(due(g)).toBe(whole)
   })
+  it('地面に突いた脚を斬ると、刃は通らず、硬い音だけが返る', () => {
+    const { g, f, h } = near({}, 30)
+    Object.assign(f.form, { x0: h.x + 1.2, y0: h.y, z0: h.z })
+    const was = f.hp,
+      log = run(g, 40, (t) => ({ aim: 0, aimed: true, attack: t === 0 }))
+    expect(log.cues.some((c) => c.name === 'hit' && c.stuff === 'bone')).toBe(true)
+    expect(f.hp).toBe(was)
+  })
   it('灯りを持って立っていると、立ち止まってから針を突き下ろす。走れば外へ出られる', () => {
     for (const flee of [false, true]) {
       const { g, f, h } = near()

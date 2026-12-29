@@ -24,8 +24,7 @@ export class Order {
     ) {
       const at = (o: Offer) => {
         const i = this.keys.indexOf(keyOf(o))
-        // ここを離れる行動は、先に出ていても、後から足元へ落ちた武器などに譲る。
-        return (i < 0 ? this.keys.length : i) + (o.leaves ? 1000 : 0)
+        return i < 0 ? this.keys.length : i
       }
       list = list.toSorted((a, b) => at(a) - at(b))
       // 一時的に消えた行動も、戻った時に同じ順へ置く。
@@ -57,26 +56,16 @@ const reaction = 0.35
 export class Lead {
   private now: string | undefined
   private last: { key: string; until: number } | undefined
-  private seen = -Infinity
-  private since = -Infinity
   show(o: Offer | undefined, seconds: number, chosen = false) {
-    const key = o && keyOf(o),
-      { seen } = this
-    if (key) this.seen = seconds
+    const key = o && keyOf(o)
     if (key === this.now) return
     // 自分で選び直した時は、すぐに切り替える。
     this.last = !chosen && this.now ? { key: this.now, until: seconds + reaction } : undefined
     this.now = key
-    // 何も出ていない所へ現れた行動は、見てから押している。
-    if (key) this.since = !chosen && seconds - seen < 0.5 ? seconds : -Infinity
-  }
-  // 先頭に出たばかりか。続けて拾っている間に繰り上がった、戻れない行動を始めないために使う。
-  fresh(seconds: number) {
-    return seconds - this.since < 0.6
   }
   meant(list: readonly Offer[], seconds: number) {
     const { last } = this
     if (!last || seconds > last.until) return undefined
-    return list.find((o) => keyOf(o) === last.key && !o.why && !o.leaves)
+    return list.find((o) => keyOf(o) === last.key && !o.why)
   }
 }

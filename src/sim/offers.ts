@@ -46,8 +46,6 @@ export type Offer = {
   data?: string
   // 並べる時の優先度。大きいほど先。
   rank?: number
-  // 舟のように、すぐには戻れない所へ行く。
-  leaves?: boolean
   // 近さと向きも合わせた、選ばれやすさ。
   score?: number
 }
@@ -141,8 +139,7 @@ export function offers(g: Game): Offer[] {
           ...(p.cls && p.cls !== h.cls
             ? { why: p.why ?? '使い方が分からない', rank: 0 }
             : p.hours
-              ? // 桟橋に投げられた武器や荷より、必ず後に出す。
-                { rank: p.id === lost ? -5 : -6, leaves: true }
+              ? { rank: p.id === lost ? 5 : 4 }
               : { rank: 4 }),
         })
     }

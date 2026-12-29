@@ -14,6 +14,7 @@ export type Blow = {
   // 来た向き。
   from?: number
   push?: number
+  soft?: boolean
   by: string
   heavy?: boolean
 }
@@ -92,6 +93,7 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
       wound(g, b.how === 'bite' ? 'bite' : 'cut', part, clamp(harm / 34, 0.15, 1))
     }
     if (
+      !b.soft &&
       (b.how === 'crush' || b.how === 'blunt' || b.how === 'fall') &&
       harm > 24 &&
       r() < (harm - 14) / 60

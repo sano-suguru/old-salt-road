@@ -1,4 +1,5 @@
-import { clamp, dist, toward, wrap } from '../core/math.ts'
+import { clamp, dist, least, toward, wrap } from '../core/math.ts'
+import { coil } from '../core/coil.ts'
 import { trait } from '../core/rng.ts'
 import type { Box, Pos } from '../world/site.ts'
 import { drop, wornBy } from './bag.ts'
@@ -9,6 +10,7 @@ import { sever } from './tendon.ts'
 import { barrier, batter } from './doors.ts'
 import { ahead, type Game } from './game.ts'
 import { broken } from './hurt.ts'
+import { bared, spots } from './foes/body.ts'
 import { behind } from './foes/sense.ts'
 import { inReach, smash } from './smash.ts'
 import { begunNight, rate, type Act, type Foe, type Hero, type Shot } from './state.ts'
@@ -117,6 +119,20 @@ const zoneOf = (height: number, f: Foe) =>
   foeOf(f.kind).tall < 0.7 ? 'body' : height > 0.5 ? 'head' : height < -0.5 ? 'legs' : 'body'
 // 水の底に立つ巨体は、足元より高い桟橋からも胴を斬れる。
 const above = (f: Foe) => clamp(foeOf(f.kind).tall - 3, 0, 2)
+// 屋根葺きが地面に突いた脚。刃は通らないが、斬った手応えは返す。
+function shin(g: Game, h: Hero, aim: number, far: number) {
+  for (const f of g.active) {
+    if (f.kind !== 'thatcher' || f.layer !== h.layer) continue
+    for (let i = 0; i < 4; i++) {
+      const p = { layer: h.layer, x: f.form[`x${i}`]!, y: f.form[`y${i}`]!, z: f.form[`z${i}`]! }
+      if (!(dist(h, p) < far + 0.7) || Math.abs(p.z - h.z) > 1.2) continue
+      if (Math.abs(wrap(toward(h, p) - aim)) > 0.9) continue
+      g.sound('hit', p, 9, { by: 'hero', stuff: 'bone' })
+      return true
+    }
+  }
+  return false
+}
 // 当たりの有効期間。刃は左右へ順に抜けるので、通った所にいる相手だけに当たる。
 export function follow(g: Game, h: Hero, a: Act) {
   const m = moveOf(h, a),
@@ -139,23 +155,29 @@ export function follow(g: Game, h: Hero, a: Act) {
         f.layer === h.layer &&
         !f.form['hidden'],
     )
-    .map((f) => ({ f, d: dist(h, f) - foeOf(f.kind).r }))
-    .filter(({ f, d }) => {
-      if (d > m.reach) return false
-      // 天井から下げた腕には、床からでも刃が届く。
-      const high = f.z + (f.aloft ?? 0) - (f.form['low'] ?? 0) - h.z
-      if (high > 2.1 || high < -1.2 - above(f)) return false
-      const off = wrap(toward(h, f) - aim),
-        wide = Math.atan2(foeOf(f.kind).r, Math.max(0.3, d + foeOf(f.kind).r))
-      return off > Math.min(lo, hi) - wide && off < Math.max(lo, hi) + wide
+    .flatMap((f) => {
+      const { r } = foeOf(f.kind),
+        // 天井から下げた腕には、床からでも刃が届く。
+        high = f.z + (f.aloft ?? 0) - (f.form['low'] ?? 0) - h.z
+      if (high > 2.1 || high < -1.2 - above(f)) return []
+      // 刃の通った所にある部分のうち、いちばん近い所に当たる。
+      const met = bared(g.space, f)
+        .map((p) => ({ f, p, d: dist(h, p) - r }))
+        .filter(({ p, d }) => {
+          const off = wrap(toward(h, p) - aim),
+            wide = Math.atan2(r, Math.max(0.3, d + r))
+          return d <= m.reach && off > Math.min(lo, hi) - wide && off < Math.max(lo, hi) + wide
+        })
+      const best = least(met, (o) => o.d)
+      return best ? [best] : []
     })
   foes.sort((p, q) => p.d - q.d)
   if (m.how === 'slash') sever(g, h, m.reach, aim, Math.min(lo, hi), Math.max(lo, hi))
-  for (const { f } of foes) {
+  for (const { f, p } of foes) {
     if (a.struck.filter((s) => s[0] !== '#').length >= through) break
     const eye = { x: h.x, y: h.y, z: h.z + 1.1 },
       low = f.z + (f.aloft ?? 0) + Math.min(1.1, foeOf(f.kind).tall * 0.6),
-      mid = { x: f.x, y: f.y, z: clamp(eye.z, low, low + above(f)) }
+      mid = { x: p.x, y: p.y, z: clamp(eye.z, low, low + above(f)) }
     if (g.space.ray(h.layer, eye, mid, 'fly') < 1) continue
     a.struck.push(f.id)
     const bloody = !!a.item && !!h.right?.coat
@@ -189,6 +211,11 @@ export function follow(g: Game, h: Hero, a: Act) {
   }
   // 壁や戸に当たる。
   if (a.t === wind + Math.floor(hit / 2) && !a.struck.length) {
+    if (shin(g, h, aim, m.reach)) {
+      a.struck.push('#shin')
+      a.stay = 4
+      return
+    }
     const thing = inReach(g, h, aim, m.reach, m.arc / 2 + 0.2)
     if (thing) {
       a.struck.push('#thing')
@@ -218,10 +245,10 @@ export function follow(g: Game, h: Hero, a: Act) {
             stuff: found.box?.stuff ?? 'stone',
           },
         )
-      if (found.box && g.site.items[found.box.item]?.part.startsWith('heartMass'))
+      if (found.box && /^heart(Mass|Mourners)/.test(g.site.items[found.box.item]?.part ?? ''))
         if (!g.flag('sextonDown') && g.tick > g.flag('heartStruck')) {
           g.set('heartStruck', g.tick + 20 * rate)
-          g.say('傷はすぐに塞がった。刃では止まらない。血の流れ出る側へ回れば、両手が届く')
+          g.say('傷はすぐに塞がった。刃では止まらない')
         }
       if (h.right && a.item) wear(g, h, w.wear * 1.5)
       if (!d && m.weight > 40) h.stagger = 5
@@ -408,6 +435,13 @@ export function fell(g: Game, f: Foe, from: number, by: string, quiet = false) {
   if (arms && !f.form['disarmed']) {
     f.form['disarmed'] = 1
     drop(g, { id: arms, n: 1, wear: 0.12 + trait(f.seed, 17) * 0.25 }, f)
+  }
+  // 長い体は、横たわった所の全体に血が広がる。
+  if (f.coil) {
+    f.form['out'] = coil.long
+    for (const [i, p] of spots(f).entries())
+      if (i % 2 === 0)
+        mark(g, 'foe', { ...p, layer: f.layer, z: f.z }, 0.6 + 0.35 * trait(f.seed, i))
   }
   if (f.seat) g.state.spent[f.seat] = 1
 }

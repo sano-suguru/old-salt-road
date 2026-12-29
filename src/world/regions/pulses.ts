@@ -1,7 +1,7 @@
 import type { Pulse } from '../pulse.ts'
 import { hungPulse } from './city/hung.ts'
 import { lampPulse } from './fortress/lamp.ts'
-import { mainPulse } from './heart/mains.ts'
+import { heartPulse } from './heart/mains.ts'
 import { siegePulse } from './field/siege.ts'
 import { ropePulse } from './forest/rope.ts'
 import { sluicePulse } from './marsh/sluice.ts'
@@ -16,5 +16,5 @@ export const pulses: readonly Pulse[] = [
   ...hungPulse,
   ...ropePulse,
   ...lampPulse,
-  ...mainPulse,
+  ...heartPulse,
 ]

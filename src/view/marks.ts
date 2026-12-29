@@ -78,6 +78,19 @@ export function cracks(g: Game, out: Scuffs) {
   const h = g.state.hero
   for (const f of g.active) {
     if (f.kind !== 'bowel' || f.dead !== undefined || f.layer !== h.layer) continue
+    // 傷ついて逃げ込んだ穴は、開いたまま残る。
+    if (
+      f.form['holeX'] !== undefined &&
+      Math.hypot(f.form['holeX'] - h.x, f.form['holeY']! - h.y) < 20
+    ) {
+      const x = f.form['holeX'],
+        y = f.form['holeY']!
+      out.put(
+        crackFrame,
+        { x, y, z: g.space.stand(f.layer, x, y, f.z), turn: 1.1 },
+        { flip: false, rim: 0.12, far: 20, size: 1.7, tint: [0.012, 0.006, 0.008], alpha: 0.92 },
+      )
+    }
     const t = f.act?.name === 'rear' ? 1 : clamp((f.form['wait'] ?? 0) / burst)
     if (!t || Math.hypot(f.x - h.x, f.y - h.y) > 20) continue
     const p = { x: f.x, y: f.y, z: g.space.stand(f.layer, f.x, f.y, f.z), turn: 0 },
