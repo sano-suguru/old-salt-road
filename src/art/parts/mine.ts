@@ -12,6 +12,7 @@ import {
 } from '../forms/mine-gear.ts'
 import { minePortal, powderHouse } from '../forms/mine-stone.ts'
 import { chuteWood, tagBoard } from '../forms/mine-carts.ts'
+import { scaffoldHalf } from '../forms/debris.ts'
 import { boneway, bonewayBend, sledge, sledgeTipped } from '../forms/boneway.ts'
 import {
   ladderShaft,
@@ -49,6 +50,7 @@ export const mine: Parts = {
   scaffoldB: scaffoldB(),
   scaffoldBridge: scaffoldBridge(),
   scaffoldRotten: scaffoldBridge(true),
+  scaffoldHalf: scaffoldHalf(),
   boneway: boneway(),
   bonewayBend: bonewayBend(),
   sledge: sledge(),

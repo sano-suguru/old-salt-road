@@ -1,4 +1,6 @@
 import { begun, closest, done, ends, type Fall } from '../world/fall.ts'
+import { dropping, landed, landing } from '../world/collapse.ts'
+import { collapses } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
 import type { Pos } from '../world/site.ts'
 import { runner } from './events.ts'
@@ -24,6 +26,19 @@ runner((g) => {
     }
     if (t < warn) creak(g, f, t, warn)
     else if (t === warn) g.sound('tendon', spot(g, f, 0), 34, { far: 60, stuff: 'rope' })
+  }
+})
+// 橋、支柱、籠などが落ちる進み具合。着いたら、残る物を置く。
+runner((g) => {
+  for (const c of collapses(g.site)) {
+    if (g.flag(landed(c))) continue
+    const from = g.flag(dropping(c))
+    if (!from) {
+      if (c.on && g.flag(c.on)) g.state.flags[dropping(c)] = Math.max(1, g.tick)
+    } else if (g.tick - from >= landing(c)) {
+      g.set(landed(c))
+      if (c.rest) free(g)
+    }
   }
 })
 const spot = (g: Game, f: Fall, u: number): Pos => {
@@ -104,14 +119,14 @@ function land(g: Game, f: Fall) {
 // 残骸と重なった体を、いちばん近い空いた所へ出す。
 function free(g: Game) {
   for (const p of [g.state.hero, ...g.active.filter((o) => o.dead === undefined && !o.aloft)]) {
-    if (p.layer || g.space.free(0, p.x, p.y, p.z, 0.26)) continue
+    if (g.space.free(p.layer, p.x, p.y, p.z, 0.26)) continue
     for (let i = 1; i < 96; i++) {
       const r = 0.3 * Math.ceil(i / 12),
         a = (i / 12) * Math.PI * 2,
         x = p.x + Math.cos(a) * r,
         y = p.y + Math.sin(a) * r,
-        z = g.space.stand(0, x, y, p.z)
-      if (!g.space.free(0, x, y, z, 0.26)) continue
+        z = g.space.stand(p.layer, x, y, p.z)
+      if (!g.space.free(p.layer, x, y, z, 0.26)) continue
       Object.assign(p, { x, y, z })
       break
     }

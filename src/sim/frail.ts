@@ -1,4 +1,5 @@
 import type { Frail, Pos } from '../world/site.ts'
+import { dropping } from '../world/collapse.ts'
 import { foeOf } from './data/foes.ts'
 import { near as close, type Game } from './game.ts'
 import { scatter } from './smash.ts'
@@ -48,6 +49,7 @@ export function strain(g: Game, f: Frail, by: number) {
     g.remove(f.whole.id)
     g.remove(f.split.id)
   } else g.set(f.id)
+  g.state.flags[dropping(f)] = Math.max(1, g.tick)
   g.sound('collapse', p, 30, { stuff: 'wood' })
   if (near) g.news.push({ kind: 'shake', force: 0.7, long: 14 })
 }

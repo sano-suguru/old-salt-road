@@ -140,6 +140,7 @@ function verify(v: unknown): asserts v is State {
     'blazes',
     'marks',
     'built',
+    'wrecks',
     'snares',
     'stakes',
     'map',

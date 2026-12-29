@@ -1,11 +1,11 @@
 import type { Form } from '../bake.ts'
-import { crest } from '../crest.ts'
 import { chance, clamp, cloud, fract } from '../grain.ts'
 import { wrap, type Part } from '../part.ts'
+import { hit } from '../bake.ts'
 import { box, dye, egg, put, rod, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { bars, cords, curve, join, type Bar } from './relics.ts'
-import { canvas, dipped } from './cloth.ts'
+import { canvas } from './cloth.ts'
 import { bank, near, poles, stead, type P } from './village-kit.ts'
 
 // 土嚢を積んだ列。a から b へ、rows 段。
@@ -375,135 +375,104 @@ export const watchPost: Part = (() => {
   } satisfies Part
 })()
 
-// 巻き上げ機を掛ける太い杭。
+// 巻き上げ機を掛ける太い杭。snap の高さで折れて、上が倒れる。
+const post = join(
+  poles([
+    [[0, 0, -0.6], [0.05, 0, 3.7], 0.2, 0.17],
+    [[0.2, 0.02, 2.9], [0.12, 0, 6.6], 0.14, 0.09],
+    [[-0.85, 0.5, -0.3], [-0.12, 0.05, 2.1], 0.09, 0.075],
+    [[0.9, 0.55, -0.3], [0.17, 0.05, 2], 0.09, 0.075],
+    [[0.05, -1, -0.3], [0.04, -0.12, 2.2], 0.09, 0.075],
+  ]),
+  // 継ぎ目を巻く縄と鉄の帯
+  (x, y, z) => {
+    const l = Math.hypot(x - 0.1, y)
+    put(
+      Math.max(l - 0.33, Math.min(Math.abs(z - 3.1), Math.abs(z - 3.55)) - 0.11),
+      stuff.rope,
+      z,
+      0,
+    )
+    put(Math.max(Math.hypot(x - 0.12, y) - 0.17, Math.abs(z - 5.6) - 0.05), stuff.iron, 0, 0, 0.7)
+    put(Math.hypot(Math.hypot(x - 0.36, z - 5.6) - 0.1, y) - 0.034, stuff.iron, 0, 0, 0.9)
+    put(
+      Math.max(Math.hypot(x - 0.12, y) - 0.16 * clamp((6.95 - z) * 1.8), 6.5 - z, z - 6.88),
+      stuff.iron,
+      0,
+      0,
+      0.5,
+    )
+  },
+  cords([
+    {
+      path: curve([
+        [0.36, 0, 5.5],
+        [0.42, 0.06, 4.2],
+        [0.36, 0.1, 2.4],
+        [0.28, 0.14, 1.5],
+      ]),
+      r: 0.024,
+      stuff: stuff.rope,
+    },
+  ]),
+)
+const footing = join((x, y, z) => {
+  // 根元を固める石と土
+  const l = Math.hypot(x, y * 1.1),
+    row = Math.floor(Math.atan2(y, x) * 2.2)
+  put(l * 0.7 + z * 0.75 - 0.56 + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.3, stuff.earth)
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.95,
+      r = 0.5 + 0.18 * chance(i, 2, 4)
+    put(
+      egg(x - Math.cos(a) * r, y - Math.sin(a) * r, z - 0.2, 0.24, 0.2, 0.22) +
+        (cloud(x * 5, y * 5, z * 5) - 0.5) * 0.1,
+      stuff.stone,
+      0,
+      0,
+      chance(i, 3, row & 1),
+    )
+  }
+})
+const snap = 0.65
+// 折れ口。木の繊維に沿って、長く裂けている。
+const torn = (x: number, y: number) =>
+  snap + 0.42 * (chance(Math.round(x * 14), Math.round(y * 14), 6) - 0.4)
+// 折れた所より上。原点は折れ口。
+const above = (x: number, y: number, z: number) => {
+  post(x, y, z + snap)
+  hit.d = Math.max(hit.d, torn(x, y) - z - snap)
+}
 export const winchPost: Part = {
   lo: [-1.3, -1.2, -0.6],
   hi: [1.35, 1.2, 6.9],
-  form: wrap(
-    join(
-      poles([
-        [[0, 0, -0.6], [0.05, 0, 3.7], 0.2, 0.17],
-        [[0.2, 0.02, 2.9], [0.12, 0, 6.6], 0.14, 0.09],
-        [[-0.85, 0.5, -0.3], [-0.12, 0.05, 2.1], 0.09, 0.075],
-        [[0.9, 0.55, -0.3], [0.17, 0.05, 2], 0.09, 0.075],
-        [[0.05, -1, -0.3], [0.04, -0.12, 2.2], 0.09, 0.075],
-      ]),
-      // 継ぎ目を巻く縄と鉄の帯
-      (x, y, z) => {
-        const l = Math.hypot(x - 0.1, y)
-        put(
-          Math.max(l - 0.33, Math.min(Math.abs(z - 3.1), Math.abs(z - 3.55)) - 0.11),
-          stuff.rope,
-          z,
-          0,
-        )
-        put(
-          Math.max(Math.hypot(x - 0.12, y) - 0.17, Math.abs(z - 5.6) - 0.05),
-          stuff.iron,
-          0,
-          0,
-          0.7,
-        )
-        put(Math.hypot(Math.hypot(x - 0.36, z - 5.6) - 0.1, y) - 0.034, stuff.iron, 0, 0, 0.9)
-        put(
-          Math.max(Math.hypot(x - 0.12, y) - 0.16 * clamp((6.95 - z) * 1.8), 6.5 - z, z - 6.88),
-          stuff.iron,
-          0,
-          0,
-          0.5,
-        )
-      },
-      (x, y, z) => {
-        // 根元を固める石と土
-        const l = Math.hypot(x, y * 1.1),
-          row = Math.floor(Math.atan2(y, x) * 2.2)
-        put(l * 0.7 + z * 0.75 - 0.56 + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.3, stuff.earth)
-        for (let i = 0; i < 7; i++) {
-          const a = i * 0.95,
-            r = 0.5 + 0.18 * chance(i, 2, 4)
-          put(
-            egg(x - Math.cos(a) * r, y - Math.sin(a) * r, z - 0.2, 0.24, 0.2, 0.22) +
-              (cloud(x * 5, y * 5, z * 5) - 0.5) * 0.1,
-            stuff.stone,
-            0,
-            0,
-            chance(i, 3, row & 1),
-          )
-        }
-      },
-      cords([
-        {
-          path: curve([
-            [0.36, 0, 5.5],
-            [0.42, 0.06, 4.2],
-            [0.36, 0.1, 2.4],
-            [0.28, 0.14, 1.5],
-          ]),
-          r: 0.024,
-          stuff: stuff.rope,
-        },
-      ]),
-    ),
-  ),
+  form: wrap(join(post, footing)),
   slack: 0.12,
   growth: { moss: 0.2, seed: 9 },
   solids: [{ x: 0.02, y: 0.05, w: 0.7, d: 0.6, z0: -0.6, z1: 3.5, stuff: 'wood', look: false }],
 }
-export const winchPostFallen: Part = {
-  lo: [-1.2, -1.3, -0.6],
-  hi: [5.9, 1.4, 2.4],
-  form: wrap(
-    join(
-      poles([
-        [[0, 0, -0.6], [0.12, 0, 1.15], 0.2, 0.18],
-        [[0.2, 0.05, 1.05], [3.2, 0.35, 0.34], 0.17, 0.14],
-        [[2.5, 0.05, 0.42], [5.6, 0.42, 0.12], 0.13, 0.09],
-        [[-0.85, 0.5, -0.3], [-0.2, 0.1, 1.75], 0.09, 0.075],
-        [[0.5, -1.1, 0.08], [1.8, -0.6, 0.12], 0.085, 0.075],
-      ]),
-      (x, y, z) => {
-        // 折れ口のささくれ
-        for (let i = 0; i < 7; i++) {
-          const a = i * 0.9,
-            h = 0.25 + 0.4 * chance(i, 2, 2)
-          dyeSplinter(x - 0.12 - Math.cos(a) * 0.1, y - Math.sin(a) * 0.1, z - 1.05, h, i)
-        }
-        const l = Math.hypot(y - 0.2, z - 0.42)
-        put(
-          Math.max(l - 0.3, Math.min(Math.abs(x - 2.65), Math.abs(x - 3.05)) - 0.11),
-          stuff.rope,
-          x,
-          0,
-        )
-        put(
-          Math.hypot(x, y * 1.1) * 0.7 + z * 0.75 - 0.52 + (cloud(x * 3, y * 3, z * 3) - 0.5) * 0.3,
-          stuff.earth,
-        )
-        // 地面に落ちた布の残り
-        const u = x - 4.5,
-          v = y - 0.95,
-          fold = 0.07 * Math.sin(u * 7 + v * 2) + 0.1 * cloud(x * 2, y * 2, 3)
-        dipped(
-          Math.max(
-            Math.abs(z - 0.08 - fold) - 0.05,
-            Math.abs(u + v * 0.3) - 0.62,
-            Math.abs(v) - 0.6 - 0.25 * (cloud(u * 5, 1, 2) - 0.5),
-            -(Math.hypot(u - 0.3, v - 0.3) - 0.16),
-          ),
-          u,
-          v / 1.2 + 0.5,
-          10,
-          crest(u, -v - 0.12, 0.17),
-        )
-      },
-    ),
-  ),
+export const winchStump: Part = {
+  lo: [-1.3, -1.2, -0.6],
+  hi: [1.35, 1.2, 1],
+  form: wrap((x, y, z) => {
+    post(x, y, z)
+    hit.d = Math.max(hit.d, z - torn(x, y))
+    footing(x, y, z)
+  }),
   slack: 0.12,
-  growth: { moss: 0.3, seed: 10 },
-  solids: [
-    { x: 0, y: 0, w: 0.7, d: 0.6, z0: -0.6, z1: 1.6, stuff: 'wood', look: false },
-    { x: 1.7, y: 0.2, w: 3, d: 0.4, z0: 0, z1: 0.8, turn: 0.1, stuff: 'wood', look: false },
-  ],
+  growth: { moss: 0.2, seed: 9 },
+  solids: [{ x: 0, y: 0, w: 0.6, d: 0.6, z0: -0.6, z1: 0.7, stuff: 'wood', look: false }],
 }
-const dyeSplinter = (x: number, y: number, z: number, h: number, i: number) =>
-  dye(Math.max(Math.hypot(x, y) - 0.05 * (1 - z / h), -z, z - h), tone.hay, 0.3 + 0.03 * i, 0.2)
+export const winchMast: Part = {
+  lo: [-0.8, -0.9, -0.3],
+  hi: [0.9, 0.7, 6.3],
+  form: wrap(above),
+  slack: 0.12,
+}
+export const winchPostFallen: Part = {
+  lo: [-0.3, -0.9, -0.5],
+  hi: [6.3, 0.9, 1.1],
+  form: wrap((x, y, z) => above(0.28 - z, y, x)),
+  slack: 0.12,
+  solids: [{ x: 2.9, y: 0.02, w: 5.6, d: 0.4, z0: 0, z1: 0.55, stuff: 'wood', look: false }],
+}

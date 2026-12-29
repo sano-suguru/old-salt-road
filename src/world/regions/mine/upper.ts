@@ -147,6 +147,8 @@ export const upper: CavePlan = {
   ],
 }
 const spanZ = -2.4
+// 腐った、三枚目の橋の真ん中。
+export const bridge = { x: 1019.1, y: 461, z: 0 } as const
 // 坑口から橇の置き場まで続く骨の軌道。
 const track = [
   { x: 998, y: 478.6 },
@@ -274,7 +276,6 @@ function hall(s: Site) {
       z: spanZ,
       ...(i === 2 ? { when: '!mineFall' } : {}),
     })
-  s.put('propFallen', 1019, 460.4, { when: 'mineFall', turn: 0.3 })
   things(s, [
     ['propPost', 1011.6, 461, 0, { up: -0.35 }],
     ['propPost', 1016.6, 461, 0.2, { up: -0.35 }],

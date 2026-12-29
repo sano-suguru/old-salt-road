@@ -1,3 +1,4 @@
+import { ribShard } from '../forms/debris.ts'
 import { cage, greatVein, heartMass } from '../forms/heart-core.ts'
 import { membrane, valve } from '../forms/heart-doors.ts'
 import { gate, hold, mourners, rill } from '../forms/heart-gate.ts'
@@ -15,6 +16,7 @@ export const heart: Parts = {
   heartMassD: heartMass(1, 1),
   heartRibs: cage(false),
   heartRibsOpen: cage(true),
+  ribShard: ribShard(),
   heartGate: gate(),
   heartRill: rill(false),
   heartRillLit: rill(true),
