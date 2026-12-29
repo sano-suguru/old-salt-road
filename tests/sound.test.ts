@@ -8,7 +8,7 @@ import { describe as caption, Log, sounds } from '../src/sound/captions.ts'
 import { creatures } from '../src/sound/creatures.ts'
 import type { Cue, CueName, Hearing } from '../src/sound/cue.ts'
 import { pulse } from '../src/sound/heart.ts'
-import { most, Sound } from '../src/sound/index.ts'
+import { busOf, foreground, most, Sound } from '../src/sound/index.ts'
 import type { Layer } from '../src/sound/layer.ts'
 import { isOwn, patch, patchNames } from '../src/sound/patches.ts'
 import { cueNames, danger, recipe } from '../src/sound/recipes.ts'
@@ -44,6 +44,7 @@ const cue = (name: CueName, more: Partial<Cue> = {}): Cue => ({
   loud: 20,
   ...more,
 })
+const clips = (c: Cue) => recipe(c).layers.map((l) => l.clip)
 const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0)
 const people = ['liese', 'till', 'jost', 'berta', 'mathis']
 const heroes = ['knight', 'headsman', 'hunter', 'robber']
@@ -54,6 +55,28 @@ const regions =
   )
 
 describe('音の組み立て', () => {
+  it('聞こえた盾、戸の板、坑夫長の一歩だけに短い間を空ける', () => {
+    const signals = [
+      cue('block'),
+      cue('pound', { door: 'a' }),
+      cue('splinter', { boards: 0 }),
+      ...(['step', 'breath', 'drag'] as const).map((name) => cue(name, { who: 'golm' })),
+    ]
+    for (const c of signals) {
+      expect(foreground(c, 0.6)).toBeGreaterThan(0)
+      expect(foreground(c, 0.6)).toBeLessThan(0.4)
+      expect(foreground(c, 0.02)).toBe(0)
+      expect(foreground(c, 0)).toBe(0)
+      expect(busOf(c, recipe(c))).toBe('danger')
+    }
+    expect(foreground(cue('step', { who: 'knight' }), 1)).toBe(0)
+    expect(foreground(cue('pound', { stuff: 'stone' }), 1)).toBe(0)
+    expect(clips(cue('pound', { stuff: 'plank' }))).not.toEqual(
+      clips(cue('pound', { stuff: 'wood' })),
+    )
+    expect(clips(cue('splinter', { boards: 0 }))).not.toEqual(clips(cue('splinter', { boards: 1 })))
+    expect(clips(cue('drag', { who: 'golm' }))).toContain('chain')
+  })
   it('全ての音が、どの持ち主でも、どの材でも鳴る', () => {
     const silent = [undefined, 'unknown', ...Object.keys(creatures), ...people, ...heroes].flatMap(
       (who) =>

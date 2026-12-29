@@ -57,6 +57,7 @@ export class Sound {
   readonly #hues = new Map<HueName, Bed>()
   #time = 0
   #alarm = 0
+  #clear = 0
   #still = 0
   #stake = 0
   // 昼を過ごした後の最初の鼓動だけを、夕方の一回目として鳴らす。
@@ -117,6 +118,7 @@ export class Sound {
   // 次の人に替わったら、前の人が聞いた音は残さない。
   forget() {
     this.#log.clear()
+    this.#clear = 0
   }
   captions(): Line[] {
     return this.#log.read()
@@ -225,6 +227,8 @@ export class Sound {
     const late = made.reach === 'screen' ? 0 : this.#rng() * 0.012
     voice.ends = voice.channel.play(made.layers, now + lead + late, tune(cue))
     this.#warn(made, at.gain)
+    // 聞こえる位置で実際に鳴った時だけ。敵の追跡状態や視界は使わない。
+    this.#clear = Math.max(this.#clear, foreground(cue, at.gain * ear(this.#settings.effects)))
   }
   #hold(cue: Cue, made: Recipe) {
     const held = this.#held.get(cue.id!)
@@ -286,6 +290,12 @@ export class Sound {
       }
       const at = locate(h, v.cue, v.made.reach)
       v.gain = at.gain
+      // 咆哮の尾が盾や板の音に重なる時も、位置と距離は変えない。
+      if (
+        this.#clear > 0 &&
+        (v.cue.name === 'roar' || v.cue.name === 'growl' || v.cue.name === 'moan')
+      )
+        at.gain *= 0.66
       v.channel.place(at, v.made.wet ?? 1)
       if (h.paused && v.made.reach !== 'screen' && v.ends !== Infinity) {
         v.channel.stop(0.2)
@@ -303,12 +313,16 @@ export class Sound {
   #balance(dt: number) {
     this.#alarm *= Math.exp(-dt * 0.75)
     this.#still = Math.max(0, this.#still - dt)
-    const hush = this.#still > 0
+    const loud = ear(this.#settings.effects)
+    const hush = this.#still > 0 && loud > 0
+    const alarm = this.#alarm * loud
+    const clear = smooth(0, 0.12, this.#clear) * loud
+    this.#clear = Math.max(0, this.#clear - dt)
     const mixer = this.#mixer!
-    mixer.duck('beds', hush ? 0.12 : 1 - 0.62 * this.#alarm)
-    mixer.duck('far', hush ? 0.12 : 1 - 0.85 * this.#alarm)
-    mixer.duck('things', hush ? 0.45 : 1 - 0.3 * this.#alarm)
-    mixer.duck('self', 1 - 0.5 * this.#alarm)
+    mixer.duck('beds', hush ? 0.12 : Math.min(1 - 0.62 * alarm, 1 - 0.45 * clear))
+    mixer.duck('far', hush ? 0.12 : Math.min(1 - 0.85 * alarm, 1 - 0.6 * clear))
+    mixer.duck('things', hush ? 0.45 : Math.min(1 - 0.3 * alarm, 1 - 0.46 * clear))
+    mixer.duck('self', 1 - 0.5 * alarm)
     this.#stake *= Math.exp(-dt / 7)
     if (this.#stake < 0.02) this.#stake = 0
   }
@@ -502,12 +516,21 @@ function helper() {
     return undefined
   }
 }
+// 近くの一撃の頭だけを空ける。届かない足音で周囲の音は変えない。
+export function foreground(cue: Cue, gain: number) {
+  if (gain < 0.16) return 0
+  if (cue.name === 'block' || cue.name === 'splinter') return 0.32
+  if (cue.name === 'pound' && cue.door) return 0.21
+  if (cue.who === 'golm' && (cue.name === 'step' || cue.name === 'breath' || cue.name === 'drag'))
+    return 0.18
+  return 0
+}
 export const busOf = (cue: Cue, made: Pick<Recipe, 'reach' | 'danger'>): BusName =>
   made.reach === 'screen'
     ? 'screen'
     : cue.name === 'buzz'
       ? 'swarm'
-      : made.danger >= 0.4
+      : made.danger >= 0.4 || (cue.name === 'drag' && cue.who === 'golm')
         ? 'danger'
         : 'things'
 // つまみの中ほどが、聞こえる大きさの中ほどになるようにする。

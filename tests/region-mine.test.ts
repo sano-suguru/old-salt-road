@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest'
-import { digger, pin } from '../src/sim/bosses/golm.ts'
+import { digger, golm, pin } from '../src/sim/bosses/golm.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate } from '../src/sim/state.ts'
 import { props } from '../src/world/regions/mine/deep.ts'
-import { carry, forked, reload, run, use, village } from './sim-arena.ts'
+import { arena, carry, forked, put, reload, run, use, village } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 
@@ -46,6 +47,25 @@ test('地上と地下のすべての物へ、仕掛けの前でも後でも歩�
   }
 })
 
+test('坑夫長の足が止まると一度だけ息が漏れ、逆へ踏み出す時だけ擦れる', () => {
+  const g = arena(),
+    f = put(g, 'golm', 6, 0)
+  const tread = (speed: number, ticks: number) => {
+    g.cues.length = 0
+    for (let i = 0; i < ticks; i++) {
+      f.vx = speed
+      f.vy = 0
+      golm(g, f, foeOf(f.kind), { sees: false, target: undefined, d: 6, heard: false })
+    }
+    return g.cues.map((c) => c.name)
+  }
+  expect(tread(0, 30)).toEqual([])
+  expect(tread(-2, 24)).toEqual(['step'])
+  expect(tread(0, 30)).toEqual(['breath'])
+  expect(tread(-2, 24)).toEqual(['step'])
+  expect(tread(2, 24)).toEqual(['drag', 'step'])
+  expect(g.state.noises).toEqual([])
+})
 test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷きになる', () => {
   const g = mine('mine-deep', prop.rope[0], prop.rope[1])
   const f = digger(g)!
