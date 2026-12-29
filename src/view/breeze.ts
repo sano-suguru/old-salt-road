@@ -11,15 +11,22 @@ export const surge = (t: number) => {
   const v = 0.5 * wave(t * 0.37) + 0.3 * wave(t * 0.83 + 1.7) + 0.2 * wave(t * 0.19 + 4)
   return clamp((v - 0.52) / 0.34) ** 1.5
 }
+// その場に届いている強まり。
+export const gust = (t: number, x: number, y: number) =>
+  surge(t - (x * heading[0] + y * heading[1]) / pace)
 // 吊った物の振れの大きさ。強まる時と嵐に、大きく振れる。
-export const heave = (t: number, wind: number) => 0.45 + (0.35 + 0.5 * wind) * surge(t) + 0.7 * wind
+export const heave = (t: number, wind: number, x: number, y: number) =>
+  0.45 + (0.35 + 0.5 * wind) * gust(t, x, y) + 0.7 * wind
 // その場の、今の風の強さ。穏やかな日は0.1ほどで、強まると0.6、嵐では1を超える。
 export function strength(t: number, wind: number, x: number, y: number) {
   const along = x * heading[0] + y * heading[1],
     side = y * heading[0] - x * heading[1],
     late = t - (along + 2.4 * Math.sin(side * 0.21)) / pace,
     ripple = wave(late * 3.1 + Math.sin(side * 0.4 + t * 0.3)) * wave(late * 1.7 + side * 0.13 + 2)
-  return (0.2 + 0.9 * wind) * (0.22 + 0.55 * ripple + 0.6 * surge(late))
+  return (
+    (0.16 + 1.15 * wind) * (0.2 + 0.55 * ripple) +
+    surge(late) * (0.42 + 0.3 * wind) * (0.65 + 0.35 * ripple)
+  )
 }
 
 export const cells = 112

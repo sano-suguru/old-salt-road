@@ -37,7 +37,7 @@ import { burrowing, pressure, shows, upstairs } from './shows.ts'
 import { moths } from './moths.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
-import { Breeze, cells, heading, metres, strength, surge } from './breeze.ts'
+import { Breeze, cells, gust, heading, metres, strength } from './breeze.ts'
 
 const soaked = (kind: string) => kind === 'rain' || kind === 'storm'
 
@@ -616,8 +616,10 @@ export class Scene {
     const local = airs[state.region] ?? airs['road']!
     const drifts =
       state.region === 'flower' && g.flag('flowerSpoilt') ? (['ash'] as const) : local.drift
-    this.effects.weather(g, seconds, dt, !indoors && !under, o.light || indoors ? [] : drifts)
-    if (!indoors && !under) moths(g, seconds, this.air, sees)
+    // 風は画面の時計でなく、ゲームの時計で吹く。草、布、粒、炎、音の強まりをそろえる。
+    const windTime = (g.tick + k) / rate
+    this.effects.weather(g, windTime, dt, !indoors && !under, o.light || indoors ? [] : drifts)
+    if (!indoors && !under) moths(g, windTime, this.air, sees)
     this.effects.brace(g, dt, sees)
     this.effects.step(dt, eye.layer)
     this.effects.draw(this.air, sees)
@@ -758,7 +760,7 @@ export class Scene {
       // 屋外の炎は、先が風下へなびく。
       lean = open
         ? 7 *
-          strength(seconds, g.state.weather.wind, l.x, l.y) *
+          strength(g.tick / rate, g.state.weather.wind, l.x, l.y) *
           (heading[0] * Math.cos(this.eye.angle) - heading[1] * Math.sin(this.eye.angle))
         : 0
     // 器の縁が炎の根元を隠せるよう、手前へは少ししか寄せない。
@@ -890,7 +892,7 @@ export class Scene {
       day: daylight(hour),
       weather: state.weather.kind,
       wind: state.weather.wind,
-      gust: surge(g.tick / rate),
+      gust: gust(g.tick / rate, h.x, h.y),
       chased,
       vein: stageOf(h.vein),
       swarm: this.swarm,

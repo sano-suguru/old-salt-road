@@ -48,7 +48,7 @@ function pump(g: Game, out: Thing[], tick: number, beat: number) {
             ? 1 - swell
             : swell
           : clamp(1.4 - Math.abs((tick - g.state.beat.last) / rate - p.wait) / 0.22, 0, 1),
-      big = layer ? 1 : heave(tick / rate, g.state.weather.wind),
+      big = layer ? 1 : heave(tick / rate, g.state.weather.wind, p.x, p.y),
       [sx, sy] = p.sway ?? [0, 0],
       sway = [sx * big, sy * big] as const
     const { hang = 0 } = p,

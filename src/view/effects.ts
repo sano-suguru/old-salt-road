@@ -59,40 +59,40 @@ const drifting: Record<
   Drift,
   { calm: number; gust: number; kick: number; grain: Partial<Grain> & { sink: number } }
 > = {
-  leaf: { calm: 3.5, gust: 26, kick: 1.9, grain: { sink: 0.9, light: 0.75, pace: 5, life: 7 } },
+  leaf: { calm: 3.5, gust: 13, kick: 1.9, grain: { sink: 0.9, light: 0.75, pace: 5, life: 7 } },
   petal: {
     calm: 3.5,
-    gust: 24,
+    gust: 12,
     kick: 1.5,
     grain: { sink: 0.7, light: 0.85, pace: 5, life: 7, tint: [0.78, 0.55, 0.62] },
   },
   straw: {
     calm: 0.7,
-    gust: 16,
+    gust: 7,
     kick: 1.4,
     grain: { sink: 1, light: 0.8, pace: 6, life: 5, tint: [0.66, 0.54, 0.3] },
   },
   ash: {
     calm: 16,
-    gust: 26,
+    gust: 8,
     kick: 1,
     grain: { sink: 0.35, light: 0.6, life: 5, tint: [0.66, 0.64, 0.66], alpha: 0.75 },
   },
   fluff: {
     calm: 5,
-    gust: 30,
+    gust: 9,
     kick: 0.8,
     grain: { sink: 0.1, light: 0.8, life: 7, pace: 0.2, tint: [0.62, 0.6, 0.52], alpha: 0.8 },
   },
   grit: {
     calm: 3,
-    gust: 46,
+    gust: 22,
     kick: 0.7,
     grain: { sink: 0.5, light: 1.3, life: 2.6, tint: [0.72, 0.68, 0.62], alpha: 0.7 },
   },
   foam: {
     calm: 3,
-    gust: 30,
+    gust: 9,
     kick: 0.9,
     grain: { sink: 0.5, light: 0.9, life: 5, pace: 0.2, tint: [0.62, 0.66, 0.68], alpha: 0.8 },
   },
@@ -859,8 +859,7 @@ export class Effects {
             ? ('fluff' as const)
             : ('dot' as const)
       const tint = () =>
-        grain.tint ??
-        (this.r() < 0.5 ? ([0.52, 0.27, 0.16] as const) : ([0.58, 0.42, 0.2] as const))
+        grain.tint ?? (this.r() < 0.5 ? ([0.82, 0.41, 0.24] as const) : ([0.9, 0.66, 0.34] as const))
       for (let n = this.due(kind, calm, dt); n > 0; n--) {
         const p = place()
         if (!p) continue
@@ -881,17 +880,27 @@ export class Effects {
       for (let n = this.due(`${kind}/up`, gust * blow, dt); n > 0; n--) {
         const p = place()
         if (!p) continue
-        const v = this.blows?.(p.x, p.y) ?? 0
-        if (kind === 'grit' && n % 3 === 0)
+        if (kind === 'grit' && this.r() < 0.6) {
           this.add(
             'dust',
-            { ...p, z: p.z + 0.25 },
-            { ...grain, sink: 0, vz: 0.2, vx: 2.5 * v, life: 1.6, tint: tint(), alpha: 0.3 },
+            { ...p, z: p.z + 0.2 },
+            {
+              ...grain,
+              sink: 0,
+              vz: 0.25,
+              vx: 2.5 * (this.blows?.(p.x, p.y) ?? 0),
+              life: 1.8,
+              tint: tint(),
+              alpha: 0.45,
+            },
           )
-        else
+          continue
+        }
+        // 数枚ずつ、ひとかたまりで舞い上がる。
+        for (let i = 0; i < 4; i++)
           this.add(
             what,
-            { ...p, z: p.z + 0.06 },
+            { ...p, x: p.x + this.spread(0.7), y: p.y + this.spread(0.7), z: p.z + 0.06 },
             {
               ...grain,
               sway: 0.9,

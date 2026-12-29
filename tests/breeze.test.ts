@@ -3,7 +3,7 @@ import { partOf } from '../src/world/site.ts'
 import { Air } from '../src/render/air.ts'
 import type { Lamp } from '../src/sim/game.ts'
 import { airs } from '../src/view/airs.ts'
-import { Breeze, cells, metres, strength, surge } from '../src/view/breeze.ts'
+import { Breeze, cells, gust, metres, strength, surge } from '../src/view/breeze.ts'
 import { Effects } from '../src/view/effects.ts'
 import { moths } from '../src/view/moths.ts'
 import { regions } from '../src/world/regions/index.ts'
@@ -53,6 +53,16 @@ describe('風', () => {
     expect(lean(b.data, w.x - 0.4, w.y)[0]).toBeLessThan(-0.15)
     for (let i = 30; i < 200; i++) b.update(c, i / 30, 1 / 30, 0, [])
     expect(lean(b.data, w.x - 0.4, w.y)[0]).toBeGreaterThan(-0.05)
+  })
+})
+
+describe('風の音', () => {
+  it('草木が大きく揺れる時に、音も強まる', () => {
+    const at = { x: 1200, y: 180 },
+      loud = times.filter((t) => gust(t, at.x, at.y) > 0.6),
+      mean = (list: number[]) =>
+        list.reduce((a, t) => a + strength(t, 0.3, at.x, at.y), 0) / list.length
+    expect(mean(loud)).toBeGreaterThan(mean(times) * 1.5)
   })
 })
 
