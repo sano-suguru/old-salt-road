@@ -138,10 +138,9 @@ function shipped(s: Site) {
   })
 }
 function toCity(s: Site) {
-  // 昼は、戸も壁もない藁屋根の小屋に見える。
-  s.seat('pilgrim', 'pilgrim', { ...s.at(604, 206), turn: -0.02 })
-  s.post('hut', 'sign', '藁屋根の小屋', s.at(606.4, 209.6), {
-    text: '戸も壁もない。曲がった柱が二本、膝のように屋根を支えている。軒に、小さな鈴が下がっている。',
+  s.seat('thatcher', 'thatcher', { ...s.at(604, 206), turn: -0.02 })
+  s.post('mound', 'sign', '黒い草の山', s.at(606.4, 209.6), {
+    text: '森の草と同じ黒さで、家ほどの高さに積み上がっている。脇に、先を尖らせた長い骨が横たわる。下の土だけが、温かい。',
     reach: 2.6,
   })
   let v = verge(s, 'village-city', 0.17)

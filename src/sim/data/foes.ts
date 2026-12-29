@@ -90,7 +90,7 @@ export type Brain =
   | 'prey'
   | 'crow'
   | 'dog'
-  | 'pilgrim'
+  | 'thatcher'
   | 'wisp'
   | 'lamplighter'
   | 'bailer'
@@ -1746,8 +1746,8 @@ export const foes = {
     heavy: true,
   },
   // 体は屋根より上にある。r と tall は、矢の当たる胴の大きさ。
-  pilgrim: {
-    name: '巡礼者',
+  thatcher: {
+    name: '屋根葺き',
     size: 'boss',
     r: 1.6,
     tall: 9,
@@ -1762,7 +1762,7 @@ export const foes = {
     helmed: true,
     armour: { slash: 0.1, pierce: 0.1, blunt: 0.1 },
     blows: [],
-    brain: 'pilgrim',
+    brain: 'thatcher',
   },
   lamplighter: {
     name: '点灯夫',

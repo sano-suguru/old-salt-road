@@ -1,3 +1,4 @@
+import { clamp } from '../../../core/math.ts'
 import { once } from '../../core/carvings.ts'
 import {
   ball,
@@ -7,33 +8,22 @@ import {
   limb,
   mottle,
   sculpt,
-  slab,
   type Field,
+  type Ink,
 } from '../../core/sculpt.ts'
 import type { Volume } from '../../core/volume.ts'
-import { pit, ramps, shade, type Ramp } from './ink.ts'
+import { pit, shade, type Ramp } from './ink.ts'
 import { bald as bare, hide, layer, rough, weave } from './skin.ts'
 
-// 巡礼者の部品。長さは m で、骨は原点から下へ伸びる。
+// 屋根葺きの部品。長さは m で、骨は原点から下へ伸びる。
 const grain = 0.062
 export const span = { thigh: 6, shin: 6.1, upper: 4.3, fore: 4.6, neck: 1.5 } as const
-// 乾いた皮、日に焼けた藁、煤けた布。
-const leather: Ramp = [0x17131a, 0x5f5145, 0xb5a488]
-const sore: Ramp = [0x140c12, 0x3f2a2b, 0x70504a]
+// 煤けて締まった皮と、白い骨。
+const leather: Ramp = [0x0e0c12, 0x37323a, 0x85797a]
+const sore: Ramp = [0x100a10, 0x33232a, 0x5c4348]
 const chalk: Ramp = [0x2a2430, 0x9a8f80, 0xf0e8d4]
-const straw: Ramp = [0x14110f, 0x564a38, 0xab9a74]
-const lichen: Ramp = [0x12130f, 0x3c3c2c, 0x7a7858]
-const cloth: Ramp = [0x0d0c12, 0x37323a, 0x7d736c]
-const timber: Ramp = [0x100d10, 0x43372e, 0x94806a]
 const dried = (seed: number, base = 0.5) => hide(leather, sore, seed, base)
 const bald = (seed: number, base = 0.72) => bare(chalk, seed, base)
-// 縄で巻いた所。
-const bound = (z: number, r: number, tilt: number): Field =>
-  lathe([
-    [z - 0.09, r * 0.92, r * 0.92],
-    [z, r + 0.05, r + 0.05, tilt],
-    [z + 0.09, r * 0.92, r * 0.92],
-  ])
 function thigh(side: number): Volume {
   const n = span.thigh
   return sculpt(
@@ -67,30 +57,12 @@ function thigh(side: number): Volume {
   )
 }
 function shin(side: number): Volume {
-  const n = span.shin,
-    wrap = [-3.1, -3.5, -3.95, -4.3, -4.75].map((z, i) => bound(z, 0.27, i % 2 ? 0.05 : -0.04))
+  const n = span.shin
   return sculpt(
     grain,
     [-0.7, -0.6, -n - 0.3],
     [0.7, 0.6, 0.6],
     [
-      // 脛当ての布は、片側だけ下がってほどけている。
-      layer(join(0.05, ...wrap.slice(side < 0 ? 0 : 2)), weave(timber, 40 + side, 0.62)),
-      ...(side < 0
-        ? [
-            layer(
-              rough(
-                lathe([
-                  [-4.9, 0.3, 0.3],
-                  [-3.9, 0.27, 0.26],
-                  [-3, 0.24, 0.23],
-                ]),
-                9,
-              ),
-              weave(cloth, 41, 0.5, 0.2),
-            ),
-          ]
-        : []),
       layer(
         join(
           0.1,
@@ -116,33 +88,32 @@ function shin(side: number): Volume {
     ],
   )
 }
-// 屋根の棟をつかめる長い指。原点は踝、前が指先。
+// 棟をつかむ足。前へ三本、後ろへ一本の長い指が、踝から弓なりに下りる。原点は踝、前が指先。
 function foot(side: number): Volume {
-  const toes = [-1.6, -0.6, 0.4, 1.4].flatMap((v, i): Field[] => {
-    const y = v * 0.2 * side,
-      n = 1.45 - Math.abs(v - 0.2) * 0.18
+  const toes = (
+    [
+      [0.62, 1.5],
+      [0.05, 1.85],
+      [-0.55, 1.6],
+      [Math.PI + 0.25, 1.15],
+    ] as const
+  ).flatMap(([a, n]): Field[] => {
+    const c = Math.cos(a * side),
+      s = Math.sin(a * side)
     return [
-      limb(0.55, y * 0.6, -0.12, 0.6 + n * 0.45, y * 1.25, 0.02 + (i % 2) * 0.07, 0.15, 0.12),
-      limb(0.6 + n * 0.45, y * 1.25, 0.02 + (i % 2) * 0.07, 0.55 + n, y * 1.5, -0.34, 0.125, 0.055),
+      limb(0, 0, -0.02, c * n * 0.5, s * n * 0.5, 0.1, 0.17, 0.13),
+      limb(c * n * 0.5, s * n * 0.5, 0.1, c * n * 0.86, s * n * 0.86, -0.18, 0.13, 0.1),
+      limb(c * n * 0.86, s * n * 0.86, -0.18, c * n, s * n, -0.42, 0.09, 0.025),
     ]
   })
   return sculpt(
     grain,
-    [-0.9, -0.85, -0.5],
-    [2.2, 0.85, 0.4],
+    [-1.4, -1.25, -0.5],
+    [2.05, 1.25, 0.6],
     [
       layer(
-        rough(
-          join(
-            0.12,
-            limb(-0.55, 0, -0.22, 0.65, 0, -0.12, 0.22, 0.24),
-            limb(0, 0, 0.1, 0.55, 0, -0.06, 0.2, 0.18),
-            limb(-0.3, -0.05 * side, -0.2, -0.75, -0.2 * side, -0.32, 0.12, 0.05),
-            ...toes,
-          ),
-          11 + side,
-        ),
-        dried(12 + side, 0.6),
+        rough(join(0.1, limb(0, 0, 0.35, 0, 0, -0.05, 0.16, 0.2), ...toes), 11 + side),
+        dried(12 + side, 0.62),
       ),
     ],
   )
@@ -178,15 +149,6 @@ function fore(side: number): Volume {
     [-0.6, -0.6, -n - 0.3],
     [0.6, 0.6, 0.5],
     [
-      layer(
-        join(
-          0.04,
-          bound(-n + 0.5, 0.2, 0.03),
-          bound(-n + 0.72, 0.21, -0.03),
-          bound(-n + 1, 0.2, 0),
-        ),
-        weave(timber, 44 + side, 0.6),
-      ),
       layer(
         join(
           0.06,
@@ -383,6 +345,8 @@ function head(): Volume {
       layer(join(0, eyes, holes), () => pit),
       layer(carved(skull, eyes, holes, cheeks), (x, y, z) => {
         // 額と頬に深いしわを刻む。
+        // 髪の下は黒い。白いのは顔だけ。
+        if (x < 0.22 - 0.25 * Math.max(0, 0.5 - z) || z > 1.12) return shade(sable, 0.4)
         const crease = Math.abs(
           ((z + 0.22 * Math.abs(y) + 0.05 * mottle(x, y, z, 3, 61)) * 5.5) % 1,
         )
@@ -435,211 +399,203 @@ const jaw = () =>
       ),
     ],
   )
-// 藁屋根の面の高さ。片側へ傾いている。
-const slope = (x: number, y: number) => {
-  const r = Math.hypot(x, y * 1.08)
-  return 1.35 - r * 0.42 - 0.085 * r * r - 0.2 * Math.max(0, x) + 0.12 * Math.max(0, -y)
+// 森の草と同じ、髪のように細く黒い束。
+const sable: Ramp = [0x06060a, 0x1a1822, 0x4a4759]
+const strands =
+  (seed: number, base = 0.46): Ink =>
+  (x, y, z) => {
+    const a = mottle(x * 1.5, y * 6, z * 0.12, 1.6, seed),
+      b = mottle(x * 2, y * 11, z * 0.2, 1.6, seed + 1),
+      sheen = 0.16 * Math.sin(z * 0.9 + 2.2 * mottle(0, y, 0, 1.4, seed + 2) + seed)
+    return shade(sable, base + (a - 0.5) * 0.85 + (b - 0.5) * 0.35 + sheen, 3)
+  }
+const cell = (i: number, seed: number) => {
+  const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453
+  return v - Math.floor(v)
 }
-const cone: Field = (x, y, z) => {
-  const a = Math.atan2(y, x),
-    r = Math.hypot(x, y * 1.08),
-    lump = 0.55 * (mottle(x, y, 0, 0.75, 71) - 0.5) + 0.22 * (mottle(x, y, 0, 2.1, 72) - 0.5),
-    // 葺き重ねた束の段。段の高さは所ごとにずれる。
-    tier = ((r + 0.6 * mottle(Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0, 2, 73)) / 0.92) % 1,
-    up = slope(x, y) + lump + 0.17 * (tier - 0.4),
-    edge =
-      2.95 -
-      0.75 * mottle(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0, 1.5, 70) -
-      0.35 * mottle(Math.cos(a) * 6, Math.sin(a) * 6, 0, 2, 69)
-  return Math.max((z - up) * 0.75, (up - 0.5 - 0.17 * r - z) * 0.75, r - edge)
-}
-const hoop: Field = (x, y, z) =>
-  Math.hypot(Math.hypot(x, y * 1.08) - 1.85, z - slope(x, y) + 0.38) - 0.075
-// 小屋からもげた藁屋根。葺いた束が段になってずり落ち、破れから垂木が突き出す。
-function hat(): Volume {
-  const bite = join(
-    0.1,
-    ball(-1.2, 2.3, -0.2, 0.95, 0.9, 1.6),
-    ball(0.7, -1.35, 0.7, 0.5, 0.38, 0.9),
-    ball(2.5, 1.1, -0.6, 0.7, 0.4, 1.2),
-    ball(-2.3, -1.2, -0.2, 0.45, 0.5, 1),
-  )
-  const beams = [0.4, 1.15, 1.7, 2.2, 2.75, 3.7, 4.35, 5.2, 5.9].map((a, i) => {
-    const c = Math.cos(a),
-      s = Math.sin(a),
-      n = 2.55 + 0.75 * Math.sin(i * 2.3 + 0.4)
-    return limb(c * 0.3, s * 0.3, 0.95, c * n, s * n, slope(c * n, s * n) - 0.42, 0.085, 0.06)
-  })
-  // 押さえに載せた石と、結びの切れた頂の束。
-  const crest = join(
-    0.12,
-    limb(-0.5, 0.15, 1.35, 0.45, -0.1, 1.28, 0.3, 0.24),
-    limb(-0.5, 0.15, 1.4, -1.05, 0.4, 1.55, 0.2, 0.07),
-    limb(0.4, -0.1, 1.3, 0.75, -0.45, 1.5, 0.16, 0.05),
-  )
-  return sculpt(
-    grain,
-    [-3.3, -3.3, -1.7],
-    [3.3, 3.3, 2.1],
-    [
-      layer(limb(-0.15, -0.35, 1.45, 0.1, 0.35, 1.45, 0.07, 0.07), weave(timber, 78, 0.6)),
-      layer(rough(crest, 79), weave(straw, 74, 0.62)),
-      layer(carved(cone, bite), (x, y, z) => {
-        const a = Math.atan2(y, x),
-          r = Math.hypot(x, y)
-        const strand = mottle(Math.cos(a) * 7 + z, Math.sin(a) * 7, r * 0.5, 1.3, 75),
-          fine = mottle(x, y, z, 7, 77),
-          rot = mottle(x, y, z, 0.7, 76)
-        if (rot > 0.7) return shade(lichen, 0.3 + strand * 0.45 + fine * 0.15)
-        if (rot < 0.27) return shade(timber, 0.22 + strand * 0.4)
-        return shade(straw, 0.56 + (strand - 0.5) * 0.65 + (fine - 0.5) * 0.3 + (rot - 0.5) * 0.5)
-      }),
-      layer(join(0, hoop, ...beams), weave(timber, 77, 0.6)),
-    ],
-  )
-}
-// 杖。上下二本に分けて彫る。上の端は曲がり、鈴を提げる。
-export const pole = 7.7
-function staff(top: boolean): Volume {
-  const n = pole
-  const body = top
-    ? join(
-        0.08,
-        limb(0, 0, 0, 0.08, 0.05, n * 0.7, 0.19, 0.15),
-        limb(0.08, 0.05, n * 0.7, 0.35, 0, n * 0.88, 0.15, 0.12),
-        limb(0.35, 0, n * 0.88, 0.95, -0.1, n * 0.93, 0.12, 0.09),
-        limb(0.95, -0.1, n * 0.93, 1.3, -0.12, n * 0.83, 0.09, 0.05),
-        limb(0.1, 0.05, n * 0.76, -0.35, 0.2, n * 0.92, 0.09, 0.04),
-        limb(0.05, 0.03, n * 0.35, -0.25, -0.25, n * 0.42, 0.08, 0.04),
-      )
-    : join(
-        0.08,
-        limb(0, 0, 0, 0, 0, n, 0.13, 0.2),
-        limb(0, 0, n * 0.55, 0.3, 0.15, n * 0.61, 0.09, 0.04),
-        ball(0, 0.02, n * 0.33, 0.21, 0.2, 0.25),
-      )
-  return sculpt(
-    grain,
-    [-0.6, -0.5, -0.2],
-    [1.5, 0.5, n],
-    [
-      ...(top
-        ? [
-            layer(
-              join(
-                0.03,
-                bound(n * 0.3, 0.19, 0.02),
-                bound(n * 0.33, 0.19, -0.02),
-                bound(n * 0.63, 0.18, 0),
-              ),
-              weave(cloth, 80, 0.7),
-            ),
-          ]
-        : []),
-      layer(rough(body, 81), weave(timber, 82, 0.6)),
-    ],
-  )
-}
-// 杖と荷から下がる鈴の束。原点は結び目。
-const bells = (n: number) =>
-  sculpt(
-    0.05,
-    [-0.4, -0.4, -2.2],
-    [0.4, 0.4, 0.1],
-    [
-      layer(
-        join(
-          0,
-          ...Array.from({ length: n }, (_, i): Field => {
-            const x = 0.14 * Math.sin(i * 2.4),
-              y = 0.14 * Math.cos(i * 1.9),
-              z = -0.55 - i * 0.34
-            return carved(
-              lathe([
-                [z - 0.17, 0.15, 0.15, x, y],
-                [z, 0.11, 0.11, x, y],
-                [z + 0.12, 0.06, 0.06, x, y],
-              ]),
-              ball(x, y, z - 0.2, 0.09, 0.09, 0.12),
-            )
-          }),
-        ),
-        (x, y, z) => shade(ramps.bronze, 0.5 + (mottle(x, y, z, 4, 85) - 0.5) * 0.7, 5),
-      ),
-      layer(limb(0, 0, 0, 0.05, 0, -0.6 - n * 0.3, 0.035, 0.035), weave(timber, 86, 0.5)),
-    ],
-  )
-const door: Field = (x, y, z) =>
-  slab(-1.75, 0.15, 0.1, 0.09, 0.72, 1.55, 0.03)(x + z * 0.12, y - z * 0.16, z)
-const roll = (x: number, z: number, r: number, n: number, seed: number) =>
-  layer(
-    rough(limb(x, -n, z, x - 0.05, n, z + 0.12, r, r * 0.92), seed),
-    weave(seed % 2 ? cloth : leather, seed, 0.56),
-  )
-// 肩から背を覆う布と、背の荷。家の戸板、巻いた寝具、揺りかご、骨を縄でくくる。原点は肩の中央。
-function pack(): Volume {
-  const crib = carved(
-    slab(-1.35, -0.75, 1.5, 0.42, 0.72, 0.3, 0.05),
-    slab(-1.35, -0.75, 1.7, 0.33, 0.62, 0.34, 0.05),
-  )
-  const ropes = join(
-    0,
-    limb(-0.4, 0.9, 1.35, -1.95, 0.75, 0.5, 0.06),
-    limb(-1.95, 0.75, 0.5, -1.3, -1.2, -0.7, 0.06),
-    limb(-0.4, -0.9, 1.3, -1.95, -0.5, 0.35, 0.06),
-    limb(-1.95, -0.5, 0.35, -1.3, 1.1, -0.9, 0.06),
-  )
-  return sculpt(
-    grain,
-    [-2.4, -1.9, -2.3],
-    [0.6, 1.9, 2.5],
-    [
-      layer(ropes, weave(timber, 90, 0.75)),
-      layer(door, (x, y, z) =>
-        Math.abs(((y - z * 0.16) * 2.2 + 10) % 1) < 0.14
-          ? shade(timber, 0.12)
-          : weave(timber, 91, 0.72)(x, y, z, 0),
-      ),
-      layer(crib, weave(timber, 92, 0.85)),
-      layer(
-        join(
-          0.03,
-          limb(-1.1, 0.5, 0.9, -1.35, 1.35, 2.25, 0.09, 0.07),
-          limb(-1.25, 0.2, 1, -1.7, 0.65, 2.3, 0.08, 0.06),
-          ball(-1.35, 1.35, 2.25, 0.15, 0.13, 0.12),
-        ),
-        bald(93, 0.6),
-      ),
-      roll(-1.1, 1.05, 0.42, 1.25, 94),
-      roll(-1.25, -0.75, 0.46, 1.1, 95),
-      roll(-1.2, 0.15, 0.55, 1.4, 96),
-      roll(-0.95, -1.5, 0.36, 0.85, 97),
-    ],
-  )
-}
-// 肩から腰へ垂れる布。原点は上の縁の中央、下へ伸びる。
-const rags = { long: 5.6, wide: 4.2, thin: 6.6, short: 2.6 } as const
-export type Rag = keyof typeof rags
-export const ragged = (name: Rag) => rags[name]
-const rag = (name: Rag, seed: number): Volume => {
-  const n = rags[name],
-    w = { long: 0.62, wide: 0.95, thin: 0.3, short: 0.7 }[name]
+// 垂れる束。原点は上の縁の中央。一筋ずつ長さが違い、先は尖る。
+const locks = {
+  fall: { n: 5.6, w: 1.05, thick: 0.3, count: 9, short: 0.35 },
+  train: { n: 7.6, w: 1, thick: 0.24, count: 8, short: 0.6 },
+  fringe: { n: 3.8, w: 0.46, thick: 0.17, count: 5, short: 0.55 },
+  wisp: { n: 6.8, w: 0.4, thick: 0.17, count: 4, short: 0.6 },
+} as const
+export type Lock = keyof typeof locks
+export const length = (name: Lock) => locks[name].n
+const lock = (name: Lock, seed: number): Volume => {
+  const { n, w, thick, count, short } = locks[name],
+    pitch = (w * 2) / count
   const sheet: Field = (x, y, z) => {
-    const t = -z / n,
-      wave = 0.16 * Math.sin(y * 3.4 + z * 0.8 + seed) + 0.1 * Math.sin(z * 1.7 + seed * 2),
-      half = w * (1 - 0.35 * t) * (0.86 + 0.3 * mottle(0, y > 0 ? 9 : 0, z, 1.1, seed)),
-      hem = -n * (0.72 + 0.28 * mottle(0, y, 0, 2.6, seed + 3))
-    return Math.max(Math.abs(x - wave) - 0.075, Math.abs(y) - half, z, hem - z)
+    const drift = 0.16 * Math.sin(z * 0.6 + seed) + 0.05 * Math.sin(z * 1.9 + seed * 3)
+    let best = 9
+    const mid = Math.floor((y - drift + w) / pitch)
+    for (let i = mid - 1; i <= mid + 1; i++) {
+      if (i < 0 || i >= count) continue
+      const long = n * (1 - short * cell(i, seed)),
+        u = clamp(-z / long),
+        lean = (cell(i, seed + 7) - 0.5) * 0.5 * u,
+        cy = drift - w + (i + 0.5) * pitch + lean,
+        cx =
+          0.18 * Math.sin(z * 0.7 + seed) +
+          (cell(i, seed + 3) - 0.5) * 0.3 +
+          0.1 * Math.sin(z * 1.3 + i * 2.1),
+        // 付け根も細くして、背の草に紛れさせる。
+        r = (1 - u ** 2.2) ** 0.8 * (0.35 + 0.65 * clamp(-z / 0.9)),
+        dx = (x - cx) / thick,
+        dy = (y - cy) / (pitch * 0.72)
+      best = Math.min(best, (Math.hypot(dx, dy) - r) * Math.min(thick, pitch * 0.72), 9)
+      if (-z > long) best = Math.max(best, -z - long)
+    }
+    return Math.max(best, z)
   }
   return sculpt(
     grain,
-    [-0.5, -1.3, -n],
-    [0.5, 1.3, 0.1],
+    [-0.8, -w * 1.35, -n],
+    [0.8, w * 1.35, 0.05],
+    [layer(sheet, strands(100 + seed))],
+  )
+}
+// 背を覆う草。首から腰へ寝て流れ、両脇で束に分かれる。原点は腰、上が首。
+function mane(): Volume {
+  const bed = lathe([
+    [-0.7, 0.5, 0.75, -0.75],
+    [0.2, 0.75, 1.05, -0.5],
+    [1.6, 1.0, 1.35, -0.25],
+    [2.9, 1.2, 1.66, -0.16],
+    [3.9, 1.2, 1.88, -0.06],
+    [4.6, 1, 1.35, 0.12],
+    [5.05, 0.45, 0.6, 0.4],
+  ])
+  const field: Field = (x, y, z) => {
+    const a = Math.atan2(y, -(x - 0.2)),
+      // 筋は背骨から両脇へ、下がりながら流れる。
+      flow = a * 7 + z * 0.9 * Math.sign(y || 1),
+      ridge = Math.abs(((flow + 40 + 0.8 * mottle(0, y, z, 0.9, 61)) % 1) - 0.5),
+      edge = 1.9 + 0.55 * mottle(0, y * 3, z * 2.4, 1.3, 62)
+    return Math.max(bed(x, y, z) + 0.3 * ridge - 0.1, (Math.abs(a) - edge) * 0.8)
+  }
+  return sculpt(
+    grain,
+    [-1.7, -2.2, -1],
+    [1.3, 2.2, 5.1],
+    [
+      layer(field, (x, y, z) => {
+        const a = Math.atan2(y, -(x - 0.2)),
+          s = mottle(a * 6, z * 0.35, 0, 1.6, 63),
+          f = mottle(a * 16, z * 0.6, 0, 1.6, 64)
+        return shade(sable, 0.46 + (s - 0.5) * 0.85 + (f - 0.5) * 0.4, 3)
+      }),
+    ],
+  )
+}
+// 頭から背へ被さる草。前だけが開き、奥に顔がある。原点は首の付け根、前が顔。
+function hood(): Volume {
+  const dome = lathe([
+    [-2.1, 1.3, 1.75, -1.0],
+    [-1.1, 1.22, 1.5, -0.72],
+    [0, 1.05, 1.16, -0.4],
+    [0.9, 0.86, 0.9, -0.16],
+    [1.5, 0.52, 0.56, -0.1],
+    [1.85, 0.16, 0.18, -0.2],
+  ])
+  const ridged: Field = (x, y, z) => {
+    const a = Math.atan2(y, x + 0.4)
+    return (
+      dome(x, y, z) +
+      0.13 * (mottle(Math.cos(a) * 11, Math.sin(a) * 11, z * 0.14, 1.5, 71) - 0.5) +
+      0.16 * (mottle(Math.cos(a) * 2.4, Math.sin(a) * 2.4, z * 0.3, 1.2, 72) - 0.5)
+    )
+  }
+  const opening = join(
+    0.2,
+    limb(0.9, 0, 0.75, 1.1, 0, -2.6, 0.42, 0.85),
+    ball(0.1, 0, 0.4, 0.75, 0.6, 0.8),
+  )
+  return sculpt(
+    grain,
+    [-2.5, -2, -2.2],
+    [1.3, 2, 2.1],
+    [
+      layer(carved(ridged, opening), (x, y, z) => {
+        const a = Math.atan2(y, x + 0.4),
+          s = mottle(Math.cos(a) * 9, Math.sin(a) * 9, z * 0.16, 1.7, 73),
+          f = mottle(Math.cos(a) * 20, Math.sin(a) * 20, z * 0.3, 1.7, 74)
+        return shade(sable, 0.46 + (s - 0.5) * 0.9 + (f - 0.5) * 0.35 + 0.1 * Math.sin(z * 1.6), 3)
+      }),
+    ],
+  )
+}
+// 屋根を留める骨の針。長い骨を二本継いで削った物で、下の端が刃、上の端に関節の玉が残る。
+export const pole = 8.4
+const ivory: Ramp = [0x2c2630, 0xa3978a, 0xf7efdf]
+function needle(top: boolean): Volume {
+  const n = pole,
+    // 全体がわずかに反る。
+    bow = (z: number) => 0.34 * Math.sin((Math.PI * (top ? z + n : z)) / (n * 2)) - (top ? 0.34 : 0)
+  const shaft = lathe(
+    (top
+      ? [
+          [0, 0.2, 0.16],
+          [n * 0.4, 0.17, 0.15],
+          [n * 0.8, 0.19, 0.17],
+          [n * 0.9, 0.26, 0.24],
+          [n, 0.1, 0.1],
+        ]
+      : [
+          [0, 0.015, 0.015],
+          [1.1, 0.1, 0.07],
+          [2.6, 0.26, 0.09],
+          [3.5, 0.24, 0.13],
+          [4.3, 0.16, 0.15],
+          [n, 0.2, 0.16],
+        ]
+    ).map(([z, a, b]) => [z!, a!, b!, bow(z!)] as const),
+  )
+  const ends = top
+    ? join(
+        0.1,
+        shaft,
+        ball(bow(n) - 0.2, 0.1, n * 0.95, 0.24, 0.24, 0.3),
+        ball(bow(n) + 0.22, -0.06, n * 0.94, 0.22, 0.22, 0.26),
+      )
+    : shaft
+  // 血が流れるための溝。
+  const cut = top
+    ? undefined
+    : join(
+        0,
+        limb(0.1, 0.12, 1.4, 0.2, 0.17, 3.6, 0.035, 0.07),
+        limb(0.1, -0.12, 1.4, 0.2, -0.17, 3.6, 0.035, 0.07),
+      )
+  const wraps = top ? [0.4, 0.62, 0.84, 1.06, 1.28, 1.5, 1.72, 1.94] : [n - 0.2, n - 0.42, n - 0.64]
+  return sculpt(
+    0.068,
+    [-0.7, -0.45, -0.1],
+    [0.8, 0.45, n + 0.15],
     [
       layer(
-        sheet,
-        weave(name === 'thin' ? leather : cloth, 100 + seed, name === 'wide' ? 0.62 : 0.5, 0.13),
+        join(
+          0.03,
+          ...wraps.map((v, i) =>
+            lathe([
+              [v - 0.1, 0.17, 0.15, bow(v)],
+              [v, 0.235, 0.2, bow(v), i % 2 ? 0.02 : -0.02],
+              [v + 0.1, 0.17, 0.15, bow(v)],
+            ]),
+          ),
+        ),
+        weave(sable, 80, 0.75),
       ),
+      layer(rough(cut ? carved(ends, cut) : ends, 81, 0.03), (x, y, z) => {
+        const v = mottle(x, y, z * 0.14, 3, 82),
+          stain = top ? 0 : clamp((mottle(x, y, z * 0.3, 1.2, 83) - 0.55) * 3) * clamp((5 - z) / 3)
+        // 刃は使い込まれて明るく、握る所は暗い。
+        return shade(
+          ivory,
+          0.62 + (z < 3 && !top ? 0.2 : -0.06) + (v - 0.5) * 0.4 - stain * 0.45,
+          4,
+        )
+      }),
     ],
   )
 }
@@ -661,16 +617,14 @@ const makers = {
   neck,
   head,
   jaw,
-  hat,
-  staffLow: () => staff(false),
-  staffTop: () => staff(true),
-  bellsLong: () => bells(4),
-  bellsShort: () => bells(2),
-  pack,
-  long: () => rag('long', 1),
-  wide: () => rag('wide', 2),
-  thin: () => rag('thin', 3),
-  short: () => rag('short', 4),
+  hood,
+  mane,
+  needleLow: () => needle(false),
+  needleTop: () => needle(true),
+  fall: () => lock('fall', 1),
+  train: () => lock('train', 2),
+  fringe: () => lock('fringe', 3),
+  wisp: () => lock('wisp', 4),
 } satisfies Record<string, () => Volume>
 export type Limb = keyof typeof makers
-export const relic = (name: Limb) => once(`pilgrim/${name}`, makers[name])
+export const relic = (name: Limb) => once(`thatcher/${name}`, makers[name])

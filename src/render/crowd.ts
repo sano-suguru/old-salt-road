@@ -3,7 +3,7 @@ import { least } from '../core/math.ts'
 import type { Kit } from './gl.ts'
 
 // 人物と敵の断面の置き場。いっぱいになったら空け、描く分だけ詰め直す。
-const room = { w: 256, d: 256, h: 128 } as const
+export const room = { w: 256, d: 256, h: 128 } as const
 type Box = { x: number; y: number; z: number; w: number; d: number; h: number }
 class Racks {
   private free: Box[] = [{ x: 0, y: 0, z: 0, ...room }]

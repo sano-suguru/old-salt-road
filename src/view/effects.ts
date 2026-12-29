@@ -357,6 +357,11 @@ export class Effects {
           if (c.stuff === 'metal') this.clash({ ...p, z: p.z + 1.1 }, hero.facing, 12)
           else this.chips({ ...p, z: p.z + 1.15 }, hero.facing)
           break
+        case 'creak': {
+          const over = shaken(room, hero, c)
+          if (over) this.sift(over, layer, room!.z)
+          break
+        }
         case 'step':
         case 'land': {
           const over = shaken(room, hero, c)

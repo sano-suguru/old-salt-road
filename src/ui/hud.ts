@@ -282,7 +282,7 @@ export class Hud {
   private guide(g: Game, now: number, calm: boolean) {
     this.clock = now
     // 大きな敵がいる間は、頭や振り上げた腕に案内を重ねない。
-    this.hintBox.classList.toggle('low', g.active.some(looming))
+    this.hintBox.classList.toggle('aside', g.active.some(looming))
     if (this.hint) {
       // 敵が迫ったら、急がない案内は下げて、後で出し直す。
       if (!calm && this.hint.h.quiet) {

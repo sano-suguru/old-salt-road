@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { along, due, whole } from '../src/sim/foes/pilgrim.ts'
+import { along, due, whole } from '../src/sim/foes/thatcher.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import type { Game } from '../src/sim/game.ts'
 import { dist } from '../src/core/math.ts'
 import { nightOf, rate } from '../src/sim/state.ts'
 import { arena, floor, mid, put, run, village, type Arena } from './sim-arena.ts'
 
-// 屋根の上を歩く巨体。倒せないので、隠れてやり過ごせることを確かめる。
+// 夜に屋根を渡る巨体。倒せないので、隠れてやり過ごせることを確かめる。
 const night = 24 + 22
 const near = (o: Arena = {}, x = 7) => {
   const g = arena({ time: night, ...o })
-  const f = put(g, 'pilgrim', x, 0, { aloft: 10, mind: 'wander' })
+  const f = put(g, 'thatcher', x, 0, { aloft: 10, mind: 'wander' })
   Object.assign(f.form, { awake: 1, far: 0.01 })
   return { g, f, h: g.state.hero }
 }
@@ -19,12 +19,12 @@ const stay = (g: Game) => {
   const p = along(0.01)
   Object.assign(g.state.hero, { x: p.x - 7, y: p.y })
   Object.assign(
-    g.active.find((f) => f.kind === 'pilgrim')!,
+    g.active.find((f) => f.kind === 'thatcher')!,
     { x: p.x, y: p.y, facing: Math.PI },
   )
 }
-describe('巡礼者', () => {
-  it('夜のうちに道を一周し、昼は村の外で畳んでいる', () => {
+describe('屋根葺き', () => {
+  it('夜のうちに道を一周し、昼は村の外でうずくまっている', () => {
     const g = arena({ time: 36 })
     expect(due(g)).toBe(0)
     g.state.time = 24 + 19.3
@@ -33,7 +33,7 @@ describe('巡礼者', () => {
     g.state.time = 48 + 5
     expect(due(g)).toBe(whole)
   })
-  it('灯りを持って立っていると、立ち止まってから手を下ろす。走れば外へ出られる', () => {
+  it('灯りを持って立っていると、立ち止まってから針を突き下ろす。走れば外へ出られる', () => {
     for (const flee of [false, true]) {
       const { g, f, h } = near()
       stay(g)
@@ -43,7 +43,7 @@ describe('巡礼者', () => {
         g,
         12 * rate,
         () => {
-          heard.push(...g.cues.filter((c) => c.who === 'pilgrim').map((c) => c.name))
+          heard.push(...g.cues.filter((c) => c.who === 'thatcher').map((c) => c.name))
           return {}
         },
         () => f.mind === 'chase' && f.act?.name === 'press' && f.act.t > f.act.beat[0] * 0.62,
@@ -75,20 +75,37 @@ describe('巡礼者', () => {
     expect(h.hp).toBe(100)
     expect(g.state.prints.filter((p) => p.foot === 'giant').length).toBeGreaterThan(1)
   })
-  it('屋根の下へ入ると手は届かず、見失えば列へ戻る', () => {
-    const { g, f, h } = near()
-    const p = along(0.01)
-    stay(g)
-    h.left = { id: 'torch', n: 1, wear: 1 }
-    run(g, 12 * rate, {}, () => f.mind === 'chase')
-    g.space.set('test', {
-      boxes: [],
-      decks: [floor(p.x - 7 - mid.x, p.y - mid.y, 3, 4)],
-    })
-    g.space.version++
-    run(g, 14 * rate)
-    expect(h.hp).toBe(100)
-    expect(f.mind).toBe('wander')
+  it('屋根の下でも、見失った所を一度だけ突く。埃が落ちた所から離れれば当たらない', () => {
+    for (const leave of [false, true]) {
+      const { g, f, h } = near()
+      const p = along(0.01)
+      stay(g)
+      h.left = { id: 'torch', n: 1, wear: 1 }
+      run(g, 12 * rate, {}, () => f.mind === 'chase')
+      g.space.set('test', {
+        boxes: [],
+        decks: [floor(p.x - 7 - mid.x, p.y - mid.y, 5, 4)],
+      })
+      g.space.version++
+      delete h.left
+      let warned = false
+      const heard = () => {
+        warned ||= g.cues.some((c) => c.who === 'thatcher' && c.name === 'creak')
+        return {}
+      }
+      run(g, 12 * rate, heard, () => warned)
+      expect(warned).toBe(true)
+      expect(h.hp).toBe(100)
+      const from = { x: h.x, y: h.y }
+      run(g, 3 * rate, () => (leave && dist(h, from) < 2.4 ? { my: 1, crouch: true } : {}))
+      if (leave) expect(h.hp).toBe(100)
+      else expect(h.hp).toBeLessThan(80)
+      expect(h.hp).toBeGreaterThan(30)
+      const hp = h.hp
+      run(g, 14 * rate, { crouch: true })
+      expect(f.mind).toBe('wander')
+      expect(h.hp).toBeGreaterThan(hp - 15)
+    }
   })
   it('刃でも火でも倒れない', () => {
     const { g, f } = near()
@@ -101,14 +118,14 @@ describe('巡礼者', () => {
   })
   it('都では屋根を踏み、昼は道の脇で動かない', () => {
     const g = village(),
-      pilgrim = () => g.state.foes.find((f) => f.kind === 'pilgrim')!
+      thatcher = () => g.state.foes.find((f) => f.kind === 'thatcher')!
     const at = (time: number, x: number, y: number) => {
       g.state.time = time
       g.state.night.day = nightOf(g.state)
       Object.assign(g.state.hero, { layer: 0, x, y, z: g.space.stand(0, x, y, 40), hp: 100 })
       Object.assign(g.state.hero, { crouch: true })
       run(g, 5 * rate, { crouch: true })
-      return pilgrim()
+      return thatcher()
     }
     const day = at(36, 606, 222)
     expect(day.form['awake']).toBe(0)
@@ -122,6 +139,6 @@ describe('巡礼者', () => {
       (i) => city.form[`z${i}`]! - g.space.ground(0, city.form[`x${i}`]!, city.form[`y${i}`]!),
     )
     expect(tops.filter((z) => z > 2.5).length).toBeGreaterThanOrEqual(2)
-    expect(g.state.foes.filter((f) => f.kind === 'pilgrim')).toHaveLength(1)
+    expect(g.state.foes.filter((f) => f.kind === 'thatcher')).toHaveLength(1)
   })
 })

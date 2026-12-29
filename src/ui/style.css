@@ -326,9 +326,13 @@ input[type='range']:focus-visible {
   max-width: 84vw;
   text-shadow: none;
 }
-.hint.low {
-  top: auto;
-  bottom: 24vh;
+/* 大きい敵がいる間は、敵の体と主人公の間を空けて右に寄せる。 */
+.hint.aside {
+  left: auto;
+  right: 3vw;
+  top: 24vh;
+  transform: none;
+  max-width: 25vw;
 }
 .hint.on {
   opacity: 1;
