@@ -31,7 +31,7 @@ export class Framing {
   private mood = 0
   private held = 0
   step(a: Around, dt: number) {
-    const base = a.indoors || (a.under && !a.fight && !a.vast) ? steps.indoors : steps.open
+    const base = a.indoors || a.under ? steps.indoors : steps.open
     const usual = a.fight
       ? a.loom
         ? -a.loom
@@ -43,8 +43,10 @@ export class Framing {
           : a.narrow
             ? 1
             : 0
+    // 地下の広間や戦闘で引く分も同時に切り替える。基準だけ先に変えると一瞬二重に引く。
+    const cave = a.under && !a.indoors && (a.fight || a.vast) ? steps.open - steps.indoors : 0
     // 着地を見届ける前に、追跡によって倒れる先が画面から外れないようにする。
-    const want = a.falling ? Math.min(-1, usual, this.mood) : usual
+    const want = a.falling ? Math.min(-1, usual, this.mood) : usual + cave
     if (want === this.mood) this.held = 0
     else {
       this.held += dt
@@ -155,6 +157,7 @@ export function tumbling(g: Game) {
 const slowly = 0.25
 export class Watch {
   private framing = new Framing()
+  private layer = 0
   private next = 0
   private seen = -9
   private grand = false
@@ -164,7 +167,8 @@ export class Watch {
   private pull: Spot = { x: 0, y: 0 }
   private raise: Spot = { x: 0, y: 0 }
   private lean: Spot = { x: 0, y: 0 }
-  reset() {
+  reset(layer = 0) {
+    this.layer = layer
     this.framing.reset()
     this.next = 0
     this.seen = -9
@@ -182,6 +186,8 @@ export class Watch {
     seconds: number,
     dt: number,
   ) {
+    // 階を移った直後に、前の階で見えていた大きな敵や建物へ引き寄せない。
+    if (this.layer !== eye.layer) this.reset(eye.layer)
     const { hero } = g.state,
       fight =
         g.active.some((f) => f.mind === 'chase' && f.dead === undefined && shown(f)) ||
