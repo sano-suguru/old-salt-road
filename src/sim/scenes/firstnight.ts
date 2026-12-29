@@ -41,6 +41,8 @@ const lane = [
   { x: 479, y: 234.8 },
   { x: 494, y: 237 },
 ]
+// 半分の者は、薬屋の戸の前へ回る。どちらの家にいても、足音が近づいて去る。
+const bend = [...lane.slice(0, 2), { x: 419, y: 233 }, { x: 427.5, y: 232 }, ...lane.slice(2)]
 // 主人公から見えない所から歩かせる。遠すぎると、着くまで何も起きない。
 const far = 27
 const trim = (way: readonly { x: number; y: number }[], h: { x: number; y: number }) => {
@@ -122,7 +124,9 @@ function back(g: Game) {
 }
 function enter(g: Game, v: Visit, i: number): Foe | undefined {
   const h = g.state.hero,
-    ways = v.back ? [lane.toReversed(), lane] : [lane, lane.toReversed()],
+    turn = visits.indexOf(v),
+    road = v.who !== 'own' && turn >= 0 && (turn + i) % 2 ? bend : lane,
+    ways = v.back ? [road.toReversed(), road] : [road, road.toReversed()],
     way = ways.find((w) => h.layer || dist(w[0]!, h) > far)
   if (!way) return undefined
   const [from, ...rest] = trim(way, h),
@@ -208,6 +212,7 @@ function toll(g: Game) {
 function pump(g: Game, on: boolean) {
   const { hero: h, time } = g.state,
     n = g.flag('tapDrawn')
+  if (g.flag('tapOpen') && !vigil(g) && !h.asleep) g.say('空が白んだ。塔の血が止まった')
   g.set('tapOpen', vigil(g) && n < most ? 1 : 0)
   g.set('tapFlow', on && n < most ? 1 : 0)
   g.set('tapTaut', on && n >= 2 && n < most ? 1 : 0)

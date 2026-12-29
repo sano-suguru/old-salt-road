@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Pos } from '../src/world/site.ts'
 import { bagAt, calm, order, reload, run, use, village } from './sim-arena.ts'
 import { doorState, setDoor } from '../src/sim/doors.ts'
-import { lodgeOf, step } from '../src/sim/foes/doorstep.ts'
+import { houseAt, lodgeOf, step } from '../src/sim/foes/doorstep.ts'
 import type { Game } from '../src/sim/game.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { wants } from '../src/sim/foes/move.ts'
@@ -82,6 +82,28 @@ describe('最初の夜の来訪', () => {
     expect(met.filter((f) => f.mind === 'chase')).toEqual([])
     expect(met.every((f) => f.hidden)).toBe(true)
   }, 60_000)
+  it('リーゼの家にいても、足音が戸の前を通り、二階家の戸を叩く音が届く', () => {
+    const g = night(19.3)
+    stand(g, { layer: 0, x: 424.4, y: 225.6, z: 11.2 })
+    expect(houseAt(g, g.state.hero)?.name).toBe('薬屋')
+    let close = 0,
+      raps = 0,
+      held = false
+    until(g, 330, () => {
+      const by = g.state.foes.some(
+        (f) => f.band === 'eve' && !f.hidden && Math.hypot(f.x - 424.6, f.y - 231) < 5,
+      )
+      if (by && !held) close++
+      held = by
+      raps += g.cues.filter(
+        (c) => c.name === 'pound' && Math.hypot(c.x - 450.2, c.y - 242.4) < 1.5,
+      ).length
+      return false
+    })
+    expect(close).toBeGreaterThan(0)
+    expect(raps).toBeGreaterThan(3)
+    expect(g.state.folk.liese.alive).toBe(true)
+  }, 90_000)
   it('灯りの漏れる家は戸口で気づかれ、戸板がきしんでから破られる', () => {
     const g = night(19.3)
     light(g)
@@ -328,7 +350,7 @@ describe('最初の夜が明ける', () => {
 describe('夜に出る理由', () => {
   it('リーゼが、塔の血と、それで何が得られるかを話す。話の値で、買い付け人は鎖帷子を渡す', () => {
     const g = night(18.2),
-      topic = topics.find((t) => t.who === 'liese' && t.id === 'liese/night')!
+      topic = topics.find((t) => t.who === 'liese' && t.first)!
     expect(topic.lines.join('')).toMatch(/塔の管.*2本で鎖帷子/)
     const bag = g.state.hero.bag
     bag.push(stackOf('bloodVial', 2))

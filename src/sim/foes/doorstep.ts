@@ -266,7 +266,7 @@ function lodge(g: Game, f: Foe, d: FoeDef, v: View): boolean {
         const swing = (n: number) => ((n / rate) * 0.45 + trait(f.seed, 31)) % 1
         for (const beat of [1, 5, 9])
           if (swing(g.tick - 1) < (beat / 12) * 0.42 && swing(g.tick) >= (beat / 12) * 0.42) {
-            g.sound('pound', middle(front), 0, { far: 24, stuff: 'wood', vary: 0.05 })
+            g.sound('pound', middle(front), 0, { far: 36, stuff: 'wood', vary: 0.05 })
             const s = touchDoor(g, front)
             s.swing = Math.max(s.swing ?? 0, 0.04)
           }

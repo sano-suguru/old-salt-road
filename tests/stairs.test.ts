@@ -2,9 +2,11 @@ import { expect, it } from 'vitest'
 import { turns } from '../src/core/math.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { wants } from '../src/sim/foes/move.ts'
+import { stairs } from '../src/sim/stairs.ts'
 import { Router } from '../src/world/route.ts'
+import { partOf } from '../src/world/site.ts'
 import { Space } from '../src/world/space.ts'
-import { put, run, village } from './sim-arena.ts'
+import { put, run, use, village } from './sim-arena.ts'
 
 it('上の階のどの部屋からも、窓を越えずに下の階へ下りられる', { timeout: 200_000 }, () => {
   const { site } = village(),
@@ -56,6 +58,58 @@ it('上の階のどの部屋からも、窓を越えずに下の階へ下りら�
   }
   expect(tried).toBeGreaterThan(100)
   expect(shut).toEqual([])
+})
+
+// 口の近くで行動を選べば、手を離していても反対の端まで歩く。
+it('どの家の階段も、選べば下りきり、上りきる', { timeout: 200_000 }, () => {
+  const g = village(),
+    h = g.state.hero
+  for (const s of g.site.seats) g.state.spent[s.id] = 1
+  for (const f of Object.values(g.state.folk)) f.alive = false
+  const bad: string[] = []
+  let tried = 0
+  for (const { item, name } of g.site.houses)
+    for (const f of partOf(item.part).floors ?? []) {
+      if (item.layer || !f.rise || f.rise < 1.8 || f.d > 1.6) continue
+      const t = f.turn ?? 0,
+        c = Math.cos(item.turn),
+        s = Math.sin(item.turn)
+      for (const end of [-1, 1]) {
+        const z = item.z + f.z + (end * f.rise) / 2,
+          u = f.x + (Math.cos(t) * end * f.w) / 2,
+          v = f.y + (Math.sin(t) * end * f.w) / 2
+        // 口のそばの、立てる所から始める。
+        const from = [0.4, 0.7, 1, 1.4]
+          .flatMap((far) => Array.from({ length: 12 }, (_, k) => ({ far, a: (k * Math.PI) / 6 })))
+          .map(({ far, a }) => {
+            const x = item.x + u * c - v * s + Math.cos(a) * far,
+              y = item.y + u * s + v * c + Math.sin(a) * far
+            return { layer: 0, x, y, z: g.space.stand(0, x, y, z + 0.1) }
+          })
+          .find(
+            (p) =>
+              Math.abs(p.z - z) < 0.2 &&
+              g.space.free(0, p.x, p.y, p.z, 0.28) &&
+              g.space.touch(p, {
+                layer: 0,
+                x: item.x + u * c - v * s,
+                y: item.y + u * s + v * c,
+                z,
+              }),
+          )
+        if (!from) continue
+        Object.assign(h, from, { vx: 0, vy: 0, vz: 0, hp: 100 })
+        const way = stairs(g)
+        if (!way) continue
+        tried++
+        use(g, 'stairs', 'stairs')
+        run(g, 300, {}, () => !h.led)
+        const left = Math.abs(h.z - (z - end * f.rise))
+        if (left > 0.4) bad.push(`${name} ${way.up ? '上り' : '下り'} あと${left.toFixed(1)}m`)
+      }
+    }
+  expect(tried).toBeGreaterThan(40)
+  expect(bad).toEqual([])
 })
 
 const woods = new Set(['oak', 'oakB', 'pine', 'spruce', 'alder', 'willow', 'birch', 'maple'])

@@ -39,8 +39,12 @@ export function walls(s: Site) {
       const from = isGate(a) ? 4 : 3,
         to = far - (isGate(b) ? 4 : 3),
         n = Math.max(1, Math.round((to - from) / 8))
+      // 塔は手前の壁に揃うので、大きく曲がる角では、次の壁の端が塔の部屋へ食い込まないよう離す。
+      const last = ring[i - 1],
+        bend = last ? Math.atan2(uy, ux) - Math.atan2(a[1] - last[1], a[0] - last[0]) : 0,
+        least = !isGate(a) && Math.abs(Math.sin(bend)) > 0.65 ? 8 : 0
       for (let k = 0; k < n; k++) {
-        const u = from + ((to - from) * (k + 0.5)) / n,
+        const u = Math.max(least, from + ((to - from) * (k + 0.5)) / n),
           key = `${id}${i}.${k}`
         if (lost.includes(key)) continue
         const x = a[0] + ux * u,

@@ -3,7 +3,7 @@ import { Sight } from '../src/render/sight.ts'
 import type { Game } from '../src/sim/game.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { shows } from '../src/view/shows.ts'
-import { stairs } from '../src/view/stairs.ts'
+import { stairs } from '../src/sim/stairs.ts'
 import { partOf } from '../src/world/site.ts'
 import { arena, at, dummy, mid, put, run, village, wall, type Arena } from './sim-arena.ts'
 
@@ -112,10 +112,10 @@ it('階段の下では上の階、上では下の階を示し、離れると何�
         y: item.y + u * s + v * c,
         z: item.z + z,
       })
-      return stairs(g)?.text
+      return stairs(g)?.up
     }
-  expect(from(-f.w / 2 - 0.4, 0.1)).toBe('上の階へ')
-  expect(from(f.w / 2 + 0.2, f.rise! + 0.1)).toBe('下の階へ')
+  expect(from(-f.w / 2 - 0.4, 0.1)).toBe(true)
+  expect(from(f.w / 2 + 0.2, f.rise! + 0.1)).toBe(false)
   Object.assign(g.state.hero, { x: 449, y: 252, z: item.z })
   expect(stairs(g)).toBeUndefined()
 })

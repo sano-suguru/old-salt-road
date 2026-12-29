@@ -3,7 +3,9 @@ import { coast, places, roads, size, tracks, veins, type Place } from '../../wor
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
 import { aims, aimsOf, cluesOf } from '../../sim/data/aims.ts'
+import { lodgeOf } from '../../sim/foes/doorstep.ts'
 import { stakeOrder } from '../../sim/story.ts'
+import { tower } from '../../world/regions/village/tower.ts'
 import { core } from '../../world/regions/heart/mains.ts'
 import { button, el } from '../dom.ts'
 import { aimWord, hourWords } from '../words.ts'
@@ -46,7 +48,8 @@ export function mapPanel(g: Game, shut: () => void) {
   const c = el('canvas', 'map')
   c.width = W
   c.height = H
-  let near = g.state.hero.layer > 0
+  // 最初の夜は、村の中のどこへ行くかを決める。
+  let near = g.state.hero.layer > 0 || !!g.state.flags['tapOpen']
   const turn = () => {
     near = !near
     draw(g, c, near)
@@ -274,6 +277,12 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   }
   for (const [id, name] of entriesOf(names))
     if (known(places[id].x, places[id].y)) mark(places[id].x, places[id].y, name)
+  // リーゼに聞いた所は、まだ行っていなくても分かる。
+  if (near && state.folk.liese.met) {
+    const inn = lodgeOf(g)?.house.item
+    mark(tower.x, tower.y, '塔')
+    if (inn) mark(inn.x, inn.y, '二階家')
+  }
   p.font = '11px "Text"'
   for (const z of site.zones) {
     if (

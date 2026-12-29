@@ -11,7 +11,6 @@ import { canBuild, plans } from '../sim/works.ts'
 import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
 import type { Look, Scene } from '../view/scene.ts'
-import { stairs } from '../view/stairs.ts'
 import type { Aim, Controls } from './controls.ts'
 import { keyOf, Lead, Order } from './order.ts'
 import type { Settings } from './settings.ts'
@@ -155,13 +154,16 @@ export class Play {
       })
   }
   private chose = -9
+  private picked = false
+  private gone = 0
   // ホイールで行動を選ぶ。行動が出ている間と選んだ直後は、画面の拡大に使わせない。
   choose(by: number) {
     if (this.list.length) this.chose = this.seconds
     if (this.list.length < 2) return this.seconds - this.chose < 1.5
     this.hud.did(this.game, 'choose')
-    this.pick = (this.pick + by + this.list.length) % this.list.length
+    this.pick = (Math.max(this.pick, by < 0 ? 0 : -1) + by + this.list.length) % this.list.length
     this.pinned = keyOf(this.list[this.pick]!)
+    this.picked = true
     this.lead.show(this.list[this.pick], this.seconds, true)
     return true
   }
@@ -203,10 +205,16 @@ export class Play {
       const eyed = hero.task?.act === 'peeking' ? hero.task.target : undefined
       if (eyed) this.list = this.list.filter((o) => o.target === eyed && o.act !== 'peek')
       const at = this.list.findIndex((o) => keyOf(o) === this.pinned)
-      this.pick = Math.max(0, at)
+      // ホイールで選んだ行動が消えた直後は、何も選ばない。残った先頭の行動を、代わりにしてしまう。
+      if (at >= 0 || !this.picked) this.gone = this.seconds
+      else if (this.seconds - this.gone > 1.5) this.picked = false
+      this.pick = at < 0 && this.picked ? -1 : Math.max(0, at)
       // 掴まれるなどで一度消えた行動は、戻るまで覚えておく。離れたら忘れる。
       if (at >= 0) this.near = { x: hero.x, y: hero.y, layer: hero.layer }
-      else if (this.near.layer !== hero.layer || dist(this.near, hero) > 1.6) this.pinned = ''
+      else if (this.near.layer !== hero.layer || dist(this.near, hero) > 1.6) {
+        this.pinned = ''
+        this.picked = false
+      }
       this.lead.show(this.list[this.pick], this.seconds)
       if (this.list.length > 1) this.hud.ask(this.game, 'choose')
       if (this.paused) break
@@ -277,8 +285,6 @@ export class Play {
       hero.task && !o
         ? own
         : at && { x: clamp(at.x, 90, innerWidth - 90), y: clamp(at.y, 40, innerHeight - 80) }
-    const way = this.paused || hero.held ? undefined : stairs(game)
-    hud.steps(way?.text ?? '', way && this.page(way.p.x, way.p.y, way.p.z))
     hud.note(this.placing ? (why ?? plans[this.placing.kind].name) : '', !!why)
     hud.frame(
       game,

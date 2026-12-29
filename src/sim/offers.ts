@@ -26,6 +26,7 @@ import {
   isIron,
   below,
 } from './doors.ts'
+import { stairs, tread } from './stairs.ts'
 import { lifts } from './foes/doorstep.ts'
 import { behind } from './foes/sense.ts'
 import { arise, spawn } from './foes/spawn.ts'
@@ -200,6 +201,15 @@ export function offers(g: Game): Offer[] {
   }
   graveOffers(g, out)
   glowOffers(g, out)
+  const flight = h.led ? undefined : stairs(g)
+  if (flight)
+    out.push({
+      act: 'stairs',
+      target: 'stairs',
+      text: flight.up ? '上の階へ上がる' : '下の階へ下りる',
+      p: flight.p,
+      rank: 0.9,
+    })
   waterOffers(g, out)
   worksOffers(g, out)
   // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
@@ -215,7 +225,15 @@ export function offers(g: Game): Offer[] {
     // 戸口に立っている間は、出入りを眺める行動より先に出す。
     (atDoor && idle.has(o.act) ? 1.2 : 0) +
     // 追われている間は、逃げ道と戸を先に出す。
-    (hunted && !striking ? (o.act === 'pass' ? 2.6 : g.doorOf.has(o.target) ? 1.5 : 0) : 0) +
+    (hunted && !striking
+      ? o.act === 'pass'
+        ? 2.6
+        : o.act === 'stairs'
+          ? 2
+          : g.doorOf.has(o.target)
+            ? 1.5
+            : 0
+      : 0) +
     (striking && o.act === 'drive' ? 3 : 0)
   // 追われている間は、眺める行動を出さない。
   const open = hunted ? out.filter((o) => !idle.has(o.act)) : out,
@@ -877,6 +895,9 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       g.sound('cloth', h, 6, { by: 'hero' })
       return
     }
+    case 'stairs':
+      tread(g)
+      return
     case 'emerge':
       delete h.hidden
       g.sound('cloth', h, 3, { by: 'hero' })
