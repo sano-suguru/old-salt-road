@@ -274,53 +274,60 @@ export class Space {
       dy = b.y - a.y,
       dz = b.z - a.z,
       long = Math.hypot(dx, dy)
-    let best = 1
+    let best = 1,
+      t0 = 0,
+      t1 = 1
     const seen = new Set<Box>()
+    // 各軸で箱の内側にある区間を重ねる。箱ごとに三軸分の配列を作らない。
+    const clip = (p: number, d: number, lo: number, hi: number) => {
+      if (Math.abs(d) < 1e-9) return !(p < lo || p > hi)
+      const q = (lo - p) / d,
+        w = (hi - p) / d
+      t0 = Math.max(t0, Math.min(q, w))
+      t1 = Math.min(t1, Math.max(q, w))
+      return !(t0 > t1)
+    }
     const test = (o: Box) => {
+      if (kind === 'sight' ? !o.look || o.open : o.open) return
       if (seen.has(o)) return
       seen.add(o)
-      if (kind === 'sight' ? !o.look || o.open : o.open) return
       const px = a.x - o.x,
         py = a.y - o.y,
         u = px * o.c + py * o.s,
         v = py * o.c - px * o.s,
         du = dx * o.c + dy * o.s,
         dv = dy * o.c - dx * o.s
-      let t0 = 0,
-        t1 = best
-      for (const [p, d, lo, hi] of [
-        [u, du, -o.hw, o.hw],
-        [v, dv, -o.hd, o.hd],
-        [a.z, dz, o.z0, o.z1],
-      ] as const) {
-        if (Math.abs(d) < 1e-9) {
-          if (p < lo || p > hi) return
-          continue
-        }
-        const q = (lo - p) / d,
-          w = (hi - p) / d
-        t0 = Math.max(t0, Math.min(q, w))
-        t1 = Math.min(t1, Math.max(q, w))
-        if (t0 > t1) return
-      }
+      t0 = 0
+      t1 = best
+      if (!clip(u, du, -o.hw, o.hw) || !clip(v, dv, -o.hd, o.hd) || !clip(a.z, dz, o.z0, o.z1))
+        return
       if (t0 < best && this.alive(o)) {
         best = t0
         if (found) found.box = o
       }
     }
-    // 線分が通る2 mごとの点で升を拾う。
+    // 同じ升の中では、静止物（4 m）と動く物（2 m）をそれぞれ一度だけ調べる。
     const n = Math.max(1, Math.ceil(long / 1))
-    let lastA = '',
-      lastB = ''
+    let fixedX = NaN,
+      fixedY = NaN,
+      lastX = NaN,
+      lastY = NaN
     for (let i = 0; i <= n && i / n <= best + 1.5 / n; i++) {
       const x = a.x + (dx * i) / n,
-        y = a.y + (dy * i) / n
-      const ka = `${Math.floor(x / 4)},${Math.floor(y / 4)}`,
-        kb = `${Math.floor(x / 2)},${Math.floor(y / 2)}`
-      if (ka !== lastA) for (const o of this.site.boxesAt(layer, x, y)) test(o)
-      if (kb !== lastB) for (const o of this.near(layer, x, y)?.boxes ?? []) test(o)
-      lastA = ka
-      lastB = kb
+        y = a.y + (dy * i) / n,
+        sx = Math.floor(x / 4),
+        sy = Math.floor(y / 4),
+        ix = Math.floor(x / 2),
+        iy = Math.floor(y / 2)
+      if (sx !== fixedX || sy !== fixedY) {
+        for (const o of this.site.boxesAt(layer, x, y)) test(o)
+        fixedX = sx
+        fixedY = sy
+      }
+      if (ix === lastX && iy === lastY) continue
+      for (const o of this.near(layer, x, y)?.boxes ?? []) test(o)
+      lastX = ix
+      lastY = iy
     }
     // 地形と岩壁。床や天井は、見下ろす時に足元の板が遮る。
     const cave = layer ? this.site.cave(layer)! : undefined
@@ -348,12 +355,15 @@ export class Space {
       best = t
       if (found) delete found.box
     }
-    for (let i = 0, last = '', to = best; i <= n && i / n <= to + 1 / n; i++) {
+    lastX = lastY = NaN
+    for (let i = 0, to = best; i <= n && i / n <= to + 1 / n; i++) {
       const x = a.x + (dx * i) / n,
         y = a.y + (dy * i) / n,
-        key = `${Math.floor(x / 2)},${Math.floor(y / 2)}`
-      if (key === last) continue
-      last = key
+        ix = Math.floor(x / 2),
+        iy = Math.floor(y / 2)
+      if (ix === lastX && iy === lastY) continue
+      lastX = ix
+      lastY = iy
       for (const d of this.site.decksAt(layer, x, y)) cross(d)
       for (const d of this.near(layer, x, y)?.decks ?? []) cross(d)
     }
