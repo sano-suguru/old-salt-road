@@ -15,7 +15,8 @@ type Node = {
   y: number
   // 升の中央からずれているか。
   off: boolean
-  done: boolean
+  // 同じ位置へ先に着く、より安い経路が見つかった時のキャッシュの世代。
+  superseded: number
 }
 export type Want = {
   // 体の太さと背の高さ。
@@ -72,15 +73,20 @@ export class Router {
   private cache = new Map<number, Cell>()
   private cacheSize = 0
   private version = -1
+  private generation = 0
   // 調べた升の数。1 tick に求める経路の量を、呼ぶ側で限るのに使う。
   spent = 0
   constructor(space: Space) {
     this.space = space
   }
+  private stale() {
+    return this.space.version !== this.version || this.cacheSize > 60000
+  }
   // 升の足場と、体が入るか。2は壊せば通れる所。
   private cell(layer: number, i: number, j: number, from: number, w: Want): Cell {
     const { space } = this
-    if (space.version !== this.version || this.cacheSize > 60000) {
+    if (this.stale()) {
+      this.generation++
       this.version = space.version
       this.cache.clear()
       this.cacheSize = 0
@@ -144,7 +150,7 @@ export class Router {
       y: a.y,
       // 物に触れている時は、離れる向きを選べるように確かめない。
       off: space.free(a.layer, a.x, a.y, a.z, w.r > 0.5 ? w.r * 0.8 : 0.22, w.tall),
-      done: false,
+      superseded: -1,
     }
     const seen = new Map<number, Node>(),
       heap: Node[] = [start]
@@ -181,8 +187,6 @@ export class Router {
       : []
     while (heap.length && count++ < most) {
       const n = pop(heap)
-      if (n.done) continue
-      n.done = true
       const l = left(n.i, n.j, n.z)
       if (l < bestLeft) {
         bestLeft = l
@@ -242,20 +246,36 @@ export class Router {
           // 目的地へ近い方を少し優先し、調べる升を減らす。
           f: g + left(i, j, c.z) * 1.25,
           from: n,
-          done: false,
+          superseded: -1,
         }
+        // 丸めたキーが同じでも、段や障害物を避けた位置が違えば両方を調べる。
+        // 同点は取り出す順が決まらないので、必ず先に出る経路だけを使う。
+        if (
+          old &&
+          node.f < old.f &&
+          old.i === i &&
+          old.j === j &&
+          old.x === c.x &&
+          old.y === c.y &&
+          old.z === c.z &&
+          old.off === c.off
+        )
+          old.superseded = this.generation
         seen.set(k, node)
         add(heap, node)
         return true
       }
-      const e = visit(n.i + 1, n.j, n.z, unit),
-        o = visit(n.i - 1, n.j, n.z, unit),
-        s = visit(n.i, n.j + 1, n.z, unit),
-        u = visit(n.i, n.j - 1, n.z, unit)
-      if (e && s) visit(n.i + 1, n.j + 1, n.z, unit * Math.SQRT2)
-      if (e && u) visit(n.i + 1, n.j - 1, n.z, unit * Math.SQRT2)
-      if (o && s) visit(n.i - 1, n.j + 1, n.z, unit * Math.SQRT2)
-      if (o && u) visit(n.i - 1, n.j - 1, n.z, unit * Math.SQRT2)
+      // 古い候補も探索上限には数える。地形の再計算や追加費用がある時は省かない。
+      if (n.superseded !== this.generation || w.cost || this.stale()) {
+        const e = visit(n.i + 1, n.j, n.z, unit),
+          o = visit(n.i - 1, n.j, n.z, unit),
+          s = visit(n.i, n.j + 1, n.z, unit),
+          u = visit(n.i, n.j - 1, n.z, unit)
+        if (e && s) visit(n.i + 1, n.j + 1, n.z, unit * Math.SQRT2)
+        if (e && u) visit(n.i + 1, n.j - 1, n.z, unit * Math.SQRT2)
+        if (o && s) visit(n.i - 1, n.j + 1, n.z, unit * Math.SQRT2)
+        if (o && u) visit(n.i - 1, n.j - 1, n.z, unit * Math.SQRT2)
+      }
       const x = (n.i + 0.5) * unit,
         y = (n.j + 0.5) * unit
       for (const c of climbs) {
