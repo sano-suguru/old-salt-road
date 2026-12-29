@@ -1,6 +1,6 @@
 import { dist, least } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
-import type { Door, House, Pos } from '../../world/site.ts'
+import type { Door, House, Item, Pos } from '../../world/site.ts'
 import { isDead, type FoeDef } from '../data/foes.ts'
 import { middle, outward, setDoor, shutUp, touchDoor } from '../doors.ts'
 import type { Game } from '../game.ts'
@@ -199,15 +199,21 @@ export const step = { come: 0, knock: 1, enter: 2, sit: 3, away: 4 } as const
 const rap = (1 / 0.45) * rate
 const spell = 11 * rate
 export const calls = 4
+// 椅子の配置は固定。家の有無や戸の外に立てるかはその都度調べる。
+const chairs = new WeakMap<House, Item>()
 export const lodgeOf = (g: Game) => {
   const house = g.site.houses.find((h) => h.name === '向かいの二階家')
   if (!house || !g.site.shown(house.item)) return undefined
-  const front = house.doors.find((d) => d.kind === 'door' && porch(g, d))!,
-    room = house.rooms.find((r) => r.name === '土間')!,
+  const front = house.doors.find((d) => d.kind === 'door' && porch(g, d))!
+  let chair = chairs.get(house)
+  if (!chair) {
+    const room = house.rooms.find((r) => r.name === '土間')!
     chair = least(
       g.site.items.filter((i) => i.part === 'chair' && !i.layer && dist(i, house.item) < 5),
       (i) => dist(i, { x: room.cx, y: room.cy }),
     )
+    if (chair) chairs.set(house, chair)
+  }
   return chair && { house, front, chair }
 }
 function lodge(g: Game, f: Foe, d: FoeDef, v: View): boolean {
