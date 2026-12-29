@@ -51,3 +51,19 @@ it.each(classes)('%sの舟で鎖が鳴り、投げた武器が足元で一度だ
   expect(cues.some((c) => c.name === 'block')).toBe(false)
   expect(g.state.noises).toEqual([])
 })
+it('舟が離れると水を押す音だけが遠ざかり、渡し守は声を出さない。敵は呼ばない', () => {
+  const g = arena({ cls: 'knight' }),
+    { hero } = g.state,
+    from = g.tick
+  maroon(g)
+  const { cues } = run(g, cast.gone)
+  expect(new Set(cues.map((c) => c.name))).toEqual(new Set(['chain', 'cast', 'oar']))
+  expect(cues.every((c) => !c.who)).toBe(true)
+  const strokes = cues.filter((c) => c.name === 'oar'),
+    far = strokes.map((c) => Math.hypot(c.x - hero.x, c.y - hero.y))
+  expect(strokes.length).toBeGreaterThan(3)
+  expect(strokes[0]!.t - from).toBeGreaterThan(cast.leave)
+  expect(far).toEqual(far.toSorted((a, b) => a - b))
+  expect(far.at(-1)!).toBeGreaterThan(far[0]! + 12)
+  expect(g.state.noises).toEqual([])
+})

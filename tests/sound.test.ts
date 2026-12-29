@@ -205,6 +205,12 @@ describe('環境音', () => {
     expect(outside).not.toBe(distant({ ...here, region: 'village', indoors: true }))
     expect(outside).not.toBe(distant({ ...here, region: 'village', under: true }))
   })
+  it('遠くの物音に、人の唸りと聞き違える、高さの続く録音を使わない', () => {
+    // 再生する速さと高域の削り方を掛けて、70〜420 Hz の高さが0.2秒より長く続いた録音。鐘は除く。
+    const like = ['foghorn', 'groaning', 'creakLong', 'creak', 'moan', 'wheeze', 'horde']
+    for (const [region, list] of Object.entries(objects))
+      for (const l of list.flat()) expect(like, region).not.toContain(l.clip)
+  })
 })
 
 describe('字幕', () => {
@@ -254,6 +260,7 @@ class Node {
   attack = new Knob()
   release = new Knob()
   started = false
+  loop = false
   until = Infinity
   #ended: (() => void)[] = []
   connect(to: unknown) {
@@ -294,8 +301,14 @@ class Deck {
   sampleRate = 32000
   destination = new Node()
   sources: Node[] = []
+  // 繰り返さずに鳴らした音の数。
+  get once() {
+    return this.#all.filter((s) => s.started && !s.loop).length
+  }
+  #all: Node[] = []
   #source() {
     const node = new Node()
+    this.#all.push(node)
     this.sources.push(node)
     return node
   }
@@ -340,7 +353,8 @@ function desk() {
     }
     return count
   }
-  return { sound, run }
+  const once = () => deck.once
+  return { sound, run, once }
 }
 
 describe('鳴らす仕組み', () => {
@@ -371,6 +385,15 @@ describe('鳴らす仕組み', () => {
     const late = run(60, (i) => (i % 15 ? [] : [cue('step', { who: 'walker' })]))
     expect(late).toBeLessThan(early + 20)
   })
+  it('舟が去るまでは、遠くの物音を鳴らさない', () => {
+    const quiet = { ...here, region: 'ferry' }
+    const usual = desk(),
+      cast = desk()
+    usual.run(44, () => [], quiet)
+    cast.run(44, () => [], { ...quiet, lull: true })
+    expect(usual.once()).toBeGreaterThan(0)
+    expect(cast.once()).toBe(0)
+  })
   it('止めている間は、画面の音だけを鳴らす', () => {
     const { sound, run } = desk()
     const still = { ...here, paused: true }
@@ -399,6 +422,12 @@ describe('素材の記録', () => {
       expect(s.author, key).not.toBe('')
       expect(s.checked, key).toMatch(/^\d{4}-\d\d-\d\d$/)
     }
+  })
+  it('言葉を話す録音を、どの音にも使わない', () => {
+    for (const [key, s] of Object.entries(sources))
+      expect(decodeURIComponent(s.url), key).not.toMatch(
+        /whispers|recit|talk|speech|speak|convers/i,
+      )
   })
   it('収録時の会話や咳払いに重なる区間を、どの効果音にも使わない', () => {
     const avoid: Record<string, [number, number]> = {

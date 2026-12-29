@@ -391,22 +391,6 @@
     "checked": "2026-12-25",
     "sha256": "fb9a46b83e6a0ecf36dd3411c6cd883c1fac9ab9b5914868f2069989823f4656"
   },
-  "R21-26": {
-    "page": "https://archive.org/details/Red_Library_Voices_Men_1",
-    "url": "https://archive.org/download/Red_Library_Voices_Men_1/R21-26-Man%20Reciting%20Prayer.flac",
-    "author": "USC Sound Effect Archive",
-    "license": "CC0 1.0",
-    "checked": "2026-12-25",
-    "sha256": "14965b90b260e35310c8b01afb4367634dc6cdcfdaa837279a51716d49f62873"
-  },
-  "R21-27": {
-    "page": "https://archive.org/details/Red_Library_Voices_Men_1",
-    "url": "https://archive.org/download/Red_Library_Voices_Men_1/R21-27-Man%20Whispers.flac",
-    "author": "USC Sound Effect Archive",
-    "license": "CC0 1.0",
-    "checked": "2026-12-25",
-    "sha256": "8698ed55c11777927e8df8ceac5d5d05322dacc05dc44c087c29accf35696080"
-  },
   "R21-34": {
     "page": "https://archive.org/details/Red_Library_Voices_Women",
     "url": "https://archive.org/download/Red_Library_Voices_Women/R21-34-Woman%20Whimpers.flac",
@@ -758,14 +742,6 @@
     "license": "CC0 1.0",
     "checked": "2026-12-25",
     "sha256": "57f3d6d1455b8cdd9c6fce02e916493dd0bd2ea744c574903a78c353c92cfcea"
-  },
-  "boat": {
-    "page": "https://archive.org/details/SSE_Library_BOATS",
-    "url": "https://archive.org/download/SSE_Library_BOATS/MISC/BOATMisc-CREAKS_Boat%20creaking%3B%20moving%20against%20dock_CS_USC.flac",
-    "author": "USC Sound Effect Archive",
-    "license": "CC0 1.0",
-    "checked": "2026-12-23",
-    "sha256": "83dd8798d976715acbd2e07dd22bb2ed54de67d56ec11b0e80bcf3f83105ed86"
   },
   "burn": {
     "page": "https://archive.org/details/SSE_Library_FIRE",
@@ -1588,14 +1564,6 @@
     "license": "CC0 1.0",
     "checked": "2026-12-25",
     "sha256": "12d4dbcbc334a7d61528fd0d33833e4ef766ee23623dcb4fa8b1fcd690fae867"
-  },
-  "menmurmur": {
-    "page": "https://archive.org/details/SSE_Library_CROWDS",
-    "url": "https://archive.org/download/SSE_Library_CROWDS/WALLA/CRWDWalla_Group%20of%20men%20murmur%20in%20indoor%20space%3B%20dice_CS_USC.flac",
-    "author": "USC Sound Effect Archive",
-    "license": "CC0 1.0",
-    "checked": "2026-12-25",
-    "sha256": "c004bcaf5d91d65a7d112f146721f6a7c70a5dd22221963e4680a57a0d4e6e06"
   },
   "undermetal": {
     "page": "https://archive.org/details/SSE_Library_AMBIENCE",

@@ -106,16 +106,21 @@ export function tones(h: Hearing, t: number, stake: number): Tones {
 type Far = readonly Layer[]
 const far = (...layers: Layer[]): Far => layers
 // 遠くの物音。敵の声に使う録音は避け、低くこもらせて、近くの危険と聞き分けられるようにする。
+// 高さのはっきりした音を長く伸ばすと、近くの人が唸ったように聞こえる。木は短く、元の速さに近く鳴らす。
 export const objects: Record<string, readonly Far[]> = {
   ferry: [
-    far(use('creakLong', 0.3, { rate: 0.8, low: 900 })),
+    far(
+      use('knock', 0.26, { rate: 0.6, low: 700 }),
+      use('knock', 0.16, { at: 0.9, rate: 0.66, low: 700 }),
+    ),
+    far(use('boardCreak', 0.26, { rate: 0.9, low: 1300 })),
     far(use('oar', 0.2, { rate: 0.7, low: 1100 })),
     far(use('chain', 0.16, { rate: 0.6, low: 1400 })),
-    far(use('foghorn', 0.12, { rate: 0.75, low: 500 })),
+    far(use('splash', 0.2, { rate: 0.6, low: 900, attack: 0.08 })),
   ],
   village: [
     far(use('wheelSqueak', 0.14, { rate: 0.55, low: 1500 })),
-    far(use('creakLong', 0.26, { rate: 0.7, low: 1000 })),
+    far(use('boardCreak', 0.28, { rate: 0.9, low: 1200 })),
     far(use('doorShut', 0.22, { rate: 0.7, low: 700 })),
     far(use('handbell', 0.08, { rate: 0.7, low: 1800 })),
   ],
@@ -142,11 +147,11 @@ export const objects: Record<string, readonly Far[]> = {
       use('pick', 0.14, { rate: 0.7, low: 1200 }),
       use('pick', 0.12, { at: 1.1, rate: 0.72, low: 1200 }),
     ),
-    far(use('groaning', 0.28, { rate: 0.6, low: 500 })),
+    far(use('slide', 0.26, { rate: 0.6, low: 600 })),
     far(use('chain', 0.14, { rate: 0.5, low: 1000 })),
   ],
   city: [
-    far(use('creakLong', 0.26, { rate: 0.75, low: 1100 })),
+    far(use('bigCreak', 0.24, { rate: 0.9, low: 1100 })),
     far(use('doorShut', 0.26, { rate: 0.65, low: 700 })),
     far(use('clank', 0.2, { rate: 0.7, low: 900 })),
     far(use('rubble', 0.2, { rate: 0.8, low: 900 })),
@@ -154,7 +159,7 @@ export const objects: Record<string, readonly Far[]> = {
   ],
   forest: [
     far(use('bigCreak', 0.26, { rate: 0.6, low: 800 })),
-    far(use('groaning', 0.26, { rate: 0.75, low: 600 })),
+    far(use('timber', 0.24, { rate: 0.7, low: 700 })),
     far(use('crack', 0.2, { rate: 0.7, low: 1600 })),
     far(use('leather', 0.26, { rate: 0.45, low: 900 })),
   ],
@@ -178,18 +183,18 @@ export const objects: Record<string, readonly Far[]> = {
     far(use('deep', 0.2, { rate: 0.6, low: 420 })),
   ],
   road: [
-    far(use('creakLong', 0.24, { rate: 0.6, low: 800 })),
+    far(use('bigCreak', 0.22, { rate: 0.9, low: 900 })),
     far(use('timber', 0.24, { rate: 0.7, low: 600 })),
     far(use('rubble', 0.2, { rate: 0.7, low: 800 })),
   ],
   title: [
     far(use('toll', 0.12, { rate: 0.42, low: 420 })),
-    far(use('groaning', 0.18, { rate: 0.6, low: 420 })),
+    far(use('boulders', 0.2, { rate: 0.6, low: 420 })),
     far(use('earth', 0.26, { rate: 0.8, low: 300 })),
   ],
   indoors: [
     far(use('boardCreak', 0.24, { rate: 0.75, low: 1200 })),
-    far(use('creakLong', 0.2, { rate: 0.8, low: 1100 })),
+    far(use('timber', 0.18, { rate: 0.8, low: 900 })),
     far(use('knock', 0.18, { rate: 0.7, low: 700 })),
     far(use('stepStraw', 0.12, { rate: 0.7, low: 2200 })),
   ],

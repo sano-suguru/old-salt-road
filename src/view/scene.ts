@@ -881,6 +881,7 @@ export class Scene {
         blood: near(8, (l) => l.kind === 'blood'),
         crowd,
       },
+      lull: !!state.ashore,
       paused,
     }
   }

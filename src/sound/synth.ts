@@ -348,12 +348,6 @@ export function throat(
   }
   return out
 }
-// 高い唸りと低い唸りを重ねた、歪んだ叫びの荒れ。
-export function rasp(x: Wave, hz: number, depth: number) {
-  for (let i = 0; i < x.length; i++)
-    x[i]! *= 1 - depth + depth * Math.abs(Math.sin((Math.PI * hz * i) / rate))
-  return x
-}
 export function reverse(x: Wave): Wave {
   return x.toReversed()
 }

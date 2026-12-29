@@ -147,7 +147,7 @@ function roar(g: Game) {
 function song(g: Game, layer: number) {
   if (!g.flag('mineSing')) return
   g.set('mineSing', 0)
-  g.sound('mutter', at(g, layer, 1084, 517), 0, { who: 'walker', far: 30 })
+  g.sound('mutter', at(g, layer, 1084, 517), 0, { stuff: 'song', far: 30 })
   const giant = digger(g)
   if (!giant || giant.form['pinned'] || giant.mind === 'chase' || dist(giant, g.state.hero) > 60)
     return

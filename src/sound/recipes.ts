@@ -1,6 +1,6 @@
 import type { Cue, CueName } from './cue.ts'
 import { creatures, said } from './creatures.ts'
-import { use, vary, type Layer, type Recipe } from './layer.ts'
+import { hushed, use, vary, type Layer, type Recipe } from './layer.ts'
 import { keysOf } from './table.ts'
 
 type Stuff = readonly Layer[]
@@ -114,7 +114,7 @@ function mimicry(voice: Stuff): Layer[] {
   return [
     ...vary(voice, { rate: 0.985 }),
     ...vary(voice, { rate: 1.035, gain: 0.55, at: 0.045 }),
-    use('whisper', 0.42, { back: true, at: 0.7, rate: 1.1 }),
+    ...hushed(0.42, { back: true, at: 0.7, rate: 1.1 }),
     use('leather', 0.16, { at: 0.2, rate: 0.6 }),
   ]
 }
@@ -154,9 +154,9 @@ function person(who: Folk, cue: Cue): Stuff | undefined {
         ? [use('titter', 0.5, { rate: rate * 1.12 })]
         : [use('laugh', 0.5, { rate: rate * 1.35 })]
     case 'whisper':
-      return [use('whisper', 0.5, { rate: rate * (f ? 1.16 : 1.04) })]
+      return hushed(0.5, { rate: rate * (f ? 1.16 : 1.04) })
     case 'mutter':
-      return [use('murmur', 0.42, { rate: rate * (f ? 1.5 : 1.15), low: 2200 })]
+      return hushed(0.42, { rate: rate * 0.8 })
     case 'growl':
       return [use(f ? 'grunt' : 'hurt', 0.5, { rate: rate * 0.8 })]
     case 'chew':
@@ -429,7 +429,7 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
   bark: [use('woof', 0.9), use('snarl', 0.35, { at: 0.2, length: 0.5 })],
   caw: [use('caw', 0.7), use('caw', 0.55, { at: 0.42, rate: 0.95 })],
   roar: [use('roar', 0.9)],
-  whisper: [use('whisper', 0.55)],
+  whisper: hushed(0.55),
   call: (c) => calls[callers[Math.floor((c.vary ?? 0) * callers.length) % callers.length]!]!,
   sob: [use('sob', 0.55)],
   laugh: [use('laugh', 0.55)],
@@ -441,7 +441,27 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
   ],
   drag: [use('grate', 0.4, { rate: 0.6 }), use('grind', 0.45, { rate: 0.6 })],
   grind: [use('grind', 0.7)],
-  mutter: [use('murmur', 0.45)],
+  mutter: (c) =>
+    c.stuff === 'song'
+      ? // 壁の奥で大勢が口を閉じて歌う、低い節。
+        [
+          [0, 0.8, 1.1],
+          [0.95, 0.9, 0.75],
+          [1.6, 0.96, 1.2],
+          [2.7, 0.72, 1.9],
+        ].flatMap(([at, rate, length]) =>
+          [1, 1.012].map((off) =>
+            use('foghorn', 0.42, {
+              at: at! + (off - 1) * 4,
+              rate: rate! * off,
+              length: length!,
+              attack: 0.16,
+              low: 620,
+              shake: [4.6, 0.18],
+            }),
+          ),
+        )
+      : hushed(0.45, { rate: 0.8 }),
   hush: [use('gasp', 0.8, { rate: 0.9, length: 0.36 })],
 
   // 鼓動の本体は heart.ts が作る。ここでは、読めない時にも低い一打が鳴るようにする。

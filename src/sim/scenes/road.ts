@@ -308,14 +308,15 @@ scene({
     { at: 6, run: (g, p) => call(g, p, 11) },
     {
       at: 6.8,
-      run: (g) => g.say('道の反対側からも「こっちだ」と呼ぶ。声も、息を継ぐ所も、同じだ'),
+      run: (g) => g.say('道の反対側からも「こっちだ」と呼ぶ。声も、途切れる所も、同じだ'),
     },
     { at: 11, run: (g, p) => g.sound('hush', { ...p, ...called }, 0, { far: 40, by: '' }) },
   ],
 })
 const call = (g: Game, p: { layer: number; z: number }, b: number) =>
-  g.sound('whisper', { ...p, ...side(called, abreast(g, called), b) }, 0, {
+  g.sound('call', { ...p, ...side(called, abreast(g, called), b) }, 0, {
     who: 'caller',
+    vary: 0.7,
     far: 30,
     by: '',
   })

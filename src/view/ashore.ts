@@ -3,7 +3,7 @@ import type { Pose } from '../body/core/figure.ts'
 import { clamp, mix, smooth } from '../core/math.ts'
 import type { Lamp } from '../render/sight.ts'
 import type { Thing } from '../render/stage.ts'
-import { berth, bow, cast, landingOf } from '../sim/ashore.ts'
+import { bow, cast, landingOf, skiffAt, stroke } from '../sim/ashore.ts'
 import { itemOf } from '../sim/data/items.ts'
 import type { Game } from '../sim/game.ts'
 import { classes, rate } from '../sim/state.ts'
@@ -32,14 +32,10 @@ export function leaving(g: Game, k: number, beat: number): Leaving | undefined {
   const tick = g.tick + k - a.since,
     t = tick / rate,
     off = Math.max(0, (tick - cast.leave) / rate),
-    // 押し出してから、ゆっくり速さが乗る。
-    far = 1.05 * (off - 2.4 * (1 - Math.exp(-off / 2.4))),
-    turn = 0.16 * smooth(3, 26, off),
+    { x, y, turn, far } = skiffAt(a, off),
     fade = 1 - smooth(20, 32, far)
   if (fade <= 0) return undefined
-  const x = a.x + berth.x - far * Math.cos(turn * 0.5),
-    y = a.y + berth.y - far * Math.sin(turn * 0.5),
-    on = (u: number, v: number) => ({
+  const on = (u: number, v: number) => ({
       x: x + Math.cos(turn) * u - Math.sin(turn) * v,
       y: y + Math.sin(turn) * u + Math.cos(turn) * v,
     }),
@@ -72,7 +68,7 @@ export function leaving(g: Game, k: number, beat: number): Leaving | undefined {
       ...common,
     })
   }
-  const push = Math.sin(off * 1.3),
+  const push = Math.cos(((off - stroke.first) / stroke.every) * 2 * Math.PI),
     about = smooth(0, 1.4, off)
   riders.push({
     id: 'ashore/escort',

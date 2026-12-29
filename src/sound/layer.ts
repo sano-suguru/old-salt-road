@@ -43,6 +43,30 @@ export const use = (clip: Layer['clip'], gain: number, shape: Shape = {}): Layer
   gain,
   ...shape,
 })
+// 言葉のないささやき。短い息を、口の形を変えるように高さを替えながら継ぐ。
+// 話し声の録音は、こもらせても逆さにしても元の言葉が残るので使わない。
+const mouth = [
+  [0, 800],
+  [0.17, 2100],
+  [0.33, 1300],
+  [0.58, 2700],
+  [0.72, 900],
+  [0.93, 1700],
+  [1.17, 1150],
+] as const
+export const hushed = (
+  gain: number,
+  { rate = 1, at = 0, back }: Pick<Shape, 'rate' | 'at' | 'back'> = {},
+): Layer[] =>
+  mouth.map(([t, hz], i) =>
+    use('whisper', gain * (i % 3 ? 0.45 : 0.58), {
+      at: at + t / rate,
+      rate: rate * (1 + ((i * 5) % 7) * 0.02),
+      peak: [hz * rate, 11],
+      attack: 0.03,
+      ...(back && { back }),
+    }),
+  )
 // 組み立て済みの音を、まとめて高くする、遅らせる、弱める。
 export const vary = (
   layers: readonly Layer[],

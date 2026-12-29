@@ -161,5 +161,7 @@ export type Hearing = {
   stakes: number
   // 水、火、森などの近さ（0〜1）。
   around: Readonly<Record<'water' | 'fire' | 'trees' | 'blood' | 'crowd', number>>
+  // 降ろされた直後。遠くの物音を渡し守の声と取り違えないよう、舟が去るまで鳴らさない。
+  lull?: boolean
   paused: boolean
 }

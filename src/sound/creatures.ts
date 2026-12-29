@@ -1,5 +1,5 @@
 import type { CueName } from './cue.ts'
-import { use, vary, type Layer } from './layer.ts'
+import { hushed, use, vary, type Layer } from './layer.ts'
 
 type Step = readonly Layer[]
 type Creature = {
@@ -27,7 +27,10 @@ export const creatures: Record<string, Creature> = {
     says: {
       breath: [use('wheeze', 0.45, { rate: 0.85, length: 1.3, attack: 0.15 })],
       shriek: [use('moan', 0.8, { rate: 1.35, bend: 0.85 }), use('bark', 0.6, { at: 0.03 })],
-      mutter: [use('prayer', 0.45, { rate: 0.88, low: 1500, length: 1.9, attack: 0.3 })],
+      mutter: [
+        use('throat', 0.3, { rate: 0.62, low: 1400, length: 1.9, attack: 0.3 }),
+        use('moan', 0.32, { at: 0.35, rate: 0.7, low: 1100, attack: 0.25 }),
+      ],
       die: throes('wheeze', 0.78),
     },
     step: (g) => [
@@ -141,11 +144,8 @@ export const creatures: Record<string, Creature> = {
     ],
     fierce: [use('heave', 0.8, { rate: 1.3, high: 250 }), use('gore', 0.4, { at: 0.1, rate: 0.9 })],
     says: {
-      whisper: [use('whisper', 0.7, { rate: 0.82 })],
-      call: [
-        use('yell', 0.55, { only: 0, rate: 0.72, low: 2300 }),
-        use('whisper', 0.4, { at: 0.2 }),
-      ],
+      whisper: hushed(0.7, { rate: 0.82 }),
+      call: [use('yell', 0.55, { only: 0, rate: 0.72, low: 2300 }), ...hushed(0.4, { at: 0.2 })],
       laugh: [use('laugh', 0.6, { rate: 0.8, low: 2600 })],
     },
   },
@@ -542,7 +542,12 @@ export const creatures: Record<string, Creature> = {
     ],
   },
   tailor: {
-    calm: [use('prayer', 0.5, { rate: 1.12, low: 700, length: 2.2, attack: 0.3 })],
+    // 縫った口から声は出ない。鼻の息と、針を引く衣擦れだけがする。
+    calm: [
+      use('breath', 0.4, { rate: 0.8, peak: [900, 8], attack: 0.1 }),
+      use('cloth', 0.34, { at: 0.5, rate: 0.75, attack: 0.05 }),
+      use('breath', 0.34, { at: 1.1, rate: 0.66, peak: [700, 8], back: true }),
+    ],
     fierce: [
       use('throat', 0.7, { rate: 1.3, low: 900 }),
       use('leather', 0.4, { at: 0.1, rate: 1.4 }),
@@ -723,8 +728,8 @@ export const creatures: Record<string, Creature> = {
   },
   caller: {
     calm: [
-      use('whisper', 0.6, { back: true, rate: 0.95 }),
-      use('whisper', 0.45, { at: 0.3, rate: 0.8 }),
+      ...hushed(0.6, { back: true, rate: 0.95 }),
+      ...hushed(0.45, { at: 0.3, rate: 0.8 }),
       use('mutant', 0.35, { at: 0.15, back: true, rate: 1.2 }),
     ],
     fierce: [
