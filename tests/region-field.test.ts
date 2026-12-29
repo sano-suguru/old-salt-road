@@ -6,7 +6,7 @@ import { isItem } from '../src/sim/data/items.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
-import type { Foe } from '../src/sim/state.ts'
+import { rate, type Foe } from '../src/sim/state.ts'
 import { open } from '../src/sim/stores.ts'
 import { ignite } from '../src/sim/strike.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
@@ -256,12 +256,11 @@ describe('徴兵官オズヴァルトを倒さずに楔を打つ', () => {
     // よろめいている間に押した操作も、収まってから効く。
     order(g, again)
     run(g, 20, {}, () => !!h.task)
-    expect(h.task!.t).toBeGreaterThan(before * 0.5)
-    expect(h.task!.t).toBeLessThan(before)
+    expect(h.task!.t).toBeGreaterThanOrEqual(before)
     // 長く離れると、初めからになる。
     order(g, { do: 'stop' })
     g.state.foes = []
-    run(g, 400)
+    run(g, 31 * rate)
     order(g, again)
     expect(h.task!.t).toBeLessThan(3)
   })

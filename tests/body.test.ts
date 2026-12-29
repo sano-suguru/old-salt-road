@@ -168,6 +168,21 @@ describe('歩み', () => {
     )
     expect(frames.size).toBeGreaterThanOrEqual(7)
   })
+  test('水に潜った腸の蛇は、頭を沈めたまま、突き上げる前に背を水面へ出す', () => {
+    // 胴の太さは半径およそ0.4 m。中心がこの深さより上なら、背が水面を割る。
+    const flood = 0.5,
+      cast = new Cast()
+    let high = -9
+    for (let i = 0; i < 60; i++) {
+      const out = new Volumes(),
+        s = subject('bowel', { form: { deep: 1, hidden: 1, flood, wait: i / 2 } }),
+        spots = cast.draw(out, s, i / 30)
+      if (i < 20) continue
+      for (let k = 0; k < out.count * 28; k += 28) high = Math.max(high, out.data[k + 11]!)
+      expect(spots.head[2]).toBeLessThan(flood)
+    }
+    expect(high).toBeGreaterThan(flood - 0.25)
+  })
   test('同じ時刻を描き直しても、動きは進まない', () => {
     const cast = new Cast()
     const s = subject('knight', { right: { item: 'sword' } })

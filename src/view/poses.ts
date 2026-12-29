@@ -7,6 +7,7 @@ import type { Game } from '../sim/game.ts'
 import { count } from '../sim/bag.ts'
 import { broken } from '../sim/hurt.ts'
 import { pulse } from '../sim/foes/move.ts'
+import { dry } from '../world/land.ts'
 import { rate, stageOf, type Act as Doing, type Foe, type Folk, type Stack } from '../sim/state.ts'
 
 // 確定した状態を、体を描く側の約束（Subject）へ直す。前の tick との間は、直線で補う。
@@ -161,6 +162,10 @@ export function foeSubject(
     own = former(f),
     who = f.who && (own || f.who in g.state.folk || f.who in bandArms) ? f.who : undefined
   const form: Record<string, number> = { ...f.form, ...f.act?.form }
+  if (f.kind === 'bowel') {
+    const water = g.space.water(p.layer, p.x, p.y)
+    if (water !== dry && water > p.z + 0.2) form['flood'] = water - p.z
+  }
   const s: Subject = {
     id: f.id,
     kind: who ?? f.kind,

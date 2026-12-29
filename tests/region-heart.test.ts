@@ -354,12 +354,13 @@ describe('墓守', () => {
       }
     expect(touch()).toBeLessThan(2)
     run(g, 100)
+    const { t } = g.state.hero.task!
     harmHero(g, { harm: 24, how: 'blunt', by: '' })
     expect(g.state.hero.task).toBeUndefined()
-    run(g, rate)
-    expect(touch()).toBeGreaterThan(60)
+    run(g, 10 * rate)
+    expect(touch()).toBeGreaterThanOrEqual(t)
     delete g.state.hero.task
-    run(g, 13 * rate)
+    run(g, 31 * rate)
     expect(touch()).toBeLessThan(2)
   })
   it('背後を歩く者には足音で気づき、しゃがんで抜ける者には気づかない', () => {
