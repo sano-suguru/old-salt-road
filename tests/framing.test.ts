@@ -108,6 +108,46 @@ describe('カメラの引きと寄せ', () => {
     expect(settle(f, {}, 1)).toBe(steps.open - 1)
     expect(settle(f, { grand: true, fight: true }, 0.4)).toBe(steps.open)
   })
+  it('横穴で坑夫長が追い始めたり見えなくなったりしても、同じ倍率の間に別の段を挟まない', () => {
+    for (const hz of [15, 30, 60]) {
+      const f = new Framing()
+      const mine = { ...plain, under: true, grand: true }
+      expect(settle(f, mine, 1)).toBe(steps.open)
+      for (const fight of [true, false])
+        for (let i = 0; i < hz; i++) expect(f.step({ ...mine, fight }, 1 / hz)).toBe(steps.open)
+    }
+  })
+  it('地下で追われている間は広間の境で切り替えず、高い敵には引き、廊下ではまた寄せる', () => {
+    const f = new Framing()
+    const mine = { ...plain, under: true }
+    expect(settle(f, { ...mine, narrow: true }, 1)).toBe(steps.indoors + 1)
+    const chase = { ...mine, fight: true }
+    expect(settle(f, chase, 0.3)).toBe(steps.open)
+    for (const vast of [true, false]) expect(f.step({ ...chase, vast }, 1 / 30)).toBe(steps.open)
+    expect(settle(f, { ...chase, loom: 1 }, 0.3)).toBe(steps.open - 1)
+    expect(settle(f, { ...mine, narrow: true }, 2)).toBe(steps.indoors + 1)
+  })
+  it('地上へ出た一枚目に地下の敵に合わせた引きと位置を持ち越さない', () => {
+    const g = arena()
+    const eye = { layer: 1, ...mid, z: 0 }
+    put(g, 'golm', 12, 0, { layer: 1 })
+    const sight = new Sight()
+    const w = new Watch()
+    const look = (t: number) =>
+      w.look(
+        g,
+        eye,
+        sight,
+        (f) => f.layer === eye.layer,
+        { indoors: false, under: !!eye.layer, angle: 0 },
+        t / 30,
+        1 / 30,
+      )
+    for (let i = 0; i < 30; i++) look(i)
+    expect(look(30).lean.x).toBeGreaterThan(1)
+    eye.layer = 0
+    expect(look(31)).toMatchObject({ step: steps.open, lean: { x: 0, y: 0 } })
+  })
   it('高い塔の近くでは大きく引き、頂の側へ中心を上げ、背を向けると戻す', () => {
     const front = tower(-Math.PI / 2)
     expect(front.step).toBe(steps.open - 2)
