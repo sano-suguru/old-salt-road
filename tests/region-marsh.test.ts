@@ -9,12 +9,18 @@ import { newState } from '../src/sim/state.ts'
 import { begin } from '../src/sim/step.ts'
 import { build } from '../src/world/build.ts'
 import { drain, flood } from '../src/world/regions/marsh/land.ts'
+import { Site } from '../src/world/site.ts'
+import { survey } from '../src/world/survey.ts'
 import { forked, order, put, run, use } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
 type Start = { x: number; y: number; z?: number; time?: number; wild?: boolean }
+// 固定の配置だけを共有し、水位と旗の判定はゲームごとに分ける。
+let layout: Site | undefined
 function marsh(o: Start) {
-  const site = build(1),
+  layout ??= build(1)
+  const terrain = survey(1),
+    site = Object.assign(new Site(1, terrain), layout, { survey: terrain }),
     state = newState(1, 'knight', { layer: 0, x: o.x, y: o.y, z: o.z ?? 0, turn: 0 })
   state.time = o.time ?? 36
   state.night.day = 1
@@ -64,6 +70,16 @@ const angry = (g: Game) => {
 }
 
 describe('水位', () => {
+  test('別のゲームで水を抜いても、水位と旗は変わらない', () => {
+    const here = { x: 749.5, y: 567.6, z: 5.5 },
+      first = marsh(here),
+      second = marsh(here)
+    empty(second)
+    expect(first.site.on('marshDry')).toBe(false)
+    expect(second.site.on('marshDry')).toBe(true)
+    expect(first.space.water(0, here.x, here.y)).toBe(Math.fround(flood.high))
+    expect(second.space.water(0, here.x, here.y)).toBe(Math.fround(flood.low))
+  })
   test('水を抜いた後も、底の道、家の中、暗渠まで行き止まりがない', () => {
     const site = build(1)
     site.survey.land.levels[flood.name] = flood.low
