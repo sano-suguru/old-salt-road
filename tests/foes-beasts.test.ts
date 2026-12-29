@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { beasts } from '../src/body/foe/beasts.ts'
 import { harvest } from '../src/body/core/carvings.ts'
-import { stride } from '../src/body/core/volume.ts'
 import { Cast, register, Volumes, type Subject } from '../src/body/index.ts'
+import { finite, numbers } from './body-frame.ts'
 
 register(beasts)
 const acts: Record<string, readonly string[]> = {
@@ -76,11 +76,6 @@ function play(kind: string, more: Partial<Subject>, seconds: number, speed = 0):
     return { out, spots }
   })
 }
-const numbers = ({ out, spots }: Shot) =>
-  JSON.stringify([[...out.data.subarray(0, out.count * stride)], spots])
-// 鬼火の光る体は画面の絵で重ねるので、消えて膜が残るまでは断面がない。
-const finite = (all: Shot[], bare = false) =>
-  all.every((f) => (bare || f.out.count > 0) && !/null/.test(numbers(f)))
 const volumeOf = (used: Iterable<Volumes['models'][number]>) => {
   let sum = 0
   for (const v of new Set(used)) {

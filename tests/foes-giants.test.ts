@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { stride } from '../src/body/core/volume.ts'
 import { giants } from '../src/body/foe/giants.ts'
 import { Cast, register, Volumes, type Subject } from '../src/body/index.ts'
+import { finite, numbers } from './body-frame.ts'
 
 register(giants)
 const acts: Record<string, readonly string[]> = {
@@ -85,12 +86,25 @@ function play(kind: string, more: Partial<Subject>, seconds: number, seed = 7): 
     return { out, spots }
   })
 }
-const numbers = ({ out, spots }: Shot) =>
-  JSON.stringify([[...out.data.subarray(0, out.count * stride)], spots])
-const finite = (all: Shot[]) => all.every((f) => f.out.count > 0 && !/null/.test(numbers(f)))
 
 test('組の表と試す動作の一覧が一致する', () => {
   expect(kinds.toSorted()).toEqual(Object.keys(acts).toSorted())
+})
+test('描く範囲の末尾や手足の位置に非有限値があれば検出する', () => {
+  const out = new Volumes()
+  const frame = { out, spots: [] }
+  expect(finite([frame])).toBe(false)
+  expect(finite([frame], true)).toBe(true)
+  out.count = 1
+  out.data[stride] = NaN
+  expect(finite([frame])).toBe(true)
+  for (const value of [NaN, Infinity, -Infinity]) {
+    out.data[stride - 1] = value
+    expect(finite([frame])).toBe(false)
+    out.data[stride - 1] = 0
+    expect(finite([{ out, spots: [{ x: value }] }])).toBe(false)
+  }
+  expect(finite([{ out, spots: [null] }])).toBe(false)
 })
 test.each(kinds)('%s は全ての動作で有限の位置に描かれる', (kind) => {
   for (const name of acts[kind]!)
@@ -117,6 +131,7 @@ test.each(kinds)('%s は同じ入力から同じ姿になる', (kind) => {
 })
 // 描画器は裏向きの面を捨てるので、鏡に映した行列では部位が消える。
 test.each(kinds)('%s の行列は左右を裏返さない', (kind) => {
+  let least = Infinity
   for (const state of [
     ...states(kind),
     ...acts[kind]!.map((name) => ({ act: { name, t: 0, wind: 0.2, hit: 0.1, rest: 0.2 } })),
@@ -125,8 +140,10 @@ test.each(kinds)('%s の行列は左右を裏返さない', (kind) => {
       for (let i = 0; i < out.count; i++) {
         const [a = 0, b = 0, c = 0, , d = 0, e = 0, f = 0, , g = 0, h = 0, k = 0] =
           out.data.subarray(i * stride, i * stride + 11)
-        expect(a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g)).toBeGreaterThan(0)
+        const det = a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g)
+        least = Math.min(least, det)
       }
+  expect(least).toBeGreaterThan(0)
 })
 // 大きなボスの振り下ろしは速いので、1/60秒に動く距離の上限を体の大きさで分ける。
 const brisk = new Set(['congregation', 'knell', 'sexton'])

@@ -50,7 +50,16 @@ export type CavePlan = {
     name?: string
   }[]
 }
-type Leg = Gallery & { points: Spot[]; along: number[]; long: number }
+type Leg = Gallery & {
+  points: Spot[]
+  along: number[]
+  long: number
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+const blend = 0.8
 export class Cave implements Hole {
   readonly plan: CavePlan
   readonly layer: number
@@ -59,7 +68,16 @@ export class Cave implements Hole {
   readonly tall: number
   readonly box: readonly [number, number, number, number]
   private legs: Leg[]
-  private found = { d: 0, z: 0, floor: 'rock' as Soil, wall: 'rock' as Wall, room: '' }
+  // 同じ地点で続けて調べる床と壁は、同じ計算結果を使う。変動する水位は含めない。
+  private found = {
+    x: NaN,
+    y: NaN,
+    d: 0,
+    z: undefined as number | undefined,
+    floor: 'rock' as Soil,
+    wall: 'rock' as Wall,
+    room: '',
+  }
   constructor(plan: CavePlan, layer: number) {
     this.plan = plan
     this.layer = layer
@@ -74,7 +92,18 @@ export class Cave implements Hole {
           along[i - 1]! +
             Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y),
         )
-      return { ...g, points, along, long: along.at(-1)! }
+      const xs = points.map((p) => p.x),
+        ys = points.map((p) => p.y)
+      return {
+        ...g,
+        points,
+        along,
+        long: along.at(-1)!,
+        x0: Math.min(...xs) - g.wide / 2,
+        x1: Math.max(...xs) + g.wide / 2,
+        y0: Math.min(...ys) - g.wide / 2,
+        y1: Math.max(...ys) + g.wide / 2,
+      }
     })
     let x0 = 1e9,
       y0 = 1e9,
@@ -93,6 +122,7 @@ export class Cave implements Hole {
   // 岩までの符号付き距離（空いた所が負）と、その場所の床を求める。
   private probe(x: number, y: number) {
     const f = this.found
+    if (f.x === x && f.y === y) return f
     let best = 1e9,
       sum = 0,
       z = 0,
@@ -112,7 +142,7 @@ export class Cave implements Hole {
         f.wall = wall ?? this.plan.wall
       }
       // 床の高さは、近い空洞どうしをなだらかにつなぐ。
-      const near = clamp(0.8 - d, 0, 1.6)
+      const near = clamp(blend - d, 0, 1.6)
       if (near > 0) {
         sum += near
         z += height * near
@@ -134,6 +164,10 @@ export class Cave implements Hole {
       take(d, c.z, c.floor, c.wall, c.name ?? '')
     }
     for (const l of this.legs) {
+      // 最も近い壁にも床の補間にも届かない通路は、線分まで調べなくてよい。
+      // 丸め誤差を見込んで 1 cm 広げる。
+      const pad = Math.max(best, blend) + 0.01
+      if (x < l.x0 - pad || x > l.x1 + pad || y < l.y0 - pad || y > l.y1 + pad) continue
       let near = 1e18,
         s = 0
       for (let i = 0; i < l.points.length - 1; i++) {
@@ -150,8 +184,10 @@ export class Cave implements Hole {
       }
       take(Math.sqrt(near) - l.wide / 2, mix(l.z0, l.z1, s / l.long), l.floor, l.wall, '')
     }
+    f.x = x
+    f.y = y
     f.d = best
-    f.z = sum ? z / sum : this.deep(x, y)
+    f.z = sum ? z / sum : undefined
     return f
   }
   private deep(x: number, y: number) {
@@ -173,7 +209,7 @@ export class Cave implements Hole {
     return z / sum
   }
   open = (x: number, y: number) => this.probe(x, y).d
-  height = (x: number, y: number) => this.probe(x, y).z
+  height = (x: number, y: number) => (this.probe(x, y).z ??= this.deep(x, y))
   room = (x: number, y: number) => this.probe(x, y).room
   wallAt = (x: number, y: number) => this.probe(x, y).wall
   soil(x: number, y: number) {
