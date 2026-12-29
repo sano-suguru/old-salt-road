@@ -33,7 +33,6 @@ import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
-import { ranges } from './ranges.ts'
 import { burrowing, shows, upstairs } from './shows.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
@@ -42,13 +41,13 @@ const soaked = (kind: string) => kind === 'rain' || kind === 'storm'
 
 // 世界の状態を一コマの絵に直す。状態は書き換えない。
 export type Look = {
-  // wide は敵の姿が見える角度、ranges は攻撃範囲の表示、light は軽量。
+  // wide は敵の姿が見える角度、outline は構えた敵の輪郭を引く補助、light は軽量。
   bright: number
   shake: number
   flash: number
   gore: number
   wide: number
-  ranges: boolean
+  outline: boolean
   light: boolean
 }
 const hues = {
@@ -67,7 +66,7 @@ const hues = {
 function scorch(bodies: Volumes, from: number, much: number) {
   for (let i = from; i < bodies.count; i++) bodies.data[i * stride + 25] = -clamp(much)
 }
-// 攻撃の溜めを、体の縁の光で見せる。始まりですぐ気付かせ、当たり終わると消して、斬り返せる時を示す。
+// 攻撃の溜めの強さ。当たり終わるまで続き、隙の間は0に戻る。
 export function warn(f: Foe, k: number) {
   const { act } = f
   if (!act || f.dead !== undefined || act.struck[0] === '#door') return 0
@@ -598,9 +597,9 @@ export class Scene {
     const local = airs[state.region] ?? airs['road']!
     const falling = state.region === 'flower' && g.flag('flowerSpoilt') ? 'ash' : local.falling
     this.effects.weather(g, dt, !indoors && !under, o.light || indoors ? '' : falling)
+    this.effects.brace(g, dt, sees)
     this.effects.step(dt, eye.layer)
     this.effects.draw(this.air, sees)
-    if (o.ranges) ranges(this.air, g, (id) => !!this.shown.get(id))
 
     // 画面の中心と大きさ。
     const { step, lean } = this.watch.look(
@@ -686,6 +685,7 @@ export class Scene {
       leaks: room && leaks(g, room),
       throb: throb(g, k, o.shake),
       gore: o.gore,
+      aided: o.outline,
       plain: o.light,
       mood: [
         o.bright * this.blind,

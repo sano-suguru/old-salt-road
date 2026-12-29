@@ -124,7 +124,7 @@ async function field(o: Extract<Cut, { x: number }>, skip: number) {
     flash: 1,
     gore: 0.35,
     wide: Math.PI * 2,
-    ranges: false,
+    outline: false,
     light: false,
   }
   const h = game.state.hero

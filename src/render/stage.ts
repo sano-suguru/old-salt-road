@@ -133,6 +133,8 @@ export type Shot = {
   quelled?: readonly (readonly [number, number, number])[]
   // 残酷な表現を控えめにする時は0。
   gore: number
+  // 攻撃を溜めた敵の輪郭を引く補助。
+  aided?: boolean
   mood: readonly [number, number, number, number]
   // 虫の群れに包まれている度合い。
   swarm?: number
@@ -1075,6 +1077,7 @@ export class Stage {
     gl.uniform3f(light.at('dim'), ...s.sky.dim)
     gl.uniform1f(light.at('blood'), s.sky.blood)
     gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
+    gl.uniform1f(light.at('aided'), s.aided ? 1 : 0)
     gl.uniform2f(light.at('pressed'), this.crush, Math.max(this.crush, this.loom))
     gl.uniform1f(light.at('fog'), s.sky.fog)
     gl.uniform1f(light.at('rainy'), s.sky.wet)

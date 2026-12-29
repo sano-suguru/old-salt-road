@@ -326,6 +326,10 @@ input[type='range']:focus-visible {
   max-width: 84vw;
   text-shadow: none;
 }
+.hint.low {
+  top: auto;
+  bottom: 24vh;
+}
 .hint.on {
   opacity: 1;
 }

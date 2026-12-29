@@ -78,7 +78,7 @@ it('敵のどの攻撃も、溜め、振り、その後の隙が、姿勢で見�
   expect(alike).toEqual([])
 })
 
-it('敵のどの攻撃も、始まってから当たり終わるまで体の縁が光り、隙の間は消える', () => {
+it('敵のどの攻撃も、始まってから当たり終わるまで体が暗く沈まず、隙の間は元へ戻る', () => {
   const g = arena()
   for (const kind of keysOf(foes)) {
     const f = spawn(g, kind, { layer: 0, x: 0, y: 0, z: 0, turn: 0 })
