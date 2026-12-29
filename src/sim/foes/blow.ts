@@ -254,6 +254,7 @@ export function strikeHero(g: Game, f: Foe, d: FoeDef, b: Blow) {
     by: f.id,
     heavy: d.size === 'large' || d.size === 'boss',
     ...(b.push ? { push: b.push } : {}),
+    ...(b.soft ? { soft: true } : {}),
   })
   if (r === 'blocked' && d.poise < 120) f.poise += 14
   if (r !== 'hit') return

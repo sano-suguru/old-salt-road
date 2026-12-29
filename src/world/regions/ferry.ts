@@ -153,27 +153,21 @@ export const ferry: Region = {
       gap: 1,
       clump: 0.6,
     })
-    // 桟橋の上からも、浅瀬に下りた所からも乗れるように、岸寄りの脇へ着ける。
-    s.put('boat', 99.8, 315.6, { turn: 0.1, z: -0.1 })
+    // 桟橋の端に投げられた武器を拾う手と、舟に乗る手が重ならないように、離れた砂浜へ引き上げておく。
+    const boat = { x: 102.4, y: 312.4 }
+    s.put('boat', boat.x, boat.y, { turn: 0.35, z: 0.12 })
     // 行き先のない初日に、壊れた舟だと思わせない。
-    s.post(
-      'boat',
-      'sign',
-      '小舟',
-      { ...s.at(99.8, 315.6), z: 0.4 },
-      {
-        text: '櫂も底板も傷んでいない。沖は流れが速く、岸伝いにしか進めない。一度歩いて着いた土地なら、舟を着ける岸が分かる。',
-        reach: 3,
-      },
-    )
+    s.post('boat', 'sign', '小舟', s.at(boat.x + 0.6, boat.y), {
+      text: '櫂も底板も傷んでいない。沖は流れが速く、岸伝いにしか進めない。一度歩いて着いた土地なら、舟を着ける岸が分かる。',
+      reach: 3,
+    })
     for (const { id, name, x, y, turn, sign, inland } of landings) {
       s.pass(
         `shore/${id}`,
         `舟で、${name}へ回る`,
-        { ...s.at(100, 316.9), z: 0.4 },
+        s.at(boat.x + 0.6, boat.y),
         inland ? { ...s.at(inland.x, inland.y), turn: inland.turn } : { ...s.at(x, y), turn },
-        // 着いた桟橋の端からも、脇の砂浜からも選べる。
-        { when: `been/${id}`, oneWay: true, hours: 1, walks: !!inland, reach: 5.6 },
+        { when: `been/${id}`, oneWay: true, hours: 1, walks: !!inland, reach: 2.8 },
       )
       const side = turn + Math.PI / 2,
         by = (a: number, b: number) =>

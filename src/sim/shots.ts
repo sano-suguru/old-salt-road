@@ -6,6 +6,7 @@ import type { Game } from './game.ts'
 import { harmHero } from './hurt.ts'
 import { hurtFoe, ignite, slay, unaware } from './strike.ts'
 import { rate, type Foe, type Shot } from './state.ts'
+import { bared } from './foes/body.ts'
 
 // 飛んでいる物。1 tick の間に通る線を調べ、最初に触れた物で止める。
 const dt = 1 / rate
@@ -46,7 +47,7 @@ export function fly(g: Game, spawn: (s: Shot) => void) {
       if (f.layer === s.layer && f.dead === undefined && f.id !== s.by) {
         const d = foeOf(f.kind),
           z = f.z + (f.aloft ?? 0)
-        test(f.x, f.y, d.r + 0.08, z, z + d.tall, f)
+        for (const p of bared(space, f)) test(p.x, p.y, d.r + 0.08, z, z + d.tall, f)
       }
     const h = state.hero
     if (s.by !== 'hero' && h.dead === undefined && h.layer === s.layer)

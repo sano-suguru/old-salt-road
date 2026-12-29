@@ -186,6 +186,7 @@ export function think(g: Game) {
       if (hit && f.running && (d.brain === 'runner' || d.brain === 'charger' || f.kind === 'golm'))
         bang(g, f, d)
     }
+    if (f.kind === 'bowel') giants.writhe(g, f)
     if (d.size === 'human' && isDead(f.kind)) tread(g, f)
     follow(g, f)
   }

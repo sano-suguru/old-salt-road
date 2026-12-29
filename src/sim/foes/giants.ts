@@ -1,9 +1,12 @@
 import { wreck } from '../frail.ts'
+import { coil, wind } from '../../core/coil.ts'
 import { clamp, dist, least, toward, wrap } from '../../core/math.ts'
 import type { FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
 import { isNight, rate, type Foe } from '../state.ts'
 import { launch } from '../strike.ts'
+import { mark } from '../body.ts'
+import { spots } from './body.ts'
 import { during, deeds, ready, start, tryBlow } from './blow.ts'
 import { age, idle, mood, rouse, search } from './dead.ts'
 import { face, go, halt } from './move.ts'
@@ -169,10 +172,20 @@ const paved = (g: Game, f: Foe, p: { x: number; y: number }, near = 0) => {
 }
 // 足の下へ着いてから突き上げるまで。床が割れていくのを見て、離れられる長さにする。
 export const burst = 40
-export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
-  const deep = (f.form['deep'] ??= 1)
-  const under = deep > 0.6
+// 攻撃が当たった後、次に動き出すまで地中で休む長さ。起き上がり、離れ、傷を押さえる間になる。
+const sated = 2.5 * rate
+// 突き上げや噛みつきの間も、よろめいている間も、体の様子は毎 tick 変わる。
+export function writhe(g: Game, f: Foe) {
+  const under = (f.form['deep'] ??= 1) > 0.6
   f.form['hidden'] = under ? 1 : 0
+  wind((f.coil ??= []), f, f.facing, f.seed)
+  // 胴は、頭が出た穴から順に地上へ出る。出ている所だけに刃が届く。
+  f.form['out'] = under ? 0 : Math.min(coil.long, (f.form['out'] ?? coil.long) + 7 / rate)
+  if (f.act?.struck.includes('hero')) f.form['sated'] = g.tick + sated
+}
+export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
+  const deep = f.form['deep'] ?? 1
+  const under = deep > 0.6
   if (g.tick % 13 === 0 && Math.hypot(f.vx, f.vy) > 0.5)
     g.sound(under ? 'quake' : 'crawl', f, 0, { who: f.kind, far: 26, id: `bowel/${f.id}` })
   const dig = (to: number) => {
@@ -184,8 +197,10 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
     f.form['wait'] = 0
     delete f.act
     g.sound('shriek', f, 24, { who: f.kind, by: f.id })
-    if (dist(f, g.state.hero) < 12 && f.layer === g.state.hero.layer)
-      g.say('腸の蛇が、血を噴いて下へ逃げた')
+    // 逃げた穴と、そこへ引いた血を残す。倒した時は体が残るので、見分けが付く。
+    Object.assign(f.form, { holeX: f.x, holeY: f.y })
+    for (const p of spots(f).filter((_, i) => i % 3 === 0))
+      mark(g, 'foe', { ...p, layer: f.layer, z: f.z }, 0.55)
   }
   if ((f.form['sore'] ?? 0) > g.tick) {
     if (!under) dig(1)
@@ -221,17 +236,27 @@ export function bowel(g: Game, f: Foe, d: FoeDef, v: View) {
       !safe &&
       g.space.ray(f.layer, { ...f, z: f.z + 0.8 }, { x: t.x, y: t.y, z: t.z + 0.9 }, 'fly') > 0.97
     if (!under) {
-      if (f.act) return
+      // 当てた後は続けて襲わず、一度潜る。避けた時だけ、地上に残った体を打てる。
+      if (f.form['sated']) {
+        dig(1)
+        halt(f)
+        return
+      }
       // 地上に出ている間が、打てる時。
       if (open && tryBlow(g, f, d, { ...v, sees: true }, ['lunge'])) return
       if (age(g, f) % 9 > 5) dig(1)
       else face(f, d, t)
       halt(f)
-      if (age(g, f) % 9 > 5 && f.form['deep'] > 0.6) g.sound('collapse', f, 16, { by: f.id })
+      if (age(g, f) % 9 > 5 && f.form['deep']! > 0.6) g.sound('collapse', f, 16, { by: f.id })
       return
     }
-    // 足の下まで来ると、床が震えてから突き上げる。
-    if (dist(f, t) < 1.1 && open) {
+    if ((f.form['sated'] ?? 0) > g.tick) {
+      halt(f)
+      return
+    }
+    delete f.form['sated']
+    // 足の下まで来ると、床が震えてから突き上げる。震え始めたら、相手が離れても同じ所から飛び出す。
+    if (f.form['wait'] || (dist(f, t) < 1.1 && open)) {
       halt(f)
       const w = (f.form['wait'] = (f.form['wait'] ?? 0) + 1)
       if (w === 1) {

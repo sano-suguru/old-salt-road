@@ -329,16 +329,6 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     p.font = '13px "Text"'
     p.fillText('大聖堂', x, y - 26)
   }
-  // 書き置きで知った、正面を避ける道の入口。
-  const inn = state.flags['read/sign/city/gate/scrap']
-    ? site.doors.find((d) => d.house?.name === '酒場「白柱亭」' && d.kind === 'door')
-    : undefined
-  if (sought && inn) {
-    p.fillStyle = '#801010'
-    p.fillRect(inn.x * S - 2.5, inn.y * S - 2.5, 5, 5)
-    p.font = '12px "Text"'
-    if (near) label('酒場', inn.x * S, inn.y * S + 13, true)
-  }
   if (sought && rift) {
     const x = rift.x * S,
       y = rift.y * S

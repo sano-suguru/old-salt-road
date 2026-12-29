@@ -203,6 +203,8 @@ export type Foe = Pos & {
   lamp?: string
   // 最後に足音を立てた所。
   trod?: { x: number; y: number }
+  // 長い体が通った跡。
+  coil?: { x: number; y: number }[]
   // 最後に足跡を残した所と、その足。
   trail?: { x: number; y: number; left: boolean }
   // 昼の仕事で回る所。順に歩き、最後まで行くと初めへ戻る。

@@ -1,7 +1,7 @@
 import type { CavePlan } from '../../cave.ts'
 import { curved } from '../../land.ts'
 import { things } from '../../lay/outside.ts'
-import { core, gather } from './mains.ts'
+import { beside, core, gather, palms } from './mains.ts'
 import type { Region } from '../../region.ts'
 import type { Site } from '../../site.ts'
 
@@ -262,13 +262,18 @@ function camp(s: Site) {
 function chamber(s: Site) {
   for (const name of ['heartMassA', 'heartMassB', 'heartMassC', 'heartMassD'])
     s.put(name, core.x, core.y, { lit: true })
-  // 骨の囲い。手前と、血の流れる西の側だけが開いている。
+  // 骨の囲い。血の流れ込む西の側だけが開いていて、墓守が倒れると手前も崩れる。
   for (let i = 0; i < 8; i++) {
     const turn = (i * Math.PI) / 4
-    if (i === 2 || i === 4) {
-      s.put('heartRibsOpen', core.x, core.y, { turn })
+    if (i === 3) continue
+    if (i === 4) s.put('heartGate', core.x, core.y, { turn, lit: true })
+    else if (i === 2) {
+      s.put('heartRibs', core.x, core.y, { turn, when: '!sextonDown' })
+      s.put('heartRibsOpen', core.x, core.y, { turn, when: 'sextonDown' })
     } else s.put('heartRibs', core.x, core.y, { turn })
   }
+  const at = beside(5.15)
+  s.put('heartMourners', at.x, at.y, { turn: palms.turn })
   // 四本の楔の先。上は天井の闇に消えるので、暗い奥の側へ寄せる。
   for (const [x, y] of [
     [1025, 261],
@@ -284,7 +289,7 @@ function chamber(s: Site) {
   s.zone('hall', 1039, 269, 17, { wide: true })
   s.seat('sexton', 'sexton', { ...s.at(seat.x, seat.y), turn: quarter })
   // 両手を当てられるのは、墓守がいない時か、裏から回り込んだ時だけ。
-  s.post('behind', 'act', '心臓の裏', s.at(core.x - 6.1, core.y), {
+  s.post('behind', 'act', '心臓の裏', s.at(beside(6.5).x, beside(6.5).y), {
     reach: 3,
     when: '!sextonDown',
     data: {
@@ -297,6 +302,6 @@ function chamber(s: Site) {
   })
   s.during('sextonDown', () => {
     s.post('choose', 'core', '心臓', s.at(core.x, core.y + 6.2), { reach: 2.6 })
-    s.post('chooseWest', 'core', '心臓', s.at(core.x - 6.1, core.y), { reach: 2.2 })
+    s.post('chooseWest', 'core', '心臓', s.at(beside(6.5).x, beside(6.5).y), { reach: 2.2 })
   })
 }

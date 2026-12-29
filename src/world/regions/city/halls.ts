@@ -44,6 +44,12 @@ function tavern(s: Site) {
     '客室#2': ['bed', ['wardrobe', {}]],
     '客室#3': ['cot', ['sack', { called: '旅人の荷', fixed: ['coin*7', 'candle', 'needle'] }]],
   })
+  s.put('tuns', 955.4, 361, {})
+  s.put('tavernSign', 951.8, 363.4, { turn: 0.12, lit: true })
+  s.put('barrel', 957.9, 361.4, {})
+  s.put('tableLong', 946.4, 361.9, { turn: 0.06 })
+  s.put('bench', 946.4, 363, { turn: -0.05 })
+  s.put('bench', 946.2, 360.8, { turn: 0.1 })
   const hall = h.rooms[0]!
   s.during('!closing', () => {
     s.seat('tavern/sit1', 'walker', { ...inside(hall, -1.2, 1.2), turn: 2.6 }, { routine: 'sit' })

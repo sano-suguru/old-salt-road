@@ -179,8 +179,8 @@ describe('舟で回る', () => {
       for (const id of ['field', 'marsh', 'mine', 'city']) g.set(`been/${id}`, 1)
       g.state.region = land
       die(g, { by: '' })
-      succeed(g, 'knight', { layer: 0, x: 101.5, y: 317.5, z: 0.4, turn: Math.PI })
-      Object.assign(g.state.hero, { x: 101.5, y: 317.5 })
+      succeed(g, 'knight', { layer: 0, x: 103, y: 314, z: 0.4, turn: Math.PI })
+      Object.assign(g.state.hero, { x: 103, y: 314 })
       const list = offers(g).filter((o) => o.target.startsWith('pass/ferry/shore/'))
       expect(list.length).toBeGreaterThan(3)
       expect(list[0]!.target).toBe(`pass/ferry/shore/${land}`)

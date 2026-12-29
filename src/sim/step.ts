@@ -179,12 +179,6 @@ function command(g: Game, c: Command, i: Input, paused = false) {
         wait(g, c, paused)
         return
       }
-      // 桟橋へ投げられた武器を置いたまま、舟で離れるのを一度だけ止める。
-      if (o.leaves && !h.right && armsNear(g) && g.once(`unarmed/${h.nth}`)) {
-        g.sound('deny', h, 0)
-        g.say('渡し守が投げた武器を、まだ拾っていない')
-        return
-      }
       if (h.task?.act === 'peeking') delete h.task
       if (o.time)
         h.task = {
@@ -333,12 +327,6 @@ const workSounds: Record<string, CueName> = {
   fix: 'grind',
   build: 'nail',
 }
-const armsNear = (g: Game) =>
-  !!g.state.ashore?.arms.length ||
-  g.state.drops.some(
-    (d) =>
-      d.layer === g.state.hero.layer && dist(d, g.state.hero) < 14 && !!itemOf(d.stack.id).weapon,
-  )
 // 時間のかかる行動。終わるまでに対象から離れると、何も起きない。
 function task(g: Game, i: Input) {
   const h = g.state.hero,

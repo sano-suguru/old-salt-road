@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { hourOf } from '../src/sim/state.ts'
 import { succeed } from '../src/sim/story.ts'
 import { swingMost } from '../src/sim/doors.ts'
-import { drop, stackOf } from '../src/sim/bag.ts'
 import { offers } from '../src/sim/offers.ts'
 import { partOf } from '../src/world/site.ts'
 import { Router } from '../src/world/route.ts'
@@ -138,7 +137,7 @@ function ashore(been: string[]) {
   const g = village(),
     p = g.site.passages.find((o) => o.hours)!
   for (const id of been) g.set(`been/${id}`)
-  Object.assign(g.state.hero, { layer: 0, x: 100.6, y: 318.4, z: p.a.z + 0.4 })
+  Object.assign(g.state.hero, { layer: 0, x: p.a.x, y: p.a.y + 1.6, z: p.a.z })
   run(g, 5)
   return { g, list: offers(g).filter((o) => o.act === 'pass') }
 }
@@ -149,9 +148,9 @@ describe('渡し場の舟', () => {
   it('行き先のない初日も、舟のそばでは、何の舟かを調べられる', () => {
     const { g } = ashore([])
     for (const [x, y] of [
-      [100, 317.8],
-      [101.6, 317.6],
-      [102, 315.6],
+      [103, 314.2],
+      [104.8, 312.4],
+      [103, 310.6],
     ] as const) {
       Object.assign(g.state.hero, { x, y, z: g.space.stand(0, x, y, 1) })
       expect(
@@ -160,14 +159,6 @@ describe('渡し場の舟', () => {
       ).toContain('小舟を見る')
     }
   })
-  it('桟橋に落ちている物は、遠くにあっても舟より先に出る', () => {
-    const { g } = ashore(['city', 'forest']),
-      h = g.state.hero
-    drop(g, stackOf('bow'), { layer: h.layer, x: h.x - Math.cos(h.facing) * 1.1, y: h.y, z: h.z })
-    const acts = offers(g).map((o) => o.act)
-    expect(acts).toContain('pick')
-    expect(acts.indexOf('pick')).toBeLessThan(acts.indexOf('pass'))
-  })
   it('訪れた土地の岸へ、1時間で回る。岸から戻る舟はない', () => {
     const { g, list } = ashore(['city', 'fortress', 'forest', 'mine', 'flower', 'marsh', 'field'])
     expect(list).toHaveLength(7)
@@ -175,7 +166,7 @@ describe('渡し場の舟', () => {
       const p = g.site.passages.find((v) => v.id === o.target)!,
         { hero } = g.state,
         then = g.state.time
-      Object.assign(hero, { layer: 0, x: 100.6, y: 318.4, z: p.a.z + 0.4, hp: 100 })
+      Object.assign(hero, { layer: 0, x: p.a.x, y: p.a.y + 1.6, z: p.a.z, hp: 100 })
       use(g, 'pass', p.id, 'a')
       expect(g.state.time - then).toBeGreaterThan(0.99)
       expect(hero.x).toBeCloseTo(p.b.x, 1)
@@ -189,33 +180,30 @@ describe('渡し場の舟', () => {
   })
 })
 describe('舟の乗り口', () => {
-  // 画面の左と左上へ歩くと、桟橋の上か、脇の浅瀬に出る。
-  it.each([Math.PI, Math.PI + 0.26])('岸から %f の向きへ歩くうちに、舟に乗れる', (way) => {
+  // 降ろされた所で武器を拾う手が、舟に乗る手と重ならない。順番や警告で防がず、場所を離す。
+  it('武器が落ちる桟橋の上では、どこに立っても舟に乗れない', () => {
+    const g = village()
+    for (const id of ['fortress', 'city']) g.set(`been/${id}`)
+    for (let x = 93.6; x < 108.6; x += 0.4)
+      for (const y of [317.6, 318.4, 319.2]) {
+        Object.assign(g.state.hero, { x, y, z: g.space.stand(0, x, y, 1.2) })
+        const near = offers(g).filter((o) => o.act === 'pass' || o.text === '小舟を見る')
+        expect(near, `${x}, ${y}`).toEqual([])
+      }
+  })
+  it('桟橋を下りて砂浜を歩けば、舟に乗れる', () => {
     const g = village()
     g.set('been/fortress')
-    Object.assign(g.state.hero, { x: 110.5, y: 318.4, z: g.space.stand(0, 110.5, 318.4, 5) })
+    const { a } = g.site.passages.find((p) => p.id.endsWith('shore/fortress'))!
+    Object.assign(g.state.hero, { x: 109.4, y: 318.4, z: g.space.stand(0, 109.4, 318.4, 5) })
     let met = false
-    run(g, 300, go(way), () => (met ||= offers(g).some((o) => o.act === 'pass')))
+    run(
+      g,
+      300,
+      () => go(Math.atan2(a.y - g.state.hero.y, a.x - g.state.hero.x)),
+      () => (met ||= offers(g).some((o) => o.act === 'pass')),
+    )
     expect(met).toBe(true)
-  })
-  it('着いた所でも、桟橋のどこでも、脇の砂浜でも、舟を選べる', () => {
-    const g = village(),
-      start = g.site.posts.find((p) => p.use === 'start')!
-    g.set('been/fortress')
-    for (const [x, y] of [
-      [start.x, start.y],
-      [97, 318.4],
-      [100, 317.8],
-      [103.5, 318.4],
-      [103, 320.4],
-      [102, 315.6],
-    ] as const) {
-      Object.assign(g.state.hero, { x, y, z: g.space.stand(0, x, y, 1) })
-      expect(
-        offers(g).some((o) => o.act === 'pass'),
-        `${x}, ${y}`,
-      ).toBe(true)
-    }
   })
   it('城塞の下の岩場から、翼竜の縄張りに入らずに、頭蓋の下への割れ目に着く', () => {
     const g = village(),

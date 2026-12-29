@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { foeOf, foes } from '../src/sim/data/foes.ts'
 import { keysOf } from '../src/core/keys.ts'
+import { dist } from '../src/core/math.ts'
 import { start } from '../src/sim/foes/blow.ts'
 import type { Game } from '../src/sim/game.ts'
 import { rate } from '../src/sim/state.ts'
-import { fell } from '../src/sim/strike.ts'
+import { fell, hurtFoe } from '../src/sim/strike.ts'
 import { arena, dummy, hunting, put, run, wall } from './sim-arena.ts'
 
 // 敵ごとに違う、体と動きの決まり。
@@ -126,6 +127,40 @@ describe('敵の特性', () => {
     expect(crack).toBeDefined()
     expect(g.tick - crack!.t).toBeGreaterThan(20)
     expect(g.state.hero.hp).toBe(100)
+  })
+  it('腸の蛇に一度打たれても、骨は折れず、次の割れ目まで離れる間がある', () => {
+    for (const cls of ['knight', 'headsman', 'hunter', 'robber'] as const)
+      for (let k = 0; k < 12; k++) {
+        const g = arena({ cls, time: night }),
+          h = g.state.hero,
+          a = (k / 12) * Math.PI * 2
+        for (let i = 0; i < k; i++) g.random('wound')()
+        const f = put(g, 'bowel', Math.cos(a) * 0.4, Math.sin(a) * 0.4, {
+          ...hunting(g),
+          form: { deep: 1, wait: 39 },
+        })
+        run(g, 40, {}, () => h.hp < 100)
+        expect(h.hp, cls).toBeLessThan(80)
+        expect(h.wounds.filter((w) => w.kind === 'break')).toEqual([])
+        const was = h.hp
+        // 折れた脚と同じ速さで立ち尽くしていても、4秒は次が来ない。
+        run(g, 4 * rate, () => (g.sound('step', { ...h }, 9, { by: 'hero' }), {}))
+        expect(h.hp, cls).toBeGreaterThan(was - 2)
+        expect(dist(f, h), cls).toBeGreaterThan(1.2)
+      }
+  })
+  it('腸の蛇は、突き上げを避けた相手の前には体を残し、逃げる時は穴と血を残す', () => {
+    const g = arena({ time: night }),
+      f = put(g, 'bowel', 0.2, 0, { ...hunting(g), form: { deep: 1, wait: 8 } })
+    run(g, 60, { mx: 1, run: true }, () => f.act?.name === 'rear')
+    expect(f.act?.name).toBe('rear')
+    run(g, 45)
+    expect(g.state.hero.hp).toBe(100)
+    expect(f.form['out']).toBeGreaterThan(5)
+    hurtFoe(g, f, { harm: 160, how: 'crush', weight: 9, from: 0, by: 'hero' })
+    run(g, 3)
+    expect(f.form['holeX']).toBeCloseTo(f.x, 0)
+    expect(g.state.marks.length).toBeGreaterThan(4)
   })
   it('バジリスクの息は前にいる者を石にしていき、背後と壁の裏には届かない', () => {
     expect(stone(2.6)).toBeGreaterThan(0.1)

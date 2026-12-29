@@ -13,7 +13,7 @@ function hit(id: ItemId, kind: FoeKind, o: Case = {}) {
     move = itemOf(id).weapon!.heavy,
     away = d.r + Math.min(0.75, move.reach * 0.7)
   const g = arena(
-    o.wall ? { lay: (s) => s.wall(wall(Math.min(0.4, away / 2), 0, 0.05, 3, { z1: 9 })) } : {},
+    o.wall ? { lay: (s) => s.wall(wall(Math.min(0.4, away / 2), 0, 0.05, 14, { z1: 9 })) } : {},
   )
   g.state.hero.right = { id, n: 1, wear: 1 }
   delete g.state.hero.left

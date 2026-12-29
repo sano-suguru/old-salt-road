@@ -11,6 +11,7 @@ import {
   saint,
   wheel,
 } from '../forms/town.ts'
+import { tavernSign, tuns } from '../forms/taproom.ts'
 import { bells } from '../forms/citybell.ts'
 import { vaults } from '../forms/citycrypt.ts'
 import { halls } from '../forms/cityhall.ts'
@@ -99,6 +100,22 @@ export const city: Parts = {
     form: wrap(chain([-3.4, -2.2, 5.2], 0.7)),
     slack: 0.12,
     solids: [{ x: 0, y: 0, w: 0.4, d: 0.4, z0: 0, z1: 1.2, look: false, stuff: 'metal' }],
+  },
+  tuns: small(2.1, 3.3, tuns, {
+    growth: { moss: 0.12 },
+    solids: [
+      { x: 0, y: 0, w: 3.9, d: 1.9, z0: 0, z1: 2.1, look: false, stuff: 'wood' },
+      { x: 0, y: 0.1, w: 1.2, d: 1.4, z0: 0, z1: 3.1, look: false, stuff: 'wood' },
+    ],
+  }),
+  tavernSign: {
+    lo: [-0.5, -0.4, -0.1],
+    hi: [2.4, 0.4, 4.4],
+    form: wrap(tavernSign),
+    slack: 0.08,
+    growth: { moss: 0.12 },
+    glows: [{ x: 1.93, y: 0.3, z: 3.5, kind: 'fire', power: 1, reach: 7, flame: 0 }],
+    solids: post(0.3, 4),
   },
   wheel: small(1.3, 3.6, wheel, { growth: { moss: 0.1 }, solids: post(0.36, 3.2) }),
   pikes: small(1.5, 3.2, pikes, {

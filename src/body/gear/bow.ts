@@ -1,7 +1,7 @@
 import { once } from '../core/carvings.ts'
 import { fur, grain, tint } from '../core/ink.ts'
 import { frame } from '../core/rig.ts'
-import { ball, join, limb, sculpt, slab, type Ink } from '../core/sculpt.ts'
+import { ball, join, limb, sculpt, slab } from '../core/sculpt.ts'
 
 const teal = (v: number) => tint(0x14443f, v, 1)
 const hide = (v: number) => tint(0x2b201b, v, 1)
@@ -25,39 +25,50 @@ export const knifeSheath = (empty: boolean) =>
       ],
     ),
   )
-// 背負う矢筒。青緑の矢羽根を右肩の上に見せる。
+// 背負う矢筒。矢は別の部品にして、残りの数だけ右肩の上に見せる。
 export const quiver = () =>
   once('hunter-quiver', () =>
     sculpt(
       grain,
-      [-0.1, -0.11, -0.32],
-      [0.1, 0.11, 0.44],
+      [-0.1, -0.11, -0.34],
+      [0.1, 0.11, 0.24],
       [
         {
-          field: limb(0, 0, -0.27, 0, 0, 0.2, 0.05, 0.062),
+          field: (x, y, z) =>
+            Math.max(
+              limb(0, 0, -0.27, 0, 0, 0.2, 0.05, 0.066)(x, y, z),
+              -limb(0, 0, 0.02, 0, 0, 0.3, 0.04, 0.052)(x, y, z),
+            ),
           ink: (x, y, z, d) =>
             z > 0.16 ? fur(1.3, 3)(x, y, z, d) : Math.abs(z + 0.12) < 0.02 ? gold(1) : hide(1.35),
         },
-        ...(
-          [
-            [-0.032, -0.02, 0.38],
-            [0.03, -0.03, 0.35],
-            [0, 0.005, 0.41],
-            [-0.028, 0.036, 0.36],
-            [0.03, 0.03, 0.39],
-          ] as const
-        ).map(([x, y, top]) => ({
-          field: join(
-            0,
-            limb(x, y, 0.15, x * 1.5, y * 1.5, top, 0.011),
-            limb(x * 1.35, y * 1.35, top - 0.1, x * 1.5, y * 1.5, top - 0.02, 0.021),
-          ),
-          ink: ((_x, _y, z) =>
-            z > top - 0.115 ? teal(z > top - 0.06 ? 1.5 : 1.05) : hide(1.8)) as Ink,
-        })),
       ],
     ),
   )
+export const spare = () =>
+  once('hunter-shaft', () =>
+    sculpt(
+      grain,
+      [-0.03, -0.03, -0.3],
+      [0.03, 0.03, 0.02],
+      [
+        {
+          field: join(0, limb(0, 0, -0.28, 0, 0, 0, 0.011), limb(0, 0, -0.1, 0, 0, -0.02, 0.021)),
+          ink: (_x, _y, z) => (z > -0.115 ? teal(z > -0.06 ? 1.5 : 1.05) : hide(1.8)),
+        },
+      ],
+    ),
+  )
+// 矢筒の中の矢の先。残りが少なくなると、奥の一本まで減っていく。
+export const shafts = (
+  [
+    [0, 0.005, 0.41],
+    [0.03, 0.03, 0.39],
+    [-0.032, -0.02, 0.38],
+    [-0.028, 0.036, 0.36],
+    [0.03, -0.03, 0.35],
+  ] as const
+).map(([x, y, top]) => frame(x * 1.5, y * 1.5, top, y * -1.6, x * 1.6, 0))
 
 // 弓は握りを原点に、上下の腕木を別の部品にして、引くほど撓ませる。
 export const span = 0.72
