@@ -369,7 +369,8 @@ type Tile = {
   // 1 m ごとの高さと水面。端は隣の升と共有する。
   h: Float32Array
   w: Float32Array
-  // 0.5 m ごとの材の重み。初めて読まれた時に塗る。
+  // 歩いた点では最も重い材だけを覚え、描画時に全点の重みを塗る。
+  soils?: Uint8Array
   paint: Float32Array | undefined
 }
 export const tileSide = 32
@@ -381,8 +382,6 @@ export class Land {
   private ways: Way[]
   private tiles = new Map<number, Tile>()
   private lots = new Map<number, Lot>()
-  // まだ作っていない升を読んだ回数。
-  private reads = new Map<number, number>()
   private one = new Float32Array(kinds)
   private wet: Tile[] = []
   // 水門で動く水位。名のある水域だけを変える。
@@ -502,25 +501,34 @@ export class Land {
     }
     for (const o of lot.ops) if (o.paint && inside(o.box, x, y)) o.paint(x, y, w, h)
   }
-  tile(i: number, j: number): Tile {
+  private patch(i: number, j: number): Tile {
     const key = i * 4096 + j
     let t = this.tiles.get(key)
     if (t) return t
-    const x0 = i * tileSide,
-      y0 = j * tileSide,
-      lot = this.lotAt(i, j)
     t = {
-      h: new Float32Array(nodes * nodes),
-      w: new Float32Array(nodes * nodes),
+      h: new Float32Array(nodes * nodes).fill(NaN),
+      w: new Float32Array(nodes * nodes).fill(NaN),
       paint: undefined,
     }
-    for (let b = 0, at = 0; b < nodes; b++)
-      for (let a = 0; a < nodes; a++, at++) {
-        t.h[at] = this.rough(x0 + a, y0 + b, lot)
-        t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!, lot)
-      }
     if (this.tiles.size > 1600) this.tiles.delete(this.tiles.keys().next().value!)
     this.tiles.set(key, t)
+    return t
+  }
+  // 水面は単精度に丸めた高さで決める。点で読んでも升ごと読んでも同じ値になる。
+  private sample(t: Tile, i: number, j: number, a: number, b: number) {
+    const at = a + b * nodes
+    if (Number.isNaN(t.h[at])) {
+      const x = i * tileSide + a,
+        y = j * tileSide + b,
+        lot = this.lotAt(i, j)
+      t.h[at] = this.rough(x, y, lot)
+      t.w[at] = this.flood(x, y, t.h[at], lot)
+    }
+    return t.h[at]!
+  }
+  tile(i: number, j: number): Tile {
+    const t = this.patch(i, j)
+    for (let b = 0; b < nodes; b++) for (let a = 0; a < nodes; a++) this.sample(t, i, j, a, b)
     return t
   }
   // 升の中の半メートルの点 a, b の材の重みを w へ書く。
@@ -545,8 +553,9 @@ export class Land {
     this.brush(i * tileSide + a / 2, j * tileSide + b / 2, w, h, slope, this.lotAt(i, j))
   }
   private painted(i: number, j: number) {
-    const t = this.tile(i, j)
+    const t = this.patch(i, j)
     if (t.paint) return t.paint
+    this.tile(i, j)
     const paint = (t.paint = new Float32Array(marks * marks * kinds)),
       w = new Float32Array(kinds)
     for (let b = 0, at = 0; b < marks; b++)
@@ -578,7 +587,8 @@ export class Land {
       )
         continue
       for (let b = 0, at = 0; b < nodes; b++)
-        for (let a = 0; a < nodes; a++, at++) t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!, lot)
+        for (let a = 0; a < nodes; a++, at++)
+          if (!Number.isNaN(t.h[at])) t.w[at] = this.flood(x0 + a, y0 + b, t.h[at]!, lot)
     }
   }
   // 升を作らずに一点だけの高さと水の深さを求める。広い範囲へまばらに置く時に使う。
@@ -586,14 +596,6 @@ export class Land {
     const lot = this.lot(x, y),
       h = this.rough(x, y, lot)
     return { h, deep: Math.max(0, this.flood(x, y, h, lot) - h) }
-  }
-  // 数回しか読まれない升は、周りの点だけを計算して返す。値は升から読む時と同じになる。
-  private sparse(i: number, j: number) {
-    const key = i * 4096 + j
-    if (this.tiles.has(key)) return false
-    const n = this.reads.get(key) ?? 0
-    this.reads.set(key, n + 1)
-    return n < 14
   }
   height(x: number, y: number) {
     const i = Math.floor(x / tileSide),
@@ -604,28 +606,22 @@ export class Land {
       b = Math.floor(v),
       p = u - a,
       q = v - b,
-      at = a + b * nodes
-    if (this.sparse(i, j)) {
-      const lot = this.lotAt(i, j),
-        x0 = i * tileSide + a,
-        y0 = j * tileSide + b,
-        n = (c: number, d: number) => Math.fround(this.rough(x0 + c, y0 + d, lot)),
-        up = n(0, 0),
-        down = n(0, 1),
-        top = up + (n(1, 0) - up) * p,
-        low = down + (n(1, 1) - down) * p
-      return top + (low - top) * q
-    }
-    const { h } = this.tile(i, j)
-    const top = h[at]! + (h[at + 1]! - h[at]!) * p,
-      low = h[at + nodes]! + (h[at + nodes + 1]! - h[at + nodes]!) * p
+      t = this.patch(i, j),
+      up = this.sample(t, i, j, a, b),
+      down = this.sample(t, i, j, a, b + 1),
+      top = up + (this.sample(t, i, j, a + 1, b) - up) * p,
+      low = down + (this.sample(t, i, j, a + 1, b + 1) - down) * p
     return top + (low - top) * q
   }
   // 水面の高さ。水がなければ dry。
   water(x: number, y: number) {
     const i = Math.floor(x / tileSide),
-      j = Math.floor(y / tileSide)
-    return this.tile(i, j).w[Math.round(x - i * tileSide) + Math.round(y - j * tileSide) * nodes]!
+      j = Math.floor(y / tileSide),
+      a = Math.round(x - i * tileSide),
+      b = Math.round(y - j * tileSide),
+      t = this.patch(i, j)
+    this.sample(t, i, j, a, b)
+    return t.w[a + b * nodes]!
   }
   depth(x: number, y: number) {
     return Math.max(0, this.water(x, y) - this.height(x, y))
@@ -655,24 +651,19 @@ export class Land {
       j = Math.floor(y / tileSide),
       a = Math.round((x - i * tileSide) * 2),
       b = Math.round((y - j * tileSide) * 2)
-    let paint: Weights = this.one,
-      at = 0
-    if (this.sparse(i, j)) {
-      const lot = this.lotAt(i, j)
-      this.dab(
-        i,
-        j,
-        a,
-        b,
-        (p, q) => Math.fround(this.rough(i * tileSide + p, j * tileSide + q, lot)),
-        paint,
-      )
-    } else {
-      paint = this.painted(i, j)
-      at = (a + b * marks) * kinds
+    const t = this.patch(i, j),
+      index = a + b * marks,
+      paint = t.paint ?? this.one,
+      at = t.paint ? index * kinds : 0
+    if (!t.paint) {
+      t.soils ??= new Uint8Array(marks * marks)
+      const known = t.soils[index]!
+      if (known) return known - 1
+      this.dab(i, j, a, b, (p, q) => this.sample(t, i, j, p, q), paint)
     }
     let best = 0
     for (let k = 1; k < kinds; k++) if (paint[at + k]! > paint[at + best]!) best = k
+    if (!t.paint) t.soils![index] = best + 1
     return best
   }
 }

@@ -5,8 +5,8 @@ import {
   playing,
   pressIn,
   screen,
-  start,
-  title,
+  startUI,
+  titleUI,
   resume,
   walk,
   watch,
@@ -17,7 +17,7 @@ let page: Page, bad: string[]
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage()
   bad = watch(page)
-  await start(page)
+  await startUI(page)
 })
 test.beforeEach(() => playing(page))
 test.afterEach(() => expect(bad).toEqual([]))
@@ -106,7 +106,7 @@ test('歩くキーを変えると新しいキーで歩け、開き直しても�
   await playing(page)
   expect(await walk(page, 'KeyD', 15)).toBeLessThan(0.1)
   expect(await walk(page, 'KeyK')).toBeGreaterThan(0.6)
-  await title(page)
+  await titleUI(page)
   await resume(page)
   expect(await walk(page, 'KeyK')).toBeGreaterThan(0.6)
 })

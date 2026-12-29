@@ -1,6 +1,6 @@
 import { packNames } from '../../src/art/parts/index.ts'
 import { Stage } from '../../src/render/stage.ts'
-import { W, H } from '../../src/render/screen.ts'
+import { W, H, viewport } from '../../src/render/screen.ts'
 import { heartbeat } from '../../src/render/sky.ts'
 import { rate } from '../../src/sim/state.ts'
 import type { Cue, Hearing } from '../../src/sound/cue.ts'
@@ -29,6 +29,10 @@ let stage: Stage, carver: Carver
 const noop = () => {}
 export async function title() {
   const panel = titlePanel({ worlds: noop, settings: noop, about: noop })
+  // 撮影では本編の画面調整を通らないので、題字にも内部の1画素の幅と上端を渡す。
+  const view = viewport(innerWidth, innerHeight)!
+  panel.style.setProperty('--dot', `${view.scale}px`)
+  panel.style.setProperty('--top', `${view.y}px`)
   panel.querySelector('nav')?.remove()
   document.body.replaceChildren(panel)
   document.documentElement.style.background = 'transparent'

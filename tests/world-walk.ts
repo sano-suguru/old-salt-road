@@ -7,7 +7,7 @@ import { Space } from '../src/world/space.ts'
 // 飛ぶ敵と水の中の敵は、歩いて行けない所にいてよい。
 const aloft = new Set(['harpy', 'wyvern', 'gargoyle', 'crow', 'flies'])
 const wet = new Set(['drowned', 'congregation', 'kelpie', 'leech'])
-const lines = roads.map((r) => curved(r.path, 4))
+const points = roads.flatMap((r) => curved(r.path, 4))
 type Aim = Pos & { id: string; near?: number }
 const far = (p: Pos, a: Pos) => Math.hypot(p.x - a.x, p.y - a.y, (p.z - a.z) * 4)
 // 歩いて行く道のり。着けなければ undefined。
@@ -77,23 +77,26 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
   const been: Pos[] = site.passages
     .flatMap((p) => (site.shown(p) ? [p.a, p.b] : []))
     .filter((e) => e.layer)
+  // 水位と通行条件が同じ今回の探索中だけ、出発できる道の点を共有する。
+  let starts: Pos[] | undefined
   const road = (a: Aim): Pos => {
+    starts ??= points.flatMap(({ x, y }) => {
+      if (site.survey.land.depth(x, y) >= 0.5) return []
+      const z = space.ground(0, x, y)
+      return space.stand(0, x, y, 99) < z + 0.3 && space.free(0, x, y, z, 0.3)
+        ? [{ layer: 0, x, y, z }]
+        : []
+    })
     let best = 1e9,
-      pick = { x: 0, y: 0 }
-    for (const line of lines)
-      for (const p of line) {
-        const d = Math.hypot(p.x - a.x, p.y - a.y)
-        if (
-          d < best &&
-          site.survey.land.depth(p.x, p.y) < 0.5 &&
-          space.stand(0, p.x, p.y, 99) < space.ground(0, p.x, p.y) + 0.3 &&
-          space.free(0, p.x, p.y, space.ground(0, p.x, p.y), 0.3)
-        ) {
-          best = d
-          pick = p
-        }
+      pick: Pos | undefined
+    for (const p of starts) {
+      const d = Math.hypot(p.x - a.x, p.y - a.y)
+      if (d < best) {
+        best = d
+        pick = p
       }
-    return { ...pick, layer: 0, z: space.ground(0, pick.x, pick.y) }
+    }
+    return pick ?? { layer: 0, x: 0, y: 0, z: space.ground(0, 0, 0) }
   }
   // 着けなかった時の残りの距離。着けたら 0。
   const left = (start: Pos, a: Aim, most: number) => {
@@ -130,17 +133,23 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
     if (rest.length && !rest.some(joined)) lost.push(`${id} の地下側から、ほかの口へ出られない`)
   }
   for (const a of aims) {
-    const near = been
-        .filter((p) => p.layer === a.layer && far(p, a) < 30)
-        // 近くても城壁の内と外に分かれていることがあるので、近い順に試す。
-        .toSorted((p, q) => far(p, a) - far(q, a)),
-      first = a.layer ? been.find((p) => p.layer === a.layer) : road(a)
-    if (near.some((p) => !left(p, a, 6000))) continue
+    const near: { p: Pos; d: number }[] = []
+    let last: Pos | undefined,
+      best = Infinity
+    for (const p of been) {
+      if (p.layer !== a.layer) continue
+      const d = far(p, a)
+      if (d < 30) near.push({ p, d })
+      if (d < best) {
+        best = d
+        last = p
+      }
+    }
+    // 近くても城壁の内と外に分かれていることがあるので、近い順に試す。
+    near.sort((p, q) => p.d - q.d)
+    if (near.some(({ p }) => !left(p, a, 6000))) continue
     // 道から遠い所は、着けた所のうち、いちばん近い所からも探す。
-    const last = been
-      .filter((p) => p.layer === a.layer)
-      .toSorted((p, q) => far(p, a) - far(q, a))
-      .at(0)
+    const first = a.layer ? been.find((p) => p.layer === a.layer) : road(a)
     let d = first ? left(first, a, 60000) : 99
     if (d && last) d = Math.min(d, left(last, a, 60000))
     if (d) lost.push(`${a.id} (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) 残り ${d.toFixed(1)}`)

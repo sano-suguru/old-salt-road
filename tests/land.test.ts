@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { build } from '../src/world/build.ts'
-import { tileSide } from '../src/world/land.ts'
+import { Land, tileSide } from '../src/world/land.ts'
 import { places } from '../src/world/chart.ts'
-import { washes } from '../src/world/survey.ts'
+import { kinds } from '../src/world/soil.ts'
+import { survey as makeSurvey, washes } from '../src/world/survey.ts'
 
 // 高さと水面は、掛かる部品を升ごとに絞って計算する。絞り方を誤ると、升の境で段差ができる。
 describe('地形の升', () => {
@@ -58,4 +59,33 @@ it('水位が変わる時は、水面が動く所の地面だけを作り直す'
   expect(washes(survey, ['marsh'], 0, [740, 560, 748, 568])).toBe(true)
   expect(washes(survey, ['marsh'], 0, [428, 230, 436, 238])).toBe(false)
   expect(washes(survey, [], 0, [740, 560, 748, 568])).toBe(false)
+})
+
+it('升の端とその近くで、点から読んでも描画用に塗ってから読んでも高さと材が一致する', () => {
+  const { land } = makeSurvey(1),
+    weights = new Float32Array(kinds)
+  const read = (x: number, y: number) => [land.height(x, y), land.water(x, y), land.soil(x, y)]
+  for (const [x, y] of [
+    [767.99, 575.99],
+    [768, 576],
+    [748.25, 567.5],
+    [-0.1, 12],
+  ] as const) {
+    const before = read(x, y)
+    expect(read(x, y)).toEqual(before)
+    land.weigh(x, y, weights)
+    expect(read(x, y)).toEqual(before)
+  }
+})
+
+it('水位を変えると、先に読んだ点と後から読む点の両方に反映する', () => {
+  const land = new Land([{ box: [0, 0, 32, 32], name: 'pond', water: () => 5.1 }])
+  expect(land.water(1.49, 1)).toBe(Math.fround(5.1))
+  land.levels.pond = 2.1
+  land.refill()
+  expect(land.water(1.49, 1)).toBe(Math.fround(2.1))
+  expect(land.water(1.5, 1)).toBe(Math.fround(2.1))
+  const tile = land.tile(0, 0)
+  expect(tile.w.every((w) => w === Math.fround(2.1))).toBe(true)
+  expect(tile.h.every(Number.isFinite)).toBe(true)
 })
