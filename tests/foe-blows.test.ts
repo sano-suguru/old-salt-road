@@ -7,7 +7,7 @@ import { hang } from '../src/sim/foes/ceiling.ts'
 import { clinging } from '../src/sim/foes/small.ts'
 import type { Game } from '../src/sim/game.ts'
 import type { Input } from '../src/sim/input.ts'
-import type { Foe } from '../src/sim/state.ts'
+import { rate, type Foe } from '../src/sim/state.ts'
 import { fell } from '../src/sim/strike.ts'
 import type { Site } from '../src/world/site.ts'
 import type { Cue } from '../src/sound/cue.ts'
@@ -413,6 +413,21 @@ describe('血吸い虫', () => {
     run(g, 150, go(0))
     expect(f.x).toBeCloseTo(g.state.hero.x, 0)
     expect(g.state.hero.hp).toBeLessThan(97)
+  })
+  it('松明を持つ相手には寄れず、追っている敵にも数えない。松明を捨てると追って噛みつく', () => {
+    const g = arena(),
+      h = g.state.hero,
+      f = put(g, 'leech', 3.4, 0, hunting(g))
+    h.left = { id: 'torch', n: 1, loaded: true }
+    run(g, 2 * rate)
+    for (let i = 0; i < 6 * rate; i++) {
+      run(g, 1)
+      expect(f.mind).not.toBe('chase')
+      expect(f.form['held']).toBeFalsy()
+    }
+    delete h.left
+    run(g, 200, {}, () => !!f.form['held'])
+    expect(f.form['held']).toBeTruthy()
   })
   it('取り付いたまま死ぬと、もう数えない', () => {
     const { g, f } = latched()

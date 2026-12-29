@@ -43,7 +43,7 @@ import { forebode } from './omen.ts'
 import { danger, follow, offers, perform, postOf, tilled, unrest, woken } from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
-import { isNight, rate } from './state.ts'
+import { isNight, lasting, rate } from './state.ts'
 import { open } from './stores.ts'
 import { closing, finish, grasp, heaved, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
@@ -187,7 +187,7 @@ function command(g: Game, c: Command, i: Input, paused = false) {
           act: o.act,
           target: o.target,
           name: o.text,
-          t: o.act === 'drive' ? heaved(g, o.target) : 0,
+          t: lasting.has(o.act) ? heaved(g, o.target) : 0,
           need: o.time,
           ...(o.data === undefined ? {} : { data: o.data }),
         }

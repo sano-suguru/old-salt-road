@@ -5,7 +5,7 @@ import { itemOf } from './data/items.ts'
 import { doorState } from './doors.ts'
 import type { Game } from './game.ts'
 import { drop, wornBy } from './bag.ts'
-import type { Hero, Wound } from './state.ts'
+import { lasting, type Hero, type Wound } from './state.ts'
 
 // 主人公の傷。体力の数値だけでなく、傷の種類が動きと手当てを変える。
 export type Blow = {
@@ -107,11 +107,11 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
     )
       wound(g, 'break', b.how === 'fall' || r() < 0.5 ? 'leg' : 'arm', 1)
     if (harm > 7) {
-      if (h.task?.act === 'drive')
+      if (h.task && lasting.has(h.task.act))
         g.say(
           g.foe(b.by)?.kind === 'eye'
             ? '眼ににらまれ、手が止まった'
-            : '手が止まった。続きから振れる',
+            : '手が止まった。続きから始められる',
         )
       // 逃げ込む動作は、掴まれるまで続ける。
       if (h.task?.act !== 'pass') delete h.task

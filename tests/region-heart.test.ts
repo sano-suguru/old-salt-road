@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { offers, perform } from '../src/sim/offers.ts'
 import { cell, seen as drawn } from '../src/sim/map.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
+import { harmHero } from '../src/sim/hurt.ts'
 import { ring } from '../src/sim/bosses/sexton.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { mouths, seat, valves } from '../src/world/regions/heart/index.ts'
@@ -319,6 +320,28 @@ describe('墓守', () => {
     const { x, y } = boss(g)
     run(g, 2 * rate)
     expect(Math.hypot(boss(g).x - x, boss(g).y - y)).toBeLessThan(0.1)
+  })
+  it('傷を受けて手が離れても、続きから当てられる。離れすぎると、初めからになる', () => {
+    const { g, at } = land()
+    g.active = []
+    for (const v of g.site.seats) g.state.spent[v.id] = 1
+    g.state.foes = []
+    at(beside(7.6).x, beside(7.6).y)
+    run(g, 3)
+    const o = offers(g).find((v) => v.act === 'deed')!,
+      touch = () => {
+        order(g, { do: 'use', act: o.act, target: o.target })
+        return g.state.hero.task!.t
+      }
+    expect(touch()).toBeLessThan(2)
+    run(g, 100)
+    harmHero(g, { harm: 24, how: 'blunt', by: '' })
+    expect(g.state.hero.task).toBeUndefined()
+    run(g, rate)
+    expect(touch()).toBeGreaterThan(60)
+    delete g.state.hero.task
+    run(g, 13 * rate)
+    expect(touch()).toBeLessThan(2)
   })
   it('背後を歩く者には足音で気づき、しゃがんで抜ける者には気づかない', () => {
     for (const crouch of [true, false]) {

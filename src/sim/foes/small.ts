@@ -66,11 +66,17 @@ export function swarm(g: Game, f: Foe, d: FoeDef, v: View) {
     (h.cls === 'robber' ? 4 : 0) +
     (h.soaked > g.state.time ? 10 : 0)
   if (v.d < scent && h.layer === f.layer && h.dead === undefined) {
-    if (f.mind !== 'chase') mood(g, f, 'chase')
+    // 火のそばの相手には寄れない。追っている敵には数えず、縁で様子をうかがう。
+    const barred = heat(g, h, 3) > 0.25,
+      mind = barred ? 'wary' : 'chase'
+    if (f.mind !== mind) mood(g, f, mind)
     if ((g.tick + f.seed) % 40 === 0) g.sound('chitter', f, 0, { who: f.kind, far: 9 })
-    if (tryBlow(g, f, d, { ...v, sees: true, target: { ...h, id: 'hero', r: 0.3, tall: 1.7 } }))
+    if (
+      !barred &&
+      tryBlow(g, f, d, { ...v, sees: true, target: { ...h, id: 'hero', r: 0.3, tall: 1.7 } })
+    )
       return
-    go(g, f, d, h, { speed: d.fast, stop: 0.3 })
+    go(g, f, d, h, { speed: barred ? d.walk : d.fast, stop: barred ? 2.6 : 0.3 })
     return
   }
   idle(g, f, d)

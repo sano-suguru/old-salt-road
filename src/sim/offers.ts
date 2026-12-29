@@ -216,7 +216,7 @@ export function offers(g: Game): Offer[] {
   worksOffers(g, out)
   // 正面にある物、近い物から並べる。道具や材料が足りない行動は後に回す。
   const atDoor = out.some((o) => o.act === 'door' && dist(o.p, h) < 1.3)
-  // 打っている途中で傷を受けた直後は、続きを打つ方を先に出す。
+  // 途中で止められた直後は、その続きを先に出す。
   const { heave } = h,
     striking = !!heave && g.tick - heave.at < 8 * rate && out.some((o) => o.target === heave.target)
   const score = (o: Offer) =>
@@ -236,7 +236,7 @@ export function offers(g: Game): Offer[] {
             ? 1.5
             : 0
       : 0) +
-    (striking && o.act === 'drive' ? 3 : 0)
+    (striking && o.target === heave.target ? 3 : 0)
   // 追われている間は、眺める行動を出さない。
   const open = hunted ? out.filter((o) => !idle.has(o.act)) : out,
     ranked = open.map((o) => ({ o, s: score(o) }))
@@ -1181,6 +1181,7 @@ export function deed(g: Game, p: Post) {
   if (!d || blocked(g, d)) return
   for (const [id, n] of d.need ?? []) if (!take(state.hero.bag, id, n)) return
   state.flags[`used/${p.id}`] = 1
+  delete state.hero.heave
   for (const [k, v] of Object.entries(d.sets ?? {})) g.set(k, v)
   for (const [k, v] of Object.entries(d.level ?? {})) g.flood(k, v)
   for (const s of d.gives ?? []) {

@@ -21,6 +21,7 @@ import {
   folkIds,
   hourOf,
   isNight,
+  lasting,
   newHero,
   nightOf,
   stageOf,
@@ -79,7 +80,7 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
 function sink(g: Game, id: string, n: number) {
   for (let k = 1; k < strokes; k++) g.set(`sunk/${id}/${k}`, k === n ? 1 : 0)
 }
-// 打ちかけの大槌を、どこから振り直せるか。何度止められても少しずつ進み、離れすぎると初めからになる。
+// 止められた行動を、どこから続けられるか。何度止められても少しずつ進み、離れすぎると初めからになる。
 const again = { share: 0.65, long: 12 * 30 } as const
 export function heaved(g: Game, target: string) {
   const { heave } = g.state.hero
@@ -91,7 +92,7 @@ export function grasp(g: Game) {
   const h = g.state.hero,
     { task } = h,
     up = task?.act === 'drive' ? 1 : 0
-  if (task && up) h.heave = { target: task.target, t: task.t, at: g.tick }
+  if (task && lasting.has(task.act)) h.heave = { target: task.target, t: task.t, at: g.tick }
   if (g.flag('maulUp') !== up) g.set('maulUp', up)
 }
 function drivenDown(g: Game, id: string) {
