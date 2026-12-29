@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { roads } from '../src/world/chart.ts'
-import { build } from '../src/world/build.ts'
 import { curved } from '../src/world/land.ts'
 import { regions } from '../src/world/regions/index.ts'
 import { meets } from '../src/world/site.ts'
@@ -9,10 +8,10 @@ import type { Game } from '../src/sim/game.ts'
 import { drift } from '../src/sim/drift.ts'
 import { stakeOrder } from '../src/sim/story.ts'
 import { reload, run, village } from './sim-arena.ts'
-import { unreached } from './world-walk.ts'
+import { fixedSite, unreached } from './world-walk.ts'
 
 // 日数と楔の本数で、訪れた土地が離れている間に変わる。
-const site = build(1),
+const site = fixedSite(),
   all = site.shifts.map((v) => v.id)
 const put = (g: Game, x: number, y: number) => {
   const h = g.state.hero
@@ -31,7 +30,7 @@ const days = (r: string) => [
 ]
 const at = (r: string) => site.shifts.filter((v) => v.region === r && v.stakes)
 const free = (flags: readonly string[]) => {
-  const s = build(1)
+  const s = fixedSite()
   s.on = (w) => meets(w, (k) => flags.includes(k))
   const space = new Space(s)
   return roads.flatMap((r) =>
@@ -50,7 +49,7 @@ describe('土地の変化の置き方', () => {
     expect(all.filter((id) => site.on(id))).toEqual([])
   })
   it.each([1, 7])('すべて起きた後も、置き場と出入口と敵の所へ歩いて行ける（世界 %i）', (seed) => {
-    expect(unreached(build(seed), [...all, 'heartOpen', 'knellSits'])).toEqual([])
+    expect(unreached(fixedSite(seed), [...all, 'heartOpen', 'knellSits'])).toEqual([])
   })
   it('どの地域にも日数の変化があり、村には複数の段階がある', () => {
     expect(regions.map((r) => r.id).filter((r) => r !== 'road' && !days(r).length)).toEqual([])
@@ -82,7 +81,7 @@ describe('土地の変化の置き方', () => {
     expect(near(94.9, 318.4, 20)).toEqual([])
   })
   it('村が閉じた後は、日数の変化の跡も残らない', () => {
-    const shut = build(1),
+    const shut = fixedSite(),
       on = new Set([...all, 'closing', 'closed'])
     shut.on = (w) => meets(w, (k) => on.has(k))
     expect(shut.seats.filter((s) => inside(s) && shut.shown(s))).toEqual([])

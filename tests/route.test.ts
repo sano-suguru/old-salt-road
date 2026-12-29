@@ -3,6 +3,7 @@ import { rng } from '../src/core/rng.ts'
 import { build } from '../src/world/build.ts'
 import { Router } from '../src/world/route.ts'
 import { Space } from '../src/world/space.ts'
+import { floor, mid, plain, wall } from './sim-arena.ts'
 
 describe('敵と住民の経路', () => {
   it('薄い柵や壁をすり抜ける経路を選ばない', () => {
@@ -43,5 +44,56 @@ describe('敵と住民の経路', () => {
     }
     expect(found).toBeGreaterThan(60)
     expect(through).toEqual([])
+  })
+})
+
+describe('経路上の障害物', () => {
+  it('境をまたぐとき、壊せる戸の先にある壁や動かせない物も調べる', () => {
+    const site = plain(),
+      space = new Space(site),
+      pass = () => space.passage(0, mid.x, mid.y, 0, 0.75)
+    space.set('door', { boxes: [wall(-0.65, -0.65, 0.04, 0.04, { item: -2 })] })
+    expect(pass()).toBe(2)
+    expect(space.free(0, mid.x, mid.y, 0, 0.75)).toBe(false)
+    space.set('cart', { boxes: [wall(0.65, 0.65, 0.04, 0.04)] })
+    expect(pass()).toBe(0)
+    space.set('cart', undefined)
+    site.wall(wall(0.65, 0.65, 0.04, 0.04, { item: 1 }))
+    expect(pass()).toBe(0)
+    space.gone.add(1)
+    expect(pass()).toBe(2)
+    space.set('door', undefined)
+    expect(pass()).toBe(1)
+  })
+
+  it('同じ升の上下の床を区別し、床が落ちたら経路を調べ直す', () => {
+    const space = new Space(plain()),
+      router = new Router(space),
+      clear = (z: number) =>
+        router.clear(0, { ...mid, z }, { x: mid.x + 1, y: mid.y, z }, { r: 0.3, tall: 1.7 })
+    space.set('floor', { boxes: [], decks: [floor(0, 0, 3)] })
+    expect(clear(0)).toBe(true)
+    expect(clear(3)).toBe(true)
+    expect(clear(0)).toBe(true)
+    space.set('floor', undefined)
+    space.version++
+    expect(clear(3)).toBe(false)
+    expect(clear(0)).toBe(true)
+  })
+
+  it('窓を両方向に越えられ、塞がれたら越えられない', () => {
+    const site = plain(),
+      space = new Space(site),
+      router = new Router(space),
+      a = { layer: 0, x: mid.x - 0.75, y: mid.y + 0.25, z: 0 },
+      b = { ...a, x: mid.x + 0.75 },
+      want = { r: 0.3, tall: 1.7, most: 50, within: 0.2, vault: true }
+    site.wall(wall(0, 0, 0.06, 10))
+    let cost = 4
+    space.vaults.push({ id: 'window', layer: 0, a, b, cost: () => cost })
+    expect(router.find(a, b, want)?.at(-1)?.x).toBe(b.x)
+    expect(router.find(b, a, want)?.at(-1)?.x).toBe(a.x)
+    cost = 6
+    expect(router.find(a, b, want)?.at(-1)?.x).not.toBe(b.x)
   })
 })

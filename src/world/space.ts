@@ -30,7 +30,7 @@ export class Space {
   // 壊されてなくなった物。
   readonly gone = new Set<number>()
   private moving = new Map<string, Moving>()
-  // 1 m の升から、動く物の当たり判定を引く。
+  // 2 m の升から、動く物の当たり判定を引く。
   private cells = new Map<number, { boxes: Box[]; decks: Deck[] }>()
   private dirty = true
   // 地形や戸が変わるたびに増える番号。経路の覚え書きを捨てる目印。
@@ -224,41 +224,42 @@ export class Space {
   }
   // 空いているか。置く、降りる、現れる場所の確認に使う。
   free(layer: number, x: number, y: number, z: number, r: number, tall = 1.7) {
-    if (layer && this.site.cave(layer)!.open(x, y) > -r - 0.1) return false
-    const bad = (b: Box) =>
-      !b.ghost && b.z0 <= z + tall && b.z1 >= z + stride(b, r) && inBox(b, x, y, r) && this.alive(b)
-    for (const [ox, oy] of [
-      [-r, -r],
-      [r, -r],
-      [-r, r],
-      [r, r],
-    ] as const) {
-      if (this.site.boxesAt(layer, x + ox, y + oy).some(bad)) return false
-      if (this.near(layer, x + ox, y + oy)?.boxes.some(bad)) return false
-    }
-    return true
+    return this.passage(layer, x, y, z, r, tall) === 1
   }
-  // 塞いでいるのが戸や板など壊せる物だけか。
-  passable(layer: number, x: number, y: number, z: number, r: number, tall = 1.7) {
-    if (layer && this.site.cave(layer)!.open(x, y) > -r - 0.1) return false
+  // 0 は通れない、1 は空き、2 は戸や板を壊せば通れる。四隅が同じ升なら一度だけ調べる。
+  passage(layer: number, x: number, y: number, z: number, r: number, tall = 1.7): 0 | 1 | 2 {
+    if (layer && this.site.cave(layer)!.open(x, y) > -r - 0.1) return 0
     const bad = (b: Box) =>
       !b.ghost && b.z0 <= z + tall && b.z1 >= z + stride(b, r) && inBox(b, x, y, r) && this.alive(b)
-    for (const [ox, oy] of [
-      [-r, -r],
-      [r, -r],
-      [-r, r],
-      [r, r],
-    ] as const)
-      if (this.site.boxesAt(layer, x + ox, y + oy).some(bad)) return false
-    // 動く物の番号は負で、壊せない物には -1 を付ける。
-    for (const [ox, oy] of [
-      [-r, -r],
-      [r, -r],
-      [-r, r],
-      [r, r],
-    ] as const)
-      if (this.near(layer, x + ox, y + oy)?.boxes.some((b) => b.item === -1 && bad(b))) return false
-    return true
+    const x0 = x - r,
+      x1 = x + r,
+      y0 = y - r,
+      y1 = y + r
+    const across = Math.floor(x0 / 4) !== Math.floor(x1 / 4),
+      down = Math.floor(y0 / 4) !== Math.floor(y1 / 4)
+    if (
+      this.site.boxesAt(layer, x0, y0).some(bad) ||
+      (across && this.site.boxesAt(layer, x1, y0).some(bad)) ||
+      (down && this.site.boxesAt(layer, x0, y1).some(bad)) ||
+      (across && down && this.site.boxesAt(layer, x1, y1).some(bad))
+    )
+      return 0
+    if (!this.moving.size) return 1
+    let result: 1 | 2 = 1
+    const nx = Math.floor(x0 / 2) === Math.floor(x1 / 2) ? 1 : 2,
+      ny = Math.floor(y0 / 2) === Math.floor(y1 / 2) ? 1 : 2
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const cell = this.near(layer, i ? x1 : x0, j ? y1 : y0)
+        if (!cell) continue
+        for (const b of cell.boxes) {
+          if (!bad(b)) continue
+          // 壊せる物の奥に壊せない物があるかもしれない。
+          if (b.item === -1) return 0
+          result = 2
+        }
+      }
+    return result
   }
   // 線分が最初に当たる所までの割合。1なら何にも当たらない。
   // sight は目で見る時、fly は矢や投げた物の時に使う。
