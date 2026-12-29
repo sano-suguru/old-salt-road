@@ -16,7 +16,7 @@ import { falls } from '../world/regions/falls.ts'
 import { partOf } from '../world/site.ts'
 import type { Drift } from './airs.ts'
 import { shaken } from './below.ts'
-import { heading, gale } from './breeze.ts'
+import { gale, gust, heading } from './breeze.ts'
 
 // 火の粉、煙、血、水しぶき、雨、葉。見た目だけの粒で、状態には戻さない。
 type Rgb = readonly [number, number, number]
@@ -57,48 +57,48 @@ const red: Rgb = [0.25, 0.02, 0.024],
 // 舞う物ごとの、普段と強く吹いた時に1秒で現れる数。kick は地面から舞い上がる勢い。
 const drifting: Record<
   Drift,
-  { calm: number; gust: number; kick: number; grain: Partial<Grain> & { sink: number } }
+  { calm: number; lift: number; kick: number; grain: Partial<Grain> & { sink: number } }
 > = {
-  leaf: { calm: 3.5, gust: 13, kick: 1.9, grain: { sink: 0.9, light: 0.75, pace: 5, life: 7 } },
+  leaf: { calm: 3.5, lift: 18, kick: 1.9, grain: { sink: 0.9, light: 0.75, pace: 5, life: 7 } },
   petal: {
     calm: 3.5,
-    gust: 12,
+    lift: 12,
     kick: 1.5,
     grain: { sink: 0.7, light: 0.85, pace: 5, life: 7, tint: [0.78, 0.55, 0.62] },
   },
   straw: {
     calm: 0.7,
-    gust: 7,
+    lift: 7,
     kick: 1.4,
     grain: { sink: 1, light: 0.8, pace: 6, life: 5, tint: [0.66, 0.54, 0.3] },
   },
   ash: {
     calm: 16,
-    gust: 8,
+    lift: 8,
     kick: 1,
     grain: { sink: 0.35, light: 0.6, life: 5, tint: [0.66, 0.64, 0.66], alpha: 0.75 },
   },
   fluff: {
     calm: 5,
-    gust: 9,
+    lift: 9,
     kick: 0.8,
     grain: { sink: 0.1, light: 0.8, life: 7, pace: 0.2, tint: [0.62, 0.6, 0.52], alpha: 0.8 },
   },
   grit: {
     calm: 3,
-    gust: 30,
+    lift: 30,
     kick: 0.7,
     grain: { sink: 0.5, light: 1.3, life: 2.6, tint: [0.72, 0.68, 0.62], alpha: 0.7 },
   },
   foam: {
     calm: 3,
-    gust: 9,
+    lift: 9,
     kick: 0.9,
     grain: { sink: 0.5, light: 0.9, life: 5, pace: 0.2, tint: [0.62, 0.66, 0.68], alpha: 0.8 },
   },
   spore: {
     calm: 7,
-    gust: 0,
+    lift: 0,
     kick: 0,
     grain: { sink: -0.12, vx: 0.25, life: 5, tint: amber, glow: 1, alpha: 0.85 },
   },
@@ -841,9 +841,15 @@ export class Effects {
       if (h.layer && kind !== 'ash' && kind !== 'spore') continue
       // 濡れた砂は舞わない。
       if (kind === 'grit' && (weather.kind === 'rain' || weather.kind === 'storm')) continue
-      const { calm, gust, kick } = drifting[kind],
+      const { calm, lift, kick } = drifting[kind],
         grain = { glow: 3 as const, felt: true, ...drifting[kind].grain },
-        blow = clamp((gale(seconds, h.layer ? 0 : weather.wind, h.x, h.y) - 0.25) / 0.35)
+        // 晴れの日でも、強まった時には舞い上がる。
+        blow = clamp(
+          Math.max(
+            gust(seconds, h.x, h.y) * 1.2 - 0.2,
+            (gale(seconds, h.layer ? 0 : weather.wind, h.x, h.y) - 0.25) / 0.35,
+          ),
+        )
       const place = () => {
         const x = h.x + this.spread(13),
           y = h.y + this.spread(11)
@@ -860,8 +866,7 @@ export class Effects {
             ? ('fluff' as const)
             : ('dot' as const)
       const tint = () =>
-        grain.tint ??
-        (this.r() < 0.5 ? ([0.82, 0.41, 0.24] as const) : ([0.9, 0.66, 0.34] as const))
+        grain.tint ?? (this.r() < 0.5 ? ([0.74, 0.35, 0.2] as const) : ([0.8, 0.6, 0.34] as const))
       for (let n = this.due(kind, calm, dt); n > 0; n--) {
         const p = place()
         if (!p) continue
@@ -879,7 +884,7 @@ export class Effects {
         )
       }
       // 強く吹いた時は、地面に積もった物が舞い上がる。
-      for (let n = this.due(`${kind}/up`, gust * blow, dt); n > 0; n--) {
+      for (let n = this.due(`${kind}/up`, lift * blow, dt); n > 0; n--) {
         const p = place()
         if (!p) continue
         // 砂は、地面を這う薄い煙の帯に見せる。
