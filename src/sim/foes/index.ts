@@ -25,7 +25,7 @@ import { face, halt, part, settle } from './move.ts'
 import { lamplighter } from './lamplighter.ts'
 import { louse } from './louse.ts'
 import { lodger } from './lodger.ts'
-import { pilgrim } from './pilgrim.ts'
+import { thatcher } from './thatcher.ts'
 import * as small from './small.ts'
 import { wisp } from './wisp.ts'
 import { arise, calmed, settleSeat, spawn } from './spawn.ts'
@@ -63,7 +63,7 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   prey: small.prey,
   crow: air.crow,
   dog: small.dog,
-  pilgrim,
+  thatcher,
   wisp,
   lamplighter,
   bailer,
@@ -73,7 +73,7 @@ const brains: Record<Exclude<Brain, 'boss'>, Think> = {
   lodger,
 }
 // 離れても諦めず、片付けもしない者。
-const isBoss = (kind: string) => kind === 'pilgrim' || (bosses as readonly string[]).includes(kind)
+const isBoss = (kind: string) => kind === 'thatcher' || (bosses as readonly string[]).includes(kind)
 // 近くの敵を選び直し、まだ現れていない配置を加える。
 export function gather(g: Game) {
   const { state } = g,

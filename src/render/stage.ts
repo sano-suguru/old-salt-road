@@ -133,6 +133,8 @@ export type Shot = {
   quelled?: readonly (readonly [number, number, number])[]
   // 残酷な表現を控えめにする時は0。
   gore: number
+  // 攻撃を溜めた敵の輪郭を引く補助。
+  aided?: boolean
   mood: readonly [number, number, number, number]
   // 虫の群れに包まれている度合い。
   swarm?: number
@@ -1075,6 +1077,7 @@ export class Stage {
     gl.uniform3f(light.at('dim'), ...s.sky.dim)
     gl.uniform1f(light.at('blood'), s.sky.blood)
     gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
+    gl.uniform1f(light.at('aided'), s.aided ? 1 : 0)
     gl.uniform2f(light.at('pressed'), this.crush, Math.max(this.crush, this.loom))
     gl.uniform1f(light.at('fog'), s.sky.fog)
     gl.uniform1f(light.at('rainy'), s.sky.wet)
@@ -1115,10 +1118,13 @@ export class Stage {
       gl.uniform3f(p.at('night'), s.sky.night[0], s.sky.night[1], s.sky.night[2])
       gl.uniform1f(p.at('beat'), s.beat)
       gl.enable(gl.BLEND)
+      // 置いた画素の不透明度を減らして印にする。1画素の点が、次のちらつき取りで消されないようにする。
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
       gl.bindVertexArray(this.airVao)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.airBuffer)
       gl.bufferData(gl.ARRAY_BUFFER, s.air.data, gl.STREAM_DRAW, 0, s.air.count * airStride)
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, s.air.count)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       gl.disable(gl.BLEND)
     }
     const { gather, blur, widen, finish } = programs

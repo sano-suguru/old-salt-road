@@ -93,7 +93,7 @@ export function offers(g: Game): Offer[] {
   const slope = Math.abs(g.space.deck(h.layer, h.x, h.y, h.z)?.rise ?? 0) > 1
   const close = (p: Pos, r = reachMost, up = 1.5) =>
     p.layer === h.layer && Math.abs(p.z - h.z) < (slope ? 0.9 : up) && dist(p, h) < r
-  for (const d of doorsNear(g, h, 1.7)) doorOffers(g, d, out)
+  for (const d of doorsNear(g, h, 1.7)) if (!g.space.beneath(h, d)) doorOffers(g, d, out)
   for (const d of state.drops)
     if (close(d, 1.35) && g.space.touch(h, d))
       out.push({

@@ -2,6 +2,7 @@ import { clamp, mix } from '../core/math.ts'
 import { rng } from '../core/rng.ts'
 import type { Air, Puff } from '../render/air.ts'
 import type { Sprite } from '../render/sprites.ts'
+import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
 import { spray } from '../sim/bosses/eye.ts'
 import { crossing, ring } from '../sim/bosses/sexton.ts'
@@ -356,6 +357,11 @@ export class Effects {
           if (c.stuff === 'metal') this.clash({ ...p, z: p.z + 1.1 }, hero.facing, 12)
           else this.chips({ ...p, z: p.z + 1.15 }, hero.facing)
           break
+        case 'creak': {
+          const over = shaken(room, hero, c)
+          if (over) this.sift(over, layer, room!.z)
+          break
+        }
         case 'step':
         case 'land': {
           const over = shaken(room, hero, c)
@@ -421,6 +427,45 @@ export class Effects {
             )
           break
       }
+    }
+  }
+  // 大きな者と重い一撃は、振る前に踏み込んだ足元の土が散る。
+  brace(g: Game, dt: number, sees: (x: number, y: number) => boolean) {
+    const h = g.state.hero
+    for (const f of g.active) {
+      const { act } = f
+      if (!act || f.dead !== undefined || f.form['hidden'] || f.layer !== h.layer) continue
+      const { size, r, blows } = foeOf(f.kind),
+        big = size === 'large' || size === 'boss'
+      if (act.t >= act.beat[0] || !(big || act.beat[0] >= 16)) continue
+      if (!blows.some((b) => b.name === act.name && (b.harm || b.grip))) continue
+      if (Math.hypot(f.x - h.x, f.y - h.y) > 20 || !sees(f.x, f.y) || (f.aloft ?? 0) > 0.3) continue
+      const z = g.space.stand(f.layer, f.x, f.y, f.z)
+      if (g.space.water(f.layer, f.x, f.y) !== dry) continue
+      const spot = () => {
+        const a = this.r() * 6.3,
+          far = r + this.r() * 0.3
+        return { layer: f.layer, x: f.x + Math.cos(a) * far, y: f.y + Math.sin(a) * far, z }
+      }
+      for (let n = this.due(`${f.id}k`, big ? 70 : 26, dt); n > 0; n--)
+        this.add('dot', spot(), {
+          vx: this.spread(0.9),
+          vy: this.spread(0.9),
+          vz: (big ? 1.4 : 0.9) + this.r() * (big ? 1.8 : 0.9),
+          fall: 9.8,
+          life: 0.7,
+          floor: z,
+          tint: this.r() < 0.4 ? [0.7, 0.58, 0.44] : [0.3, 0.23, 0.18],
+          alpha: 1,
+        })
+      for (let n = this.due(`${f.id}b`, big ? 14 : 5, dt); n > 0; n--)
+        this.add('dust', spot(), {
+          vz: 0.25 + this.r() * 0.4,
+          drag: 2,
+          life: 0.5 + this.r() * 0.5,
+          tint: dim,
+          alpha: 0.5,
+        })
     }
   }
   // 地面の下を進む者。土か水面が筋になって持ち上がり、突き上げる前は足元で激しく跳ねる。

@@ -1,6 +1,6 @@
 import { build, dwelling, join } from '../bits.ts'
 import { chance, fract } from '../grain.ts'
-import type { Part } from '../part.ts'
+import { under, type Part } from '../part.ts'
 import { dye, hull as solid, put, stuff } from '../shapes.ts'
 import { tone } from '../tones.ts'
 import { hull } from './marsh-hull.ts'
@@ -120,6 +120,7 @@ export function stiltE(): Part {
           },
         ),
         floors: [floorOf(quay), floorOf(back)],
+        solids: [under(floorOf(quay)), under(floorOf(back))],
         climbs: [{ x: 2.2, y: -3.12, z0: 0, z1: top, turn: half }],
       },
       {
@@ -231,6 +232,7 @@ export function ferrymanHut(): Part {
           ]),
         ),
         floors: [floorOf(porch)],
+        solids: [under(floorOf(porch))],
         glows: [{ x: 1.55, y: 2.3, z: 2.3, kind: 'window', power: 0.5, reach: 3 }],
       },
       // 伏せた舟を、入口の屋根に使っている。

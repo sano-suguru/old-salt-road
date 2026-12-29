@@ -693,15 +693,14 @@ export const creatures: Record<string, Creature> = {
     },
     step: (g) => [...vary(g, { rate: 0.8 }), use('knock', 0.3, { at: 0.12, rate: 0.7 })],
   },
-  pilgrim: {
+  thatcher: {
     calm: [use('wheeze', 0.8, { rate: 0.42, length: 2.6, attack: 0.4 }), use('windOpen', 0.3)],
     fierce: [use('bigCreak', 0.7, { rate: 0.55 }), use('wheeze', 0.6, { at: 0.2, rate: 0.4 })],
     says: {
-      bell: [
-        use('handbell', 0.35, { rate: 2.1 }),
-        use('handbell', 0.26, { rate: 2.62, at: 0.17 }),
-        use('handbell', 0.3, { rate: 1.86, at: 0.46 }),
-        use('handbell', 0.16, { rate: 2.9, at: 0.61 }),
+      drag: [
+        use('drag', 0.62, { rate: 0.72 }),
+        use('drag', 0.4, { rate: 1.25, at: 0.35 }),
+        use('drag', 0.34, { rate: 0.95, at: 0.8, length: 0.6 }),
       ],
       hush: [use('gasp', 0.8, { rate: 0.4, length: 1.1 })],
       creak: [use('drag', 0.7, { rate: 0.5 }), use('bigCreak', 0.5, { at: 0.2, rate: 0.9 })],

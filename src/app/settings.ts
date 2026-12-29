@@ -43,7 +43,7 @@ export type Settings = {
   shake: number
   gore: boolean
   wide: number
-  ranges: boolean
+  outline: boolean
   light: boolean
   hold: boolean
 }
@@ -60,7 +60,7 @@ const plain = (): Settings => ({
   shake: 1,
   gore: true,
   wide: 120,
-  ranges: false,
+  outline: false,
   light: false,
   hold: true,
 })

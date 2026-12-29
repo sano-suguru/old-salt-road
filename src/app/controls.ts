@@ -106,7 +106,14 @@ export class Controls {
         i.crouch = false
       }
       const recent = performance.now() - this.mouse.at < 2500
-      i.aimed = this.mouse.used && (recent || this.buttons.size > 0 || this.clicks.size > 0)
+      // しばらく動かしていなくても、攻撃、押す、投げる時は、画面に見えている照準へ向く。
+      const acts =
+        this.buttons.size > 0 ||
+        this.clicks.size > 0 ||
+        this.commands.some((o) => o.do === 'quick' || o.do === 'cast') ||
+        this.taps.has('heavy') ||
+        this.taps.has('shove')
+      i.aimed = this.mouse.used && (recent || acts)
       i.aim = aim.angle
       i.far = aim.far
       i.height = aim.height

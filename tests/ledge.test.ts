@@ -146,6 +146,20 @@ describe('渡し場の舟', () => {
   it('誰も訪れていない土地の岸へは回れない', () => {
     expect(ashore([]).list).toEqual([])
   })
+  it('行き先のない初日も、舟のそばでは、何の舟かを調べられる', () => {
+    const { g } = ashore([])
+    for (const [x, y] of [
+      [100, 317.8],
+      [101.6, 317.6],
+      [102, 315.6],
+    ] as const) {
+      Object.assign(g.state.hero, { x, y, z: g.space.stand(0, x, y, 1) })
+      expect(
+        offers(g).map((o) => o.text),
+        `${x}, ${y}`,
+      ).toContain('小舟を見る')
+    }
+  })
   it('桟橋に落ちている物は、遠くにあっても舟より先に出る', () => {
     const { g } = ashore(['city', 'forest']),
       h = g.state.hero

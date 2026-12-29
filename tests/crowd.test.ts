@@ -14,7 +14,7 @@ const alone = new Set([
   'eye',
   'knell',
   'sexton',
-  'pilgrim',
+  'thatcher',
 ])
 const by = new Map<string, Set<string>>()
 const count = new Map<string, number>()
@@ -24,7 +24,7 @@ for (const s of site.seats) {
   by.set(s.kind, (by.get(s.kind) ?? new Set()).add(s.id.split('/')[1]!))
 }
 describe('敵の数', () => {
-  it('世界に1体だけの敵は、ボスと巡礼者に限る', () => {
+  it('世界に1体だけの敵は、ボスと屋根葺きに限る', () => {
     expect([...count].filter(([k, n]) => n < 2 && !alone.has(k))).toEqual([])
     expect([...alone].filter((k) => count.get(k) !== 1)).toEqual([])
   })

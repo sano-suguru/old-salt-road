@@ -3,7 +3,7 @@ import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { stride } from '../body/core/volume.ts'
 import { Air } from '../render/air.ts'
 import { fireOf, frames, wispOf } from '../render/sprites.ts'
-import { cutaway, severed } from '../render/cut.ts'
+import { behind, cutaway, severed } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf } from '../render/sky.ts'
@@ -33,7 +33,6 @@ import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
-import { ranges } from './ranges.ts'
 import { burrowing, shows, upstairs } from './shows.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
 import { throb } from './throb.ts'
@@ -42,13 +41,13 @@ const soaked = (kind: string) => kind === 'rain' || kind === 'storm'
 
 // 世界の状態を一コマの絵に直す。状態は書き換えない。
 export type Look = {
-  // wide は敵の姿が見える角度、ranges は攻撃範囲の表示、light は軽量。
+  // wide は敵の姿が見える角度、outline は構えた敵の輪郭を引く補助、light は軽量。
   bright: number
   shake: number
   flash: number
   gore: number
   wide: number
-  ranges: boolean
+  outline: boolean
   light: boolean
 }
 const hues = {
@@ -66,6 +65,18 @@ const hues = {
 // 焼けた分だけ炭にする。濡れの値を負にして渡す。
 function scorch(bodies: Volumes, from: number, much: number) {
   for (let i = from; i < bodies.count; i++) bodies.data[i * stride + 25] = -clamp(much)
+}
+// 攻撃の溜めの強さ。当たり終わるまで続き、隙の間は0に戻る。
+export function warn(f: Foe, k: number) {
+  const { act } = f
+  if (!act || f.dead !== undefined || act.struck[0] === '#door') return 0
+  if (!foeOf(f.kind).blows.some((b) => b.name === act.name)) return 0
+  const [wind, hit] = act.beat,
+    t = act.t - 1 + k
+  return t < 0 || t >= wind + hit ? 0 : mix(0.45, 1, clamp(t / wind))
+}
+function kindle(bodies: Volumes, from: number, much: number) {
+  for (let i = from; i < bodies.count; i++) bodies.data[i * stride + 26] = -much
 }
 // 喉の光は、噛む前と息を吐く前に強まる。暗い所でも、頭の向きと攻撃の前触れを読ませる。
 function throatGlow(f: Foe, k: number, seconds: number) {
@@ -297,6 +308,8 @@ export class Scene {
         }
       }
     }
+    // 奥の戸から出たら、戸が開いていても外の景色に戻す。
+    if (room && behind(room, eye, this.eye.angle)) room = undefined
     return (this.inside = room)
   }
   private eyeOf(g: Game, h: Was): Pos & { facing: number; crouch: boolean } {
@@ -495,6 +508,8 @@ export class Scene {
         drawn = this.person(s, seconds)
       if (f.form['char'] || f.still === 'burnt')
         scorch(bodies, first, f.still === 'burnt' ? 1 : f.form['char']! / (7 * rate))
+      const alarm = warn(f, k)
+      if (alarm) kindle(bodies, first, alarm)
       // 闇の中では、獣の目だけが先に見える。
       if (drawn?.eyes && (under || day < 0.35) && f.dead === undefined)
         for (const [x, y, z] of drawn.eyes)
@@ -582,9 +597,9 @@ export class Scene {
     const local = airs[state.region] ?? airs['road']!
     const falling = state.region === 'flower' && g.flag('flowerSpoilt') ? 'ash' : local.falling
     this.effects.weather(g, dt, !indoors && !under, o.light || indoors ? '' : falling)
+    this.effects.brace(g, dt, sees)
     this.effects.step(dt, eye.layer)
     this.effects.draw(this.air, sees)
-    if (o.ranges) ranges(this.air, g, (id) => !!this.shown.get(id))
 
     // 画面の中心と大きさ。
     const { step, lean } = this.watch.look(
@@ -670,6 +685,7 @@ export class Scene {
       leaks: room && leaks(g, room),
       throb: throb(g, k, o.shake),
       gore: o.gore,
+      aided: o.outline,
       plain: o.light,
       mood: [
         o.bright * this.blind,

@@ -30,6 +30,18 @@ export type Floor = {
   // 傷んだ床の番号。重い者が乗ると抜ける。
   weak?: number
 }
+// 床板の裏の当たり判定。頭がつかえる低さの床下へは入れない。
+export const under = ({ x, y, w, d, z }: Floor): Solid => ({
+  x,
+  y,
+  w,
+  d,
+  z0: z - 0.16,
+  z1: z - 0.02,
+  look: false,
+  open: true,
+  stuff: 'wood',
+})
 // 梯子。向いて登る側が turn。
 export type Climb = { x: number; y: number; z0: number; z1: number; turn: number }
 export type Glow = {

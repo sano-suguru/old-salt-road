@@ -107,6 +107,7 @@ export const light =
 uniform sampler2D albedo,bearing,depth,moving;
 // 囲む者を抑える度合いと、主人公の輪郭を引く度合い。
 uniform vec2 pressed;
+uniform float aided;
 uniform vec2 slant;
 uniform vec3 moveAt;
 uniform vec3 sunColor;
@@ -155,6 +156,8 @@ void main(){
  float z=front(depth,at);
  vec3 p=locate(gl_FragCoord.xy,z);
  vec4 b=texelFetch(bearing,at,0);
+ float alarm=b.a>.885&&b.a<.99?clamp((b.a-.9)/.08,.01,1.):0.;
+ if(alarm>0.)b.a=0.;
  int flags=int(tile.a*255.+.5);
  bool self=flags>128;
  if(self)flags-=128;
@@ -412,7 +415,20 @@ void main(){
    c+=vec3(1.25,.56,.17)*min(from,1.3)*open*view;
   }
  }
- if(pressed.y>0.){
+ if(alarm>0.){
+  // 詰め寄る者は主人公を目立たせるために暗く沈めるが、攻撃を溜めている者は沈めない。
+  // 今当たっている灯りや月の光を、振り上げた腕や背の縁に強く拾わせる。
+  c=c*(1.+.1*alarm)+alarm*edge*min(lit,vec3(1.2))*(tile.rgb*.4+.09);
+  if(aided>0.){
+   // 設定で選んだ時だけ、見やすさのために輪郭を引く。
+   float border=0.;
+   for(int i=0;i<4;i++){
+    float o=texelFetch(bearing,at+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0),0).a;
+    if(o<.885||o>.99)border=max(border,i==3?.35:i==2?1.:.8);
+   }
+   c=mix(c*mix(1.,.6,pressed.x),vec3(.95,.62,.3)*mix(.5,1.1,alarm),border);
+  }
+ }else if(pressed.y>0.){
   // 群れに囲まれた時は、主人公の輪郭を明るい線と暗い線で囲む。
   float border=0.;
   for(int i=0;i<4;i++){

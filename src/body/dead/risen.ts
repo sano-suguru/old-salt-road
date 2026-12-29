@@ -15,7 +15,9 @@ import {
   hark,
   laid,
   mauling,
+  coil,
   pounce,
+  skid,
   risingUp,
   rouse,
   seize,
@@ -198,8 +200,19 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     return aimed(m, deed(walk(d), d, act, s))
   }
   if (act?.name === 'leap') {
-    change(m, 'leap', 0.1)
-    return ease(m, pounce(d))
+    const { wind, hit, rest } = act
+    if (act.t < wind) {
+      change(m, 'coil', 0.13)
+      return ease(m, coil(d))
+    }
+    if (act.t < wind + hit) {
+      change(m, 'leap', 0.08)
+      return ease(m, pounce(d))
+    }
+    // 終わり際は、立ち上がりながら次の動きへ移る。
+    const up = act.t > wind + hit + rest * 0.7
+    change(m, up ? 'spent' : 'skid', up ? 0.25 : 0.12)
+    return ease(m, up ? spent(d) : skid(d))
   }
   if (act?.name === 'hold') {
     change(m, 'maul', 0.15)

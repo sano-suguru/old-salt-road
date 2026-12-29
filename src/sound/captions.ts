@@ -277,12 +277,12 @@ const voiced: Record<string, Said> = {
     roar: '長い棒を引く音',
     heave: '棒を振り下ろす音',
   },
-  pilgrim: {
+  thatcher: {
     step: '高い所を踏む重い足音',
-    bell: '高い所で揺れる鈴の音',
-    hush: '鈴の音が止んだ',
+    drag: '屋根を草の束が擦る音',
+    hush: '草の擦れる音が止んだ',
     moan: '頭の上から降る長い息',
-    creak: '屋根を探る手の音',
+    creak: '頭の上で屋根の軋む音',
     heave: '大きな腕の軋む音',
   },
   caller: {

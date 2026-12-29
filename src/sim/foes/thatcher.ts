@@ -1,15 +1,16 @@
 import { clamp, dist, toward, turnTo, type Spot } from '../../core/math.ts'
 import type { FoeDef } from '../data/foes.ts'
 import type { Game } from '../game.ts'
+import type { Pos } from '../../world/site.ts'
 import { harmHero } from '../hurt.ts'
 import { hourOf, isNight, rate, type Foe } from '../state.ts'
 import { print } from '../tracks.ts'
 import { settleSeat } from './spawn.ts'
 import type { View } from './sense.ts'
 
-// 巡礼者。日が暮れると村の外で立ち、街道の脇から都の屋根へ渡り、夜明け前に戻る。
+// 屋根葺き。日が暮れると村の外で起き、街道の脇から都の屋根へ渡り、夜明け前に戻る。
 // 体は屋根より高い所にあり、地面にいる者の刃は届かない。倒せないので、隠れて通り過ぎるのを待つ。
-// 足音と灯りと動く姿に気づくと、鈴を止めて立ち止まり、顔を見せてから手を下ろす。
+// 足音と灯りと動く姿に気づくと、立ち止まって体を起こし、顔を見せてから針を突き下ろす。
 const pts = (...v: number[]): Spot[] =>
   Array.from({ length: v.length / 2 }, (_, i) => ({ x: v[i * 2]!, y: v[i * 2 + 1]! }))
 // oxfmt-ignore
@@ -40,20 +41,21 @@ export const due = (g: Game) => {
     : 0
 }
 const limbs = [
-  [0.45, -1.7],
-  [0.2, 1.7],
-  [4, -3.8],
+  [-0.6, -2.5],
+  [-1.2, 2.5],
+  [6, -3],
+  [5.4, 2.9],
 ] as const
 const high = 14
 const roof = (g: Game, x: number, y: number) =>
   g.space.stand(0, x, y, g.space.ground(0, x, y) + high)
-export const wanderer = (g: Game) => g.state.foes.find((f) => f.kind === 'pilgrim')
+export const wanderer = (g: Game) => g.state.foes.find((f) => f.kind === 'thatcher')
 // 遠くにいる間と、主人公が眠っている間は、時刻だけで居場所を決める。
 export function wend(g: Game) {
   if (g.tick % 15) return
   let f = wanderer(g)
   if (!f) {
-    const s = g.site.seats.find((o) => o.kind === 'pilgrim')
+    const s = g.site.seats.find((o) => o.kind === 'thatcher')
     if (!s || g.state.spent[s.id]) return
     f = settleSeat(g, s)
     f.aloft = 0
@@ -69,8 +71,8 @@ export function wend(g: Game) {
   f.aloft = up ? high - 4 : 0
   calm(g, f, 0)
   // 足の置き場は、姿が見える近さになってから探す。
-  if (up && dist(f, g.state.hero) < 160) for (let i = 0; i < 3; i++) plant(g, f, i, 0)
-  else for (let i = 0; i < 3; i++) for (const k of ['x', 'y', 'z']) delete f.form[k + i]
+  if (up && dist(f, g.state.hero) < 160) for (let i = 0; i < limbs.length; i++) plant(g, f, i, 0)
+  else for (let i = 0; i < limbs.length; i++) for (const k of ['x', 'y', 'z']) delete f.form[k + i]
 }
 function calm(g: Game, f: Foe, long: number) {
   f.mind = 'wander'
@@ -78,7 +80,7 @@ function calm(g: Game, f: Foe, long: number) {
   f.aware = 0
   delete f.act
   delete f.seen
-  for (const k of ['aims', 'felt', 'lost']) delete f.form[k]
+  for (const k of ['aims', 'felt', 'lost', 'inside']) delete f.form[k]
   f.form['deaf'] = g.tick + long * rate
 }
 // 次の置き場。近くに屋根があれば棟を選び、人の真上は避ける。
@@ -116,9 +118,9 @@ const quake = (g: Game, p: Spot, force: number, far: number) => {
   if (!g.state.hero.layer && d < far)
     g.news.push({ kind: 'shake', force: force * (1 - d / far), long: 9 })
 }
-// 左足、杖、右足の順に、一つずつ運ぶ。
-const order = [0, 2, 1] as const
-const stride = 2.2
+// 左足、針を持つ左手、右足、右手の順に、一つずつ運ぶ。
+const order = [0, 2, 1, 3] as const
+const stride = 1.7
 function walk(g: Game, f: Foe, turn: number, v: number, d: FoeDef) {
   const { form } = f
   f.facing = turnTo(f.facing, turn, d.turn / rate)
@@ -131,7 +133,7 @@ function walk(g: Game, f: Foe, turn: number, v: number, d: FoeDef) {
   form['gone'] = (form['gone'] ?? stride) + v / rate
   if (form['gone'] < stride) return
   form['gone'] -= stride
-  form['beat'] = ((form['beat'] ?? 0) + 1) % 3
+  form['beat'] = ((form['beat'] ?? 0) + 1) % order.length
   form['pace'] = v > 2 ? 0.7 : 1
   plant(g, f, order[form['beat']]!, v * form['pace'] + stride)
   form['land'] = g.tick + Math.round(form['pace'] * rate)
@@ -164,8 +166,9 @@ function posts(g: Game, f: Foe) {
     g.space.push(h, 0.27, 1.7)
   }
 }
-const palm = 1.5
-// 掌で押さえる。予備動作の後半は狙いを変えないので、走れば外へ出られる。
+const tip = 1.1
+// 針を突き下ろす。予備動作の後半は狙いを変えないので、走れば外へ出られる。
+// 屋根の下も貫くが、先に天井から埃が落ちる。
 function press(g: Game, f: Foe, d: FoeDef) {
   const a = f.act!,
     { form } = f,
@@ -175,50 +178,56 @@ function press(g: Game, f: Foe, d: FoeDef) {
   if (a.name === 'press' && f.seen && a.t < wind * 0.62) {
     form['hx']! += (f.seen.x - form['hx']!) * 0.3
     form['hy']! += (f.seen.y - form['hy']!) * 0.3
+    form['hz'] = f.seen.z
   }
-  const p = { layer: 0, x: form['hx']!, y: form['hy']!, z: roof(g, form['hx']!, form['hy']!) }
-  form['hz'] = p.z
+  const p = { layer: 0, x: form['hx']!, y: form['hy']!, z: form['hz']! },
+    room = g.site.room({ ...p, z: p.z + 0.2 }),
+    top = roof(g, p.x, p.y),
+    covered = top > p.z + 1.4
+  // 床が二つ以上ある家では、下の階まで届かない。
+  if (top > p.z + 5.5) p.z = top - 3
+  // 部屋の中からは、貫いて来る針だけが見える。
+  form['inside'] = Number(!!g.site.room({ ...h, z: h.z + 0.2 }))
   f.facing = turnTo(f.facing, toward(f, p), d.turn / rate)
+  if (covered && [0.3, 0.55, 0.8].some((u) => a.t === Math.round(wind * u)))
+    g.sound('creak', { ...p, z: room ? room.z + room.tall : top }, 0, { who: f.kind, far: 30 })
   if (a.t === wind + 2) {
-    const covered = p.z > h.z + 1.4,
-      soft = a.name === 'feel'
-    g.sound(soft || covered ? 'creak' : 'crash', p, soft ? 0 : 22, {
+    g.sound(covered ? 'splinter' : 'crash', p, 22, {
       by: f.id,
       far: 46,
       stuff: covered ? 'wood' : 'stone',
-      ...(soft ? { who: f.kind } : {}),
     })
-    if (!soft) quake(g, p, 1, 26)
-    if (!soft && !covered && !h.layer && h.dead === undefined && Math.abs(h.z - p.z) < 2) {
-      const far = dist(p, h)
-      if (far < palm)
-        harmHero(g, {
-          harm: 40,
-          how: 'crush',
-          by: f.id,
-          from: toward(f, h),
-          heavy: true,
-          push: 2.4,
-        })
-      else if (far < palm + 1.2) h.stagger = Math.max(h.stagger, 9)
-    }
+    quake(g, p, 1, 26)
+    const far = dist(p, h)
+    if (h.layer || h.dead !== undefined || Math.abs(h.z - p.z) > 2) return
+    if (far < tip)
+      harmHero(g, {
+        harm: 40,
+        how: 'pierce',
+        by: f.id,
+        from: toward(f, h),
+        heavy: true,
+        push: 1.6,
+      })
+    else if (far < tip + 1.1) h.stagger = Math.max(h.stagger, 9)
   }
   if (a.t < wind + hit + rest) return
   delete f.act
   delete form['aims']
+  delete form['inside']
 }
-function lower(g: Game, f: Foe, name: 'press' | 'feel', at: Spot) {
+function lower(g: Game, f: Foe, name: 'press' | 'feel', at: Pos) {
   f.act = {
     name,
     t: 0,
-    beat: name === 'press' ? [38, 6, 46] : [52, 24, 60],
+    beat: name === 'press' ? [38, 6, 46] : [56, 6, 60],
     struck: [],
   }
-  Object.assign(f.form, { aims: 1, hx: at.x, hy: at.y })
+  Object.assign(f.form, { aims: 1, hx: at.x, hy: at.y, hz: at.z })
   f.cool['press'] = g.tick + 130
   g.sound('heave', { ...f, z: f.z + high }, 0, { who: f.kind, far: 50 })
 }
-export function pilgrim(g: Game, f: Foe, d: FoeDef, v: View) {
+export function thatcher(g: Game, f: Foe, d: FoeDef, v: View) {
   const { state } = g,
     { form } = f,
     h = state.hero
@@ -229,20 +238,20 @@ export function pilgrim(g: Game, f: Foe, d: FoeDef, v: View) {
   form['far'] ??= 0
   const night = isNight(state) && due(g) > 0
   if (form['far'] <= 0 || form['far'] >= whole) {
-    // 村の外で畳んで、夜を待つ。
+    // 村の外でうずくまり、夜を待つ。
     if (!night || due(g) >= whole) {
       form['awake'] = Math.max(0, form['awake'] - 1 / (7 * rate))
       form['far'] = 0
       f.aloft = form['awake'] * (high - 4)
       f.mind = 'rest'
       f.aware = 0
-      for (let i = 0; i < 3; i++) for (const k of ['x', 'y', 'z']) delete form[k + i]
+      for (let i = 0; i < limbs.length; i++) for (const k of ['x', 'y', 'z']) delete form[k + i]
       return
     }
     form['awake'] = Math.min(1, form['awake'] + 1 / (7 * rate))
     f.aloft = form['awake'] * (high - 4)
     if (g.tick % 34 === 0) {
-      g.sound(form['awake'] < 0.2 ? 'bell' : 'creak', f, 0, { who: f.kind, far: 60 })
+      g.sound(form['awake'] < 0.2 ? 'drag' : 'heave', f, 0, { who: f.kind, far: 60 })
       quake(g, f, 0.4, 40)
     }
     if (form['awake'] < 1) return
@@ -275,7 +284,7 @@ export function pilgrim(g: Game, f: Foe, d: FoeDef, v: View) {
       calm(g, f, 8)
       return
     }
-    // 見失うと、最後に見た所へ手を伸ばして探り、列へ戻る。
+    // 見失うと、最後に見た所へ針を一度突き、道へ戻る。
     if (form['lost'] > 3 * rate) {
       if (form['felt'] || dist(f, t) > 12) calm(g, f, 12)
       else {
@@ -292,9 +301,9 @@ export function pilgrim(g: Game, f: Foe, d: FoeDef, v: View) {
   if ((v.sees || v.heard) && f.aware > 0.3 && g.tick > (form['deaf'] ?? 0) && night) {
     f.mind = 'notice'
     f.since = g.tick
-    // 鳴り続けていた鈴が、ここで止む。
+    // 続いていた引きずる音が、ここで止む。
     g.sound('hush', { ...f, z: f.z + high }, 0, { who: f.kind, far: 60 })
-    g.hint('pilgrim')
+    g.hint('thatcher')
     return
   }
   // 道から離れた後は、まっすぐ道へ戻る。
@@ -305,5 +314,9 @@ export function pilgrim(g: Game, f: Foe, d: FoeDef, v: View) {
   if (off < 0.4) walk(g, f, next.turn, speed.walk, d)
   else walk(g, f, toward(f, off < 3 ? next : at), speed.walk * (off < 3 ? 1.04 : 1.3), d)
   if (g.tick % 46 === 0)
-    g.sound('bell', { ...f, z: f.z + high }, 0, { who: f.kind, far: 62, vary: (g.tick % 5) / 5 })
+    g.sound('drag', { ...f, z: roof(g, f.x, f.y) }, 0, {
+      who: f.kind,
+      far: 62,
+      vary: (g.tick % 5) / 5,
+    })
 }

@@ -358,8 +358,17 @@ export class Space {
     }
     return best
   }
+  // a が、b の載っている床の下にいるか。
+  beneath(a: Pos, b: Pos) {
+    if (b.z < a.z + 0.5) return false
+    return this.site.decksAt(a.layer, a.x, a.y).some((d) => {
+      if (d.rise || !inBox(d, a.x, a.y) || !this.alive(d)) return false
+      return d.z > a.z + 0.5 && d.z < b.z + 0.3
+    })
+  }
   // 手が届くか。壁や閉じた窓の向こうにある物には届かない。物そのものの囲みは数えない。
   touch(a: Pos, b: Pos) {
+    if (this.beneath(a, b)) return false
     if (Math.hypot(a.x - b.x, a.y - b.y) < 0.5) return true
     const found: { box?: Box } = {},
       to = { x: b.x, y: b.y, z: Math.max(b.z, a.z) + 1.1 }
