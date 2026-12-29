@@ -55,6 +55,17 @@ const regions =
   )
 
 describe('音の組み立て', () => {
+  it('支えが切れる音を敵の腱と分け、崩れる音を両端で重ねない', () => {
+    const snap = cue('tendon', { stuff: 'rope' })
+    expect(busOf(snap, recipe(snap))).toBe('danger')
+    expect(clips(snap)).toContain('bigCreak')
+    expect(clips(cue('tendon'))).not.toContain('bigCreak')
+    const side = clips(cue('collapse', { stuff: 'rubble' }))
+    expect(side).toContain('rubble')
+    expect(side).not.toContain('collapse')
+    for (const stuff of ['wood', 'stone'])
+      expect(clips(cue('collapse', { stuff }))).toContain('collapse')
+  })
   it('聞こえた盾、戸の板、坑夫長の一歩だけに短い間を空ける', () => {
     const signals = [
       cue('block'),

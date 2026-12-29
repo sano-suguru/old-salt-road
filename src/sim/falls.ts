@@ -25,7 +25,7 @@ runner((g) => {
       continue
     }
     if (t < warn) creak(g, f, t, warn)
-    else if (t === warn) g.sound('tendon', spot(g, f, 0), 34, { far: 60 })
+    else if (t === warn) g.sound('tendon', spot(g, f, 0), 34, { far: 60, stuff: 'rope' })
   }
 })
 // 橋、支柱、籠などが落ちる進み具合。着いたら、残る物を置く。
@@ -87,7 +87,7 @@ function land(g: Game, f: Fall) {
     s = Math.sin(f.turn)
   g.set(done(f), 1)
   g.sound('collapse', spot(g, f, (from + to) / 2), 46, { stuff: 'wood', far: 90, who: f.id })
-  for (const u of [from, to]) g.sound('collapse', spot(g, f, u), 0, { stuff: 'stone', far: 40 })
+  for (const u of [from, to]) g.sound('collapse', spot(g, f, u), 0, { stuff: 'rubble', far: 40 })
   if (away(g, f) < 60) {
     g.news.push({ kind: 'shake', force: 1.2, long: 34 })
     g.say(f.told)

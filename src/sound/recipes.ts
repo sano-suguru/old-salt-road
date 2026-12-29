@@ -364,7 +364,14 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
     use('knock', 0.26, { at: 0.115, rate: 1.25 }),
   ],
   chain: [use('chain', 0.62)],
-  tendon: [use('bow', 0.7, { rate: 0.6 }), use('gore', 0.4, { at: 0.03, length: 0.4 })],
+  tendon: (c) =>
+    c.stuff === 'rope'
+      ? [
+          use('bow', 0.78, { rate: 0.73, length: 0.46 }),
+          use('splinter', 0.58, { at: 0.025, rate: 1.18, length: 0.31 }),
+          use('bigCreak', 0.5, { at: 0.12, rate: 0.74, bend: 0.6, length: 0.9 }),
+        ]
+      : [use('bow', 0.7, { rate: 0.6 }), use('gore', 0.4, { at: 0.03, length: 0.4 })],
   winch: [
     use('ratchet', 0.6, { rate: 0.8 }),
     use('chain', 0.25, { at: 0.2 }),
@@ -452,12 +459,19 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
     use('timber', 0.25, { at: 0.8, rate: 0.7 }),
   ],
   toll: [use('toll', 0.8, { rate: 0.66 }), use('toll', 0.3, { rate: 0.664, at: 0.02 })],
-  collapse: [
-    use('collapse', 0.85),
-    use('boulders', 0.55, { at: 0.1 }),
-    use('bodyDeep', 0.6),
-    use('rubble', 0.35, { at: 1.5, only: 3 }),
-  ],
+  // 倒れた物の両端では破片だけを鳴らし、重い着地音は中央の一打に絞る。
+  collapse: (c) =>
+    c.stuff === 'rubble'
+      ? [
+          use('rock', 0.58, { rate: 0.82, length: 0.4 }),
+          use('rubble', 0.52, { at: 0.085, length: 1.15 }),
+        ]
+      : [
+          use('collapse', 0.85),
+          use('boulders', 0.55, { at: 0.1 }),
+          use('bodyDeep', 0.6),
+          use('rubble', 0.35, { at: 1.5, only: 3 }),
+        ],
   // 五つの岩が指として動く。節の鳴り、岩肌の崩れ、地の揺れ。
   fingers: [
     use('knuckle', 0.9, { rate: 0.8 }),
@@ -588,6 +602,7 @@ const bosses = new Set([
 ])
 const isFoe = (who?: string) => !!who && who in creatures
 export function danger(cue: Cue) {
+  if (cue.name === 'tendon' && cue.stuff === 'rope') return 0.8
   if (cue.who && cue.who in folk && cue.stuff !== 'caller') {
     // 住民が襲われている声だけは、離れていても残す。
     if (heroes.has(cue.who)) return 0

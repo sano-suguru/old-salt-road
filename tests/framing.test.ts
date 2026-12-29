@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { Sight } from '../src/render/sight.ts'
 import { Eye, ladder, steps } from '../src/view/camera.ts'
-import { Framing, giant, narrow, Watch, type Around } from '../src/view/framing.ts'
+import { Framing, giant, narrow, tumbling, Watch, type Around } from '../src/view/framing.ts'
+import { begun, done, ends } from '../src/world/fall.ts'
+import { falls } from '../src/world/regions/falls.ts'
 import { arena, hunting, mid, put, wall, type Arena } from './sim-arena.ts'
 
 // 画面の引きと寄せ。
@@ -147,4 +149,44 @@ describe('カメラの引きと寄せ', () => {
     expect(corridor(1)).toBe(true)
     expect(corridor(2.5)).toBe(false)
   })
+})
+
+it('塔が倒れる途中に追われても画角を保ち、主人公が離れれば通常の戦いの距離へ戻す', () => {
+  for (const scale of [-1, -2]) {
+    const f = new Framing()
+    const before = settle(f, { grand: true, tall: scale === -2 }, 1)
+    expect(before).toBe(steps.open + scale)
+    const eye = new Eye()
+    for (eye.zoom = 0; eye.zoom <= 2; eye.zoom++)
+      expect(eye.scale(settle(f, { falling: true, fight: true }, 1))).toBe(eye.scale(before))
+    expect(settle(f, { fight: true }, 0.4)).toBe(steps.open)
+  }
+})
+
+it.each(falls)('$id の着地後も新しい足場をしばらく追い、地下や離れた所では動かない', (f) => {
+  const g = arena()
+  const h = g.state.hero
+  Object.assign(h, { x: f.x, y: f.y })
+  expect(tumbling(g)).toBeUndefined()
+  g.state.tick = 67
+  g.set(begun(f), g.tick)
+  const to = tumbling(g)!
+  expect(to.x * Math.cos(f.turn) + to.y * Math.sin(f.turn)).toBeGreaterThan(2)
+  expect(Math.hypot(to.x, to.y)).toBeLessThanOrEqual(5.001)
+  g.state.tick += ends(f)
+  g.set(done(f))
+  expect(tumbling(g)).toEqual(to)
+  h.layer = 1
+  expect(tumbling(g)).toBeUndefined()
+  h.layer = 0
+  h.x += 60
+  expect(tumbling(g)).toBeUndefined()
+  h.x = f.x
+  g.state.tick += 15
+  expect(tumbling(g)).toEqual(to)
+  g.state.tick += 13
+  const tail = tumbling(g)!
+  expect(Math.hypot(tail.x, tail.y)).toBeLessThan(Math.hypot(to.x, to.y))
+  g.state.tick += 15
+  expect(tumbling(g)).toBeUndefined()
 })
