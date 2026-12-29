@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { Game } from '../src/sim/game.ts'
 import { middle } from '../src/sim/doors.ts'
 import { across, crossing, gazes, outcome, shadeDoor, where } from '../src/sim/shade.ts'
-import { build } from '../src/world/build.ts'
 import { calm, reload, run, village } from './sim-arena.ts'
+import { villageSite } from './village.ts'
 
 // 誰もいない窓の影と、墓地の人影。
-const site = build(1),
+const site = villageSite(),
   graves = site.posts.filter((p) => p.use === 'shade'),
   empty = site.houses.filter((h) => !h.item.layer && h.doors.some(gazes))
 const quiet = (g: Game) => {

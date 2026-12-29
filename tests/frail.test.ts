@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { build } from '../src/world/build.ts'
 import { arena, hunting, mid, put, run } from './sim-arena.ts'
 import type { Site } from '../src/world/site.ts'
+import { villageSite } from './village.ts'
 
 // 2階の床に、傷んだ所が1か所ある家。
 const upstairs = (s: Site) => {
@@ -62,7 +62,7 @@ test('細い橋は人では落ちず、トロールが渡ると落ちる', () =>
   expect(troll.z).toBeLessThan(1)
 })
 test('世界の傷んだ床と橋は、どちらも足場の上にある', () => {
-  const s = build(1)
+  const s = villageSite()
   expect(s.frail.filter((f) => f.split).length).toBeGreaterThanOrEqual(5)
   expect(s.frail.filter((f) => !f.split)).toHaveLength(3)
 })

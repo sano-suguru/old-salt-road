@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { build } from '../src/world/build.ts'
 import type { Seat, Site } from '../src/world/site.ts'
 import { offers, perform } from '../src/sim/offers.ts'
 import { touchDoor } from '../src/sim/doors.ts'
@@ -9,6 +8,7 @@ import { exposure, sense } from '../src/sim/foes/sense.ts'
 import { settleSeat } from '../src/sim/foes/spawn.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { arena, bagAt, carry, dummy, hunting, mid, order, put, run } from './sim-arena.ts'
+import { villageSite } from './village.ts'
 
 const hit = (coat: boolean) => {
   const g = arena()
@@ -201,7 +201,7 @@ describe('道具の使い道', () => {
   })
 })
 it('世界の天井の死者は、どれも天井のある所にいる', () => {
-  const s = build(1),
+  const s = villageSite(),
     up = s.seats.filter((v) => v.mood === 'ceiling')
   expect(up.length).toBeGreaterThanOrEqual(4)
   for (const v of up) expect(!!s.room(v) || v.layer > 0, v.id).toBe(true)

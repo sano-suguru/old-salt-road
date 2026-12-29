@@ -5,6 +5,8 @@ import { soils, ways, type Soil } from './soil.ts'
 
 // 当たり判定、床、見通し、経路。配置に、戸や荷車など今の状態を重ねて答える。
 type Moving = { boxes: Box[]; decks?: Deck[] }
+type Entry<T> = { order: number; shape: T }
+type Cell = { boxes: Entry<Box>[]; decks: Entry<Deck>[] }
 type Vault = {
   id: string
   layer: number
@@ -29,10 +31,10 @@ export class Space {
   readonly site: Site
   // 壊されてなくなった物。
   readonly gone = new Set<number>()
-  private moving = new Map<string, Moving>()
+  private moving = new Map<string, { order: number; keys: Set<number>; boxes: Box[] }>()
+  private nextOrder = 0
   // 2 m の升から、動く物の当たり判定を引く。
-  private cells = new Map<number, { boxes: Box[]; decks: Deck[] }>()
-  private dirty = true
+  private cells = new Map<number, Cell>()
   // 地形や戸が変わるたびに増える番号。経路の覚え書きを捨てる目印。
   version = 0
   // 窓など、乗り越えて通る口。a と b は両側の足元。
@@ -47,33 +49,45 @@ export class Space {
     return !this.gone.has(b.item) && (!b.when || this.on(b.when))
   }
   set(id: string, m: Moving | undefined) {
-    if (m) this.moving.set(id, m)
-    else this.moving.delete(id)
-    this.dirty = true
+    const old = this.moving.get(id)
+    if (old)
+      for (const k of old.keys) {
+        const cell = this.cells.get(k)!
+        cell.boxes = cell.boxes.filter((b) => b.order !== old.order)
+        cell.decks = cell.decks.filter((d) => d.order !== old.order)
+        if (!cell.boxes.length && !cell.decks.length) this.cells.delete(k)
+      }
+    if (!m) {
+      this.moving.delete(id)
+      return
+    }
+    // 押し出す順と同じ高さの床の優先順は、更新後も最初に置いた順に保つ。
+    const order = old?.order ?? this.nextOrder++,
+      keys = new Set<number>()
+    this.moving.set(id, { order, keys, boxes: m.boxes })
+    const add = <T extends Box | Deck>(v: T, list: (cell: Cell) => Entry<T>[]) => {
+      const w = Math.abs(v.c) * v.hw + Math.abs(v.s) * v.hd + reach,
+        d = Math.abs(v.s) * v.hw + Math.abs(v.c) * v.hd + reach,
+        entry = { order, shape: v }
+      for (let i = Math.floor((v.x - w) / 2); i <= Math.floor((v.x + w) / 2); i++)
+        for (let j = Math.floor((v.y - d) / 2); j <= Math.floor((v.y + d) / 2); j++) {
+          const k = (v.layer * 1024 + i) * 1024 + j
+          keys.add(k)
+          let cell = this.cells.get(k)
+          if (!cell) this.cells.set(k, (cell = { boxes: [], decks: [] }))
+          const entries = list(cell)
+          let at = entries.length
+          while (at && entries[at - 1]!.order > order) at--
+          entries.splice(at, 0, entry)
+        }
+    }
+    for (const b of m.boxes) add(b, (c) => c.boxes)
+    for (const d of m.decks ?? []) add(d, (c) => c.decks)
   }
   has(id: string) {
     return this.moving.has(id)
   }
   private near(layer: number, x: number, y: number) {
-    if (this.dirty) {
-      this.dirty = false
-      this.cells.clear()
-      const add = (v: Box | Deck, list: 'boxes' | 'decks') => {
-        const w = Math.abs(v.c) * v.hw + Math.abs(v.s) * v.hd + reach,
-          d = Math.abs(v.s) * v.hw + Math.abs(v.c) * v.hd + reach
-        for (let i = Math.floor((v.x - w) / 2); i <= Math.floor((v.x + w) / 2); i++)
-          for (let j = Math.floor((v.y - d) / 2); j <= Math.floor((v.y + d) / 2); j++) {
-            const k = (v.layer * 1024 + i) * 1024 + j
-            let c = this.cells.get(k)
-            if (!c) this.cells.set(k, (c = { boxes: [], decks: [] }))
-            ;(c[list] as (Box | Deck)[]).push(v)
-          }
-      }
-      for (const m of this.moving.values()) {
-        for (const b of m.boxes) add(b, 'boxes')
-        for (const d of m.decks ?? []) add(d, 'decks')
-      }
-    }
     return this.cells.get((layer * 1024 + Math.floor(x / 2)) * 1024 + Math.floor(y / 2))
   }
   ground(layer: number, x: number, y: number) {
@@ -94,7 +108,7 @@ export class Space {
       if (h <= z + step && h > best) best = h
     }
     for (const d of this.site.decksAt(layer, x, y)) take(d)
-    for (const d of this.near(layer, x, y)?.decks ?? []) take(d)
+    for (const d of this.near(layer, x, y)?.decks ?? []) take(d.shape)
     return best
   }
   // 足場の床。地面に立つ時は undefined。
@@ -110,7 +124,7 @@ export class Space {
       }
     }
     for (const d of this.site.decksAt(layer, x, y)) take(d)
-    for (const d of this.near(layer, x, y)?.decks ?? []) take(d)
+    for (const d of this.near(layer, x, y)?.decks ?? []) take(d.shape)
     return pick
   }
   soil(layer: number, x: number, y: number): Soil {
@@ -203,7 +217,7 @@ export class Space {
             if (!this.touched.includes(b)) this.touched.push(b)
           }
           for (const b of this.site.boxesAt(p.layer, qx, qy)) solve(b)
-          for (const b of this.near(p.layer, qx, qy)?.boxes ?? []) solve(b)
+          for (const b of this.near(p.layer, qx, qy)?.boxes ?? []) solve(b.shape)
         }
       if (p.layer) {
         const cave = this.site.cave(p.layer)!
@@ -252,7 +266,7 @@ export class Space {
       for (let i = 0; i < nx; i++) {
         const cell = this.near(layer, i ? x1 : x0, j ? y1 : y0)
         if (!cell) continue
-        for (const b of cell.boxes) {
+        for (const { shape: b } of cell.boxes) {
           if (!bad(b)) continue
           // 壊せる物の奥に壊せない物があるかもしれない。
           if (b.item === -1) return 0
@@ -325,7 +339,7 @@ export class Space {
         fixedY = sy
       }
       if (ix === lastX && iy === lastY) continue
-      for (const o of this.near(layer, x, y)?.boxes ?? []) test(o)
+      for (const o of this.near(layer, x, y)?.boxes ?? []) test(o.shape)
       lastX = ix
       lastY = iy
     }
@@ -365,7 +379,7 @@ export class Space {
       lastX = ix
       lastY = iy
       for (const d of this.site.decksAt(layer, x, y)) cross(d)
-      for (const d of this.near(layer, x, y)?.decks ?? []) cross(d)
+      for (const d of this.near(layer, x, y)?.decks ?? []) cross(d.shape)
     }
     return best
   }
