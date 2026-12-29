@@ -56,10 +56,12 @@ export class Eye {
       sx += Math.sin(this.phase * 71 + i) * f
       sy += Math.cos(this.phase * 83 + i * 2) * f
     }
+    // 近くで複数の衝撃が重なっても、着地点や足元を見失わないようにする。
+    const shake = 2.4 / Math.sqrt(1 + 0.34 * (sx * sx + sy * sy))
     const lift = 0.62
     return {
-      x: this.x + this.leanX + (sx * 2.4) / k,
-      y: this.y + this.leanY + (sy * 2.4) / k,
+      x: this.x + this.leanX + (sx * shake) / k,
+      y: this.y + this.leanY + (sy * shake) / k,
       z: this.z + lift,
       k,
       angle: this.angle,

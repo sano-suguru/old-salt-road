@@ -388,7 +388,7 @@ export class Stage {
   }
   // 状態が変わって現れた、または消えた物の周りを描き直す。
   mend(item: Item) {
-    this.backdrop.mend(item)
+    this.backdrop.mend(item, true)
   }
   // 火が消えている物を伝え、変わった物だけを塗り直す。
   chill(cold: ReadonlySet<number>, turned: readonly Item[]) {

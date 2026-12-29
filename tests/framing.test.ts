@@ -26,6 +26,7 @@ const watch = (
   set: (g: ReturnType<typeof arena>) => void = () => {},
   seconds = 5,
   indoors = false,
+  visible = true,
 ) => {
   const g = arena(o),
     { hero } = g.state,
@@ -36,9 +37,10 @@ const watch = (
   sight.look(g.space, { ...eye, facing: 0, storey: '', crouch: false }, 1, 18)
   let out = { step: 0, lean: { x: 0, y: 0 } }
   for (let t = 1; t < 1 + seconds; t += 1 / 30)
-    out = w.look(g, eye, sight, () => true, { indoors, under: false, angle: 0 }, t, 1 / 30)
+    out = w.look(g, eye, sight, () => visible, { indoors, under: false, angle: 0 }, t, 1 / 30)
   return out
 }
+const alarm = (g: ReturnType<typeof arena>) => put(g, 'walker', -10, 0, hunting(g))
 const come = (g: ReturnType<typeof arena>) =>
   put(g, 'thatcher', 0, -12, { aloft: 10, mind: 'wander' })
 const tower = (turn: number) =>
@@ -58,6 +60,27 @@ const corridor = (half: number) => {
 }
 
 describe('カメラの引きと寄せ', () => {
+  it('視界外で追跡を始めた敵のせいで塔が見切れない', () => {
+    const scene: Arena = { lay: (s) => s.put('bloodTower', mid.x, mid.y - 9) }
+    expect(watch(scene, alarm, 5, false, false)).toEqual(watch(scene))
+    expect(watch(scene, alarm).step).toBe(steps.open)
+  })
+  it('続けて揺れても中心から5画素以内に収まり、揺れを切ると追従だけが残る', () => {
+    for (const k of ladder) {
+      const eye = new Eye()
+      eye.dir = 3
+      eye.zoom = 2
+      eye.jump({ ...mid, z: 0 })
+      for (let i = 0; i < 5; i++) eye.shake(3, 15)
+      for (let i = 0; i < 18; i++) {
+        const p = eye.camera(k, 1 / 30, 1)
+        expect(Math.hypot(p.x - mid.x, p.y - mid.y) * k).toBeLessThan(5)
+        expect(eye.camera(k, 0, 0)).toMatchObject(mid)
+      }
+      expect(eye.zoom).toBe(2)
+      expect(eye.dir).toBe(3)
+    }
+  })
   it('大きな物の前では引き、廊下では寄せ、どちらも決まった段だけを使う', () => {
     const f = new Framing()
     expect(settle(f, {}, 1)).toBe(steps.open)
