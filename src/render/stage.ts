@@ -1115,10 +1115,13 @@ export class Stage {
       gl.uniform3f(p.at('night'), s.sky.night[0], s.sky.night[1], s.sky.night[2])
       gl.uniform1f(p.at('beat'), s.beat)
       gl.enable(gl.BLEND)
+      // 置いた画素の不透明度を減らして印にする。1画素の点が、次のちらつき取りで消されないようにする。
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
       gl.bindVertexArray(this.airVao)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.airBuffer)
       gl.bufferData(gl.ARRAY_BUFFER, s.air.data, gl.STREAM_DRAW, 0, s.air.count * airStride)
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, s.air.count)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       gl.disable(gl.BLEND)
     }
     const { gather, blur, widen, finish } = programs
