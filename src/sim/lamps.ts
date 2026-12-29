@@ -43,7 +43,7 @@ export function ebb(hour: number, height: number) {
     back = clamp((hour - 18) * 1.8 - up * 0.8)
   return hour < 5 ? 1 : 1 - 0.85 * (hour < 12 ? out : 1 - back)
 }
-const risesAtNight = new Set(['bloodTower', 'tapFull', 'tapTaut'])
+const risesAtNight = new Set(['bloodTower', 'tapFull', 'tapTaut', 'bloodSpring'])
 export function gather(g: Game) {
   const { hero } = g.state,
     out: Lamp[] = []
@@ -53,7 +53,8 @@ export function gather(g: Game) {
     if (!g.space.alive(s) || !burns(g, s.item, s.kind)) continue
     if (Math.hypot(s.x - hero.x, s.y - hero.y) > far) continue
     const item = g.item(s.item),
-      tide = item && risesAtNight.has(item.part) ? ebb(hourOf(g.state), s.z - item.z) : 1
+      tide =
+        item && !s.layer && risesAtNight.has(item.part) ? ebb(hourOf(g.state), s.z - item.z) : 1
     out.push({
       layer: s.layer,
       x: s.x,

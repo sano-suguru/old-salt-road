@@ -1,3 +1,4 @@
+import { soak } from './body.ts'
 import { people, remains, residents } from './data/people.ts'
 import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
@@ -684,6 +685,7 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
         add('gather', `${p.name}を${p.data?.['verb'] === '汲む' ? '汲む' : '摘む'}`, {
           time: 36,
           rank: 0.6,
+          ...(p.data?.['tide'] && !g.flag('wellsUp') ? { why: '昼は、底まで引いている' } : {}),
         })
       break
     case 'chop':
@@ -1136,7 +1138,10 @@ function usePost(g: Game, act: string, target: string, data?: string) {
         give(h.bag, stackOf(id!, n ? Number(n) : 1 + r.int(2), state.time))
       }
       state.flags[`used/${p.id}`] = state.time + Number(p.data?.['back'] ?? 60)
-      g.sound('cloth', h, 2, { by: 'hero' })
+      if (p.data?.['tide']) {
+        soak(g, 0.5)
+        g.sound('pour', p, 6, { by: 'hero' })
+      } else g.sound('cloth', h, 2, { by: 'hero' })
       return
     }
     case 'chop':

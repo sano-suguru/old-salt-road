@@ -2,10 +2,10 @@ import { dist, least } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Door, House, Pos } from '../../world/site.ts'
 import { isDead, type FoeDef } from '../data/foes.ts'
-import { doorState, middle, outward, setDoor, touchDoor } from '../doors.ts'
+import { middle, outward, setDoor, shutUp, touchDoor } from '../doors.ts'
 import type { Game } from '../game.ts'
 import { rate, type Foe } from '../state.ts'
-import { mood } from './dead.ts'
+import { mood, stroll } from './dead.ts'
 import { face, go, halt, lurch } from './move.ts'
 import type { View } from './sense.ts'
 import { vigil } from './vigil.ts'
@@ -41,10 +41,6 @@ const doorTo = (g: Game, f: Pos, house: House) =>
     house.doors.filter((d) => porch(g, d)),
     (d) => dist(middle(d), f),
   )
-const shutUp = (g: Game, d: Door) => {
-  const s = doorState(g, d)
-  return s.hp > 0 && !s.open
-}
 // 浴びた血の匂いが、壁越しに届く距離。汲んだ分だけ長く残り、遠くまで届く。
 const whiff = (g: Game) => {
   const left = g.state.hero.soaked - g.state.time
@@ -76,6 +72,18 @@ export function jolt(g: Game, d: Door, by: string, how = 0.1) {
   const s = touchDoor(g, d)
   if (!s.open && s.hp > 0) s.swing = Math.max(s.swing ?? 0, how)
   g.sound('creak', middle(d), 0, { by, far: 15, stuff: 'wood', vary: 0.2 })
+}
+// 眠っている間に、灯りか血の匂いの漏れる戸。
+export function leak(g: Game) {
+  const h = g.state.hero,
+    house = houseAt(g, h)
+  if (!house || (!aglow(g).has(house) && h.soaked <= g.state.time)) return undefined
+  return house.doors.find((d) => porch(g, d))
+}
+// 戸の前を通る者が戸を押す。その音で目が覚める。
+export function beset(g: Game, f: Foe, door: Door) {
+  Object.assign(f, porch(g, door))
+  Object.assign(f.form, { door: g.site.doors.indexOf(door) + 1, wait: listen, stir: sure })
 }
 function leave(f: Foe) {
   for (const k of ['door', 'wait', 'stir']) delete f.form[k]
@@ -141,36 +149,6 @@ function attend(g: Game, f: Foe, d: FoeDef, v: View, door: Door) {
   if (push < strain) return
   delete f.form['push']
   force(g, f)
-}
-// 目の前では消えない。主人公が離れるまで、そこに立っている。
-function vanish(g: Game, f: Foe) {
-  halt(f)
-  if (g.state.hero.layer !== f.layer || dist(f, g.state.hero) > 22) f.hidden = true
-}
-// 村を抜ける道を歩く。端まで行くと、村の外へ去る。
-function stroll(g: Game, f: Foe, d: FoeDef) {
-  const p = f.rounds?.[0]
-  if (!p) return
-  mood(g, f, 'wander')
-  const z = g.space.ground(f.layer, p.x, p.y),
-    gate = g.site.doors.find(
-      (o) =>
-        (o.kind === 'gate' || (o.kind === 'door' && !!f.form['shift'])) &&
-        !o.layer &&
-        dist(middle(o), f) < 1.5 &&
-        shutUp(g, o),
-    )
-  // 村の門と、持ち場の戸は、押し開けて通る。板で塞いであれば引き返す。
-  if (gate) {
-    if (doorState(g, gate).boards) {
-      vanish(g, f)
-      return
-    }
-    setDoor(g, gate, true, 1, f.id)
-  }
-  if (!go(g, f, d, { layer: f.layer, ...p, z }, { speed: lurch(g, f, d.walk), stop: 1.1 })) return
-  if (f.rounds!.length > 1) f.rounds!.shift()
-  else vanish(g, f)
 }
 // この tick の動きを決めたら true。姿を見つけた後は、ふだんの追い方に任せる。
 export function call(g: Game, f: Foe, d: FoeDef, v: View): boolean {

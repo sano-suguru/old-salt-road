@@ -138,34 +138,33 @@ export function plan(g: Game) {
   const list = odds.filter(([k]) => k !== old || night === 0)
   let v = r() * list.reduce((s, [, w]) => s + w, 0)
   let kind: NightKind = list.find(([, w]) => (v -= w) <= 0)?.[0] ?? 'few'
+  // 大群の夜が長く来ないままにはしない。
+  if (night - g.flag('hordeNight') > 4) kind = 'horde'
   if (night <= 0) kind = 'few'
+  if (kind === 'horde') g.set('hordeNight', night)
   const waves: (typeof state.night)['waves'] = [],
     base = night * 24 + 12
   const more = 1 + n * 0.16 + Math.min(0.5, night * 0.03)
-  if (kind === 'horde') {
-    // 夜半に大群、前後は静かにする。
-    const at = 9.2 + r() * 2.6,
-      from = r() * 6.28
-    for (let i = 0; i < 4; i++)
+  // 夜半に大群が通る。その前後だけは、誰も通らない。
+  const at = kind === 'horde' ? 9.2 + r() * 2.6 : Infinity
+  // 何も起きない間が長くならないように、どの夜も誰かが通る。
+  for (let t = 7.6, i = 0; t < 17; t += 0.95 + r() * 0.2, i++)
+    if (t < at - 0.2 || t > at + 0.9) {
+      const rare = kind === 'few' && i % 3 === 1
       waves.push({
-        at: base + at + i * 0.22,
-        kind: 'horde',
-        n: Math.round((5 + i * 1.5) * more),
-        from: from + (r() - 0.5) * 0.7,
-      })
-    waves.push({ at: base + at + 3.4, kind: 'few', n: 1, from: r() * 6.28 })
-  } else if (kind === 'few') {
-    for (let i = 0; i < 3; i++)
-      waves.push({
-        at: base + 8.2 + i * 2.6 + r(),
-        kind: 'few',
-        n: 1 + (r() < 0.35 * more ? 1 : 0),
+        at: base + t,
+        kind: rare ? 'few' : 'quiet',
+        n: rare && r() < 0.35 * more ? 2 : 1,
         from: r() * 6.28,
       })
-  }
+    }
+  if (kind === 'horde')
+    waves.push({ at: base + at, kind, n: Math.round(18 * more), from: r() * 6.28 })
+  waves.sort((a, b) => a.at - b.at)
   state.night = { day: night, kind, waves, guard: state.night.guard }
 }
 export function waveKinds(region: string, kind: string) {
-  const t = kind === 'horde' ? hordes : few
-  return t[region] ?? t['road']!
+  const t = kind === 'few' ? few : hordes,
+    list = t[region] ?? t['road']!
+  return kind === 'quiet' ? list.slice(0, 1) : list
 }

@@ -42,7 +42,7 @@ type Grain = {
   felt?: boolean
 }
 const most = 1500
-const red: Rgb = [0.42, 0.03, 0.035],
+const red: Rgb = [0.25, 0.02, 0.024],
   dim: Rgb = [0.46, 0.43, 0.42],
   hot: Rgb = [1.4, 0.72, 0.22],
   amber: Rgb = [1.2, 0.5, 0.12]

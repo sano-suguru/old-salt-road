@@ -1,9 +1,9 @@
 import { dist, toward } from '../../core/math.ts'
 import { tap, tower } from '../../world/regions/village/tower.ts'
-import { mark } from '../body.ts'
+import { mark, soak } from '../body.ts'
 import { runner } from '../events.ts'
-import { aglow, at, houseAt, listen, lodgeOf, porch, step, sure } from '../foes/doorstep.ts'
-import { vigil } from '../foes/vigil.ts'
+import { at, beset, houseAt, leak, lodgeOf, porch, step } from '../foes/doorstep.ts'
+import { firstNight } from '../foes/vigil.ts'
 import { foeOf } from '../data/foes.ts'
 import { wants } from '../foes/move.ts'
 import { spawn } from '../foes/spawn.ts'
@@ -162,14 +162,9 @@ function enter(g: Game, v: Visit, i: number): Foe | undefined {
 function arrive(g: Game, v: Visit, last: boolean) {
   const h = g.state.hero
   if (h.asleep && v.who !== 'own') {
-    // 眠っている間は、灯りか血の匂いの漏れる家の前を通る者だけが戸を押し、その音で目が覚める。
-    const house = houseAt(g, h)
-    if (!house || (!aglow(g).has(house) && h.soaked <= g.state.time)) return
-    const door = house.doors.find((d) => porch(g, d)),
+    const door = leak(g),
       f = door && enter(g, v, 0)
-    if (!f) return
-    Object.assign(f, porch(g, door))
-    Object.assign(f.form, { door: g.site.doors.indexOf(door) + 1, wait: listen, stir: sure })
+    if (f) beset(g, f, door)
     return
   }
   // 戸を叩く音で、一度は目が覚める。それでも眠り直せば、朝まで戸の前に立っている。
@@ -210,17 +205,15 @@ function toll(g: Game) {
   }
 }
 function pump(g: Game, on: boolean) {
-  const { hero: h, time } = g.state,
-    n = g.flag('tapDrawn')
-  if (g.flag('tapOpen') && !vigil(g)) g.sound('gurgle', tap, 0, { far: 30 })
-  g.set('tapOpen', vigil(g) && n < most ? 1 : 0)
+  const n = g.flag('tapDrawn')
+  if (g.flag('tapOpen') && !firstNight(g)) g.sound('gurgle', tap, 0, { far: 30 })
+  g.set('tapOpen', firstNight(g) && n < most ? 1 : 0)
   g.set('tapFlow', on && n < most ? 1 : 0)
   g.set('tapTaut', on && n >= 2 && n < most ? 1 : 0)
   if (!g.flag('tapped')) return
   g.set('tapped', 0)
   g.set('tapDrawn', n + 1)
-  h.soaked = Math.max(h.soaked, time) + (reek[n] ?? 0.3)
-  h.gore = Math.min(1, h.gore + 0.22)
+  soak(g, reek[n] ?? 0.3)
   g.sound('pour', tap, loud[n] ?? 9, { by: 'hero' })
   g.news.push({ kind: 'shake', force: 0.12 + n * 0.14, long: 14 + n * 6 })
   if (!n) g.say('血の匂いが服に染みた')
@@ -238,8 +231,8 @@ runner((g) => {
   drip(g)
   if (g.state.region !== 'village') return
   const dusk = g.state.night.day <= 0 && g.state.time < 24 + 5.6 && hourOf(g.state) >= 18
-  pump(g, (dusk || vigil(g)) && !g.flag('closed'))
-  if (!vigil(g)) {
+  pump(g, (dusk || firstNight(g)) && !g.flag('closed'))
+  if (!firstNight(g)) {
     if (g.flag('eve') && hourOf(g.state) > 5.6 && hourOf(g.state) < 18) back(g)
     return
   }

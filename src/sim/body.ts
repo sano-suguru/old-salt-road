@@ -366,3 +366,8 @@ export const refuse = (g: Game, why: string) => {
 }
 export const sleepHours = (h: Hero) => clamp(Math.ceil(h.tired / 11), 1, 10)
 export { foeOf, give, has }
+// 浴びた血の匂いは、残りの時間に足されていく。
+export function soak({ state: { hero: h, time } }: Game, hours: number) {
+  h.soaked = Math.max(h.soaked, time) + hours
+  h.gore = Math.min(1, h.gore + 0.22)
+}

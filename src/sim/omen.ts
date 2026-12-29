@@ -26,7 +26,8 @@ const echoes: Record<NightKind, readonly { at: number; vary: number; shake: numb
 }
 export const firstShake: Record<NightKind, number> = { quiet: 0.35, few: 0.8, horde: 1 }
 // 最初に来る者の方角。
-export const fromWhere = (g: Game) => g.state.night.waves[0]?.from
+export const fromWhere = ({ state: { night } }: Game) =>
+  night.waves.find((w) => w.kind === night.kind)?.from
 export function forebode(g: Game) {
   const { state } = g,
     kind = omenOf(state)

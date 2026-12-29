@@ -1,11 +1,19 @@
 import type { Game } from '../game.ts'
 import { rate, type Foe } from '../state.ts'
 import { halt } from './move.ts'
+import { due } from './outing.ts'
 
 // 眠っている者。姿では気づかず、足音だけを聞いている。起きる前に、一度大きく身じろぎする。
 export function doze(g: Game, f: Foe) {
   const deep = f.form['doze']!
   halt(f)
+  if (due(g, f)) {
+    delete f.form['doze']
+    f.form['bed'] = 1
+    f.mind = 'wander'
+    g.sound(f.kind === 'armored' ? 'mail' : 'cloth', f, 0, { who: f.kind, far: 14 })
+    return
+  }
   f.mind = 'rest'
   // 音に気づいた分だけ、眠りが浅くなる。
   const stir = Math.max(0, deep - 1 + Math.max(0, f.aware - 0.12) - 0.003)

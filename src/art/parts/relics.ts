@@ -29,6 +29,7 @@ import {
   shaft,
   shroud,
   spring,
+  springDry,
   spur,
   standard,
   teeth,
@@ -336,6 +337,13 @@ export const relics: Parts = {
       block(1.4, 0.36, 0.5, 'wood', { x: 1.75, y: 0.5 }),
     ],
     glows: [blood(0, 0, 0.8, 1.5, 5)],
+  }),
+  bloodSpringDry: part([-1.45, -1.45, -0.4], [2.6, 1.45, 1.25], springDry, {
+    growth: { moss: 0.2 },
+    solids: [
+      ...column(1.25, 0.6, 'stone', { look: false }),
+      block(1.4, 0.36, 0.5, 'wood', { x: 1.75, y: 0.5 }),
+    ],
   }),
   bloodCrystal: part([-1.05, -1.05, -0.2], [1.05, 1.05, 1.45], crystal, {
     growth: { moss: 0 },

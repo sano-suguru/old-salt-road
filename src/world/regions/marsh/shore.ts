@@ -1,6 +1,7 @@
 import { furnish } from '../../lay/inside.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { wellUp } from '../scatter.ts'
 import { quay } from './land.ts'
 import { gate } from './sluice.ts'
 import { inside, low, quarter } from './village.ts'
@@ -351,8 +352,8 @@ function dyke(s: Site) {
     ['bloodVein', 768.4, 499.6, 1.9],
     ['bloodVein', 765.4, 513.4, 1.75],
     ['bloodCrystal', 767, 496.6, 0.3],
-    ['bloodSpring', 772.4, 488.8, 0.4],
   ])
+  wellUp(s, 'spring', s.at(772.4, 488.8), 0.4)
   s.post('handcart3', 'vehicle', '荷車', s.at(773.6, 513.4), { turn: 2.5, data: { kind: 'cart' } })
   s.post('handcart2', 'vehicle', '荷車', s.at(758.4, 511.6), { turn: 0.7, data: { kind: 'cart' } })
   s.store('dyke/crate', '都の荷箱', s.at(775.6, 512.2), {
