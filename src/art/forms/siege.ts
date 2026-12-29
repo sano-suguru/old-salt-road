@@ -265,6 +265,7 @@ export const siegeAnchors = [
   [-6.4, 2.9],
 ] as const
 export const siegeStand: Part = {
+  limber: { from: 8.4, low: 6.1, give: 0.12, only: ['cloth'] },
   lo: [-2.6, -3, -0.9],
   hi: [5.4, 3, 12],
   form: wrap(lean.form(frame)),

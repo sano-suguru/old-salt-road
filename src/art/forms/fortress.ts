@@ -333,7 +333,10 @@ export function roundTower(): Part {
   m.room('番兵の溜まり場', inner, 0.06, 2.94)
   m.room('矢の置き場', inner, 3, 3)
   m.room('見張りの間', inner, 6, 3)
-  return m.part({ moss: 0.34, ivy: 0.08 })
+  return {
+    ...m.part({ moss: 0.34, ivy: 0.08 }),
+    limber: { from: 13.4, low: 11, give: 0.14, only: ['cloth'] },
+  }
 }
 // 角塔。一辺6.2 m、2層と屋上。屋上 (z=6) が、±x の城壁の上へそのままつながる。
 export function squareTower(): Part {
