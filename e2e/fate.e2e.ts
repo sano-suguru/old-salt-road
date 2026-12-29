@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { hero, leave, pickClass, playing, pressIn, screen, start, title, watch } from './play.ts'
 
+// 結末ごとに別のページで始めるので、CI では同じファイルの中でも分けて実行できる。
+test.describe.configure({ mode: 'parallel' })
+
 // 最後の番人を倒した所まで進んだ事にして、心臓の前の選択を開く。
 async function choose(page: Page, text: string) {
   await page.evaluate(() => {
