@@ -17,7 +17,7 @@ const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
 const rows = 5
 type Say = { e: HTMLElement; until: number }
 // 画面の上での体の位置。y は頭、foot は足元。
-type Body = { x: number; y: number; foot: number }
+type Body = { x: number; y: number; foot: number; folk?: boolean }
 // 案内で相手を隠す時はすぐ移し、同じ対象のままなら一瞬空いただけでは戻さない。
 export class PromptSpot {
   private below: { target: string; until: number } | undefined
@@ -27,7 +27,7 @@ export class PromptSpot {
   top(
     at: { x: number; y: number },
     own: Body,
-    foes: readonly Body[],
+    nearby: readonly Body[],
     half: number,
     tall: number,
     height: number,
@@ -37,9 +37,12 @@ export class PromptSpot {
     const over = (y: number, p: Body, slack: number) =>
       Math.abs(at.x - p.x) < (p.foot - p.y) * 0.25 + half + slack && y < p.foot && y + tall > p.y
     const fits = (y: number) => y + tall <= height && !over(y, own, 4)
-    const free = (y: number) => fits(y) && !foes.some((p) => over(y, p, 0))
+    const free = (y: number) => fits(y) && !nearby.some((p) => over(y, p, 0))
     const low = own.foot + 10
-    const spots = [at.y, Math.max(8, own.y - tall - 6), low]
+    let above = Math.max(8, own.y - tall - 6)
+    for (const p of nearby)
+      if (p.folk && over(above, p, 0)) above = Math.max(8, Math.min(above, p.y - tall - 6))
+    const spots = [at.y, above, low]
     const best = spots.find(free) ?? spots.find(fits) ?? at.y
     if (target && best === low) this.below = { target, until: now + 0.42 }
     else if (this.below && this.below.target === target && now < this.below.until && free(low))
@@ -165,7 +168,7 @@ export class Hud {
     pick: number,
     at: { x: number; y: number } | undefined,
     own: Body,
-    foes: readonly Body[],
+    nearby: readonly Body[],
     lines: readonly Line[],
     calm: boolean,
     boarded = false,
@@ -222,11 +225,14 @@ export class Hud {
     this.prompt.style.display = (offers.length || caught || doing || cling) && at ? '' : 'none'
     let top = at?.y ?? 0
     if (at) {
+      let width = this.prompt.firstElementChild?.clientWidth ?? 0
+      if (nearby.some((p) => p.folk))
+        for (const row of this.prompt.children) width = Math.max(width, row.clientWidth)
       top = this.spot.top(
         at,
         own,
-        foes,
-        (this.prompt.firstElementChild?.clientWidth ?? 0) / 2,
+        nearby,
+        width / 2,
         this.prompt.offsetHeight,
         innerHeight,
         now,

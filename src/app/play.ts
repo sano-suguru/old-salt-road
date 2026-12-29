@@ -272,7 +272,8 @@ export class Play {
             (hero.task?.act === 'peeking' ? -0.6 : 1.15),
         )
       : undefined
-    const body = (p: { x: number; y: number; z: number }, tall: number) => ({
+    const body = (p: { x: number; y: number; z: number }, tall: number, folk = false) => ({
+      folk,
       ...this.page(p.x, p.y, p.z + tall),
       foot: this.page(p.x, p.y, p.z).y,
     })
@@ -286,6 +287,15 @@ export class Play {
           f.layer === hero.layer &&
           dist(f, hero) < 6,
       )
+    const nearby = foes.map((f) => {
+      // 天井から下がる者は、頭の上を塞ぐ。
+      const hung = f.kind === 'lodger' && !!f.aloft
+      return body({ ...f, z: f.z + (hung ? 1.7 : 0) }, hung ? f.aloft! - 1.7 : foeOf(f.kind).tall)
+    })
+    // 棚などを選んでいる時も、そばで作業する人の顔と手を隠さない。
+    for (const offer of this.list)
+      if (offer.act === 'talk' && scene.seen(`folk/${offer.target}`))
+        nearby.push(body(offer.p, 1.85, true))
     const where =
       hero.task && !o
         ? own
@@ -298,11 +308,7 @@ export class Play {
       this.pick,
       where,
       own,
-      foes.map((f) => {
-        // 天井から下がる者は、頭の上を塞ぐ。
-        const hung = f.kind === 'lodger' && !!f.aloft
-        return body({ ...f, z: f.z + (hung ? 1.7 : 0) }, hung ? f.aloft! - 1.7 : foeOf(f.kind).tall)
-      }),
+      nearby,
       this.sound.captions(),
       now > this.alarm,
       this.order.complete(this.list[this.pick]),
