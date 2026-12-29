@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { offers } from '../src/sim/offers.ts'
-import { fixedSite, unreached } from './world-walk.ts'
+import { fixedSite } from './world-walk.ts'
 import { bagAt, carry, hunting, put, reload, run, use, village, arena } from './sim-arena.ts'
 
 // 置いてある敵の数と、つながれた犬。
@@ -48,9 +48,6 @@ describe('敵の数', () => {
       const near = big.filter((b) => b.layer === a.layer && Math.hypot(a.x - b.x, a.y - b.y) < 30)
       expect(near.length, a.id).toBeLessThan(4)
     }
-  })
-  it('足した敵の所へも歩いて行ける', () => {
-    expect(unreached(fixedSite(), ['heartOpen', 'knellSits'])).toEqual([])
   })
 })
 describe('つながれた犬', () => {

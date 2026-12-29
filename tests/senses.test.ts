@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
+import { sense } from '../src/sim/foes/sense.ts'
 import { wound } from '../src/sim/hurt.ts'
+import { gather } from '../src/sim/lamps.ts'
 import type { Foe } from '../src/sim/state.ts'
 import { arena, dummy, go, hunting, mid, put, run, wall, type Arena } from './sim-arena.ts'
 
@@ -124,7 +126,64 @@ const spotted = (crouch: boolean) => {
   return f.aware
 }
 
+describe('近くの灯り', () => {
+  it('同じ升でも距離と消灯を確かめ、範囲や層が変われば候補を入れ替える', () => {
+    const g = arena({
+      lay: (s) => {
+        for (const [item, layer, x] of [
+          [1, 0, 234],
+          [2, 0, 240],
+          [3, 1, 234],
+        ] as const)
+          s.glows.push({
+            item,
+            layer,
+            x,
+            y: mid.y,
+            z: 1,
+            kind: 'sky',
+            power: 1,
+            reach: 4,
+            when: undefined,
+          })
+      },
+    })
+    const lit = (x: number, layer = 0) => {
+      Object.assign(g.state.hero, { x, layer })
+      gather(g)
+      return g.lamps.map((l) => l.item)
+    }
+    expect(lit(200)).toEqual([1])
+    expect(lit(199.99)).toEqual([])
+    expect(lit(206)).toEqual([1, 2])
+    g.state.fires[1] = 0
+    expect(lit(206)).toEqual([2])
+    expect(lit(206, 1)).toEqual([3])
+    expect(g.glowsNear(g.state.hero, 1.6)).toEqual([])
+  })
+})
+
 describe('敵の知覚', () => {
+  it('視野の外でも触れる距離では気づき、離れた相手の血の匂いは決まった時にだけ嗅ぐ', () => {
+    const g = arena({ time: night }),
+      f = put(g, 'walker', 1),
+      d = foeOf(f.kind)
+    back(g, f)
+    g.shown = 0
+    expect(sense(g, f, d).sees).toBe(true)
+    g.state.hero.crouch = true
+    expect(sense(g, f, d).sees).toBe(false)
+    f.x = mid.x + 6
+    f.aware = 0
+    g.state.hero.soaked = night + 1
+    g.state.tick = (f.seed % 15) + 14
+    sense(g, f, d)
+    expect(f.aware).toBe(0)
+    g.state.tick++
+    sense(g, f, d)
+    expect(f.aware).toBe(0.1)
+  })
+
   it('夜に灯りを持つと、持たない時より遠くから見つかる', () => {
     expect(noticed({}, 'walker', 9)).toBe(Infinity)
     expect(noticed({}, 'walker', 9, 0, torch)).toBeLessThan(200)

@@ -10,7 +10,6 @@ import { isNight, rate, stageOf, type Foe } from '../state.ts'
 export const pounding = 'door/'
 // 帰って来た家の主は、家の中の者を探さない。灯りに照らされるか、触れるか、音を立てた時だけ気づく。
 const heedless = (f: Foe) => !!f.form['own'] && (f.form['step'] ?? 0) >= 2 && f.mind !== 'chase'
-const unseen = (g: Game, f: Foe, p: { x: number; y: number }) => dist(f, p) > 0.7 && g.shown < 0.6
 // 目、耳、鼻、神の血への反応。何を知っているかだけを決め、どう動くかは決めない。
 export type View = {
   // 主人公が見えているか、主人公までの距離、狙う相手。
@@ -102,8 +101,6 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
     // 壁を向いて眠る者は、姿を見ない。
     sleeps = dull && d.brain === 'runner' && f.mind !== 'wary'
   if (h.dead === undefined && f.layer === h.layer && !g.state.after) {
-    const eye = { x: f.x, y: f.y, z: f.z + (f.aloft ?? 0) + d.tall * 0.85 },
-      body = { x: h.x, y: h.y, z: h.z + (h.crouch ? 0.75 : 1.35) }
     const chasing = f.mind === 'chase'
     let range = d.sight * g.shown * (chasing ? 1.5 : 1)
     // 塀や屋根の上に立つ姿は、空を背にして目に付く。
@@ -114,18 +111,19 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
     if (day && f.form['fixed'] && !chasing) range = Math.min(range, 2.6)
     else if (day && d.brain !== 'runner') range = span.watch * Math.min(1.2, g.shown * 1.1)
     if (sleeps) range = 0
-    // 神の血の匂いは、死者を振り向かせる。
-    const scent = scentOf(g, d) * (dull ? 0.35 : 1)
     // 空から見下ろす者は、輪を描いていても獲物から目を離さない。
     const wide =
         !chasing && f.mind !== 'watch' && f.mind !== 'stalk' ? 1.25 : d.size === 'air' ? 3.2 : 1.9,
-      front = Math.abs(wrap(toward(f, h) - f.facing)) < wide
+      front = away < range && Math.abs(wrap(toward(f, h) - f.facing)) < wide
     // しゃがんで背後に付けば、触れる近さでも気づかれない。
-    const soft = h.crouch && !chasing && (d.helmed || (isDead(f.kind) && behind(f, h)))
-    const close = away < d.r + 1 && !h.hidden && !soft
-    if ((away < range && front) || close) {
-      if (!(heedless(f) && unseen(g, f, h)) && g.space.ray(f.layer, eye, body) > 0.97)
-        view.sees = true
+    const close =
+      away < d.r + 1 &&
+      !h.hidden &&
+      !(h.crouch && !chasing && (d.helmed || (isDead(f.kind) && behind(f, h))))
+    if ((front || close) && !(heedless(f) && away > 0.7 && g.shown < 0.6)) {
+      const eye = { x: f.x, y: f.y, z: f.z + (f.aloft ?? 0) + d.tall * 0.85 },
+        body = { x: h.x, y: h.y, z: h.z + (h.crouch ? 0.75 : 1.35) }
+      view.sees = g.space.ray(f.layer, eye, body) > 0.97
     }
     if (view.sees) {
       const k = clamp(1 - away / Math.max(range, 1.8))
@@ -135,7 +133,8 @@ export function sense(g: Game, f: Foe, d: FoeDef): View {
       )
       f.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: g.tick }
       f.target = 'hero'
-    } else if (away < scent && g.tick % 15 === f.seed % 15) {
+    } else if (g.tick % 15 === f.seed % 15 && away < scentOf(g, d) * (dull ? 0.35 : 1)) {
+      // 神の血の匂いは、死者を振り向かせる。
       f.aware = Math.min(1, f.aware + 0.1)
       if (f.aware > 0.5) {
         f.seen = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: g.tick }
