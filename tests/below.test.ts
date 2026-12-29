@@ -8,11 +8,11 @@ import { begin, step } from '../src/sim/step.ts'
 import { still } from '../src/sim/input.ts'
 import { leaks, shaken } from '../src/view/below.ts'
 import { Effects } from '../src/view/effects.ts'
-import { build } from '../src/world/build.ts'
 import { partOf, type Chamber } from '../src/world/site.ts'
+import { villageSite } from './village.ts'
 
 // ほかの階の気配。薬屋の1階と2階で確かめる。
-const site = build(1),
+const site = villageSite(),
   house = site.houses.find((h) => h.name === '薬屋')!,
   named = (name: string) => house.rooms.find((r) => r.name === name)!
 const standing = (r: Chamber) => {

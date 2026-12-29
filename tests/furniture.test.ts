@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { build } from '../src/world/build.ts'
 import { Space } from '../src/world/space.ts'
+import { villageSite } from './village.ts'
 
-const site = build(1),
+const site = villageSite(),
   space = new Space(site)
 describe('低い家具', () => {
   it.each(['bed', 'cot', 'bench', 'coffin', 'sacks'])(

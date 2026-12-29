@@ -6,8 +6,8 @@ import { recipes } from '../src/sim/data/recipes.ts'
 import { objects } from '../src/view/objects.ts'
 import type { Thing } from '../src/render/stage.ts'
 import { unreached } from './world-walk.ts'
-import { build } from '../src/world/build.ts'
 import { bagAt, calm, carry, reload, run, use, village } from './sim-arena.ts'
+import { villageSite } from './village.ts'
 
 // 水車、昇降機、汲み上げ機を、材料か神の血で動かす。
 let g: Game
@@ -124,5 +124,5 @@ describe('鉱山の機械', () => {
   })
 })
 it('機械をすべて動かした後も、置き場と使う所へ歩いて行ける', () => {
-  expect(unreached(build(1), ['millOn', 'millFixed'], 'village')).toEqual([])
+  expect(unreached(villageSite(), ['millOn', 'millFixed'], 'village')).toEqual([])
 })

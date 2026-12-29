@@ -4,8 +4,8 @@ import { spawn } from '../src/sim/foes/spawn.ts'
 import type { Game } from '../src/sim/game.ts'
 import { begunNight, type Foe } from '../src/sim/state.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
-import { build } from '../src/world/build.ts'
 import { arena, mid, run } from './sim-arena.ts'
+import { villageSite } from './village.ts'
 
 // 夜の平地。仕立屋は mid から25 m東にいて、主人公は mid に立つ。
 const lay = (time = 45) => {
@@ -110,7 +110,7 @@ describe('仕立屋', () => {
     expect(o.stagger).toBeGreaterThan(40)
   })
   it('都と森にいて、どちらの近くにも縫い上げた体がある', () => {
-    const { seats } = build(1)
+    const { seats } = villageSite()
     for (const id of ['foe/city/tailor/fit', 'foe/forest/tailor']) {
       const f = seats.find((v) => v.id === id)!
       expect(f.kind).toBe('tailor')

@@ -3,8 +3,8 @@ import { dist } from '../src/core/math.ts'
 import { settleSeat } from '../src/sim/foes/spawn.ts'
 import { leash } from '../src/sim/foes/lamplighter.ts'
 import { lamp } from '../src/world/lay/lamp.ts'
-import { build } from '../src/world/build.ts'
 import { arena, mid, put, run, wall, type Arena } from './sim-arena.ts'
+import { villageSite } from './village.ts'
 
 // 灯りにつながれた敵。届く範囲と、管を断つ二つの方法を確かめる。
 const lay = (o: { x?: number; at?: number; wall?: boolean } & Arena = {}) => {
@@ -106,7 +106,7 @@ describe('点灯夫', () => {
     expect(flash(true)).toEqual({ called: false, lost: 0 })
   })
   it('都と城塞への道の、袋の残る灯りにだけいる', () => {
-    const s = build(1),
+    const s = villageSite(),
       list = s.seats.filter((v) => v.kind === 'lamplighter')
     expect(list.length).toBeGreaterThanOrEqual(3)
     for (const v of list) {

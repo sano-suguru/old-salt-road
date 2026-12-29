@@ -6,10 +6,10 @@ import { notes } from '../src/sim/data/notes.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import { arrivals, journeys, travellers } from '../src/sim/data/people.ts'
 import { stakeOrder } from '../src/sim/story.ts'
-import { build } from '../src/world/build.ts'
 import { begun, done } from '../src/world/fall.ts'
 import { falls } from '../src/world/regions/falls.ts'
 import { namesIn } from '../src/world/site.ts'
+import { villageSite } from './village.ts'
 
 // 旗の名は文字列なので、書き間違えても型では見つからない。
 // 立てる所と読む所を、配置、書き置き、会話、処理から集めて突き合わせる。
@@ -17,7 +17,7 @@ const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((f) =>
     f.isDirectory() ? files(join(dir, f.name)) : f.name.endsWith('.ts') ? [join(dir, f.name)] : [],
   )
-const site = build(1)
+const site = villageSite()
 const reads = new Map<string, string>(),
   writes = new Map<string, string>()
 const read = (when: string, by: string) => namesIn(when).forEach((k) => reads.set(k, by))

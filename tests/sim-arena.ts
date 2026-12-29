@@ -15,10 +15,10 @@ import {
   type State,
 } from '../src/sim/state.ts'
 import { begin, step } from '../src/sim/step.ts'
-import { build } from '../src/world/build.ts'
 import { dry, type Land } from '../src/world/land.ts'
 import { Site, type Box, type Deck } from '../src/world/site.ts'
 import { soil, type Soil } from '../src/world/soil.ts'
+import { villageSite } from './village.ts'
 
 // 何もない平地に、確かめたい物だけを置く。世界を作らないので、1件が数ミリ秒で終わる。
 export const mid = { x: 200, y: 900 }
@@ -210,7 +210,7 @@ export const copy = (s: State): State => structuredClone(s)
 // 本物の世界。作るのに時間がかかるので、ファイルの中で使い回す。
 let world: Site | undefined
 export function village(cls: ClassId = 'knight', fresh = true): Game {
-  world ??= build(1)
+  world ??= villageSite()
   const p = world.posts.find((v) => v.use === 'start')!
   const g = new Game(newState(1, cls, { ...p, turn: p.turn ?? 0 }), world)
   g.state.hero.z = g.space.stand(p.layer, p.x, p.y, p.z)

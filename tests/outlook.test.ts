@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { build } from '../src/world/build.ts'
 import { marksOf, outlookOf, outlooks, pictureSize } from '../src/world/outlooks.ts'
+import { villageSite } from './village.ts'
 
 // 高い所からの眺め。
-const site = build(1),
+const site = villageSite(),
   posts = site.posts.filter((p) => p.use === 'view')
 
 describe('眺め', () => {
