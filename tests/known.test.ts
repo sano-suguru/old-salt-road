@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes } from '../src/sim/state.ts'
-import { build } from '../src/world/build.ts'
 import { arena, calm, dummy, mid, put, use, village } from './sim-arena.ts'
-import { unreached } from './world-walk.ts'
+import { fixedSite, unreached } from './world-walk.ts'
 
 // クラスだけが使える近道。
-const ways = build(1).passages.filter((p) => p.cls)
+const ways = fixedSite().passages.filter((p) => p.cls)
 describe('クラスの近道', () => {
   it('4クラスとも、二つ以上の地域にある', () => {
     for (const cls of classes) {
@@ -16,8 +15,12 @@ describe('クラスの近道', () => {
     }
   })
   it('近道を使わなくても、両端と、ほかのすべての場所へ歩いて行ける', () => {
-    const site = build(1)
-    site.passages.splice(0, Infinity, ...site.passages.filter((p) => !p.cls))
+    const site = fixedSite()
+    // 近道を外し、目標を増やすのは今回の探索だけ。
+    Object.assign(site, {
+      passages: site.passages.filter((p) => !p.cls),
+      posts: site.posts.slice(),
+    })
     for (const p of ways)
       for (const side of ['a', 'b'] as const)
         site.posts.push({ ...p[side], id: `known/${p.id}/${side}`, use: 'sign', name: '' })

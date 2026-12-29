@@ -101,6 +101,7 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
     let best = 1e9,
       pick: Pos | undefined
     for (const p of starts) {
+      if (Math.abs(p.x - a.x) >= best || Math.abs(p.y - a.y) >= best) continue
       const d = Math.hypot(p.x - a.x, p.y - a.y)
       if (d < best) {
         best = d
@@ -149,6 +150,9 @@ export function unreached(site: Site, flags: readonly string[], region?: string)
       best = Infinity
     for (const p of been) {
       if (p.layer !== a.layer) continue
+      // 半径内にも最寄りの候補にも入らない点は、距離を求めずに除く。
+      const limit = Math.max(30, best)
+      if (Math.abs(p.x - a.x) >= limit || Math.abs(p.y - a.y) >= limit) continue
       const d = far(p, a)
       if (d < 30) near.push({ p, d })
       if (d < best) {
@@ -180,7 +184,8 @@ function sealed(site: Site, space: Space, region?: string) {
     if (!site.shown(a) || (region && a.id.split('/')[1] !== region)) continue
     let ok = false
     for (let r = 0; r < a.near && !ok; r += 0.12)
-      for (let k = 0; k < 24 && !ok; k++) {
+      // 中心ではどの向きも同じ点になる。
+      for (let k = 0; k < (r === 0 ? 1 : 24) && !ok; k++) {
         const x = a.x + Math.cos((k * Math.PI) / 12) * r,
           y = a.y + Math.sin((k * Math.PI) / 12) * r,
           z = space.stand(a.layer, x, y, a.z + 0.3)

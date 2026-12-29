@@ -1,5 +1,5 @@
 import { dist, type Spot } from '../core/math.ts'
-import { rehang } from './doors.ts'
+import { middle, rehang } from './doors.ts'
 import { roll, type Rng } from '../core/rng.ts'
 import type { Cue, CueName } from '../sound/cue.ts'
 import { build } from '../world/build.ts'
@@ -47,6 +47,7 @@ export class Game {
   // 主人公の見つかりやすさ（0〜1）。
   shown = 0
   readonly doorOf = new Map<string, Door>()
+  private readonly entrances = new Map<number, Door[]>()
   readonly glowAt = new Map<number, number[]>()
   constructor(state: State, site: Site = build(state.seed)) {
     this.state = state
@@ -57,16 +58,31 @@ export class Game {
     for (const id of state.gone) this.space.gone.add(id)
     site.survey.land.levels = { ...state.levels }
     site.survey.land.refill()
-    for (const d of site.doors) this.doorOf.set(d.id, d)
+    for (const d of site.doors) {
+      this.doorOf.set(d.id, d)
+      if (d.layer || (d.kind !== 'gate' && d.kind !== 'door')) continue
+      // 地上を歩く者が隣の升からも戸を見つけられるよう、中心から 2 m 広げて配置順に入れる。
+      const { x, y } = middle(d)
+      for (let i = Math.floor((x - 2) / cell); i <= Math.floor((x + 2) / cell); i++)
+        for (let j = Math.floor((y - 2) / cell); j <= Math.floor((y + 2) / cell); j++) {
+          const k = i * 256 + j,
+            list = this.entrances.get(k)
+          if (list) list.push(d)
+          else this.entrances.set(k, [d])
+        }
+    }
     site.glows.forEach((g, i) => {
-      const k = this.glowKey(g.layer, g.x, g.y),
+      const k = this.cellKey(g.layer, g.x, g.y),
         l = this.glowAt.get(k)
       if (l) l.push(i)
       else this.glowAt.set(k, [i])
     })
   }
-  private glowKey(layer: number, x: number, y: number) {
+  private cellKey(layer: number, x: number, y: number) {
     return (layer * 256 + Math.floor(x / cell)) * 256 + Math.floor(y / cell)
+  }
+  entrancesAt(p: Spot): readonly Door[] {
+    return this.entrances.get(this.cellKey(0, p.x, p.y)) ?? []
   }
   glowsNear(p: Pos, r: number) {
     const out: number[] = []
