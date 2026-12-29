@@ -13,6 +13,7 @@ import type { Layer } from '../src/sound/layer.ts'
 import { isOwn, patch, patchNames } from '../src/sound/patches.ts'
 import { cueNames, danger, recipe } from '../src/sound/recipes.ts'
 import { bedNames, clipNames, type Bank } from '../src/sound/samples.ts'
+import table from '../src/sound/samples/table.json' with { type: 'json' }
 import { fall, locate, room } from '../src/sound/space.ts'
 import { tableOf } from '../src/sound/table.ts'
 
@@ -363,6 +364,37 @@ describe('素材の記録', () => {
       expect(s.license, key).toBe('CC0 1.0')
       expect(s.author, key).not.toBe('')
       expect(s.checked, key).toMatch(/^\d{4}-\d\d-\d\d$/)
+    }
+  })
+  it('収録時の会話や咳払いに重なる区間を、どの効果音にも使わない', () => {
+    const avoid: Record<string, [number, number]> = {
+      'R22-45': [40.36, 49.74],
+      'R21-33': [2.25, 6.1],
+      'R26-10': [25.71, 26.11],
+      'R27-33': [5.84, 6.13],
+      whine: [11.48, 11.78],
+      'R21-34': [14.9, 15.46],
+      'R21-15': [4.9, 5.3],
+      'R28-41': [38.93, 39.13],
+    }
+    for (const [name, c] of Object.entries(clipCuts))
+      for (const [source, at, span] of c.cuts) {
+        const skip = avoid[source]
+        if (skip) expect(at >= skip[1] || at + span <= skip[0], name + ' ' + source).toBe(true)
+      }
+  })
+  it('配布する全ての効果音の個数と長さが、切り出しの設定に収まる', () => {
+    for (const name of clipNames) {
+      const c = clipCuts[name]!
+      const takes = table.clips[name]
+      expect(takes, name).toHaveLength(c.cuts.length)
+      for (const [i, [, , span]] of c.cuts.entries()) {
+        const length = takes[i]![1]!
+        expect(length, name).toBeGreaterThan(0)
+        expect(length, name).toBeLessThanOrEqual(
+          Math.ceil((span * table.rate) / (c.speed ?? 1)) + 2,
+        )
+      }
     }
   })
   it('切り出した断片は、配布ファイルに入っていて、どこかで鳴る', () => {
