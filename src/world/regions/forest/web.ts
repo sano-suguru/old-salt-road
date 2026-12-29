@@ -61,21 +61,21 @@ function decks(s: Site) {
   flat(1318.6, 330.4, low)
   s.put('hangStair', 1318.6, 326.9, { z: base, turn: quarter })
   things(s, [
-    ['lanternHook', 1325.4, 398.6, 0, { lit: true }],
-    ['lanternHook', 1323, 414.6, 0, { z: low, lit: true }],
+    ['lanternPost', 1325.4, 398.6, 0, { lit: true }],
+    ['lanternPost', 1323, 414.6, 0, { z: low, lit: true }],
     ['ropeCoil', 1321, 414.8, 0.4, { z: low }],
     ['basket', 1321.5, 405.6, 0.3, { z: low }],
     ['candles', 1319.4, 405.4, 0, { z: low, lit: true }],
-    ['lanternHook', 1321, 386.9, 0, { z: low, lit: true }],
+    ['lanternPost', 1321, 386.9, 0, { z: low, lit: true }],
     ['chair', 1311.8, 387.1, 2.4, { z: low }],
     ['candles', 1309.9, 387, 0.2, { z: low, lit: true }],
     ['bucket', 1302.6, 388, 0, { z: low }],
-    ['lanternHook', 1319, 380, 0, { z: high, lit: true }],
+    ['lanternPost', 1319, 380, 0, { z: high, lit: true }],
     ['corpseCloth', 1322.8, 361.6, 1.4, { z: high }],
     ['candles', 1322, 352.4, 0, { z: high, lit: true }],
     ['effigy', 1320.2, 352.5, 0.5, { z: high, size: 0.8 }],
     ['ropeCoil', 1322, 345.7, 0, { z: low }],
-    ['lanternHook', 1320, 336.4, 0, { z: low, lit: true }],
+    ['lanternPost', 1320, 336.4, 0, { z: low, lit: true }],
     ['sacks', 1317.6, 329.6, 0.3, { z: low }],
   ])
   s.post('plank', 'sign', '台の縁の刻み', on(1321, 415.8, low), {

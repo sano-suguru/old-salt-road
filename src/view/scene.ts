@@ -22,6 +22,8 @@ import { places } from '../world/chart.ts'
 import { washes } from '../world/survey.ts'
 import { dry } from '../world/land.ts'
 import { landing, namesIn, textOf, type Chamber, type Item, type Pos } from '../world/site.ts'
+import { begun, done } from '../world/fall.ts'
+import { falls } from '../world/regions/falls.ts'
 import { Eye, leanOf } from './camera.ts'
 import { leaving } from './ashore.ts'
 import { Carver } from './carver.ts'
@@ -98,6 +100,20 @@ function kept(g: Game, h: Pos, [x, y, z]: readonly [number, number, number]) {
     while (k > 0 && cave.open(h.x + (x - h.x) * k, h.y + (y - h.y) * k) > -0.12)
       k = Math.max(0, k - 0.15)
   return [h.x + (x - h.x) * k, h.y + (y - h.y) * k, z] as const
+}
+// 施設が倒れる間は、倒れる先が画面に入るように視点を寄せる。
+function tumbling(g: Game) {
+  const h = g.state.hero
+  for (const f of falls) {
+    if (h.layer || !g.flag(begun(f)) || g.flag(done(f))) continue
+    const mid = (f.hit.from + f.hit.to) / 2,
+      x = f.x + Math.cos(f.turn) * mid - h.x,
+      y = f.y + Math.sin(f.turn) * mid - h.y,
+      d = Math.hypot(x, y),
+      far = d > 26 ? 0 : Math.min(5, d * 0.5) / Math.max(d, 1)
+    return { x: x * far, y: y * far }
+  }
+  return { x: 0, y: 0 }
 }
 export class Scene {
   private cold: ReadonlySet<number> = new Set()
@@ -627,12 +643,16 @@ export class Scene {
         dt,
       ),
       scale = this.eye.scale(step),
-      ahead = leanOf(h.facing, hero.running ? 1 : 0.7, scale)
+      ahead = leanOf(h.facing, hero.running ? 1 : 0.7, scale),
+      toward = tumbling(g)
     this.eye.follow(
       h,
       hero.dead !== undefined
         ? { x: 0, y: 0 }
-        : { x: ahead.x + lean.x / scale, y: ahead.y + lean.y / scale },
+        : {
+            x: ahead.x + lean.x / scale + toward.x,
+            y: ahead.y + lean.y / scale + toward.y,
+          },
       dt,
     )
     const camera = (this.camera = this.eye.camera(scale, dt, o.shake))

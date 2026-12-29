@@ -5,7 +5,7 @@ import { dist, least } from '../core/math.ts'
 import { textOf, type Pos, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
-import { calmed } from './foes/spawn.ts'
+import { calmed, goHome } from './foes/spawn.ts'
 import { call, depart } from './bosses/wolfram.ts'
 import { topics, wares } from './data/talk.ts'
 import { foeOf } from './data/foes.ts'
@@ -671,7 +671,7 @@ function disperse(g: Game, at: Pos) {
         f.home = { layer: at.layer, x, y, z, turn: a }
         break
       }
-    Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, vx: 0, vy: 0 })
+    goHome(f)
   }
 }
 // 主人公を食べたバジリスクは、腹が満ちて巣で眠る。同じ部屋へ来た次の主人公は、音を立てなければ通れる。
@@ -685,7 +685,8 @@ function sated(g: Game, old: Hero) {
   )
   if (old.dead === undefined || !f) return
   for (const k of ['seen', 'target', 'goal', 'path', 'act'] as const) delete f[k]
-  Object.assign(f, { x: f.home.x, y: f.home.y, z: f.home.z, mind: 'rest', aware: 0, stagger: 0 })
+  goHome(f)
+  Object.assign(f, { mind: 'rest', aware: 0, stagger: 0 })
   f.form['doze'] = 1
 }
 const landing = { dawn: 6 } as const

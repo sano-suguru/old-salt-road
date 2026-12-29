@@ -135,12 +135,16 @@ export function belowLay(s: Site) {
     'nerve',
     '管の道の裂け目',
     { ...s.at(tear.x, tear.y), turn: socket.face + Math.PI + tearAt },
-    under(1212.4, 158.8, Math.PI),
+    under(1211, 155, quarter),
   )
   s.pass(
     'cliff',
     '崖の割れ目',
-    { ...s.at(cliff.x, cliff.y), turn: cliff.turn },
+    // 両脇の岩に遮られないよう、口より手前で受け付ける。
+    {
+      ...s.at(cliff.x + Math.cos(cliff.turn) * 1.3, cliff.y + Math.sin(cliff.turn) * 1.3),
+      turn: cliff.turn,
+    },
     under(1186.6, 124.9, 1),
     { reach: 2.8 },
   )
@@ -149,12 +153,12 @@ export function belowLay(s: Site) {
     ['rockBig', cliff.x - 3.2, cliff.y - 4.9, 1.1, { size: 1.25 }],
     ['rockBigB', cliff.x - 4.4, cliff.y - 2.6, 0.3, { size: 1.5 }],
     ['rockBig', cliff.x - 4.4, cliff.y + 1, 2.4, { size: 1.3 }],
-    ['lanternHook', cliff.x + 2, cliff.y - 1.7, 0, { lit: true }],
+    ['lanternPost', cliff.x + 2, cliff.y - 1.7, 0, { lit: true }],
   ])
 }
 function prison(s: Site) {
   things(s, [
-    ['lanternHook', 1178.6, 205.4, 0, { lit: true }],
+    ['lanternPost', 1178.6, 205.4, 0, { lit: true }],
     ['bloodTrough', 1182.2, 206.4, quarter],
     ['bones', 1181.6, 208, 0.4],
     ['ladderLong', 1163.4, 195.6, 0],
@@ -173,7 +177,7 @@ function prison(s: Site) {
     ['stainD', 1169, 192.6, 0.4],
     ['desk', 1179.4, 186.8, 0],
     ['candles', 1179.7, 186.8, 0, { up: 0.78, lit: true }],
-    ['lanternHook', 1181.2, 187.4, 0, { lit: true }],
+    ['lanternPost', 1181.2, 187.4, 0, { lit: true }],
     ['stool', 1179.2, 188.2, 0],
     ['cot', 1180.8, 189.4, 0],
   ])
@@ -205,7 +209,7 @@ function cellar(s: Site) {
     ['candles', 1166.1, 157.9, 0, { up: 0.9, lit: true }],
     ['candles', 1167.4, 163.8, 0.2, { up: 0.75, lit: true }],
     ['shelf', 1163, 157.4, 0],
-    ['lanternHook', 1162.2, 164.2, 0, { lit: true }],
+    ['lanternPost', 1162.2, 164.2, 0, { lit: true }],
     ['bones', 1168.6, 161.8, 0.7],
   ])
   s.store('cellar', '地下倉の棚', s.at(1163, 157.9), {
@@ -248,7 +252,7 @@ function nest(s: Site) {
     ['candles', 1186.2, 155.4, 1.2, { lit: true }],
     ['corpseCloth', 1189.6, 146.6, 0.6],
     // 海へ抜ける通路。逃げてきた者が、灯りを残して力尽きている。
-    ['lanternHook', 1186.4, 137.2, 0.6, { lit: true }],
+    ['lanternPost', 1186.4, 137.2, 0.6, { lit: true }],
     ['bones', 1187.6, 135, 0.8],
     ['candles', 1189.4, 130.6, 0.2, { lit: true }],
     ['skulls', 1188.8, 132, 1.6],
@@ -278,11 +282,10 @@ function nest(s: Site) {
 function nerves(s: Site) {
   things(s, [
     ['bloodVein', 1199.8, 153.4, 0.2],
-    ['fleshMound', 1213, 155, 0.4],
+    ['fleshMound', 1213.2, 158.6, 0.4],
     ['bloodSpring', 1207.4, 160, 0.8],
     ['bloodCrystal', 1206.8, 154.2, 0.4],
     ['tendon', 1206.6, 157.6, 1.6, { size: 0.6 }],
-    ['skinDrape', 1210, 153.4, 0],
     ['bloodVein', 1212.6, 160, 1.2],
   ])
   s.post('nerve', 'sign', '脈を打つ管', s.at(1209.4, 157.6), {

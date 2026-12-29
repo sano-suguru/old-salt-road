@@ -69,7 +69,7 @@ describe.each(falls.map((f) => [f.id, f] as const))('%s', (_, f) => {
     ).toBe(true)
   })
   it('遠くにいる間は始まらず、来た時に始まる', () => {
-    stand(spot(g, f, 0, f.near + 12))
+    stand(spot(g, f, 0, f.near + 2))
     g.set(f.when[0]!, 1)
     run(g, 3 * rate)
     expect(g.flag(begun(f))).toBe(0)

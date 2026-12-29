@@ -86,6 +86,45 @@ export function rockOut(): Part {
     glows: [glow],
   }
 }
+// 肉の壁が縦に裂けた口。奥から外の光が差し、裂け目に残った筋が渡る。
+export function tearOut(): Part {
+  const top = 2.55
+  return {
+    lo: [-0.6, -1.75, -0.4],
+    hi: [0.75, 1.75, 3.2],
+    form: wrap((x, y, z) => {
+      const mid = 0.12 * Math.sin(z * 2.3) - 0.08 * z,
+        open = 0.66 * Math.sqrt(Math.max(0, 1 - ((z - 0.95) / (top - 0.95)) ** 2)),
+        gap = Math.abs(y - mid) - (z < 0.95 ? 0.62 : open)
+      const edge = Math.max(Math.hypot(y / 1.62, Math.max(0, z - 0.6) / 2.35) - 1, -0.35 - z)
+      // 縁は外へめくれ、束になった肉が裂け目に沿って走る。
+      const curl = 0.36 * Math.exp(-((Math.max(0, gap) / 0.24) ** 2)),
+        run = Math.max(0, gap) / 0.23 + 0.35 * Math.sin(z * 1.7 + (y > mid ? 0 : 2)),
+        band = run - Math.floor(run) - 0.5,
+        swell = 0.13 * Math.sqrt(Math.max(0, 1 - 3.6 * band * band)),
+        face = x - 0.02 - curl - swell + 0.3 * Math.max(0, Math.abs(y) - 1)
+      const id = chance(Math.floor(run), y > mid ? 1 : 2, 71)
+      put(Math.max(face * 0.7, -0.55 - x, edge, -gap), stuff.flesh, z, run, id)
+      // 奥で光を受ける、薄い膜。
+      put(Math.max(Math.abs(x + 0.42) - 0.06, gap - 0.25, edge, -0.3 - z), stuff.linen, z, y, 0.5)
+      for (const [from, to, r] of [
+        [2.05, 1.7, 0.035],
+        [1.35, 1.62, 0.028],
+        [0.72, 0.5, 0.03],
+      ] as const) {
+        const t = Math.min(1, Math.max(0, (y - mid + 0.7) / 1.4)),
+          sag = from + (to - from) * t - 0.16 * Math.sin(t * Math.PI)
+        put(Math.max(Math.hypot(x - 0.12, z - sag) - r, Math.abs(y - mid) - 0.7), stuff.flesh, y, z)
+      }
+    }),
+    solids: [
+      { x: -0.1, y: -1.1, w: 0.8, d: 0.9, z0: 0, z1: 2.6 },
+      { x: -0.1, y: 1.1, w: 0.8, d: 0.9, z0: 0, z1: 2.6 },
+      { x: -0.4, y: 0, w: 0.3, d: 1.4, z0: 0, z1: 2.6, look: false },
+    ],
+    glows: [{ x: 0.25, y: 0, z: 1.5, kind: 'sky', power: 1.9, reach: 5.5 }],
+  }
+}
 // 岩場の割れ目。傾いた大岩が上で寄り掛かり、その間に人の通れる暗い隙間が残る。+x が口。
 export function cleftMouth(): Part {
   const rocks = stones(

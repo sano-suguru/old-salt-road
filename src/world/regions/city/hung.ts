@@ -82,7 +82,7 @@ export const ribFall: Fall = {
   dust: [1.9, 1.6, 1.2],
   hit: { from: 2, to: 21, half: 2.8 },
   when: ['stake/mine'],
-  near: 26,
+  near: 12,
   warned: '頭の上で柱が鳴り、吊った家が傾き始めた。離れないと下敷きになる',
   told: '柱が折れ、吊った家ごと城壁の上へ落ちた。壁が外まで崩れている',
 }

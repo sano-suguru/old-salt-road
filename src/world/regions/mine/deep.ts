@@ -407,9 +407,9 @@ function face(s: Site) {
     ['bones', 1073.6, 509, 1.4],
     ['scaffoldB', 1073, 514, 0.2],
     ['crate', 1084.2, 511.2, 0.4],
-    ['lanternHook', 1078, 503.1, 0.4, { lit: true }],
+    ['lanternPost', 1078, 503.1, 0.4, { lit: true }],
     // 楔の間の口。
-    ['lanternHook', 1069.2, 494.8, 0.4, { lit: true }],
+    ['lanternPost', 1069.2, 494.8, 0.4, { lit: true }],
   ])
   grove(s, 'faceStones', 1067, 504, 14, ['boulder0', 'boulder1', 'boulder2'], {
     n: 14,

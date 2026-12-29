@@ -96,7 +96,7 @@ export const siegeFall: Fall = {
   dust: [1.5, 1.42, 1.12],
   hit: { from: 0.6, to: 14.6, half: 2.4 },
   when: ['towerCut', 'stake/field'],
-  near: 24,
+  near: 12,
   fire: 2.4,
   warned: '塔がきしみ、溝の方へ傾き始めた。離れないと下敷きになる',
   told: '塔が溝を跨いで倒れ、頂が地面を突き抜けた。下に、掘った穴がある',

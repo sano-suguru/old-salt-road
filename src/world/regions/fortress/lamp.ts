@@ -47,7 +47,7 @@ export const lampFall: Fall = {
   dust: [2, 1.65, 1.2],
   hit: { from: -2.5, to: 13, half: 2.8 },
   when: ['stake/fortress'],
-  near: 24,
+  near: 12,
   warned: '灯りの塔がきしみ、広間の方へ傾き始めた。離れないと下敷きになる',
   told: '塔の上半分が広間へ落ち、転がった灯りが白い杭の列を砕いた。そこから中庭へ出られる',
 }

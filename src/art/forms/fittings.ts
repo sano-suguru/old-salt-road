@@ -353,6 +353,27 @@ export function lanternHook(x: number, y: number, z: number) {
   put(rod(x, y, z, [0, 0, 1.88], [0, 0.24, 2.1], 0.03), stuff.iron, 0, 0, 0.3)
   lamp(x, y - 0.36, z - 1.72)
 }
+// 地面に立てた杭。壁のない所で灯りを吊る。
+export function lanternPost(x: number, y: number, z: number) {
+  const lean = 0.05 * Math.sin(z * 1.9),
+    r = 0.075 - z * 0.008
+  put(Math.max(Math.hypot(x - lean, y + 0.06) - r, z - 2.34, -0.2 - z), stuff.wood, z, x, 0.4)
+  put(rod(x, y, z, [0.03, -0.1, 2.16], [0, 0.42, 2.22], 0.045), stuff.wood, y, x, 0.5)
+  put(rod(x, y, z, [0.02, -0.06, 1.78], [0, 0.24, 2.18], 0.032), stuff.wood, y, x, 0.3)
+  // 腕を縛った縄と、根元を押さえた石。
+  put(
+    Math.max(Math.hypot(x - lean, y + 0.06) - r - 0.022, Math.abs(z - 2.16) - 0.07),
+    stuff.rope,
+    z,
+  )
+  for (const [sx, sy, sr] of [
+    [0.13, 0.02, 0.12],
+    [-0.1, 0.05, 0.13],
+    [0.01, -0.2, 0.11],
+  ] as const)
+    put((Math.hypot(x - sx, y - sy, (z - 0.02) * 1.4) - sr) * 0.7, stuff.crag, sr, 0.5)
+  lamp(x, y - 0.36, z - 1.72)
+}
 // 手提げの灯り。底が原点で、高さは0.36 m。
 export function lamp(x: number, y: number, z: number, lit = true) {
   const l = Math.hypot(x, y)

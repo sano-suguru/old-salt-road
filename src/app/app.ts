@@ -5,7 +5,7 @@ import { least } from '../core/math.ts'
 import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
 import { maroon } from '../sim/ashore.ts'
 import { Game, type News } from '../sim/game.ts'
-import { isFolk, newState, type ClassId, type State } from '../sim/state.ts'
+import { classes, isFolk, newState, type ClassId, type State } from '../sim/state.ts'
 import { begin } from '../sim/step.ts'
 import { endingText, succeed, words, type Ending } from '../sim/story.ts'
 import { Sound } from '../sound/index.ts'
@@ -417,17 +417,18 @@ export class App {
     this.hud.root.style.display = 'none'
     // 前の人に武器を渡した印を消す。残すと、舟が描けるまで、押しても選べない。
     this.passage.choose(this.chosen, performance.now() / 1000)
+    const pick = (c: ClassId) => {
+      if (c === this.chosen || this.passage.given) return
+      this.chosen = c
+      this.passage.choose(c, performance.now() / 1000)
+      this.screens.swap('classes', draw())
+    }
     const draw = () =>
       classPanel(
         this.chosen,
         nth,
         nth > 1 ? this.play?.game.state.hero.cause : undefined,
-        (c) => {
-          if (c === this.chosen || this.passage.given) return
-          this.chosen = c
-          this.passage.choose(c, performance.now() / 1000)
-          this.screens.swap('classes', draw())
-        },
+        pick,
         () => {
           if (this.passage.given) return
           // 渡し守が武器を足で押し出すまで見せてから、岸へ移る。
@@ -437,7 +438,22 @@ export class App {
         },
         back,
       )
-    const s: Screen = { name: 'classes', root: draw(), first: `[data-cls="${this.chosen}"]` }
+    const s: Screen = {
+      name: 'classes',
+      root: draw(),
+      first: `[data-cls="${this.chosen}"]`,
+      // 左右では、どこを選んでいても人を替える。「この人で始める」にいる時に印だけが動くと、選び違える。
+      key: (e) => {
+        const way = ({ ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 } as Record<string, number>)[
+          e.code
+        ]
+        if (!way) return false
+        // 姿へ選択を移すと、その人に替わる。
+        const next = classes[classes.indexOf(this.chosen) + way] ?? this.chosen
+        s.root.querySelector<HTMLElement>(`[data-cls="${next}"]`)?.focus()
+        return true
+      },
+    }
     if (back) s.back = back
     this.screens.push(s)
   }

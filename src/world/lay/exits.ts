@@ -2,7 +2,7 @@ import { clamp } from '../../core/math.ts'
 import { partOf, type Site } from '../site.ts'
 
 // 地下から地上へ出る所の、登り口の形。梯子や坑口が別に置いてある所は含めない。
-const ways: Record<string, 'stairOut' | 'rockOut' | 'ladder'> = {
+const ways: Record<string, 'stairOut' | 'rockOut' | 'tearOut' | 'ladder'> = {
   'village/yard': 'stairOut',
   'village/chapel': 'stairOut',
   'village/rock': 'rockOut',
@@ -20,6 +20,7 @@ const ways: Record<string, 'stairOut' | 'rockOut' | 'ladder'> = {
   'forest/south': 'rockOut',
   'fortress/drain': 'rockOut',
   'fortress/cliff': 'rockOut',
+  'fortress/nerve': 'tearOut',
   'flower/cleft': 'rockOut',
   'flower/gap': 'rockOut',
 }
@@ -64,7 +65,13 @@ export function exits(s: Site) {
           (v) =>
             !corridor[p.id.slice(5)]?.includes(v) && room(v) > 1.15 && room(v) < 4.2 && !taken(v),
         ) ?? back
-      const far = part === 'ladder' ? Math.min(1.1, room(a) - 0.4) : foot(a)
+      // 裂け目は壁に埋め、口だけを見せる。
+      const far =
+        part === 'ladder'
+          ? Math.min(1.1, room(a) - 0.4)
+          : part === 'tearOut'
+            ? room(a) - 0.6
+            : foot(a)
       s.layer = e.layer
       s.put(part, e.x + Math.cos(a) * far, e.y + Math.sin(a) * far, {
         turn: part === 'ladder' ? a + Math.PI / 2 : a + Math.PI,

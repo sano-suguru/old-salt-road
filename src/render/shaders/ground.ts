@@ -201,12 +201,14 @@ void main(){
   if(kind>0&&ink==${special.cut})n=vec3(0.,0.,1.);
   else if(kind>0){
    float push;
-   n.xy=lean(cell,n.xy);
+   // 肉の壁は、向きを測る升を高さごとにずらす。同じ向きが縦に続くと、灯りで縦縞が出る。
+   vec2 stray=kind==${walls.flesh}?vec2(value(hit*vec3(3.,3.,4.5)),value(hit*vec3(3.,3.,4.5)+57.))-.5:vec2(0.);
+   n.xy=lean(cell+ivec2(round(stray*14.)),n.xy);
    ink=wall(kind,vec3(hit.xy,hit.z-top+3.),abs(n.x)>abs(n.y)?hit.y:hit.x,push);
    n=normalize(n+vec3(0.,0.,push*.8));
    if(kind==${walls.flesh}){
     // 垂れたひだの起伏。灯りを当てた時に、平らな板に見えないようにする。
-    vec3 e=vec3(hit.xy,hit.z)*vec3(2.6,2.6,1.1)+value(hit*1.3)*1.5;
+    vec3 e=vec3(hit.xy,hit.z)*vec3(2.6,2.6,2.1)+value(hit*1.3)*1.5;
     float here=value(e);
     n=normalize(n+1.2*vec3(here-value(e+vec3(.35,0.,0.)),here-value(e+vec3(0.,.35,0.)),here-value(e+vec3(0.,0.,.35))));
    }

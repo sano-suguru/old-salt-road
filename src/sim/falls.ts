@@ -1,4 +1,4 @@
-import { begun, done, ends, type Fall } from '../world/fall.ts'
+import { begun, closest, done, ends, type Fall } from '../world/fall.ts'
 import { falls } from '../world/regions/falls.ts'
 import type { Pos } from '../world/site.ts'
 import { runner } from './events.ts'
@@ -33,7 +33,8 @@ const spot = (g: Game, f: Fall, u: number): Pos => {
 }
 const away = (g: Game, f: Fall) => {
   const h = g.state.hero
-  return h.layer ? 1e9 : Math.hypot(h.x - f.x, h.y - f.y)
+  const p = closest(f, h)
+  return h.layer ? 1e9 : Math.hypot(h.x - p.x, h.y - p.y)
 }
 function due(g: Game, f: Fall) {
   const { state } = g

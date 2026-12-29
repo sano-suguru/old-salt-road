@@ -57,7 +57,7 @@ function ferryman(s: Site) {
   folk('sleep', inside(room, 0.6, -0.8), quarter, { night: true })
   things(s, [
     ['brazier', 736, 582.6, 0.2, { lit: true }],
-    ['lanternHook', 745.4, 581.4, 0, { z: quay + 0.9, lit: true }],
+    ['lanternPost', 745.4, 581.4, 0, { z: quay + 0.9, lit: true }],
     ['netRack', 736.6, 588, 0.5],
     ['eelTrap', 740.4, 584.6, 0.9],
     ['boatWreck', 736.4, 593.6, 1.1],

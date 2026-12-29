@@ -8,6 +8,11 @@ import { hang } from './ceiling.ts'
 import { nook } from './day.ts'
 
 const seedOf = (g: Game, id: string | number) => hash(`${g.state.seed}/foe/${id}`)
+// 持ち場へ戻す。追って別の階へ移っていた者は、階も戻す。座標だけ戻すと、岩の中に立つ。
+export function goHome(f: Foe) {
+  const { layer, x, y, z, turn } = f.home
+  Object.assign(f, { layer, x, y, z, vx: 0, vy: 0, facing: turn })
+}
 // 敵を世界に加える。
 export function spawn(
   g: Game,
