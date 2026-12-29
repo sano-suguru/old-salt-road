@@ -444,3 +444,10 @@ describe('素材の記録', () => {
     expect(spare.filter((name) => !code.includes(`'${name}'`))).toEqual([])
   })
 })
+it('舟着き場では水辺で波が寄せては引く。離れた所や屋内で大きくしない', () => {
+  const shore = { ...here, region: 'ferry', around: { ...here.around, water: 0.8 } }
+  expect(scene(shore, 1).marsh).toBeGreaterThan(scene(shore, 3).marsh)
+  expect(scene({ ...shore, around: { ...shore.around, water: 0 } }, 1).marsh).toBe(0)
+  const house = { ...shore, indoors: true }
+  expect(scene(house, 1).marsh).toBe(scene(house, 3).marsh)
+})

@@ -358,6 +358,11 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
   paper: [use('paper', 0.45)],
   pot: [use('pottery', 0.65)],
   glass: [use('glass', 0.7), use('pane', 0.3, { at: 0.02, length: 0.8 })],
+  cast: (c) => [
+    use('knock', 0.58, { rate: 0.78 }),
+    c.stuff === 'wood' ? use('leather', 0.32) : use('iron', 0.57, { rate: 1.18, length: 0.62 }),
+    use('knock', 0.26, { at: 0.115, rate: 1.25 }),
+  ],
   chain: [use('chain', 0.62)],
   tendon: [use('bow', 0.7, { rate: 0.6 }), use('gore', 0.4, { at: 0.03, length: 0.4 })],
   winch: [

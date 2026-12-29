@@ -3,14 +3,13 @@ import type { Pose } from '../body/core/figure.ts'
 import { clamp, mix, smooth } from '../core/math.ts'
 import type { Lamp } from '../render/sight.ts'
 import type { Thing } from '../render/stage.ts'
-import { cast, landingOf } from '../sim/ashore.ts'
+import { berth, bow, cast, landingOf } from '../sim/ashore.ts'
 import { itemOf } from '../sim/data/items.ts'
 import type { Game } from '../sim/game.ts'
 import { classes, rate } from '../sim/state.ts'
 import { ahead, escorting, punting, seats } from './passage.ts'
 
 // 島へ降ろした護送の舟。渡し守は武器を投げ、島に足を下ろさないまま沖へ戻る。
-const berth = { x: -5.35, y: 0 }
 const throwing = (now: number): Partial<Pose> => {
   const t = now + 1.5 - cast.throw / rate
   // 腰を入れて振りかぶり、下から放る。
@@ -95,7 +94,7 @@ export function leaving(g: Game, k: number, beat: number): Leaving | undefined {
         : throwing(t),
     ...common,
   })
-  const from = on(3.1, -0.2),
+  const from = on(bow.x, bow.y),
     way = clamp((tick - cast.throw) / (cast.land - cast.throw))
   const thrown = way
     ? a.arms.map((s, i): Thing => {
