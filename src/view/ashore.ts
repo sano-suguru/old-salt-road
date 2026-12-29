@@ -26,7 +26,7 @@ const throwing = (now: number): Partial<Pose> => {
     neck: [0.05, 0, 0],
   }
 }
-export type Leaving = { riders: Subject[]; lamp: Lamp; thrown: Thing[] }
+type Leaving = { riders: Subject[]; lamp: Lamp; thrown: Thing[] }
 export function leaving(g: Game, k: number, beat: number): Leaving | undefined {
   const a = g.state.ashore
   if (!a || g.state.hero.layer) return undefined

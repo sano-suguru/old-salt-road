@@ -205,7 +205,7 @@ export const valves = {
   sluiceDrawn2: valve(1, 1),
 }
 // 小屋の巻き上げ機から弁の上の骨へ渡る綱。原点は水門と同じ。
-export const sluiceArm: P = [7.6, 7.65, 6.48]
+const sluiceArm: P = [7.6, 7.65, 6.48]
 const line = (pull: number): Part => {
   const a: P = [2.05, -0.45, 5.35],
     path = sag(a, sluiceArm, 1.3 - 0.95 * pull, 10)

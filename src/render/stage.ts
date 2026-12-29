@@ -93,7 +93,7 @@ export type Leaks = {
 export type Throb = { x: number; y: number; z: number; rings: Float32Array }
 // 護送の舟から見る沖。ahead は島を向いているか、row は水平線の行、alive は灯りと鼓動の強さ、
 // lantern は舳先の灯りの画面の位置と明るさ、rim は輪郭に当たる月明かり。
-export type Offing = {
+type Offing = {
   ahead: boolean
   row: number
   alive: number

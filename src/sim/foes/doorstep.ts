@@ -14,7 +14,7 @@ import { vigil } from './vigil.ts'
 export const listen = 5 * rate
 export const strain = 4 * rate
 // これだけ気配が重なると、中に誰かいると分かる。
-export const sure = 60
+const sure = 60
 // 灯りの漏れる戸口に気づく距離。
 const glimpse = 15
 
@@ -47,7 +47,7 @@ const whiff = (g: Game) => {
   return left > 0 ? 4 + 5 * Math.min(2, left) : 0
 }
 // 主人公が灯している火のある家。村に初めから灯っている物は、死者も見慣れている。
-export function aglow(g: Game) {
+function aglow(g: Game) {
   const out = new Set<House>()
   for (const l of g.lamps) {
     if (!l.by && (g.state.fires[l.item!] ?? 0) <= g.state.time) continue

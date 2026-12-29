@@ -244,7 +244,7 @@ const views = {
   title: { angle: angleOf(deck + Math.PI + 0.5), tilt: 0.245, k: 43, right: -0.42, up: 3 },
   classes: { angle: angleOf(deck + Math.PI + 0.95), tilt: 0.4, k: 100, right: 0, up: 0.62 },
 } as const
-export type Passenger = keyof typeof views
+type Passenger = keyof typeof views
 
 export class Passage {
   private cast = new Cast()

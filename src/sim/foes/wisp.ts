@@ -16,7 +16,7 @@ const keen = 2.2
 const linger = 7 * rate
 const recent = 0.8 * rate
 // 屋外の昼は、草の根元で消えている。
-export const kindles = (g: Game, f: Foe) => !!f.layer || daylight(hourOf(g.state)) < 0.4
+const kindles = (g: Game, f: Foe) => !!f.layer || daylight(hourOf(g.state)) < 0.4
 // 一番よく聞こえた音の所へ向かう。仲間の火の音は数えない。
 function listen(g: Game, f: Foe) {
   let best = 0
