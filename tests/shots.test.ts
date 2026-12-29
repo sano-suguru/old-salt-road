@@ -220,3 +220,17 @@ describe('飛び道具', () => {
     expect(toss('flint')).toEqual({ left: 0, hurt: true })
   })
 })
+
+describe('矢の残り', () => {
+  it('あと3本になった時と、最後の1本を射た時だけ知らせる', () => {
+    const g = archer()
+    carry(g, 'arrow*5')
+    const said: string[] = []
+    for (let n = 0; n < 5; n++) {
+      g.state.hero.breath = 100
+      said.push(...run(g, 27, { draw: true, aimed: true, aim: 0 }).said)
+      said.push(...run(g, 30, { aimed: true, aim: 0 }).said)
+    }
+    expect(said.filter((s) => s.includes('矢'))).toEqual(['矢は、あと3本', '最後の矢を射た'])
+  })
+})
