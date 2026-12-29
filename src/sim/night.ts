@@ -3,6 +3,7 @@ import { dry } from '../world/land.ts'
 import { stakesOf, waveKinds } from './clock.ts'
 import { foeOf } from './data/foes.ts'
 import { doorState, middle } from './doors.ts'
+import { vigil } from './foes/vigil.ts'
 import { spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
 import { folkIds, hourOf, isNight, nightOf, rate, type FolkId } from './state.ts'
@@ -14,6 +15,7 @@ export function waves(g: Game) {
   while (night.waves.length && night.waves[0]!.at <= state.time) {
     const w = night.waves.shift()!
     // 花の咲いている丘と、別の大きな出来事の中には流れ込まない。
+    if (vigil(g)) continue
     const blooming = state.region === 'flower' && !g.flag('flowerSpoilt')
     if (hero.layer || blooming || g.flag('calm') > state.time || state.after) continue
     const kinds = waveKinds(state.region, w.kind),

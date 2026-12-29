@@ -25,6 +25,8 @@ import {
   unboard,
   isIron,
 } from './doors.ts'
+import { lifts } from './foes/doorstep.ts'
+import { behind } from './foes/sense.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
 import { burns } from './lamps.ts'
@@ -127,7 +129,8 @@ export function offers(g: Game): Offer[] {
     for (const side of ['a', 'b'] as const) {
       if (side === 'b' && p.oneWay) continue
       if (!close(p[side], r) || !g.space.touch(h, p[side])) continue
-      if (p.lock && !state.flags[`open/${p.id}`]) lockOffers(g, p.id, p.lock, p.name, p[side], out)
+      if (p.lock && !state.flags[`open/${p.id}`])
+        lockOffers(g, p.id, p.lock, p.name, p[side], out, p.stout)
       else
         out.push({
           act: 'pass',
@@ -236,7 +239,15 @@ const pries = (g: Game) => {
   const h = g.state.hero
   return h.cls === 'robber' || ['pickaxe', 'hatchet', 'mace', 'greataxe'].some((id) => has(h, id))
 }
-function lockOffers(g: Game, id: string, lock: string, name: string, p: Pos, out: Offer[]) {
+function lockOffers(
+  g: Game,
+  id: string,
+  lock: string,
+  name: string,
+  p: Pos,
+  out: Offer[],
+  stout = false,
+) {
   const h = g.state.hero
   if (has(h, lock))
     out.push({
@@ -248,7 +259,7 @@ function lockOffers(g: Game, id: string, lock: string, name: string, p: Pos, out
       time: 20,
       rank: 1,
     })
-  else if (pries(g))
+  else if (stout ? h.cls === 'robber' : pries(g))
     out.push({
       act: 'pry',
       target: id,
@@ -416,6 +427,16 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
         time: 70,
         rank: 5,
       })
+    if (lifts(g, f))
+      out.push({
+        act: 'lift',
+        target: f.id,
+        text: '腰の鍵を取る',
+        p: f,
+        time: 60,
+        rank: 5,
+        ...(behind(f, h) ? {} : { why: '見られる。背中側に回らないと取れない' }),
+      })
     if (f.kind === 'dog' && !g.flag(`fed/${f.id}`)) {
       const food = scraps.find((id) => count(h.bag, id))
       out.push({
@@ -563,6 +584,8 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
   switch (p.use) {
     case 'well':
       add('draw', '井戸の水を汲む', { time: 90, rank: 1 })
+      // 血の匂いを追われている間は、洗えることを先に出す。
+      if (h.soaked > state.time) add('wash', '血を洗い流す', { time: 75, rank: 2 })
       break
     case 'hearth': {
       const lit = litNear(g, p)
@@ -722,18 +745,20 @@ const menace = (g: Game): Foe | undefined => {
   )
 }
 export const danger = (g: Game) => !!menace(g)
-// 眠りを覚ました物音と、その方角。音の方を向いて起きる。
+// 眠りを覚ました者。方角は、起きた体の向きと、続いている音で伝える。
 export function woken(g: Game) {
   const h = g.state.hero,
     f =
       menace(g) ??
       least(
-        g.active.filter((o) => o.dead === undefined && o.aware > 0.55 && dist(o, h) < 16),
+        g.active.filter(
+          (o) => o.dead === undefined && (o.aware > 0.55 || !!o.form['push']) && dist(o, h) < 16,
+        ),
         (o) => dist(o, h),
       )
   if (!f) return undefined
   h.facing = toward(h, f)
-  return `${wayTo(h, f)}の物音で目が覚めた`
+  return '物音で目が覚めた'
 }
 // 眠れない理由と、どちらに何がいるか。
 export function unrest(g: Game) {
@@ -902,6 +927,14 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       if (f && drainable(g, f)) drain(g, f)
       return
     }
+    case 'lift': {
+      const f = g.foe(target)
+      if (!f?.stock || !lifts(g, f) || !behind(f, h)) return
+      for (const v of f.stock) give(h.bag, v)
+      delete f.stock
+      g.sound('chain', f, 2, { by: 'hero' })
+      return
+    }
     case 'kindle': {
       if (data === 'fire') {
         if (!take(h.bag, 'wood') && !take(h.bag, 'charcoal')) return
@@ -941,6 +974,11 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       give(h.bag, stackOf('waterskin'))
       h.drink = Math.min(100, h.drink + 22)
       g.sound('pour', h, 9, { by: 'hero' })
+      return
+    case 'wash':
+      h.soaked = 0
+      h.gore = Math.min(h.gore, 0.1)
+      g.sound('splash', h, 10, { by: 'hero' })
       return
     case 'dip':
       give(h.bag, stackOf('rawWater'))
@@ -1094,7 +1132,7 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
     h = state.hero,
     from = p[side],
     to = side === 'a' ? p.b : p.a
-  let behind = 0
+  let late = 0
   for (const f of p.hours ? [] : g.active) {
     const d = foeOf(f.kind)
     if (f.dead !== undefined || f.mind !== 'chase' || f.target !== 'hero' || dist(f, h) > 9)
@@ -1104,7 +1142,7 @@ export function through(g: Game, id: string, side: 'a' | 'b') {
       foe: f.id,
       pass: id,
       side,
-      at: g.tick + Math.round((dist(f, from) / d.fast) * 30) + 150 + behind++ * 24,
+      at: g.tick + Math.round((dist(f, from) / d.fast) * 30) + 150 + late++ * 24,
     })
   }
   h.layer = to.layer

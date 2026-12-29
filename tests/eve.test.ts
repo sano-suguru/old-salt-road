@@ -1,0 +1,321 @@
+import { describe, expect, it } from 'vitest'
+import type { Pos } from '../src/world/site.ts'
+import { bagAt, calm, order, reload, run, use, village } from './sim-arena.ts'
+import { doorState, setDoor } from '../src/sim/doors.ts'
+import { lodgeOf, porch, step } from '../src/sim/foes/doorstep.ts'
+import type { Game } from '../src/sim/game.ts'
+import { foeOf } from '../src/sim/data/foes.ts'
+import { wants } from '../src/sim/foes/move.ts'
+import { offers } from '../src/sim/offers.ts'
+import { most, visits } from '../src/sim/scenes/firstnight.ts'
+import { stackOf } from '../src/sim/bag.ts'
+import { rate, type ClassId, type Foe } from '../src/sim/state.ts'
+import { succeed } from '../src/sim/story.ts'
+import { tap } from '../src/world/regions/village/tower.ts'
+
+// 五つ岩の村の最初の夜。来る者は主人公の居場所を知らず、灯り、物音、血の匂いで寄って来る。
+const stand = (g: Game, p: Pos) => {
+  const h = g.state.hero
+  Object.assign(h, { layer: p.layer, x: p.x, y: p.y, vx: 0, vy: 0 })
+  h.z = g.space.stand(p.layer, p.x, p.y, p.z)
+}
+// 二階家の土間の、窓から離れた所。
+const inside = { layer: 0, x: 448.2, y: 245.4, z: 11.2 }
+const night = (time = 18.9, cls: ClassId = 'knight') => {
+  const g = village(cls, false)
+  g.state.time = time
+  // 過ぎた分の来訪は、もう済んでいる。
+  g.set('eve', visits.filter((v) => v.at < time).length)
+  stand(g, inside)
+  return g
+}
+const own = (g: Game) => g.state.foes.find((f) => f.form['own'])
+const near = (g: Game, r: number) =>
+  g.active.filter(
+    (f) => f.dead === undefined && Math.hypot(f.x - g.state.hero.x, f.y - g.state.hero.y) < r,
+  )
+const until = (g: Game, s: number, stop: () => boolean) => {
+  let done = false
+  run(g, s * rate, {}, () => {
+    calm(g)
+    done ||= stop()
+    return done
+  })
+  return done
+}
+const front = (g: Game) => lodgeOf(g)!.front
+const light = (g: Game) => {
+  g.state.hero.left = stackOf('torch')
+}
+
+describe('最初の夜の来訪', () => {
+  it('灯りを消して黙っていれば、誰にも破られずに朝を迎える', () => {
+    const g = night(),
+      h = g.state.hero
+    let last = g.tick,
+      idle = 0
+    const chased: string[] = []
+    until(g, 15 * 60, () => {
+      const sign = g.cues.some(
+        (c) =>
+          ['pound', 'creak', 'sniff', 'breath', 'door', 'step'].includes(c.name) &&
+          Math.hypot(c.x - h.x, c.y - h.y) < 14,
+      )
+      if (sign) last = g.tick
+      idle = Math.max(idle, g.tick - last)
+      for (const f of near(g, 20)) if (f.mind === 'chase') chased.push(f.kind)
+      return g.state.time > 29.5
+    })
+    expect(chased).toEqual([])
+    expect(h.hp).toBe(100)
+    expect(doorState(g, front(g)).hp).toBeGreaterThan(0)
+    // 何も起きない間は、1分半より短い。
+    expect(idle / rate).toBeLessThan(90)
+  }, 60_000)
+  it('歩いて来る者は、主人公のいる所へ向かわず、村の道を通り抜ける', () => {
+    const g = night(19.3)
+    stand(g, { layer: 0, x: 419, y: 262, z: 12 })
+    until(g, 200, () => false)
+    const met = g.state.foes.filter((f) => f.band === 'eve').slice(0, 2)
+    expect(met.length).toBeGreaterThan(0)
+    expect(met.filter((f) => f.mind === 'chase')).toEqual([])
+    expect(met.every((f) => f.hidden)).toBe(true)
+  }, 60_000)
+  it('灯りの漏れる家は戸口で気づかれ、戸板がきしんでから破られる', () => {
+    const g = night(19.3)
+    light(g)
+    const seen: string[] = []
+    const got = until(g, 150, () => {
+      for (const c of g.cues)
+        if (['breath', 'sniff', 'creak'].includes(c.name) && seen.at(-1) !== c.name)
+          seen.push(c.name)
+      return near(g, 8).some((f) => f.mind === 'chase')
+    })
+    expect(got).toBe(true)
+    expect(seen.slice(0, 3)).toEqual(['breath', 'sniff', 'creak'])
+  }, 60_000)
+  it('戸口の気配に気づいてから灯りを消せば、去って行く', () => {
+    const g = night(19.3)
+    light(g)
+    expect(until(g, 150, () => g.cues.some((c) => c.name === 'sniff'))).toBe(true)
+    delete g.state.hero.left
+    let chased = false
+    until(g, 40, () => (chased ||= near(g, 12).some((f) => f.mind === 'chase')))
+    expect(chased).toBe(false)
+  }, 60_000)
+  it('血にまみれていれば、暗くても戸口で足を止める', () => {
+    const g = night(19.3)
+    g.state.hero.soaked = 30
+    expect(
+      until(g, 150, () => near(g, 9).some((f) => !!f.form['push'] || f.mind === 'chase')),
+    ).toBe(true)
+  }, 60_000)
+})
+
+const knock = (g: Game) => until(g, 90, () => own(g)?.form['step'] === step.knock)
+const lift = (g: Game, f: Foe, side: number) => {
+  run(g, 5)
+  const turn = f.facing + (side > 0 ? 0 : Math.PI)
+  stand(g, { layer: 0, x: f.x + Math.cos(turn) * 0.8, y: f.y + Math.sin(turn) * 0.8, z: 11.2 })
+  g.state.hero.facing = turn + Math.PI
+  return offers(g).find((o) => o.act === 'lift')
+}
+const seated = (g: Game) => {
+  expect(knock(g)).toBe(true)
+  setDoor(g, front(g), true)
+  // 奥の戸口の陰で待つ。
+  stand(g, { layer: 0, x: 451.3, y: 246.9, z: 11.2 })
+  expect(until(g, 40, () => own(g)!.form['step'] === step.sit)).toBe(true)
+  return own(g)!
+}
+describe('帰って来る家の持ち主', () => {
+  it('戸を叩き、返事がなければ去り、朝の前にもう一度来て立ち続ける', () => {
+    const g = night(20.65)
+    expect(knock(g)).toBe(true)
+    expect(until(g, 20, () => g.cues.some((c) => c.name === 'pound'))).toBe(true)
+    expect(until(g, 90, () => own(g)!.form['step'] === step.away)).toBe(true)
+    g.state.time = 27.05
+    g.set(
+      'eve',
+      visits.findLastIndex((v) => v.who === 'own'),
+    )
+    until(g, 120, () => own(g)!.form['step'] === step.knock)
+    until(g, 100, () => false)
+    expect(own(g)!.form['step']).toBe(step.knock)
+  }, 60_000)
+  it('戸を開けて脇へよければ、気づかずに入って椅子に座り、戸を閉める', () => {
+    const g = night(20.65),
+      f = seated(g)
+    until(g, 4, () => false)
+    expect(f.mind).toBe('work')
+    expect(f.routine).toBe('sit')
+    expect(doorState(g, front(g)).open).toBe(false)
+  }, 60_000)
+  it('背中側からなら腰の鍵を取れ、床の上げ戸が開く', () => {
+    const g = night(20.65),
+      f = seated(g)
+    const o = lift(g, f, -1)
+    expect(o).toMatchObject({ act: 'lift' })
+    expect(o!.why).toBeUndefined()
+    use(g, 'lift', f.id)
+    expect(bagAt(g, 'innKey')).toBeGreaterThanOrEqual(0)
+    expect(f.mind).toBe('work')
+  }, 60_000)
+  it('倒しても、遺体から鍵を取れる', () => {
+    const g = night(20.65)
+    knock(g)
+    expect(own(g)!.stock?.map((s) => s.id)).toEqual(['innKey'])
+  }, 60_000)
+  it('保存して読み込んでも、続きから動く', () => {
+    const g = reload(night(20.65))
+    expect(knock(g)).toBe(true)
+    const n = reload(g)
+    expect(until(n, 90, () => own(n)!.form['step'] === step.away)).toBe(true)
+  }, 60_000)
+})
+
+const way = (g: Game) => g.site.passages.find((p) => p.id.endsWith('/inn'))!
+const open = (g: Game) => {
+  const p = way(g)
+  stand(g, p.a)
+  return offers(g).filter((o) => o.target === p.id)
+}
+describe('二階家の床下の抜け道', () => {
+  it('鍵がなければ開かず、鍵があれば地下から墓地の下へ出られ、次の主人公も使える', () => {
+    const g = night(20)
+    expect(open(g).every((o) => !!o.why)).toBe(true)
+    g.state.hero.bag.push(stackOf('innKey'))
+    const o = open(g).find((v) => !v.why)!
+    use(g, o.act, o.target, o.data)
+    if (!g.state.hero.layer) {
+      const again = open(g).find((v) => !v.why)!
+      use(g, again.act, again.target, again.data)
+    }
+    run(g, 60)
+    expect(g.state.hero.layer).toBe(way(g).b.layer)
+    // 外へ出る、別の梯子まで歩ける。
+    const { hero: h } = g.state,
+      out = g.site.passages.filter(
+        (p) =>
+          p !== way(g) &&
+          [p.a, p.b].some((q) => q.layer === h.layer && Math.hypot(q.x - h.x, q.y - h.y) < 70),
+      )
+    expect(
+      out.some((p) => {
+        const q = p.a.layer === h.layer ? p.a : p.b
+        return !!g.router.find(h, q, { ...wants(foeOf('walker')), most: 40000 })?.length
+      }),
+    ).toBe(true)
+    g.state.hero.dead = g.state.time
+    succeed(g, 'hunter', { layer: 0, x: 400, y: 250, z: 12, turn: 0 })
+    expect(open(g).some((v) => !v.why)).toBe(true)
+  }, 60_000)
+})
+
+describe('塔の血', () => {
+  it('夜だけ汲め、汲むほど遠くまで響き、匂いが付く', () => {
+    const day = night(14)
+    stand(day, { ...tap, y: tap.y + 1.1 })
+    run(day, 2)
+    expect(offers(day).some((o) => o.target.endsWith('/tap'))).toBe(false)
+    const g = night(19.2),
+      h = g.state.hero
+    const before = h.bag.filter((s) => s.id === 'bloodVial').reduce((n, s) => n + s.n, 0)
+    // 塔の周りの死者が、門から出て行くのを待つ。
+    stand(g, inside)
+    until(g, 75, () => false)
+    expect(
+      near(g, 60).filter(
+        (f) =>
+          f.kind === 'walker' &&
+          !f.passing &&
+          !f.form['pent'] &&
+          !f.hidden &&
+          Math.hypot(f.x - tap.x, f.y - tap.y) < 12,
+      ),
+    ).toEqual([])
+    const loud: number[] = []
+    for (let i = 0; i < most; i++) {
+      const heard: number[] = []
+      // 音と匂いだけを確かめる。
+      g.state.foes.length = 0
+      stand(g, { ...tap, y: tap.y + 1.1 })
+      h.facing = -Math.PI / 2
+      run(g, 2)
+      const post = g.site.posts.find((p) => p.id.endsWith('/tap'))!
+      order(g, { do: 'use', act: 'deed', target: post.id })
+      run(g, 130, {}, () => {
+        for (const c of g.cues) if (['pour', 'bell'].includes(c.name)) heard.push(c.loud)
+        return false
+      })
+      loud.push(Math.max(0, ...heard))
+    }
+    expect(loud).toEqual([...new Set(loud)].toSorted((a, b) => a - b))
+    expect(loud.at(-1)).toBeGreaterThan(40)
+    const after = h.bag.filter((s) => s.id === 'bloodVial').reduce((n, s) => n + s.n, 0)
+    expect(after - before).toBe(most)
+    // 鐘は、門から死者を呼ぶ。
+    expect(g.state.foes.filter((f) => f.band === 'eve').length).toBeGreaterThan(1)
+    expect(h.soaked).toBeGreaterThan(g.state.time + 2)
+    // 一晩の分を汲み切ると、管が萎びる。
+    run(g, 5)
+    expect(offers(g).some((o) => o.target.endsWith('/tap'))).toBe(false)
+  }, 60_000)
+  it('井戸で洗えば、匂いが落ちる', () => {
+    const g = night(20),
+      well = g.site.posts.find(
+        (p) => p.use === 'well' && !p.layer && Math.hypot(p.x - 431, p.y - 238) < 3,
+      )!
+    g.state.hero.soaked = 24
+    stand(g, { ...well, y: well.y + 1.3 })
+    use(g, 'wash', well.id)
+    expect(g.state.hero.soaked).toBeLessThan(g.state.time)
+  })
+})
+
+describe('塔の周りの死者', () => {
+  it('夜は門から出て行き、朝には持ち場へ戻る', () => {
+    const g = night(18.98)
+    until(g, 95, () => false)
+    const gone = g.state.foes.filter((f) => f.form['shift'])
+    expect(gone.length).toBeGreaterThan(2)
+    expect(gone.filter((f) => !f.hidden && Math.hypot(f.x - tap.x, f.y - tap.y) < 12)).toEqual([])
+    stand(g, { layer: 0, x: 410, y: 262, z: 12 })
+    g.state.time = 29.7
+    until(g, 4, () => false)
+    expect(gone.every((f) => !f.hidden && Math.hypot(f.x - f.home.x, f.y - f.home.y) < 6)).toBe(
+      true,
+    )
+  }, 60_000)
+})
+
+const nap = (g: Game) => {
+  const bed = g.site.posts.find(
+    (p) => p.use === 'bed' && Math.hypot(p.x - 450.8, p.y - 243.7) < 1.5,
+  )!
+  stand(g, bed)
+  g.state.hero.tired = 95
+  order(g, { do: 'sleep', hours: 9 })
+  run(g, 60 * rate, {}, () => !g.state.hero.asleep)
+}
+describe('最初の夜に眠る', () => {
+  it('暗く静かなら朝まで眠れて、体が治る代わりに、血と鍵の機会を失う', () => {
+    const g = night(20)
+    g.state.hero.hp = 45
+    nap(g)
+    expect(g.state.time).toBeGreaterThan(28.8)
+    expect(g.state.hero.hp).toBeGreaterThan(85)
+    expect(bagAt(g, 'innKey')).toBe(-1)
+    // 持ち主は、戸の前に立ったまま朝を迎える。
+    expect(own(g)!.form['step']).toBe(step.knock)
+    const p = porch(g, front(g))!
+    expect(Math.hypot(own(g)!.x - p.x, own(g)!.y - p.y)).toBeLessThan(1)
+  }, 60_000)
+  it('灯りをつけたまま眠ると、戸を押す音で目が覚める', () => {
+    const g = night(20)
+    light(g)
+    nap(g)
+    expect(g.state.time).toBeLessThan(28)
+    expect(near(g, 12).some((f) => !!f.form['push'])).toBe(true)
+  }, 60_000)
+})

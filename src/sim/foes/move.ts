@@ -8,6 +8,8 @@ import { hoists, keepOn, reached, stepOf } from '../steps.ts'
 import { foeOf, isDead, type FoeDef } from '../data/foes.ts'
 import { barrier, batter, doorState, setDoor } from '../doors.ts'
 import type { Game } from '../game.ts'
+import { vigil } from './vigil.ts'
+import { pounding } from './sense.ts'
 import { rate, type Foe } from '../state.ts'
 
 // 敵の足。経路をたどり、戸を破り、窓と梯子を越える。
@@ -251,13 +253,15 @@ export function pound(g: Game, f: Foe, d: FoeDef, door: Parameters<typeof batter
   if (!d.break || g.tick < (f.cool['pound'] ?? 0)) return
   f.cool['pound'] = g.tick + 22 + (f.seed % 13)
   f.act = { name: d.size === 'human' ? 'grab' : 'push', t: 0, beat: [8, 3, 8], struck: ['#door'] }
-  batter(g, door, d.break * 0.85, f.id)
+  batter(g, door, d.break * 0.85, vigil(g) ? pounding + f.id : f.id)
 }
 // 壁に当たる幅。経路は半径0.22 mの通り道で引くので、体の幅のままでは柱の間で止まる。
 const slim = (d: FoeDef) => (d.r < 0.5 ? Math.min(d.r, 0.24) : d.r)
 // 位置を進める。壁、足場、水、ほかの敵とのぶつかりをまとめて解く。
 export function settle(g: Game, f: Foe, d: FoeDef) {
   const { space } = g
+  // 椅子に座っている者は、椅子から押し出さない。
+  if (f.form['sits']) return false
   const a = f.act
   if (a?.name === 'climb' && a.form) {
     const k = clamp((a.t - a.beat[0]) / a.beat[1])

@@ -1,6 +1,15 @@
 import type { CavePlan } from '../../cave.ts'
 import { things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { key } from '../../../sim/data/items.ts'
+import { cellarHatch } from './homes.ts'
+
+key(
+  'innKey',
+  '二羽の鳥の鍵',
+  '輪に、向かい合う二羽の鳥が彫ってある。毎日握られて、角が丸い。',
+  'keyBrass',
+)
 
 const quarter = Math.PI / 2
 // 農家の床下から、薬屋の裏、礼拝堂の納骨室、岩の根元へつながる抜け道。
@@ -27,6 +36,7 @@ export const cellar: CavePlan = {
       floor: 'earth',
     },
     { name: '納骨室', x: 454, y: 223.6, w: 7.6, d: 5, z: 7, wall: 'bone', floor: 'tile' },
+    { name: '二階家の床下', x: 448.2, y: 246, w: 4.2, d: 3.2, z: 7.6, floor: 'earth' },
     {
       name: '岩の根元',
       x: 385,
@@ -85,6 +95,19 @@ export const cellar: CavePlan = {
     },
     {
       path: [
+        { x: 448.4, y: 245 },
+        { x: 449.4, y: 238 },
+        { x: 452.6, y: 231.6 },
+        { x: 453.4, y: 225.4 },
+      ],
+      wide: 1.4,
+      z0: 7.6,
+      z1: 7,
+      wall: 'dirt',
+      floor: 'earth',
+    },
+    {
+      path: [
         { x: 409.4, y: 226 },
         { x: 402, y: 228.6 },
         { x: 394, y: 227 },
@@ -130,6 +153,12 @@ export function below(s: Site) {
       ['coffinOpen', 455.4, 225, quarter],
       ['skulls', 457, 222, 0],
       ['candles', 453.6, 222.1, 0, { lit: true }],
+      // 二階家の床下。冬の蓄えと、子どもの橇が、出て行く用意のまま残っている。
+      ['ladder', 447.2, 247.2, quarter],
+      ['birdStone', 447.6, 246.2, 0],
+      ['shelf', 449.6, 247.2, Math.PI],
+      ['sacks', 446.6, 245.2, 0.4],
+      ['lampOld', 449.8, 244.9, 0.3, { lit: true }],
       // 岩の根元。白く温かい根が、土から出ている。
       ['tendon', 383.6, 223, 0.6],
       ['bloodSpring', 384.4, 224.8, 0],
@@ -139,6 +168,10 @@ export function below(s: Site) {
     s.store('larder', '貯蔵棚', s.at(411.2, 224.3), { fixed: ['turnip*3', 'cheese', 'meatDried'] })
     s.store('herbs', '薬棚', s.at(428.5, 223.2), { fixed: ['herb*3', 'salve'], reach: 1.8 })
     s.store('ale', '酒樽', s.at(424.6, 215.7), { table: 'larder' })
+    s.store('inn', '冬の蓄え', s.at(449.6, 247), {
+      fixed: ['meatDried*3', 'salve*2', 'candle*3', 'coin*12'],
+      reach: 1.8,
+    })
     s.store('coffin', '蓋の開いた棺', s.at(455.4, 225), { fixed: ['mace', 'coin*6'], reach: 1.8 })
     s.store('pit', '埋めかけの包み', s.at(416.5, 213), { fixed: ['ring', 'coin*14', 'whiteStone'] })
     s.post('straw', 'bed', '藁の寝床', s.at(424, 219))
@@ -168,6 +201,14 @@ export function below(s: Site) {
       '梯子で床下へ下りる',
       { layer: 0, x: hatch?.x ?? pantry.cx, y: hatch?.y ?? pantry.cy, z: pantry.z, turn: quarter },
       { ...under(410.2, 225.3), turn: 0 },
+    )
+    const inn = s.houses.find((h) => h.item.part === 'houseB')!.rooms[0]!
+    s.pass(
+      'inn',
+      '床の上げ戸',
+      { layer: 0, ...cellarHatch, z: inn.z, turn: quarter },
+      { ...under(447.6, 246.4), turn: 0 },
+      { lock: 'innKey', stout: true },
     )
     s.pass(
       'yard',

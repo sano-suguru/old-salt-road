@@ -2,6 +2,8 @@ import type { Pulse } from '../../pulse.ts'
 
 // 血を汲む塔の位置。
 export const tower = { x: 458.62, y: 224.5 } as const
+// 塔の足元の、血を汲む口。
+export const tap = { layer: 0, x: 458.95, y: 228.35, z: 11 } as const
 // 二つの袋は互い違いにふくらみ、鐘は音の出ない幅でだけ揺れる。
 const sac = (side: -1 | 1): Pulse => ({
   parts: ['towerSac'],

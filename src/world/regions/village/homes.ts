@@ -1,8 +1,9 @@
 import { furnish } from '../../lay/inside.ts'
 import type { Site } from '../../site.ts'
-import { dry, runs, tower } from './tower.ts'
+import { dry, runs, tap, tower } from './tower.ts'
 
 const quarter = Math.PI / 2
+export const cellarHatch = { x: 450.6, y: 246.95 } as const
 // 村の家。どの家にも、住んでいた人と、いなくなった理由の跡を残す。
 export function homes(s: Site) {
   // 薬屋。リーゼが暮らしている、村で唯一灯りの絶えない家。
@@ -93,15 +94,30 @@ export function homes(s: Site) {
     台所: ['hearth', 'lanternHook'],
     土間: [
       ['cupboard', { called: '食器棚', fixed: ['bread*2', 'waterskin*2', 'cheese'] }],
-      ['crate', { called: '薪の箱', fixed: ['wood*6'] }],
-      ['table', { middle: true, called: '', top: ['candle', 'pots'], note: 'elsa1' }],
+      ['crate', { called: '薪の箱', fixed: ['wood*6'], at: [1.95, 2.2] }],
+      ['table', { at: [0, 0.87], called: '', top: ['candle', 'pots'], note: 'elsa1' }],
       ['chest', { called: '衣装箱', fixed: ['cloth*3', 'candle*2', 'flint'] }],
-      'chair',
+      // 前の持ち主が、毎晩帰って来て座る椅子。奥の戸口に背を向けている。
+      ['chair', { at: [-1.12, 0.87], turn: 0 }],
     ],
     廊下: ['painting'],
     寝室: ['bed', ['wardrobe', { fixed: ['cloak'] }], ['candles', {}], 'rug'],
     子供部屋: ['cot', ['basket', { called: '' }], ['stool', {}]],
   })
+  // 前の持ち主の印。戸口の敷石、床の上げ戸、床下の梯子の前に、同じ二羽の鳥がある。
+  s.put('birdStone', 450.1, 241.9, {})
+  s.put('floorHatch', cellarHatch.x, cellarHatch.y, { z: inn.rooms[0]!.z + 0.07 })
+  s.post(
+    'hatch',
+    'sign',
+    '床の上げ戸',
+    { layer: 0, ...cellarHatch, z: inn.rooms[0]!.z },
+    {
+      when: '!open/pass/village/inn',
+      text: '白い木で、二羽の鳥が嵌めてある。鍵穴の周りだけが、手の脂で黒い。毎日、誰かが開けていた。',
+      reach: 1.5,
+    },
+  )
   // 農家。台所に家族の伝言が残り、床下から村の外へ抜けられる。
   const farm = s.house('houseF', '農家', 408.5, 226.5, { turn: 0.12 })
   furnish(s, 'farm', farm, {
@@ -243,6 +259,28 @@ export function homes(s: Site) {
   s.put('lampOld', 449.5, 226.4, { turn: 2.2 })
   // 血を汲む塔は、内陣の真上に立つ。
   s.put('bloodTower', tower.x, tower.y)
+  // 汲み口。血の来る夜は管が膨らみ、汲むほど張り切る。
+  s.put('tapLimp', tap.x, tap.y, { when: '!tapFlow' })
+  s.put('tapFull', tap.x, tap.y, { when: 'tapFlow&!tapTaut' })
+  s.put('tapTaut', tap.x, tap.y, { when: 'tapTaut' })
+  s.post('tapDry', 'sign', '血を汲む口', s.at(tap.x, tap.y + 0.9), {
+    when: '!tapFlow',
+    text: '管は萎びて冷たい。鉢の縁に、夜ごとに汲んだ跡が輪になって重なっている。',
+    reach: 1.9,
+  })
+  s.post('tap', 'act', '血を汲む口', s.at(tap.x, tap.y + 0.9), {
+    when: 'tapFlow',
+    reach: 1.9,
+    data: {
+      verb: '血を瓶に汲む',
+      time: 110,
+      if: 'tapOpen',
+      deny: 'まだ滴っているだけだ',
+      gives: ['bloodVial*1'],
+      sets: { tapped: 1 },
+      again: true,
+    },
+  })
   for (const [n, run] of runs.entries())
     run.forEach(([x, y], i) => {
       const next = run[i + 1],

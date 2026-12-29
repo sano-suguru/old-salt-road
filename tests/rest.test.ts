@@ -145,7 +145,7 @@ describe('眠り', () => {
     expect(g.state.time).toBeLessThan(45 + 11)
     expect(hero.hp).toBe(100)
   })
-  it('起こした物音の方角が分かり、その方を向いて起きる', () => {
+  it('物音で起きると、体がその方を向いている', () => {
     const g = arena({ time: 45 }),
       { hero } = g.state
     calm(g)
@@ -155,7 +155,7 @@ describe('眠り', () => {
     f.seen = { layer: 0, x: hero.x, y: hero.y, z: 0, t: g.tick }
     f.mind = 'wary'
     const { said } = run(g, 3000, {}, () => !asleep(g))
-    expect(said).toContain('東の物音で目が覚めた')
+    expect(said).toContain('物音で目が覚めた')
     expect(Math.cos(hero.facing)).toBeGreaterThan(0.9)
   })
   it('寝台で眠ると、体が寝台の上に載る', () => {

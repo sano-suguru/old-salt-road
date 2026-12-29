@@ -19,6 +19,8 @@ import * as beasts from './beasts.ts'
 import { swing } from './blow.ts'
 import { linger } from './day.ts'
 import * as dead from './dead.ts'
+import { call } from './doorstep.ts'
+import { vigil } from './vigil.ts'
 import { doze } from './doze.ts'
 import * as giants from './giants.ts'
 import { face, halt, part, settle } from './move.ts'
@@ -174,6 +176,8 @@ export function think(g: Game) {
     else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
     else if (!f.form['fixed'] && drowsy(g, f) && linger(g, f, d, v)) {
       // 昼の死者の動きは linger が決める。
+    } else if (vigil(g) && call(g, f, d, v)) {
+      // 夜の戸口での動きは call が決める。
     } else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
     else brains[d.brain](g, f, d, v)
     if (d.size === 'air' && (f.aloft ?? 0) > 0) {
