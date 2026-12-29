@@ -1,24 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import {
-  hero,
-  leave,
-  playing,
-  pressIn,
-  resume,
-  screen,
-  startUI,
-  titleUI,
-  walk,
-  watch,
-} from './play.ts'
+import { hero, leave, playing, pressIn, resume, screen, start, title, walk, watch } from './play.ts'
 
 test('題名へ戻り、開き直しても、同じ所から同じ持ち物で続けられる', async ({ page }) => {
   const bad = watch(page)
-  await startUI(page, 'hunter')
+  await start(page, 'hunter')
   await walk(page, 'KeyD')
   await leave(page)
-  await titleUI(page)
+  await title(page)
   await resume(page)
   const now = await hero(page)
   expect(now.cls).toBe('hunter')
@@ -32,10 +21,10 @@ test('題名へ戻り、開き直しても、同じ所から同じ持ち物で�
   expect(bad).toEqual([])
 })
 test('同じ世界を別のタブで開くと断られ、先に開いた方は続けられる', async ({ page, context }) => {
-  await startUI(page)
+  await start(page)
   await page.evaluate(() => window.app.save())
   const other = await context.newPage()
-  await titleUI(other)
+  await title(other)
   await other
     .getByRole('button', { name: /^続きから/ })
     .first()
@@ -49,7 +38,7 @@ test('同じ世界を別のタブで開くと断られ、先に開いた方は�
 })
 test('最後の記録が壊れていても一つ前から始まり、その事が画面に出る', async ({ page }) => {
   const bad = watch(page)
-  await startUI(page)
+  await start(page)
   await page.evaluate(() => window.app.save())
   await leave(page)
   await page.evaluate(async () => {
@@ -64,14 +53,14 @@ test('最後の記録が壊れていても一つ前から始まり、その事�
     await new Promise((ok) => t.addEventListener('complete', ok))
     db.close()
   })
-  await titleUI(page)
+  await title(page)
   await resume(page)
   await expect(page.locator('body')).toContainText('一つ前から始めた')
   expect(bad).toEqual([])
 })
 test('世界をファイルへ書き出し、消した後で読み込んで続けられる', async ({ page }) => {
   const bad = watch(page)
-  await startUI(page, 'robber')
+  await start(page, 'robber')
   await leave(page)
   await pressIn(page, '世界を選ぶ')
   const file = page.waitForEvent('download')
@@ -90,12 +79,12 @@ test('世界をファイルへ書き出し、消した後で読み込んで続�
   expect(bad).toEqual([])
 })
 test('以前の版の記録は、開くことも書き出すこともできないと示し、消せる', async ({ page }) => {
-  await startUI(page)
+  await start(page)
   await page.evaluate(() => {
     window.app.play!.game.state.edition--
   })
   await leave(page)
-  await titleUI(page)
+  await title(page)
   await pressIn(page, '世界を選ぶ')
   const world = screen(page, 'worlds').locator('.world').first()
   await expect(world).toContainText('以前の版の記録なので開けません')

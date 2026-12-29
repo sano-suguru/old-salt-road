@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { halted, hero, playing, pressIn, screen, start, startUI, walk, watch } from './play.ts'
+import { halted, hero, playing, pressIn, screen, start, walk, watch } from './play.ts'
 
 declare global {
   interface Window {
@@ -62,7 +62,7 @@ for (const [name, how] of [
   ['タブを隠す', 'hide'],
 ] as const)
   test(`${name}と止まり、押したままのキーで勝手に歩かない`, async ({ page }) => {
-    await startUI(page)
+    await start(page)
     await page.keyboard.down('KeyD')
     await page.waitForTimeout(300)
     await page.evaluate((away) => {
@@ -83,7 +83,7 @@ for (const [name, how] of [
     expect(Math.hypot(now.x - old.x, now.y - old.y)).toBeLessThan(0.2)
   })
 test('保存する場所が足りないと知らせ、前の記録を残したまま遊び続けられる', async ({ page }) => {
-  await startUI(page)
+  await start(page)
   await page.evaluate(() => window.app.save())
   const old = await page.evaluate(async () => (await window.app.shelf.read(1, 'now')).state.tick)
   await walk(page, 'KeyD')

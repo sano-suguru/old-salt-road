@@ -1,18 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import {
-  hero,
-  leave,
-  pickClass,
-  playing,
-  pressIn,
-  screen,
-  startUI,
-  titleUI,
-  watch,
-} from './play.ts'
-
-// 結末ごとに別のページで始めるので、CI では同じファイルの中でも分けて実行できる。
-test.describe.configure({ mode: 'parallel' })
+import { hero, leave, pickClass, playing, pressIn, screen, start, title, watch } from './play.ts'
 
 // 最後の番人を倒した所まで進んだ事にして、心臓の前の選択を開く。
 async function choose(page: Page, text: string) {
@@ -41,7 +28,7 @@ async function choose(page: Page, text: string) {
 
 test('倒れると次のクラスを選び、前の主人公の遺体が残った同じ世界で続けられる', async ({ page }) => {
   const bad = watch(page)
-  await startUI(page)
+  await start(page)
   const old = await hero(page)
   await page.evaluate(() => {
     window.app.play!.game.state.hero.wounds.push({
@@ -72,7 +59,7 @@ test('倒れると次のクラスを選び、前の主人公の遺体が残っ�
 })
 test('心臓を止めた後は同じ世界を歩け、選ぶ前の記録へも戻れる', async ({ page }) => {
   const bad = watch(page)
-  await startUI(page)
+  await start(page)
   await choose(page, '4本の楔を、心臓まで打ち込む')
   await pressIn(page, '静かになった世界を歩く')
   await playing(page)
@@ -87,7 +74,7 @@ test('番人になった後は、次の主人公で続ける。題名へ戻っ�
   page,
 }) => {
   const bad = watch(page)
-  await startUI(page)
+  await start(page)
   await choose(page, '両手を当てて、ここに残る')
   await pressIn(page, 'タイトルへ戻る')
   await page
@@ -113,7 +100,7 @@ test('番人になった後は、次の主人公で続ける。題名へ戻っ�
   expect(bad).toEqual([])
 })
 test('神が目を覚ました後の世界は、続きから歩けない。選ぶ前へは戻れる', async ({ page }) => {
-  await startUI(page)
+  await start(page)
   await choose(page, '4本の楔を、すべて抜く')
   await pressIn(page, 'タイトルへ戻る')
   await expect(page.getByRole('button', { name: '世界を選ぶ' })).toBeVisible({ timeout: 20000 })
@@ -123,7 +110,7 @@ test('神が目を覚ました後の世界は、続きから歩けない。選�
     await page.waitForFunction(() => window.app.mode !== 'title', undefined, { timeout: 20000 })
     await page.waitForFunction(() => window.app.mode !== 'loading', undefined, { timeout: 40000 })
     expect(await page.evaluate(() => window.app.mode)).not.toBe('play')
-    await titleUI(page)
+    await title(page)
   }
   await pressIn(page, '世界を選ぶ')
   await pressIn(page, '記録した時へ戻る')

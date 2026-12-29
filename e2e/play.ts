@@ -30,15 +30,6 @@ export async function title(page: Page) {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'HERZGRAB' })).toBeVisible({ timeout: 60000 })
 }
-// 世界の画素を調べないテストだけで使う。WebGL の描画命令は送ったまま、
-// 三角形を画素に変える処理を省く。画面の文字や地図の別の canvas には触れない。
-export async function titleUI(page: Page) {
-  await title(page)
-  await page.evaluate(() => {
-    const gl = window.app.canvas.getContext('webgl2')!
-    gl.enable(gl.RASTERIZER_DISCARD)
-  })
-}
 // 選んであるクラスをもう一度押すとそのまま始まるので、選び直す時だけ押す。
 export async function pickClass(page: Page, cls: ClassId) {
   const b = page.locator(`[data-cls="${cls}"]`)
@@ -50,13 +41,6 @@ export async function pickClass(page: Page, cls: ClassId) {
 // 題名から世界とクラスを選び、操作できるまで進む。
 export async function start(page: Page, cls: ClassId = 'knight', world = 0) {
   await title(page)
-  await enter(page, cls, world)
-}
-export async function startUI(page: Page, cls: ClassId = 'knight') {
-  await titleUI(page)
-  await enter(page, cls, 0)
-}
-async function enter(page: Page, cls: ClassId, world: number) {
   await pressIn(page, '世界を選ぶ')
   await screen(page, 'worlds').getByRole('button', { name: 'ここで始める' }).nth(world).click()
   await pickClass(page, cls)

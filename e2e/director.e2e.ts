@@ -5,13 +5,11 @@ import { test, expect } from '@playwright/test'
 
 test('1コマの試写と長いカットをどちらの順でもつなぎ直せる', () => {
   const info = test.info()
-  if (!process.env.CI) {
-    const encoders = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' })
-    test.skip(
-      !encoders.stdout?.includes('libx264') || spawnSync('ffprobe', ['-version']).status !== 0,
-      '撮影用の FFmpeg と ffprobe が必要です。',
-    )
-  }
+  const encoders = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' })
+  test.skip(
+    !encoders.stdout?.includes('libx264') || spawnSync('ffprobe', ['-version']).status !== 0,
+    '撮影用の FFmpeg と ffprobe が必要です。',
+  )
   const dir = info.outputPath('動画 出力')
   const path = join(info.outputDir, 'cuts.json')
   const cuts = [
