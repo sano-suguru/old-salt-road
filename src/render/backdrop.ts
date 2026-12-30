@@ -113,6 +113,7 @@ class Chart {
     const list = merge(this.dirty)
     this.dirty = []
     let left = mapSide * mapSide * 0.5
+    let changed = false
     for (const b of list) {
       if (left <= 0) {
         this.dirty.push(b)
@@ -127,8 +128,9 @@ class Chart {
       if (r.x1 <= r.x0 || r.y1 <= r.y0) continue
       left -= (r.x1 - r.x0) * (r.y1 - r.y0)
       this.fill(this.maps[this.now]!.f, this.at, this.slant, r, paint)
+      changed = true
     }
-    return true
+    return changed
   }
   private move(
     c: { x: number; y: number; z: number },
@@ -771,6 +773,8 @@ export class Backdrop {
       this.making = undefined
       this.dirty.length = 0
       this.fill(this.now, want, to, whole)
+      this.bareAt = undefined
+      this.band = bands
       this.stale = false
       return true
     }
@@ -782,7 +786,9 @@ export class Backdrop {
     } else this.making = undefined
     if (this.making) {
       const m = this.making
-      for (let i = 0; i < share && m.left.length; i++) this.fill(2, m.view, m.at, m.left.pop()!)
+      // 新しい背景の影は、切り替えるコマで最新の日影の図から一度だけ描く。
+      for (let i = 0; i < share && m.left.length; i++)
+        this.fill(2, m.view, m.at, m.left.pop()!, false)
       if (!m.left.length) {
         const old = this.sets[this.now]!
         this.sets[this.now] = this.sets[2]!
@@ -791,7 +797,7 @@ export class Backdrop {
         this.at = m.at
         this.making = undefined
         this.dirty.length = 0
-        // 作る間に日影の図が動くと、升目ごとに濃さが変わる。替えた時にそろえる。
+        this.bareAt = undefined
         this.stale = true
         this.rested = -1
         swapped = true
@@ -806,8 +812,12 @@ export class Backdrop {
       this.at = here
       this.dirty.length = 0
       this.fill(this.now, v, here, whole)
-      swapped = true
-    } else if (far > margin / 2) {
+      this.bareAt = undefined
+      this.band = bands
+      this.stale = false
+      return true
+    }
+    if (far > margin / 2) {
       const from = this.now,
         into = 1 - this.now,
         s = this.sets[into]!
@@ -818,10 +828,12 @@ export class Backdrop {
       gl.useProgram(shift.p)
       gl.uniform2i(shift.at('origin'), mx, -my)
       paint.screen()
-      gl.bindFramebuffer(gl.FRAMEBUFFER, s.shading)
-      gl.useProgram(shiftOne.p)
-      gl.uniform2i(shiftOne.at('origin'), mx, -my)
-      paint.screen()
+      if (!swapped) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, s.shading)
+        gl.useProgram(shiftOne.p)
+        gl.uniform2i(shiftOne.at('origin'), mx, -my)
+        paint.screen()
+      }
       this.now = into
       this.at = here
       if (this.band < bands) this.band = 0
@@ -831,7 +843,7 @@ export class Backdrop {
         r.y0 -= my
         r.y1 -= my
       }
-      for (const r of strips(mx, my, sheetW, sheetH)) this.fill(into, v, here, r)
+      for (const r of strips(mx, my, sheetW, sheetH)) this.fill(into, v, here, r, !swapped)
       // 描き足した所だけが新しい日影になるので、間を置かずに残りもそろえる。
       if (this.stale) this.rested = -1
     }
@@ -867,7 +879,8 @@ export class Backdrop {
       this.rested = clock
       this.band = 0
     }
-    if ((swapped || uneven) && !this.band) {
+    // 古い面の帯を描いている途中でも、新しい面を影なしでは見せない。
+    if (swapped || uneven) {
       this.shade(this.now, v, this.at)
       this.band = bands
       if (this.bareAt) this.shadeBare(this.bareAt)

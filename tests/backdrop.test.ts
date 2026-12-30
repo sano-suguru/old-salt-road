@@ -20,16 +20,18 @@ function setup() {
   const shape = { lo: [-2, -1, 0], hi: [2, 1, 2] }
   const fill = vi.fn()
   const shade = vi.fn()
+  const shadows = vi.fn()
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 部品の大きさと背景を描く命令だけを渡す。
   const paint = {
     surfaces: fill,
+    shadows,
     atlas: { models: new Map([['beam', shape]]) },
   } as unknown as Paint
   const b = new Backdrop(kit, paint)
   Object.assign(b, { shade })
   const view: View = { layer: 1, key: 'one', k: 24, angle: 0, lit: false, tilt, cut: undefined }
   const camera = { x: 0, y: 0, z: 0, angle: 0, k: 24 }
-  const draw = (t: number) => b.update(view, camera, [0, 0], t)
+  const draw = (t: number, want = view) => b.update(want, camera, [0, 0], t)
   const item: Item = {
     layer: 1,
     id: 1,
@@ -45,7 +47,7 @@ function setup() {
   draw(1)
   fill.mockClear()
   shade.mockClear()
-  return { b, fill, shade, draw, item }
+  return { b, fill, shade, draw, item, shadows }
 }
 it('日影が変わるコマは離れた二か所の形を直してから影を一度だけ描く', () => {
   const { b, fill, shade, draw, item } = setup()
@@ -91,4 +93,81 @@ it('画面外や別の階の変化では今の画面を塗り直さない', () =
   draw(1.04)
   expect(fill).not.toHaveBeenCalled()
   expect(b.busy).toBe(false)
+})
+
+it('倍率を変えるときは1コマに同じ面積ずつ描き、切り替える時にだけ影を描く', () => {
+  const { b, fill, shade, draw } = setup()
+  const next = { ...b.view!, k: 14, key: 'next' }
+  expect(draw(1.033, next)).toBe(false)
+  expect(fill).toHaveBeenCalledTimes(3)
+  expect(draw(1.066, next)).toBe(false)
+  expect(fill).toHaveBeenCalledTimes(6)
+  expect(shade).not.toHaveBeenCalled()
+  expect(b.view!.key).toBe('one')
+  expect(b.busy).toBe(true)
+  expect(draw(1.099, next)).toBe(true)
+  expect(fill).toHaveBeenCalledTimes(8)
+  expect(shade).toHaveBeenCalledExactlyOnceWith(0, next, { x: 0, y: 0 })
+  expect(b.busy).toBe(false)
+  expect(b.view).toBe(next)
+})
+
+it('日影の帯を塗り直している途中で向きが変わっても、新しい背景の影を全体にそろえる', () => {
+  const { b, draw, shade } = setup()
+  const next = { ...b.view!, angle: Math.PI / 2, key: 'turn' }
+  b.bareAt = { x: 0, y: 0, key: 'wall/one' }
+  expect(draw(1.016, next)).toBe(false)
+  expect(draw(1.032, next)).toBe(false)
+  b.stale = true
+  expect(draw(1.048, next)).toBe(false)
+  expect(shade).toHaveBeenCalledTimes(1)
+  expect(draw(1.064, next)).toBe(true)
+  expect(shade).toHaveBeenCalledTimes(2)
+  expect(shade).toHaveBeenLastCalledWith(0, next, { x: 0, y: 0 })
+  expect(b.bareAt).toBeUndefined()
+  expect(b.busy).toBe(false)
+})
+
+it('準備中に地形が変わったら、映っている側はすぐに直し、次の背景は最初から描く', () => {
+  const { b, fill, shade, draw, item } = setup()
+  const next = { ...b.view!, key: 'next' }
+  expect(draw(1.1, next)).toBe(false)
+  b.mend(item, true)
+  expect(draw(1.2, next)).toBe(false)
+  expect(b.view!.key).toBe('one')
+  expect(shade).toHaveBeenCalledExactlyOnceWith(0, b.view, { x: 0, y: 0 })
+  expect(draw(1.3, next)).toBe(true)
+  expect(fill.mock.calls.filter((args) => args[0] === next)).toHaveLength(14)
+  expect(shade).toHaveBeenCalledTimes(2)
+  expect(b.busy).toBe(false)
+})
+
+it('別の向きを途中で取りやめたら、前の絵を使い続け、次は塗りかけの面を使わない', () => {
+  const { b, draw, shade } = setup()
+  const next = { ...b.view!, key: 'turn', angle: Math.PI }
+  draw(1.1, next)
+  expect(draw(1.13)).toBe(false)
+  expect(b.busy).toBe(false)
+  expect(shade).not.toHaveBeenCalled()
+  expect(draw(1.23, next)).toBe(false)
+  expect(draw(1.33, next)).toBe(true)
+  expect(shade).toHaveBeenCalledTimes(1)
+})
+
+it('日影と天井の図の外側を直しても、今見えている面の影を塗り直さない', () => {
+  const { b, draw, shade, item, shadows } = setup()
+  const out = { ...b.view!, layer: 0, key: 'out' }
+  draw(1.2, out)
+  shade.mockClear()
+  shadows.mockClear()
+  b.mend({ ...item, layer: 0, x: 200 })
+  draw(1.5, out)
+  expect(shadows).not.toHaveBeenCalled()
+  expect(shade).not.toHaveBeenCalled()
+  expect(b.busy).toBe(false)
+  // 画面外でも、影の図に入る距離にある物は両方に反映する。
+  b.mend({ ...item, layer: 0, x: 28 })
+  draw(1.8, out)
+  expect(shadows).toHaveBeenCalledTimes(2)
+  expect(shade).toHaveBeenCalledTimes(1)
 })
