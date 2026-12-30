@@ -4,7 +4,7 @@ import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, rate, type ClassId } from '../src/sim/state.ts'
-import { props } from '../src/world/regions/mine/deep.ts'
+import { cage, props } from '../src/world/regions/mine/deep.ts'
 import { arena, carry, forked, put, reload, run, use, village } from './sim-arena.ts'
 import { stroll, unreached } from './world-walk.ts'
 import { strokes } from '../src/world/lay/outside.ts'
@@ -250,8 +250,9 @@ test('巨人を放っておくと、楔の音を聞いて瓦礫を崩しに来�
   expect(f.y).toBeLessThan(489)
 })
 
-// 綱を引いた所に立ち、支柱の下にいる巨人を下敷きにする。
-function topple(p: (typeof props)[number], cls: ClassId = 'knight') {
+// 綱を引いた所に立ち、支柱か籠の下にいる巨人を下敷きにする。
+const traps = [...props, { id: 'mineCage', ...cage, rope: [1025, 494.2] }] as const
+function topple(p: (typeof traps)[number], cls: ClassId = 'knight') {
   const g = village(cls)
   move(g, 'mine-deep', p.rope[0], p.rope[1])
   run(g, 2)
@@ -261,15 +262,15 @@ function topple(p: (typeof props)[number], cls: ClassId = 'knight') {
   g.set(p.id, 1)
   run(
     g,
-    rate,
+    2 * rate,
     () => (heal(g), { crouch: true }),
     () => !!f.form['pinned'],
   )
   expect(f.form['pinned'], p.id).toBe(1)
   return { g, f }
 }
-test('どの支柱で下敷きにしても、歩いて楔まで行き、巨人が来る前に打ち終えられる', () => {
-  for (const p of props) {
+test('どの支柱や籠で下敷きにしても、歩いて楔まで行き、巨人が来る前に打ち終えられる', () => {
+  for (const p of traps) {
     const { g } = topple(p),
       { hero } = g.state,
       to = { layer: hero.layer, x: 1067, y: 482.4, z: g.space.ground(hero.layer, 1067, 482.4) },
@@ -283,14 +284,17 @@ test('どの支柱で下敷きにしても、歩いて楔まで行き、巨人�
     expect(g.flag('mineBreach'), p.id).toBe(0)
   }
 })
-test('支柱の下敷きにした巨人の胴を強打し続けても、1回では倒し切れない', () => {
-  for (const cls of classes) {
-    const { g, f } = topple(props[0], cls),
+test('下敷きにした巨人の胴を強打し続けても、籠を使う処刑人のほかは1回で倒し切れない', () => {
+  const tries = classes.flatMap((cls) => [traps[0], traps[3]].map((p) => ({ cls, p })))
+  for (const { cls, p } of tries) {
+    // 籠は1回しか落とせず、傷も深いので、大斧なら倒し切れる。
+    if (cls === 'headsman' && p.id === 'mineCage') continue
+    const { g, f } = topple(p, cls),
       { hero } = g.state,
       { hp } = f
     run(
       g,
-      30 * rate,
+      40 * rate,
       (t) => {
         heal(g)
         const aim = Math.atan2(f.y - hero.y, f.x - hero.x),
@@ -304,10 +308,10 @@ test('支柱の下敷きにした巨人の胴を強打し続けても、1回で�
       },
       () => !f.form['pinned'] || f.dead !== undefined,
     )
-    expect(f.dead, cls).toBeUndefined()
-    expect(f.form['pinned'], cls).toBeUndefined()
+    expect(f.dead, `${cls} ${p.id}`).toBeUndefined()
+    expect(f.form['pinned'], `${cls} ${p.id}`).toBeUndefined()
     // 攻撃は当たっている。
-    expect(f.hp, cls).toBeLessThan(hp - 200)
+    expect(f.hp, `${cls} ${p.id}`).toBeLessThan(hp - 200)
   }
 })
 
