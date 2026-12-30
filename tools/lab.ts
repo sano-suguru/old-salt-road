@@ -19,7 +19,6 @@ const canvas = document.querySelector('canvas')!
 const stage = new Stage(canvas, '/')
 const site = build(1)
 const space = new Space(site)
-stage.quarry.world(1, [])
 for (const p of Object.keys(packs)) stage.quarry.pack(p)
 stage.world(site, space)
 const sight = new Sight(),

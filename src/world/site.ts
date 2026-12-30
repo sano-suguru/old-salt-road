@@ -266,7 +266,7 @@ export class Site {
   readonly glows: (Glow & { layer: number; item: number; when: string | undefined })[] = []
   readonly climbs: (Climb & { layer: number; when: string | undefined })[] = []
   readonly boxes = new Map<number, Box[]>()
-  readonly decks = new Map<number, Deck[]>()
+  readonly decks: Map<number, Deck[]>
   private byCell = new Map<number, Item[]>()
   private roomCell = new Map<number, Chamber[]>()
   region = ''
@@ -276,7 +276,8 @@ export class Site {
   private when: string | undefined
   // 旗の状態。遊びの側が差し替える。
   on: (when: string) => boolean = (w) => meets(w, () => false)
-  constructor(seed: number, survey: Survey) {
+  constructor(seed: number, survey: Survey, decks = new Map<number, Deck[]>()) {
+    this.decks = decks
     this.seed = seed
     this.survey = survey
   }

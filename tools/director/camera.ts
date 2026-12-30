@@ -67,7 +67,6 @@ async function night({ title: scene, hero = 'knight' }: Extract<Cut, { title: st
     passage = new Passage(carver)
   at.z = space.stand(at.layer, at.x, at.y, at.z)
   stage.world(site, space)
-  stage.quarry.world(site.seed, [])
   stage.prepare(at.x, at.y, at.layer)
   const frame = (seconds: number) =>
     passage.frame(view, site, space, at, seconds, dt, { bright: 1, flash: 1, plain: false })

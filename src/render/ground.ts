@@ -135,7 +135,7 @@ export class Ground {
         continue
       }
       this.asked.add(k)
-      this.quarry.turf(k, layer, i * plot, j * plot, (d) => {
+      this.quarry.turf(layer, i * plot, j * plot, (d) => {
         this.asked.delete(k)
         if (k !== this.name(layer, i, j)) return
         this.cache.set(k, { data: d.data, tall: d.tall })

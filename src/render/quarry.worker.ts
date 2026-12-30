@@ -1,17 +1,18 @@
 import { clearance } from '../art/bake.ts'
 import { isRecord } from '../core/keys.ts'
-import { build, floored } from '../world/build.ts'
-import { meets, type Site } from '../world/site.ts'
+import { floored } from '../world/build.ts'
+import { meets, Site } from '../world/site.ts'
+import { survey } from '../world/survey.ts'
 import { turf } from '../world/turf.ts'
 
 // 断面の展開と地面の計算を、画面と別のスレッドで行う。
 export type Ask =
-  | { kind: 'world'; seed: number; closed: readonly string[] }
+  | { kind: 'world'; seed: number; closed: readonly string[]; decks: Site['decks'] }
   // 水位と、立っている旗。
   | { kind: 'state'; levels: Record<string, number>; flags: readonly string[] }
   | { kind: 'pack'; pack: string; url: string }
   | { kind: 'part'; pack: string; name: string }
-  | { kind: 'turf'; key: string; layer: number; x: number; y: number }
+  | { kind: 'turf'; id: number; layer: number; x: number; y: number }
 export type Answer =
   | { kind: 'pack'; pack: string; names: string[] }
   | { kind: 'failed'; pack: string }
@@ -24,10 +25,7 @@ export type Answer =
     }
   | {
       kind: 'turf'
-      key: string
-      layer: number
-      x: number
-      y: number
+      id: number
       data: Uint8Array
       tall: number
     }
@@ -62,8 +60,10 @@ async function open(url: string): Promise<Pack> {
   return { heads, body: new Uint8Array(all, 4 + size) }
 }
 self.onmessage = async ({ data: ask }: MessageEvent<Ask>) => {
-  if (ask.kind === 'world') world = build(ask.seed, ask.closed)
-  else if (ask.kind === 'state') {
+  if (ask.kind === 'world') {
+    // 草を隠す床は配置済みの物を受け取り、建物の内部や住民を作り直さない。
+    world = new Site(ask.seed, survey(ask.seed, ask.closed), ask.decks)
+  } else if (ask.kind === 'state') {
     if (!world) return
     const flags = new Set(ask.flags)
     world.on = (w) => meets(w, (k) => flags.has(k))
@@ -113,8 +113,6 @@ self.onmessage = async ({ data: ask }: MessageEvent<Ask>) => {
       cave,
       floored(world, ask.layer),
     )
-    post({ kind: 'turf', key: ask.key, layer: ask.layer, x: ask.x, y: ask.y, data, tall }, [
-      data.buffer,
-    ])
+    post({ kind: 'turf', id: ask.id, data, tall }, [data.buffer])
   }
 }

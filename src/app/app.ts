@@ -268,10 +268,7 @@ export class App {
   private board(site: Site, space: Space) {
     const p = landing(site, 'parade')
     this.started = 0
-    if (!this.stage.holds(site)) {
-      this.stage.world(site, space)
-      this.stage.quarry.world(site.seed, [])
-    }
+    if (!this.stage.holds(site)) this.stage.world(site, space)
     this.stage.prepare(p.x, p.y, p.layer)
   }
   private about() {
@@ -1011,8 +1008,11 @@ export class App {
         plain: false,
         still: title && this.still,
       })
-    stage.draw(shot)
+    // 覆いが不透明な間も背景と部品を準備し、最初の絵を描いてから覆いを取る。
+    const hidden = !this.started && (title || getComputedStyle(this.veil).opacity === '1')
+    stage.draw(hidden ? { ...shot, hidden } : shot)
     if (!this.started && this.packed('') && stage.ready(at.x, at.y) && passage.ready) {
+      if (hidden) stage.draw(shot)
       this.started = now
       this.cover.className = 'cover'
       this.veil.className = 'veil'

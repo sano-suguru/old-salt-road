@@ -6,8 +6,8 @@ import { ringMetres as side } from '../src/render/shaders/common.ts'
 import type { Survey } from '../src/world/survey.ts'
 import { plot } from '../src/world/turf.ts'
 
-const turf: Quarry['turf'] = (key, layer, x, y, then) =>
-  then({ kind: 'turf', key, layer, x, y, data: new Uint8Array(), tall: 0 })
+const turf: Quarry['turf'] = (_layer, _x, _y, then) =>
+  then({ kind: 'turf', id: 0, data: new Uint8Array(), tall: 0 })
 
 it('高さと水位をまとめて送り、区画を入れ替えても環の反対側を上書きしない', () => {
   const image = new Float32Array(side * side * 2)

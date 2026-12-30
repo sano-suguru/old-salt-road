@@ -5,7 +5,7 @@ import { regions } from './regions/index.ts'
 import { deckHeight, inBox, Site } from './site.ts'
 import { survey } from './survey.ts'
 
-// 種と閉じた道から、世界の全体を作る。画面側と計算側のスレッドで同じ結果になる。
+// 種と閉じた道から地形を作り、建物や住民を配置する。
 export function build(seed: number, closed: readonly string[] = []): Site {
   const site = new Site(seed, survey(seed, closed))
   for (const r of regions) {
