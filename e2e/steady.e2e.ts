@@ -78,17 +78,17 @@ test('壁の裏では家を透かし、家に付いた石段の横では透か�
   await start(page)
   const stand = (x: number, y: number) =>
     page.evaluate(
-      ([x, y]) => {
+      (p) => {
         const { game } = window.app.play!
         game.state.foes = []
         game.active = []
-        Object.assign(game.state.hero, { layer: 0, x, y, z: game.space.ground(0, x!, y!) })
+        Object.assign(game.state.hero, { layer: 0, ...p, z: game.space.ground(0, p.x, p.y) })
       },
-      [x, y],
+      { x, y },
     )
   const cleared = () =>
     page.evaluate(() => {
-      const s = window.app.stage as unknown as { hole: number; hiding: { part: string }[] }
+      const s = window.app.stage
       return s.hole > 0.5 && s.hiding.some((o) => o.part === 'sluiceHouse')
     })
   // 沼の水門の小屋。北の壁の裏で部品が読み込まれるのを待ってから、東の石段の横へ移る。

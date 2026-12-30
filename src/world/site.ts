@@ -170,6 +170,8 @@ export const textOf = (p: Post, key: string) => {
 export type Passage = {
   id: string
   name: string
+  // name が行動の言葉の時に、地図と文で使う場所の名前。
+  place?: string
   a: Pos & { turn: number }
   b: Pos & { turn: number }
   lock?: string

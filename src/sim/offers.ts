@@ -181,14 +181,17 @@ export function offers(g: Game): Offer[] {
     if (f.layer === h.layer && dist(f, h) < 1.7 && Math.abs(f.z - h.z) < 1.2 && g.space.touch(h, f))
       bodyOffers(g, f, out)
   // 画面を閉じた途端に斬られないように、追われている間は話を始めない。
-  const hunted = g.active.some(
-    (f) =>
-      f.dead === undefined &&
-      f.mind === 'chase' &&
-      f.target === 'hero' &&
-      f.layer === h.layer &&
-      dist(f, h) < 14,
-  )
+  const hunter = g.active
+    .filter(
+      (f) =>
+        f.dead === undefined &&
+        f.mind === 'chase' &&
+        f.target === 'hero' &&
+        f.layer === h.layer &&
+        dist(f, h) < 14,
+    )
+    .toSorted((a, b) => dist(a, h) - dist(b, h))[0]
+  const hunted = !!hunter
   for (const id of folkIds) {
     const f = state.folk[id]
     if (f.alive && f.place !== 'away' && close(f, 2.3) && g.space.touch(h, f))
@@ -219,6 +222,10 @@ export function offers(g: Game): Offer[] {
   // 途中で止められた直後は、その続きを先に出す。
   const { heave } = h,
     striking = !!heave && g.tick - heave.at < 8 * rate && out.some((o) => o.target === heave.target)
+  const ajar = (id: string) => {
+    const d = g.doorOf.get(id)
+    return !!d && doorState(g, d).open
+  }
   const score = (o: Offer) =>
     (o.rank ?? 0) * 0.5 +
     Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 0.7 : 0.3) -
@@ -237,6 +244,10 @@ export function offers(g: Game): Offer[] {
           : g.doorOf.has(o.target)
             ? 1.5
             : 0
+      : 0) +
+    // 開いている戸が並ぶ時は、追ってくる者との間にある戸を先に閉められるようにする。
+    (hunter && o.act === 'door' && ajar(o.target)
+      ? Math.cos(wrap(toward(h, o.p) - toward(h, hunter))) * 1.2
       : 0) +
     (striking && o.target === heave.target ? 3 : 0)
   // 追われている間は、眺める行動を出さない。
@@ -1267,7 +1278,8 @@ export function follow(g: Game) {
     // 姿を見せる前に、口の向こうの足音で知らせる。
     if (g.tick === w.at - warning) {
       g.sound('step', to, 0, { who: f.kind, stuff: 'stone', far: 24 })
-      if (state.followers.every((o) => o.at >= w.at)) g.say(`${p.name}から、足音が追ってくる`)
+      if (state.followers.every((o) => o.at >= w.at))
+        g.say(`${p.place ?? p.name}から、足音が追ってくる`)
     }
     if (g.tick < w.at) continue
     state.followers.splice(i, 1)

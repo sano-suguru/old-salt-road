@@ -35,6 +35,23 @@ test('持ち物を開いて装備を替え、開いた時と同じキーで閉�
   await expect.poll(async () => (await hero(page)).left).toBe('torch')
   expect((await hero(page)).bag).toContain('shield*1')
 })
+test('持ち物で布を選ぶと、その場で包帯を作れる', async () => {
+  await page.evaluate(() => {
+    const { bag } = window.app.play!.game.state.hero
+    bag.push({ id: 'cloth', n: 2 })
+  })
+  const before = (await hero(page)).bag
+  await page.keyboard.press('Tab')
+  await screen(page, 'bag').getByRole('button', { name: '布', exact: true }).click()
+  await pressIn(page, '包帯を作る')
+  await expect(screen(page, 'bag')).toHaveCount(0)
+  await playing(page)
+  await expect
+    .poll(async () => (await hero(page)).bag.join(), { timeout: 30000 })
+    .not.toContain('cloth')
+  expect((await hero(page)).bag.join()).toContain('bandage')
+  expect(before.join()).toContain('cloth*2')
+})
 test('書き置きを開いたまま閉じても、次に開くと持ち物が出る', async () => {
   const bag = screen(page, 'bag')
   await page.keyboard.press('Tab')

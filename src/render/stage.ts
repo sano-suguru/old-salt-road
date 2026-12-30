@@ -241,7 +241,7 @@ export class Stage {
   // 前のコマの画面が、同じ場所の絵として残っているか。
   private drawn = false
   private last = 0
-  private hole = 0
+  hole = 0
   // 手前の地面も抜くか。
   private dig: number | undefined
   // 抜く所の、主人公からのずれと広さ（m）。
@@ -249,7 +249,7 @@ export class Stage {
   private gap = 0
   private crush = 0
   private loom = 0
-  private hiding: readonly Item[] = []
+  hiding: readonly Item[] = []
   private bloom = 0
   lost = false
   onrestore: () => void = () => {}

@@ -201,6 +201,7 @@ export function below(s: Site) {
       '梯子で床下へ下りる',
       { layer: 0, x: hatch?.x ?? pantry.cx, y: hatch?.y ?? pantry.cy, z: pantry.z, turn: quarter },
       { ...under(410.2, 225.3), turn: 0 },
+      { place: '床下の梯子' },
     )
     const inn = s.houses.find((h) => h.item.part === 'houseB')!.rooms[0]!
     s.pass(

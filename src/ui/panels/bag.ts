@@ -1,6 +1,7 @@
 import { oneOf } from '../../core/keys.ts'
 import { itemOf } from '../../sim/data/items.ts'
-import { canThrow, coatable, type Slot } from '../../sim/gear.ts'
+import { recipes } from '../../sim/data/recipes.ts'
+import { canThrow, coatable, lacking, type Slot } from '../../sim/gear.ts'
 import { notes } from '../../sim/data/notes.ts'
 import type { Game } from '../../sim/game.ts'
 import type { Command } from '../../sim/input.ts'
@@ -173,6 +174,15 @@ export function bagPanel(
           )
         act.append(q)
       }
+      // 材料は、手元の物だけで今すぐ作れる物をここから作れる。
+      for (const r of recipes)
+        if (!r.at && r.needs.some(([id]) => id === s.id) && !lacking(g, r))
+          act.append(
+            button(
+              `${r.with ? `${r.with}で` : ''}${itemOf(r.gives[0]).name}を作る`,
+              go({ do: 'make', recipe: r.id }, true),
+            ),
+          )
       act.append(button(s.n > 1 ? '1つ置く' : '置く', go({ do: 'drop', index, n: 1 })))
       if (s.n > 1) act.append(button('全部置く', go({ do: 'drop', index, n: s.n })))
     }

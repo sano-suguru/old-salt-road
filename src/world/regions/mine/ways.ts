@@ -13,7 +13,7 @@ export function ways(s: Site) {
     '坑道へ入る',
     { ...s.at(998, 492), turn: quarter },
     { ...under('mine-upper', 998, 477.6), turn: -quarter },
-    { reach: 2.8 },
+    { place: '坑道の口', reach: 2.8 },
   )
   s.pass(
     'vent',
@@ -33,7 +33,7 @@ export function ways(s: Site) {
     '昇降機に乗る',
     { ...s.at(1022, 498.4), turn: quarter },
     { ...under('mine-deep', cage.x, cage.y + 1.8), turn: quarter },
-    { when: 'mineLift' },
+    { place: '昇降機', when: 'mineLift' },
   )
   s.pass(
     'old',

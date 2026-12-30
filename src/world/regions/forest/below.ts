@@ -168,17 +168,20 @@ export function below(s: Site) {
     '根元の穴へ下りる',
     { ...s.at(1289, 419.2), turn: -quarter },
     down(1289, 416.4, -quarter),
+    { place: '根元の穴' },
   )
   s.pass(
     'square',
     '広場の穴蔵へ下りる',
     { ...s.at(1296, 369.6), turn: -quarter },
     down(1296.2, 367.2, -quarter),
+    { place: '広場の穴蔵' },
   )
   s.pass(
     'north',
     '根元の穴へ下りる',
     { ...s.at(1296, 324), turn: -quarter },
     down(1296, 327, quarter),
+    { place: '根元の穴' },
   )
 }
