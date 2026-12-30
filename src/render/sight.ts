@@ -197,7 +197,7 @@ export class Sight {
         }
     }
   }
-  // 近い灯りから上限まで選ぶ。camera を渡すと、光が画面に届かない灯りを除く。どの画素も全部の灯りを調べるので、数がそのまま重さになる。
+  // 近い灯りから上限まで選ぶ。camera を渡すと、光が画面に届かない灯りを除く。
   illuminate(space: Space, list: readonly Lamp[], c: { x: number; y: number }, camera?: Camera) {
     const near = list
       .map((l) => ({
@@ -407,4 +407,48 @@ export class Sight {
     this.glimpses.clear()
     this.last = -1
   }
+}
+
+// 80画素ごとに届く灯りを選ぶ。隣と同じ組み合わせなら境を消し、一度に描く。
+// ビットの位置は遮りの表の行。灯りが消えて空いた行は詰めない。
+type Area = { x: number; y: number; w: number; h: number; mask: number }
+export function lightAreas(camera: Camera, sight: Sight) {
+  const tileSize = 80
+  if (!sight.count) return [{ x: 0, y: 0, w: W, h: H, mask: 0 }]
+  const lamps = []
+  for (let i = 0; i < sight.count; i++) {
+    const k = 4 * i
+    if (sight.lamps[k + 3]! <= 0) continue
+    const at = project(camera, sight.lamps[k]!, sight.lamps[k + 1]!, sight.lamps[k + 2]!)
+    lamps.push({
+      bit: 1 << i,
+      x: at.x + W / 2,
+      y: H / 2 - at.y,
+      // 光の筋は高さを問わず届く。カメラを画素に合わせる分、半径に余裕を持たせる。
+      r: sight.cones[k + 3] ? Infinity : sight.hues[k + 3]! * camera.k + 3,
+    })
+  }
+  const areas: Area[] = []
+  for (let y = 0; y < H; y += tileSize) {
+    const strip: Area[] = []
+    for (let x = 0; x < W; x += tileSize) {
+      let mask = 0
+      for (const l of lamps) {
+        const dx = l.x - clamp(l.x, x, x + tileSize),
+          dy = l.y - clamp(l.y, y, y + tileSize)
+        if (Math.hypot(dx, dy) < l.r) mask |= l.bit
+      }
+      const left = strip.at(-1)
+      if (left?.mask === mask) left.w += tileSize
+      else strip.push({ x, y, w: tileSize, h: Math.min(tileSize, H - y), mask })
+    }
+    for (const r of strip) {
+      const below = areas.findLast(
+        (a) => a.y + a.h === y && a.x === r.x && a.w === r.w && a.mask === r.mask,
+      )
+      if (below) below.h += r.h
+      else areas.push(r)
+    }
+  }
+  return areas
 }

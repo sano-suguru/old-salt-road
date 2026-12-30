@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { H, project, W, type Camera } from '../src/render/screen.ts'
-import { touches, type Lamp } from '../src/render/sight.ts'
+import { lightAreas, Sight, touches, type Lamp } from '../src/render/sight.ts'
+import { ladder } from '../src/view/camera.ts'
 
 const camera: Camera = { x: 100, y: 200, z: 1, k: 24, angle: Math.PI / 6 }
 const lamp = (x: number, y: number, reach: number): Lamp => ({
@@ -36,4 +37,66 @@ it('日差しに負けて狭まった灯りは、狭まった分だけ早く選�
   const far = lamp(100 + 26, 200, 10)
   expect(touches(camera, far)).toBe(true)
   expect(touches(camera, { ...far, spread: 0.5 })).toBe(false)
+})
+
+it('灯りがない横穴と、画面全体を照らす光の筋はそれぞれ一度で描く', () => {
+  const s = new Sight()
+  expect(lightAreas(camera, s)).toEqual([{ x: 0, y: 0, w: W, h: H, mask: 0 }])
+  s.count = 12
+  s.lamps.set([10, 50, 5, 1], 11 * 4)
+  s.hues[11 * 4 + 3] = 1
+  s.cones[11 * 4 + 3] = 1
+  expect(lightAreas(camera, s)).toEqual([{ x: 0, y: 0, w: W, h: H, mask: 1 << 11 }])
+  s.lamps[11 * 4 + 3] = 0
+  expect(lightAreas(camera, s)).toEqual([{ x: 0, y: 0, w: W, h: H, mask: 0 }])
+})
+
+it('隣の区画をまとめても、灯りの範囲と遮りの行を保ち、全画素を一度ずつ描く', () => {
+  const s = new Sight()
+  s.count = 12
+  for (let i = 0; i < s.count; i++) {
+    s.lamps.set(
+      [camera.x + Math.cos(i) * i * 1.9, camera.y - 8 + i, 1 + (i % 4), i % 4 === 2 ? 0 : 1],
+      4 * i,
+    )
+    s.hues[4 * i + 3] = 3 + (i % 4) * 2
+  }
+  for (const k of ladder) {
+    for (const angle of [0, Math.PI / 6, Math.PI / 2, Math.PI * 1.5]) {
+      const c = { ...camera, angle, k }
+      const areas = lightAreas(c, s)
+      expect(areas.length).toBeLessThanOrEqual(40)
+      let painted = 0
+      for (const r of areas) {
+        expect(r.x).toBeGreaterThanOrEqual(0)
+        expect(r.y).toBeGreaterThanOrEqual(0)
+        expect(r.x + r.w).toBeLessThanOrEqual(W)
+        expect(r.y + r.h).toBeLessThanOrEqual(H)
+        painted += r.w * r.h
+      }
+      expect(painted).toBe(W * H)
+      // 以前と同じ80画素ごとの選び方で、最上段の半分の高さの区画も調べる。
+      for (let y = 0; y < H; y += 80)
+        for (let x = 0; x < W; x += 80) {
+          const covering = areas.filter(
+            (r) => r.x <= x && r.x + r.w >= x + 80 && r.y <= y && r.y + r.h >= Math.min(y + 80, H),
+          )
+          expect(covering).toHaveLength(1)
+          const lamps = []
+          for (let i = 0; i < s.count; i++) {
+            const j = 4 * i,
+              p = project(c, s.lamps[j]!, s.lamps[j + 1]!, s.lamps[j + 2]!),
+              dx = p.x + W / 2 - x,
+              dy = H / 2 - p.y - y
+            if (
+              s.lamps[j + 3]! > 0 &&
+              Math.hypot(Math.max(-dx, dx - 80, 0), Math.max(-dy, dy - 80, 0)) <
+                s.hues[j + 3]! * k + 3
+            )
+              lamps.push(i)
+          }
+          expect(covering[0]!.mask).toBe(lamps.reduce((m, i) => m | (1 << i), 0))
+        }
+    }
+  }
 })
