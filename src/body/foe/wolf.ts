@@ -1,20 +1,19 @@
 import { clamp } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
-import { cloth, gore, hair, skin } from '../core/ink.ts'
+import { hair } from '../core/ink.ts'
 import type { Puppet } from '../core/puppet.ts'
 import { add, along, at, blend, bone, norm, type Frame, type Vec } from '../core/rig.ts'
 import { trail } from '../core/sway.ts'
-import { mottle } from '../core/sculpt.ts'
-import type { Dress, Volume, Volumes } from '../core/volume.ts'
+import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { living, standing, type Mood, type Nature } from './beast/life.ts'
 import { drift, every, memoOf, mixed, nudge, posed, struck, type Stance } from './beast/pose.ts'
 import { dangle, spots } from './beast/rig.ts'
-import { both, lock } from './beast/shape.ts'
+import { both } from './beast/shape.ts'
 import {
   key,
-  kits,
+  parts,
   rigOf,
   strayHand,
   strayLong,
@@ -37,31 +36,6 @@ const ear = both(
       ink: hair(0.7),
     },
   ],
-)
-const rind = [0.3, 0.42, 0.24].map((long, i) =>
-  lock(
-    `${key}/rind${i}`,
-    unit,
-    long,
-    0.06 + i * 0.012,
-    (x, y, z) => (x < 0 ? gore(1.1) : skin(0.85 + mottle(x, y, z, 9, i) * 0.3)),
-    i + 5,
-    0.0165,
-    0.55,
-  ),
-)
-// 裂けたズボンの切れ端。
-const tatter = [0.34, 0.26].map((long, i) =>
-  lock(
-    `${key}/tatter${i}`,
-    unit,
-    long,
-    0.085 - i * 0.02,
-    (x, y, z) => cloth(mottle(x, y * 2.2, z * 0.4, 16, i + 6) > 0.5 ? 1.1 : 0.5),
-    i + 9,
-    0.0165,
-    0.6,
-  ),
 )
 const upright = standing(rigOf(0), [-0.35, 0, 0], [0.12, 0, 0], [0.28, 0, 0], [1.0, 0, -0.25], {
   turn: [-0.92, 0, 0],
@@ -289,86 +263,26 @@ const moves: Nature['moves'] = {
     )
   },
 }
-// 生えた腕。付け根は胸の座標、向きは体の正面を基準に、右肩が膨れた形を書く。
-type Stray = {
-  root: Vec
-  // 上腕、前腕、手の向き。
-  rest: readonly [Vec, Vec, Vec]
-  // 襲う時の向き。
-  reach: readonly [Vec, Vec, Vec]
-  size: number
-  sleeve?: boolean
-}
-const strays: readonly Stray[] = [
-  // 頭の上を越えて前へ垂れる。
-  {
-    root: [0.25, 0.13, 0.31],
-    rest: [
-      [0.05, 0.5, 0.9],
-      [1, 0.2, 0.1],
-      [0.7, 0, -0.9],
-    ],
-    reach: [
-      [0.6, 0.35, 0.8],
-      [1, 0, 0.35],
-      [1, 0, -0.1],
-    ],
-    size: 1.16,
-  },
-  // 肩の後ろで外へ張り、先が下がる。
-  {
-    root: [0.08, 0.24, 0.22],
-    rest: [
-      [-0.55, 0.75, 0.6],
-      [-0.1, 0.5, -0.9],
-      [0.5, 0, -1],
-    ],
-    reach: [
-      [0.1, 1, 0.5],
-      [1, 0.45, 0.1],
-      [1, 0, -0.2],
-    ],
-    size: 1.02,
-    sleeve: true,
-  },
-  // 首をまたいで、喉をつかむ。
-  {
-    root: [0.33, 0.12, 0.2],
-    rest: [
-      [0.45, -0.5, 0.6],
-      [0.65, -0.6, -0.6],
-      [0.3, 0.5, -0.9],
-    ],
-    reach: [
-      [0.25, -0.9, 0.7],
-      [0.8, -0.7, 0.35],
-      [1, 0, -0.2],
-    ],
-    size: 0.94,
-  },
-  {
-    root: [-0.02, 0.17, 0.17],
-    rest: [
-      [-0.9, 0.15, 0.5],
-      [-0.35, 0.2, -1],
-      [0.2, 0, -1],
-    ],
-    reach: [
-      [-0.6, 0.5, 0.8],
-      [0.3, 0.3, 1],
-      [0.9, 0, 0.5],
-    ],
-    size: 0.86,
-  },
+// 生えた腕の、上腕、前腕、手の向き。体の正面を基準に、右肩の形を書く。
+// 頭と自分の腕に重ならないよう、肩の後ろから外へ張り、先を垂らす。
+const root: Vec = [0.06, 0.2, 0.2]
+const rest: readonly [Vec, Vec, Vec] = [
+  [-0.6, 0.85, 0.75],
+  [-0.15, 0.55, -0.85],
+  [0.4, 0, -1],
+]
+const reach: readonly [Vec, Vec, Vec] = [
+  [0.1, 1, 0.6],
+  [1, 0.5, 0.15],
+  [1, 0, -0.2],
 ]
 const others = [0x857a62, 0x5c493d, 0x707173, 0x4f4a4c]
-const coats = [0x121015, 0x1b140f, 0x16181d]
+const coats = [0x2d2a31, 0x3a2f27, 0x32353c]
 export function wolf(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const q = (n: number) => trait(s.seed, n)
   const k = memoOf(m)
-  // 膨れる肩の側。
-  const v = (s.seed >> 1) & 1 ? 1 : 0,
-    f = v ? -1 : 1
+  // 腕の生える側。
+  const f = (s.seed >> 1) & 1 ? -1 : 1
   const want = clamp(
     s.form?.['low'] ?? (s.running || s.mind === 'eat' || s.mind === 'flee' ? 1 : 0),
   )
@@ -377,7 +291,6 @@ export function wolf(out: Volumes, s: Subject, seconds: number, m: Puppet): Draw
   const dress: Dress = {
     hair: coats[Math.floor(q(21) * 3)]!,
     skin: 0x7d6a5a,
-    trim: [0x8a8070, 0x5d6470, 0x6d5a40][Math.floor(q(23) * 3)]!,
     cloth: [0x3a3630, 0x2f2d36, 0x40301f][Math.floor(q(22) * 3)]!,
   }
   const {
@@ -387,7 +300,7 @@ export function wolf(out: Volumes, s: Subject, seconds: number, m: Puppet): Draw
     mood,
   } = living(out, s, seconds, m, {
     rig,
-    parts: kits[v],
+    parts,
     size: (s.size ?? 1) * (1 + q(17) * 0.08),
     dress,
     stand: mixed(upright, prone, low),
@@ -452,55 +365,41 @@ export function wolf(out: Volumes, s: Subject, seconds: number, m: Puppet): Draw
       )
     }
   }
-  // 生えた腕は、持ち主と関わりなく宙を探り、襲う時だけ揃って相手へ伸びる。
+  // 生えた腕は、持ち主と関わりなく宙を探り、襲う時だけ相手へ伸びる。
   const { act, t, tic } = mood
   const eager = Math.max(act.w * (1 - act.r), s.mind === 'notice' ? 0.5 : 0)
   const base = live ? b.root : b.chest
-  strays.forEach(({ root, rest, reach, size, sleeve }, i) => {
-    if (i === 3 && q(40) < 0.3) return
-    const big = b.size * size * (0.94 + q(41 + i) * 0.16)
-    const pace = 0.9 + 0.35 * q(45 + i)
-    const bias = (q(55 + i) - 0.5) * 0.5
-    const lash = 0.25 * act.h * (1 - act.r)
-    // 先の節ほど大きく揺れる。
-    const joint = (n: 0 | 1 | 2, from: Vec, long: number): Frame => {
-      const floor = s.z + 0.05
-      const start: Vec = [from[0], from[1], Math.max(from[2], floor)]
-      const far = live ? [0.1, 0.22, 0.4][n]! : 0
-      const w = (o: number) => far * Math.sin(t * pace + i * 2.1 + n * 0.8 + o + s.seed)
-      const way = blend(rest[n], reach[n], eager)
-      const aim = along(base, [
-        way[0] + w(0) + tic * far,
-        (way[1] + w(1.7) + bias) * f,
-        way[2] + w(3.1) + lash,
-      ])
-      const dir = norm(blend(norm(aim), [0, 0, -1], live ? 0 : 0.6))
-      const tip = add(start, [dir[0] * long * big, dir[1] * long * big, dir[2] * long * big])
-      const still = bone(
-        start,
-        [tip[0], tip[1], Math.max(tip[2], floor)],
-        along(base, [1, 0, 0.01]),
-        big,
-      )
-      return trail(k.bobs, `stray${i}${n}`, still, [0, 0, 0], [0, 0, -long], m.dt, 90, 9, 0.8)
-    }
-    const [long, short] = strayLong
-    const dyes = { ...own, skin: others[(i + Math.floor(q(50) * 4)) % 4]! }
-    const upper = joint(0, at(b.chest, [root[0], root[1] * f, root[2]]), long)
-    const lower = joint(1, at(upper, [0, 0, -long]), short)
-    const palm = joint(2, at(lower, [0, 0, -short]), 0.16)
-    out.put(strayUpper[sleeve ? 1 : 0](), upper, dyes)
-    out.put(strayLower(), lower, dyes)
-    out.put(strayHand[f > 0 ? 1 : 0](), palm, dyes)
-  })
-  // 腕と背からぶら下がる皮。
-  const rag = (part: () => Volume, name: string, holder: Frame, from: Vec, way: Vec) =>
-    out.put(part(), dangle(k, name, m, holder, from, way, 0.85, 0.3, 42, 1.3), own)
-  rag(rind[0]!, 'r0', b.chest, [0.16, 0.24, -0.04], [0, 0.4, -1])
-  rag(rind[1]!, 'r1', b.chest, [0.1, -0.22, -0.02], [-0.2, -0.4, -1])
-  rag(rind[2]!, 'r2', b.pelvis, [0.02, 0.15, 0], [0, 0.3, -1])
-  rag(tatter[0]!, 't0', b.pelvis, [-0.12, 0.09 * f, 0.08], [-1, 0.3 * f, -0.4])
-  rag(tatter[1]!, 't1', b.pelvis, [-0.07, -0.16 * f, 0.03], [-0.5, -0.8 * f, -0.6])
+  const big = b.size * 1.05
+  // 先の節ほど大きく揺れる。
+  const joint = (n: 0 | 1 | 2, from: Vec, long: number): Frame => {
+    const floor = s.z + 0.05
+    const start: Vec = [from[0], from[1], Math.max(from[2], floor)]
+    const far = live ? [0.1, 0.22, 0.4][n]! : 0
+    const w = (o: number) => far * Math.sin(t * 1.1 + n * 0.8 + o + s.seed)
+    const way = blend(rest[n], reach[n], eager)
+    const aim = along(base, [
+      way[0] + w(0) + tic * far,
+      (way[1] + w(1.7)) * f,
+      way[2] + w(3.1) + 0.25 * act.h * (1 - act.r),
+    ])
+    const dir = norm(blend(norm(aim), [0, 0, -1], live ? 0 : 0.6))
+    const tip = add(start, [dir[0] * long * big, dir[1] * long * big, dir[2] * long * big])
+    const still = bone(
+      start,
+      [tip[0], tip[1], Math.max(tip[2], floor)],
+      along(base, [1, 0, 0.01]),
+      big,
+    )
+    return trail(k.bobs, `stray${n}`, still, [0, 0, 0], [0, 0, -long], m.dt, 90, 9, 0.8)
+  }
+  const [long, short] = strayLong
+  const dyes = { ...own, skin: others[Math.floor(q(50) * 4)]! }
+  const upper = joint(0, at(b.chest, [root[0], root[1] * f, root[2]]), long)
+  const lower = joint(1, at(upper, [0, 0, -long]), short)
+  const palm = joint(2, at(lower, [0, 0, -short]), 0.16)
+  out.put(strayUpper(), upper, dyes)
+  out.put(strayLower(), lower, dyes)
+  out.put(strayHand[f > 0 ? 1 : 0](), palm, dyes)
   const d = spots(b, [0.18, 0, 0])
   return { ...d, eyes: [1, -1].map((i) => at(b.head, [0.1, 0.05 * i, 0.024])) }
 }
