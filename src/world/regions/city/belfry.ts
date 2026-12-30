@@ -91,6 +91,7 @@ export function belfry(s: Site) {
     ])
     s.put('bellGreat', 1022, 364, { when: '!bellDown' })
     s.put('bellGreatFallen', 1022, 364, { when: 'bellDown' })
+    s.put('travelPack', 1011.7, 370.7, { turn: 0.5 })
     s.store('ringer', '鐘撞きの荷', s.at(1012.6, 370.2), {
       fixed: ['tallow*2', 'bread', 'bandage*2'],
       reach: 1.6,
@@ -139,6 +140,7 @@ export function crushed(s: Site) {
       ['joist', 948.6, 380.6, 0.8],
       ['potShards', 946.4, 381, 0.2],
     ])
+    s.put('moneyTable', 943.4, 389.8, { turn: 0.4 })
     s.store('changer', '潰れた両替台', s.at(943.4, 389.8), { fixed: ['coin*18', 'ring'], reach: 2 })
   })
   s.during('crush2', () => {
@@ -148,6 +150,7 @@ export function crushed(s: Site) {
       ['scree', 1007.4, 381, 0.7],
       ['joist', 1016.6, 381.6, 2.1],
     ])
+    s.put('luteCase', 1012, 389.8, { turn: 0.5 })
     s.store('player', '割れた楽器箱', s.at(1012, 389.8), {
       fixed: ['candle*2', 'coin*12', 'rope'],
       reach: 2,

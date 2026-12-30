@@ -141,6 +141,7 @@ export function district(s: Site) {
     reach: 2,
     when: 'fell/rib',
   })
+  s.put('bundle', ...along(7, -4.9), { turn: 0.9, when: 'fell/rib' })
   s.store('rib', '落ちた家の荷', s.at(...along(7, -4.9)), {
     fixed: ['rope', 'bandage', 'cloth*2', 'coin*9'],
     reach: 2.2,

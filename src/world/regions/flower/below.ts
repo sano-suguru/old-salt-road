@@ -85,6 +85,7 @@ export function below(s: Site) {
       text: '腕が一本、やっと入る隙間がある。奥から、間を置いて、温かい風が吹く。手を入れると、岩が少しだけ緩んで、また閉じた。',
       reach: 2,
     })
+    s.put('offering', 1115.4, 785.2, { turn: -0.4, up: 0.16 })
     s.store('offer', '古い供え物', s.at(1115.4, 785.2), {
       fixed: ['whiteStone', 'ring', 'coin*9'],
       reach: 1.9,

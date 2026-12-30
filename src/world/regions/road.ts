@@ -378,7 +378,8 @@ function toFortress(s: Site) {
   v = verge(s, 'city-fortress', 0.6)
   v.put('watchPost', 0, 7, 0)
   v.put('spearRow', 4, 4.8)
-  s.store('post', '見張り小屋の箱', v.at(0, 7), { table: 'soldier', reach: 3 })
+  v.put('coffer', 1.9, 6.4, 1.4)
+  s.store('post', '見張り小屋の箱', v.at(1.9, 6.4), { table: 'soldier', reach: 2 })
   s.seat('guard1', 'armored', { ...v.at(2, 0), turn: v.turn + Math.PI })
   s.seat('guard2', 'armored', { ...v.at(2, 1.3), turn: v.turn + Math.PI })
   // 乗り手を失った軍馬が、城塞の前の草地を回り続けている。
@@ -409,7 +410,8 @@ function toFortress(s: Site) {
   v.put('mantlet', 0, -3.8, 0.1)
   v.put('corpseHeap', 3.4, -4.6, 0.6)
   v.put('stump', -3, -4.4)
-  s.store('shade', '衝立の陰の荷', v.at(0, -4.6), { fixed: ['bandage', 'bolt*5'], reach: 2.4 })
+  v.put('bundle', 1.8, -4.5, 0.4)
+  s.store('shade', '衝立の陰の荷', v.at(1.8, -4.5), { fixed: ['bandage', 'bolt*5'], reach: 2.2 })
   s.post('shade', 'sign', '焼けた衝立', v.at(0, -3), {
     text: '城塞の側だけが、白く焼けている。陰に隠れた形のまま、人の影が一つ、板に残っている。',
     reach: 2.2,
@@ -468,7 +470,8 @@ function toFlower(s: Site) {
   v.put('boulder0', 2, 3)
   v.put('corpseHeap', 5, 6, 0.3)
   s.seat('troll', 'troll', { ...v.at(6, 9), turn: v.turn })
-  s.store('troll', '石の間の荷', v.at(5, 4.6), { fixed: ['coin*11', 'mail'], reach: 2.2 })
+  v.put('bundle', 5.4, 3.5, 1.2)
+  s.store('troll', '石の間の荷', v.at(5.4, 3.5), { fixed: ['coin*11', 'mail'], reach: 2.2 })
   v = verge(s, 'mine-flower', 0.6)
   v.put('ribbonPole', 0, -3.6)
   v.put('ribbonPole', 6, 3.8, 0.4)
@@ -494,6 +497,7 @@ function toFlower(s: Site) {
   v.put('tentD', 0, 7, 0.5)
   v.put('brazier', 3.6, 4.6)
   v.put('corpseCloth', -3, 4.6, 0.4)
+  v.put('travelPack', 0, 6, 0.3)
   s.store('deserter', '脱走兵の荷', v.at(0, 6), { fixed: ['bolt*8', 'crossbow'], reach: 2.4 })
   s.post('deserter', 'sign', '天幕の布', v.at(-3, 4), {
     text: '「花の見える所まで来た。もう丘の軋みは聞こえない」と、布の内側に書いてある。',

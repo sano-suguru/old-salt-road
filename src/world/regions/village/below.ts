@@ -165,7 +165,10 @@ export function below(s: Site) {
     ])
     s.door('rock', 390.6, 226.05, Math.PI + 0.15, { w: 1.1, bar: -1, part: 'doorOld' })
     s.door('physic', 426.85, 221.4, quarter, { w: 1.1, lock: '-' })
-    s.store('larder', '貯蔵棚', s.at(411.2, 224.3), { fixed: ['turnip*3', 'cheese', 'meatDried'] })
+    s.store('larder', '貯蔵棚', s.at(409.2, 226.5), {
+      fixed: ['turnip*3', 'cheese', 'meatDried'],
+      reach: 1.8,
+    })
     s.store('herbs', '薬棚', s.at(428.5, 223.2), { fixed: ['herb*3', 'salve'], reach: 1.8 })
     s.store('ale', '酒樽', s.at(424.6, 215.7), { table: 'larder' })
     s.store('inn', '冬の蓄え', s.at(449.6, 247), {
@@ -173,6 +176,7 @@ export function below(s: Site) {
       reach: 1.8,
     })
     s.store('coffin', '蓋の開いた棺', s.at(455.4, 225), { fixed: ['mace', 'coin*6'], reach: 1.8 })
+    s.put('bundle', 416.5, 213, { turn: 0.7, up: -0.08 })
     s.store('pit', '埋めかけの包み', s.at(416.5, 213), { fixed: ['ring', 'coin*14', 'whiteStone'] })
     s.post('straw', 'bed', '藁の寝床', s.at(424, 219))
     s.post('cough', 'knock', '塞がれた戸', s.at(426.85, 220.6), {

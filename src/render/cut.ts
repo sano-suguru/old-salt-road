@@ -19,6 +19,11 @@ export function blockers<T extends Pick<Item, 'part' | 'size'>>(items: T[]) {
   if (items.length < 2 || items.every(slender)) return items
   return items.filter((it) => !slender(it))
 }
+// 天幕などの中で、地面に置いてある低い物か。覆いを抜いても浮かず、体も隠さない。
+export function laid(it: Pick<Item, 'part' | 'size' | 'z'>, over: Pick<Item, 'z'>) {
+  const { hi, solids } = partOf(it.part)
+  return !solids && hi[2] * it.size < 0.9 && Math.abs(it.z - over.z) < 0.3
+}
 export function poles(items: readonly Pick<Item, 'part' | 'size'>[]) {
   return items.length > 0 && items.every(slender)
 }

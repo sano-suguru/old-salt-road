@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { behind, cutaway, severed, blockers, poles, tighten } from '../src/render/cut.ts'
+import { behind, cutaway, severed, blockers, laid, poles, tighten } from '../src/render/cut.ts'
 import { village } from './sim-arena.ts'
 
 const quarter = Math.PI / 6
@@ -95,4 +95,12 @@ it('建物の端と街灯が重なる瞬間だけ街灯全体を消さない', (
   expect(blockers([lamp, shop])).toEqual([shop])
   expect(blockers([lamp, lamp])).toEqual([lamp, lamp])
   expect(poles(blockers([lamp]))).toBe(true)
+})
+
+it('天幕を抜いても、中の地面に置いた荷と寝具は残し、背の高い物と上に載る物は一緒に外す', () => {
+  const tent = { z: 6 }
+  for (const part of ['travelPack', 'bedroll', 'bundle'])
+    expect(laid({ part, size: 1, z: 6.1 }, tent)).toBe(true)
+  expect(laid({ part: 'travelPack', size: 1, z: 7.2 }, tent)).toBe(false)
+  for (const part of ['barrel', 'brazier']) expect(laid({ part, size: 1, z: 6 }, tent)).toBe(false)
 })

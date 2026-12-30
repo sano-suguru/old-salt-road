@@ -350,6 +350,7 @@ function wolves(s: Site) {
     when: '!knotBurner',
     data: { verb: '結び目をほどく', time: 120, sets: { knotBurner: 1 }, sound: 'cloth', loud: 4 },
   })
+  s.put('packBasket', x + 2.7, y - 4.6, { turn: 0.4 })
   s.store('burner', '炭焼きの背負い籠', s.at(x + 3, y - 5.6), {
     fixed: ['charcoal*3', 'firepot', 'torch'],
     reach: 2,

@@ -271,6 +271,7 @@ function spoil(s: Site) {
     gap: 0.5,
     clump: 0.6,
   })
+  s.put('bundle', 1041.4, 521.5, { turn: 1.9, up: -0.05 })
   s.store('spoil', '捨て石の中の包み', s.at(1041.8, 520.8), {
     fixed: ['whiteStone*3', 'coin*12'],
     reach: 1.8,
