@@ -321,6 +321,27 @@ describe('墓守', () => {
     expect(g.state.hero.hp).toBeGreaterThan(95)
     for (const v of valves) expect(g.flag(v.id)).toBe(0)
   })
+  it('墓守が見ている正面を除き、心臓に手の届く所ならどこからでも手を当てられる', () => {
+    const { g, at } = land()
+    const spots = (act: string, half: number) => {
+      const lost: string[] = []
+      for (let a = -half; a <= half; a += Math.PI / 24)
+        for (const r of [5.2, 6, 6.8]) {
+          const x = core.x + Math.cos(a - Math.PI / 2) * r,
+            y = core.y + Math.sin(a - Math.PI / 2) * r,
+            { hero } = g.state
+          at(x, y)
+          if (!g.space.free(hero.layer, x, y, hero.z, 0.3)) continue
+          if (!offers(g).some((o) => o.act === act)) lost.push(`${x.toFixed(1)} ${y.toFixed(1)}`)
+        }
+      return lost
+    }
+    expect(spots('deed', 2.2)).toEqual([])
+    at(core.x, core.y + 6.8)
+    expect(offers(g).some((o) => o.act === 'deed')).toBe(false)
+    g.set('sextonDown')
+    expect(spots('choose', Math.PI)).toEqual([])
+  })
   it('心臓に触れると墓守が歩いてくるが、気づかれずに触れた者は間に合う', () => {
     const { g, at } = land()
     at(beside(7.6).x, beside(7.6).y)

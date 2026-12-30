@@ -89,6 +89,12 @@ const reachMost = 1.55
 const hand = (id: string) => itemOf(id).name
 const steep = ({ space, state: { hero: h } }: Game) =>
   Math.abs(space.deck(h.layer, h.x, h.y, h.z)?.rise ?? 0) > 1
+const rim = (g: Game, p: Post, r: number): Post => {
+  const a = toward(p, g.state.hero),
+    x = p.x + Math.cos(a) * r,
+    y = p.y + Math.sin(a) * r
+  return { ...p, x, y, z: g.space.ground(p.layer, x, y) }
+}
 export function offers(g: Game): Offer[] {
   const { state } = g,
     h = state.hero,
@@ -128,7 +134,10 @@ export function offers(g: Game): Offer[] {
     else
       out.push({ act: 'store', target: s.id, text: `${s.name}を調べる`, p: s, time: seen ? 0 : 24 })
   }
-  for (const p of g.site.posts) {
+  for (const post of g.site.posts) {
+    const { arc } = post
+    if (arc && Math.abs(wrap(toward(post, h) - arc[0])) > arc[1]) continue
+    const p = post.girth && post.layer === h.layer ? rim(g, post, post.girth) : post
     if (!close(p, p.reach ?? 1.9, 1.8)) continue
     if (p.when && !g.space.on(p.when)) continue
     if (!g.space.touch(h, p)) continue

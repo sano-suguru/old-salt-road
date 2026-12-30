@@ -312,9 +312,11 @@ function chamber(s: Site) {
   gather(s)
   s.zone('hall', 1039, 269, 17, { wide: true })
   s.seat('sexton', 'sexton', { ...s.at(seat.x, seat.y), turn: quarter })
-  // 両手を当てられるのは、墓守がいない時か、裏から回り込んだ時だけ。
-  s.post('behind', 'act', '心臓の裏', s.at(beside(6.5).x, beside(6.5).y), {
+  // 墓守が見ている正面を除き、心臓に手の届く所なら、どこからでも両手を当てられる。
+  s.post('behind', 'act', '心臓の裏', s.at(core.x, core.y), {
     reach: 3,
+    girth: 5.2,
+    arc: [-Math.PI / 2, 2.3],
     when: '!sextonDown',
     data: {
       verb: '両手を心臓に当てる',
@@ -326,8 +328,7 @@ function chamber(s: Site) {
     },
   })
   s.during('sextonDown', () => {
-    s.post('choose', 'core', '心臓', s.at(core.x, core.y + 6.2), { reach: 2.6 })
     // 両手を当てていた所から、動かずに続けられるようにする。
-    s.post('chooseWest', 'core', '心臓', s.at(beside(6.5).x, beside(6.5).y), { reach: 3 })
+    s.post('choose', 'core', '心臓', s.at(core.x, core.y), { reach: 3.4, girth: 5.2 })
   })
 }

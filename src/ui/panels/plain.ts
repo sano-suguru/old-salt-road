@@ -20,6 +20,7 @@ export function plainPanel(
 // 心臓の前の選択。心臓を見せたまま、下の字幕に、選んでいる物の結果を出す。
 export function fatePanel(choices: readonly (Choice & { after: string })[]) {
   const then = el('p', 'then', choices[0]!.after)
+  let on: HTMLElement | undefined
   const nav = el(
     'nav',
     '',
@@ -33,11 +34,19 @@ export function fatePanel(choices: readonly (Choice & { after: string })[]) {
             a.play()
           })
         }
-      b.addEventListener('focus', tell)
-      b.addEventListener('pointerenter', tell)
+      b.addEventListener('focus', () => {
+        on = b
+        tell()
+      })
+      // 開いた時にたまたま下にあったマウスでは変えず、動かした時だけ選び直す。
+      b.addEventListener('pointermove', () => b.focus({ preventScroll: true }))
       return b
     }),
   )
+  // 余白を押しても選択を外さず、印と説明と決定キーの先をいつも同じにする。
+  nav.addEventListener('focusout', (e) => {
+    if (!e.relatedTarget) requestAnimationFrame(() => on?.focus({ preventScroll: true }))
+  })
   return el('div', 'fate', then, nav)
 }
 // 結末。絵をゆっくり見せながら、下の字幕に一文ずつ出す。押すと次の文へ進む。
