@@ -10,7 +10,11 @@ type Plot = { data: Uint8Array; tall: number }
 const across = ringMetres / plot
 const kept = 260
 // 区画の手前、中、先のどれに当たるか。
-const side = (n: number) => (n < 0 ? 0 : n < plot ? 1 : 2)
+const ranges = [
+  [-1, 0],
+  [0, plot],
+  [plot, plot + 2],
+] as const
 export class Ground {
   private kit: Kit
   private quarry: Quarry
@@ -30,6 +34,7 @@ export class Ground {
   private count: number
   layer = 0
   private at = { x: 0, y: 0 }
+  private base = new Float32Array(plot * plot * 2)
   // 高さの下限と上限。描く範囲を決めるのに使う。
   private span = new Float32Array(across * across * 2)
   private epoch = 0
@@ -207,7 +212,7 @@ export class Ground {
       p.data,
     )
     const s = this.survey!,
-      base = new Float32Array(2)
+      { base } = this
     const cave = s.caves[layer - 1]
     let lo = 1e9,
       hi = -1e9
@@ -217,27 +222,30 @@ export class Ground {
       const old = this.seats[((i + a) & (across - 1)) + ((j + b) & (across - 1)) * across]!
       return !old || old.slice(old.indexOf('/')) === `/${layer}/${i + a}/${j + b}`
     }
-    const edge = Array.from({ length: 9 }, (_, n) => free((n % 3) - 1, Math.floor(n / 3) - 1))
-    edge[4] = true
-    for (let b = -1; b <= plot + 1; b++)
-      for (let a = -1; a <= plot + 1; a++) {
-        const own = edge[side(a) + side(b) * 3]
-        const x = i * plot + a,
-          y = j * plot + b
-        base[0] = cave ? cave.height(x, y) : s.land.height(x, y)
-        base[1] = cave ? cave.water(x, y, s.land.levels) : s.land.water(x, y)
-        if (Math.min(a, b) >= 0 && Math.max(a, b) <= plot) {
-          lo = Math.min(lo, base[0])
-          hi = Math.max(hi, base[0], base[1])
-        }
-        if (own)
+    // 区画の境で分ければ、環の端をまたがず、書いてよい範囲だけを長方形で送れる。
+    for (const [dy, [y0, y1]] of ranges.entries())
+      for (const [dx, [x0, x1]] of ranges.entries()) {
+        let n = 0
+        for (let b = y0; b < y1; b++)
+          for (let a = x0; a < x1; a++) {
+            const x = i * plot + a,
+              y = j * plot + b
+            base[n] = cave ? cave.height(x, y) : s.land.height(x, y)
+            base[n + 1] = cave ? cave.water(x, y, s.land.levels) : s.land.water(x, y)
+            if (Math.min(a, b) >= 0 && Math.max(a, b) <= plot) {
+              lo = Math.min(lo, base[n]!)
+              hi = Math.max(hi, base[n]!, base[n + 1]!)
+            }
+            n += 2
+          }
+        if ((dx === 1 && dy === 1) || free(dx - 1, dy - 1))
           gl.texSubImage2D(
             gl.TEXTURE_2D,
             0,
-            x & (ringMetres - 1),
-            y & (ringMetres - 1),
-            1,
-            1,
+            (i * plot + x0) & (ringMetres - 1),
+            (j * plot + y0) & (ringMetres - 1),
+            x1 - x0,
+            y1 - y0,
             gl.RG,
             gl.FLOAT,
             base,
