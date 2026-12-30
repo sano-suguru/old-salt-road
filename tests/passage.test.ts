@@ -115,6 +115,9 @@ describe('誰も倒さずに結末まで進む', () => {
     (cls, _, from) => {
       const g = journey(cls, from)
       expect(g.state.used).toEqual({ blood: 0, kills: 0, deaths: 0 })
+      // 鼓動も使わず、体は舟で飲まされた時より変わっていない。
+      expect(g.state.quell).toBeUndefined()
+      expect(g.state.hero.vein).toBeLessThanOrEqual(village(cls).state.hero.vein)
       for (const kind of bosses) {
         const f = g.state.foes.find((v) => v.kind === kind)
         if (f) expect(f.dead, kind).toBeUndefined()

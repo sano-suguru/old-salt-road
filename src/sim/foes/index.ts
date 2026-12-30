@@ -200,7 +200,7 @@ export function think(g: Game) {
       delete f.act
       f.form['heed'] = 1
       face(f, d, places.city, 0.7)
-    } else if ((f.form['lull'] ?? 0) > g.tick && !f.burning) {
+    } else if ((f.form['quelled'] ?? 0) > g.tick && !f.burning) {
       // 打った者の鼓動に手を止め、その方を向いたまま動かない。
       halt(f)
       delete f.act

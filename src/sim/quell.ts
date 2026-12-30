@@ -32,5 +32,5 @@ export function throb(g: Game) {
   g.state.quell = { layer: h.layer, x: h.x, y: h.y, z: h.z, t: g.tick }
   g.sound('heartbeat', h, 0, { vary: 1, stuff: 'first' })
   g.news.push({ kind: 'shake', force: 0.3, long: 12 })
-  for (const f of g.active) if (stops(h, f)) f.form['lull'] = g.tick + quell.long
+  for (const f of g.active) if (stops(h, f)) f.form['quelled'] = g.tick + quell.long
 }

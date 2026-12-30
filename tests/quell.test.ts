@@ -39,7 +39,7 @@ it('止まった死者は、殴られると動き出す', () => {
   const g = arena(),
     f = put(g, 'walker', 3, 0, hunting(g))
   beat(g)
-  expect(f.form['lull']).toBeGreaterThan(g.tick)
+  expect(f.form['quelled']).toBeGreaterThan(g.tick)
   hurtFoe(g, f, { harm: 5, weight: 0.5, how: 'slash', from: Math.PI, by: 'hero', zone: 'body' })
   const { x } = f
   run(g, 70)
@@ -56,7 +56,7 @@ it('手を当てる間は無防備で、打たれると鼓動は出ない', () =
   expect(Math.hypot(g.state.hero.x - at.x, g.state.hero.y - at.y)).toBeLessThan(0.15)
   delete g.state.hero.act
   run(g, 40)
-  expect(f.form['lull']).toBeUndefined()
+  expect(f.form['quelled']).toBeUndefined()
   expect(g.state.hero.vein).toBeLessThan(old + 1)
 })
 it('ボスと生きている者は止まらない', () => {
@@ -71,7 +71,7 @@ it('ボスと生きている者は止まらない', () => {
       f = put(g, kind, 4, 0)
     beat(g, wind)
     if ((bosses as readonly string[]).includes(kind) || !isDead(kind))
-      expect(f.form['lull'], kind).toBeUndefined()
+      expect(f.form['quelled'], kind).toBeUndefined()
   }
 })
 it('心臓を止めた後は、何も返ってこない', () => {

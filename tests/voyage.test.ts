@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { Cast, type Subject } from '../src/body/index.ts'
 import { leaving } from '../src/view/ashore.ts'
-import { Passage } from '../src/view/passage.ts'
+import { Passage, rite } from '../src/view/passage.ts'
 import { cast, maroon } from '../src/sim/ashore.ts'
-import { classes } from '../src/sim/state.ts'
+import { classes, type ClassId } from '../src/sim/state.ts'
 import { arena, run } from './sim-arena.ts'
 
 const calm = { bright: 1, flash: 1, plain: false }
@@ -46,4 +47,38 @@ it('降ろした後の舟は、選ばなかった3人を乗せて離れ、やが
   expect(x()!).toBeLessThan(first.riders[0]!.x - 3)
   run(g, cast.gone)
   expect(leaving(g, 0, 0)).toBeUndefined()
+})
+it.each(classes)('%s を選ぶと、舟の4人が順に椀を飲み干し、選んだ人が最後に飲む', (chosen) => {
+  const g = arena(),
+    asked = new Map<string, Subject>(),
+    passage = new Passage({ ready: (s) => !!asked.set(s.id, s as Subject) }),
+    draw = vi.spyOn(Cast.prototype, 'draw'),
+    at = { layer: 0, x: 34, y: 330, z: 0 }
+  const show = (t: number) => passage.frame('classes', g.site, g.space, at, t, 1 / 30, calm)
+  passage.choose(chosen, 0)
+  for (let t = 0; t < 2; t += 1 / 30) show(t)
+  for (const c of classes) expect(asked.get(`passage/${c}`)!.vein, c).toBeUndefined()
+  passage.give(2)
+  const drunk = new Map<ClassId, number>(),
+    near = new Map<ClassId, number>()
+  for (let t = 0; t < rite.throb; t += 1 / 30) {
+    draw.mockClear()
+    show(2 + t)
+    for (const [i, [, s]] of draw.mock.calls.entries()) {
+      const c = classes.find((v) => s.id === `passage/${v}`),
+        { head, hands } = draw.mock.results[i]!.value as ReturnType<Cast['draw']>
+      if (!c) continue
+      if (s.vein && !drunk.has(c)) drunk.set(c, t)
+      for (const h of hands) {
+        const far = Math.hypot(h[0] - head[0], h[1] - head[1], h[2] - head[2])
+        near.set(c, Math.min(near.get(c) ?? 9, far))
+      }
+    }
+  }
+  draw.mockRestore()
+  // 全員が、血が脈を打つ前に飲み終える。椀を持つ手は口まで届いている。
+  expect([...drunk.keys()].toSorted()).toEqual(classes.toSorted())
+  expect([...drunk.keys()].at(-1)).toBe(chosen)
+  expect(new Set(drunk.values()).size).toBe(classes.length)
+  for (const c of classes) expect(near.get(c), c).toBeLessThan(0.32)
 })
