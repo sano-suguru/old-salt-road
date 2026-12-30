@@ -331,14 +331,14 @@ describe('舟から上がる', () => {
     hero.boat = boat.id
     let near = 0
     for (let k = 0; k < 16; k++) {
-      const order = new Order(),
+      const ranks = new Order(),
         list = (d: number) => {
           const x = from.x + Math.cos((k * Math.PI) / 8) * d,
             y = from.y + Math.sin((k * Math.PI) / 8) * d
           if (g.space.depth({ layer: 0, x, y, z: g.space.ground(0, x, y) }) < 0.5) return []
           Object.assign(boat, { x, y })
           Object.assign(hero, { x, y, z: boat.z })
-          return order.arrange(offers(g), hero, pressed)
+          return ranks.arrange(offers(g), hero, pressed)
         }
       for (let d = 14; d >= 0; d -= 0.5) {
         const now = list(d),
