@@ -42,7 +42,7 @@ export function siege(s: Site) {
     reach: 1.8,
     when: up,
   })
-  s.store('tower', '傾いた攻城塔', spot(-2.4, -2.2), {
+  s.store('tower', '攻城塔の荷', spot(-2.4, -2.2), {
     fixed: ['rope', 'plank*2', 'mail'],
     reach: 2.2,
   })

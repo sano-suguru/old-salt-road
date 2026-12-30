@@ -3,6 +3,7 @@ import type { Thing } from '../src/render/stage.ts'
 import { blaze } from '../src/sim/shots.ts'
 import type { Game } from '../src/sim/game.ts'
 import { rate } from '../src/sim/state.ts'
+import { open } from '../src/sim/stores.ts'
 import { objects } from '../src/view/objects.ts'
 import { begun, done, ends, type Fall } from '../src/world/fall.ts'
 import { falls } from '../src/world/regions/falls.ts'
@@ -138,6 +139,20 @@ describe.each(falls.map((f) => [f.id, f] as const))('%s', (_, f) => {
 })
 describe('古戦場の攻城塔', () => {
   const f = by('siege')
+  it('倒れる前も後も根元の荷を調べられ、取った物は戻らない', () => {
+    const id = 'store/field/tower'
+    const cargo = () => offers(g).find((o) => o.target === id)
+    stand(spot(g, f, -2.4, -2.2))
+    expect(cargo()?.text).toBe('攻城塔の荷を調べる')
+    const items = open(g, id)!
+    expect(items.pop()).toBeDefined()
+    const left = [...items]
+    g.set('towerCut', 1)
+    wait(f)
+    expect(g.flag(done(f))).toBe(1)
+    expect(cargo()?.text).toBe('攻城塔の荷を調べる')
+    expect(open(g, id)).toEqual(left)
+  })
   it('根元の綱を切ると崩れる。斧か鋸が要る', () => {
     const post = g.site.posts.find((p) => p.id.endsWith('field/towerCore'))!
     stand({ ...post, x: post.x - 0.3 })
