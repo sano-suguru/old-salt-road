@@ -156,10 +156,12 @@ export const ferry: Region = {
     // 桟橋の端に投げられた武器を拾う手と、舟に乗る手が重ならないように、離れた砂浜へ引き上げておく。
     const boat = { x: 102.4, y: 312.4 }
     s.put('boat', boat.x, boat.y, { turn: 0.35, z: 0.12 })
+    // 斜め上から見ると、手前の浜は実際より舟に近く見える。すぐ横に見える所から手が届くようにする。
+    const reach = 3.8
     // 行き先のない初日に、壊れた舟だと思わせない。
     s.post('boat', 'sign', '小舟', s.at(boat.x + 0.6, boat.y), {
       text: '櫂も底板も傷んでいない。沖は流れが速く、岸伝いにしか進めない。一度歩いて着いた土地なら、舟を着ける岸が分かる。',
-      reach: 3,
+      reach,
     })
     for (const { id, name, x, y, turn, sign, inland } of landings) {
       s.pass(
@@ -167,7 +169,7 @@ export const ferry: Region = {
         `舟で、${name}へ回る`,
         s.at(boat.x + 0.6, boat.y),
         inland ? { ...s.at(inland.x, inland.y), turn: inland.turn } : { ...s.at(x, y), turn },
-        { when: `been/${id}`, oneWay: true, hours: 1, walks: !!inland, reach: 2.8 },
+        { when: `been/${id}`, oneWay: true, hours: 1, walks: !!inland, reach },
       )
       const side = turn + Math.PI / 2,
         by = (a: number, b: number) =>
