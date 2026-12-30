@@ -73,3 +73,27 @@ test('ゆっくり動いても、地面と物の画素がちらつかない', as
   const off = await drift(page)
   expect(Math.max(...off)).toBeLessThan(0.5)
 })
+
+test('壁の裏では家を透かし、家に付いた石段の横では透かさない', async ({ page }) => {
+  await start(page)
+  const stand = (x: number, y: number) =>
+    page.evaluate(
+      (p) => {
+        const { game } = window.app.play!
+        game.state.foes = []
+        game.active = []
+        Object.assign(game.state.hero, { layer: 0, ...p, z: game.space.ground(0, p.x, p.y) })
+      },
+      { x, y },
+    )
+  const cleared = () =>
+    page.evaluate(() => {
+      const s = window.app.stage
+      return s.hole > 0.5 && s.hiding.some((o) => o.part === 'sluiceHouse')
+    })
+  // 沼の水門の小屋。北の壁の裏で部品が読み込まれるのを待ってから、東の石段の横へ移る。
+  await stand(801.6, 554.9)
+  await expect.poll(cleared, { timeout: 60000 }).toBe(true)
+  await stand(805.4, 557.8)
+  await expect.poll(cleared, { timeout: 30000 }).toBe(false)
+})

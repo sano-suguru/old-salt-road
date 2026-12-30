@@ -121,6 +121,45 @@ describe('夜に家へ逃げ込む', () => {
     f.seen = { layer: 0, x: h.x, y: h.y, z: h.z, t: g.tick }
     expect(offers(g)[0]!.text).toBe('外の戸を開ける')
   })
+  it('追われて戸口を抜けた時は、敵との間の戸を閉める操作を、ほかの戸や窓より先に出す', () => {
+    const g = village(),
+      h = g.state.hero
+    let seen = 0
+    const wrong: string[] = []
+    for (const d of g.site.doors) {
+      if (d.kind !== 'door' || d.layer || !d.house || dist(d, { x: 425, y: 225 }) > 90) continue
+      for (const v of g.site.doors)
+        if (v.house === d.house && v.kind === 'door')
+          g.state.doors[v.id] = { ...doorState(g, v), open: true, locked: false }
+      g.space.version++
+      const m = middle(d),
+        o = outward(d)
+      for (const side of [1, -1]) {
+        const at = (k: number) => ({
+            layer: 0,
+            x: m.x + Math.cos(o) * k * side,
+            y: m.y + Math.sin(o) * k * side,
+          }),
+          p = at(0.8),
+          q = at(-3),
+          z = g.space.stand(0, p.x, p.y, d.z + 0.3)
+        if (!g.space.free(0, p.x, p.y, z, 0.3, 1.7)) continue
+        Object.assign(h, { ...p, z })
+        g.state.foes = []
+        g.active = []
+        put(g, 'walker', q.x - p.x, q.y - p.y, hunting(g))
+        for (let k = 0; k < 8; k++) {
+          h.facing = (k * Math.PI) / 4
+          const top = offers(g).find((v) => v.act === 'door')
+          if (!top) continue
+          seen++
+          if (top.target !== d.id) wrong.push(`${d.house.name} ${d.id} ${side}/${k}: ${top.text}`)
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(400)
+    expect(wrong).toEqual([])
+  })
   it('部屋の多い家では、外へ出る戸と部屋の間の戸を呼び分ける', () => {
     const g = village(),
       h = g.state.hero

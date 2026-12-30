@@ -226,6 +226,7 @@ export function below(s: Site) {
       turn: Math.PI,
     },
     under(534.6, 771.8, Math.PI),
+    { place: '納骨所の口' },
   )
   s.pass(
     'sap',

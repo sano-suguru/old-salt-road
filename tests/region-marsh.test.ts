@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { Order } from '../src/app/order.ts'
 import { toward } from '../src/core/math.ts'
 import { fallen } from '../src/sim/bosses/congregation.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
@@ -318,6 +319,36 @@ describe('礼拝堂の壁', () => {
     Object.assign(g.state.hero, { x: 749, y: 545, z: g.space.stand(0, 749, 545, 3) })
     run(g, 5 * 30, { mx: 1 })
     expect(g.state.hero.x).toBeGreaterThan(752.8)
+  })
+})
+describe('舟から上がる', () => {
+  // 敵が近いと1件だけを表示する。沖で先頭だった物が残ると、岸で上がれることが分からない。
+  test.each([true, false])('沖から岸へ着くと、上がる操作が先頭に来る(敵が迫る: %s)', (pressed) => {
+    const g = marsh({ x: 746, y: 545, z: 5.1 }),
+      boat = g.state.vehicles.find((o) => o.kind === 'boat' && o.x > 700)!,
+      { hero } = g.state,
+      from = { x: boat.x, y: boat.y }
+    hero.boat = boat.id
+    let near = 0
+    for (let k = 0; k < 16; k++) {
+      const ranks = new Order(),
+        list = (d: number) => {
+          const x = from.x + Math.cos((k * Math.PI) / 8) * d,
+            y = from.y + Math.sin((k * Math.PI) / 8) * d
+          if (g.space.depth({ layer: 0, x, y, z: g.space.ground(0, x, y) }) < 0.5) return []
+          Object.assign(boat, { x, y })
+          Object.assign(hero, { x, y, z: boat.z })
+          return ranks.arrange(offers(g), hero, pressed)
+        }
+      for (let d = 14; d >= 0; d -= 0.5) {
+        const now = list(d),
+          land = now.find((o) => o.act === 'land' && !o.why)
+        if (!land) continue
+        near++
+        expect(now[0]!.act, `${k}/${d}`).toBe('land')
+      }
+    }
+    expect(near).toBeGreaterThan(10)
   })
 })
 describe('深い水', () => {

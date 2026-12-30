@@ -107,11 +107,13 @@ export function below(s: Site) {
       turn: shrine.turn - Math.PI / 2,
     },
     under(1130, 806, -Math.PI / 2),
+    { place: '岩の隙間' },
   )
   s.pass(
     'gap',
     '岩の裂け目を抜ける',
     { ...s.at(gap.x, gap.y + 0.4), turn: Math.PI / 2 },
     under(1104.4, 801.2, -0.7),
+    { place: '岩の裂け目' },
   )
 }

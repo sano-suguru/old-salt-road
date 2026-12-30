@@ -23,6 +23,7 @@ import {
   use,
   wall,
 } from './sim-arena.ts'
+import { fixedSite } from './world-walk.ts'
 
 // 昼と夜の移り変わり、鼓動、起き上がり、流入。
 // 眠っている時と同じ速さで時間だけを進める。眠らないので、途中で起こされない。
@@ -528,6 +529,13 @@ describe('追跡と移動', () => {
     run(g, 300, {}, () => f.x > 290)
     expect(f.x).toBeGreaterThan(290)
     expect(g.state.foes).toHaveLength(1)
+  })
+  it('地下の出入口は、地図と文では行動でなく場所の名で呼ぶ', () => {
+    const names = fixedSite()
+      .passages.filter((p) => p.a.layer || p.b.layer)
+      .map((p) => p.place ?? p.name)
+    expect(names.length).toBeGreaterThan(30)
+    expect(names.filter((n) => /[うくぐすつぬぶむる]$/.test(n))).toEqual([])
   })
   it('着いた所に死者が集まっていても、動き出せるようになるまでは掴まれない', () => {
     const g = arena({

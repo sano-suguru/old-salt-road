@@ -448,7 +448,7 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
       if (e.layer !== hero.layer || !known(e.x, e.y) || (o.when && !g.space.on(o.when))) continue
       p.fillStyle = '#4a2c16'
       p.fillRect((e.x - X) * S - 2, (e.y - Y) * S - 2, 5, 5)
-      write(o.name, (e.x - X) * S, (e.y - Y) * S - 14, '#4a2c16')
+      write(o.place ?? o.name, (e.x - X) * S, (e.y - Y) * S - 14, '#4a2c16')
     }
   // 鼓動の来る方。床と壁の脈で分かる事を、地図にも残す。
   if (cave.plan.region === 'heart' && !state.ending) {
