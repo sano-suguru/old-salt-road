@@ -648,7 +648,7 @@ export class Backdrop {
       y1: r.y1 + at.y - sheetH / 2,
     }
   }
-  private fill(i: number, v: View, at: { x: number; y: number }, r: Rect) {
+  private fill(i: number, v: View, at: { x: number; y: number }, r: Rect, shade = true) {
     const { gl } = this.kit,
       s = this.sets[i]!
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.frame)
@@ -659,7 +659,7 @@ export class Backdrop {
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     this.paint.surfaces(v, -at.x, -at.y, this.area(r, at))
-    this.shade(i, v, at)
+    if (shade) this.shade(i, v, at)
     gl.disable(gl.SCISSOR_TEST)
   }
   private shade(i: number, v: View, at: { x: number; y: number }) {
@@ -853,7 +853,8 @@ export class Backdrop {
         if (left <= 0 && !r.urgent) this.dirty.push(c)
         else {
           left -= (c.x1 - c.x0) * (c.y1 - c.y0)
-          this.fill(this.now, v, this.at, c)
+          // 日影の図も変わった時は、この後で背景全体の影を一度だけ描く。
+          this.fill(this.now, v, this.at, c, !this.stale)
           patched = true
         }
       }
