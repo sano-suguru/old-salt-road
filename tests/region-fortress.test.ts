@@ -290,12 +290,18 @@ test('夜の角笛で、眠っていた番が中庭へ出てくる', () => {
   const ids = ['bunk0', 'bunk1', 'bunk2', 'bunk3', 'bunk4']
   const g = castle(1169, 172, ids)
   g.state.time = Math.floor(g.state.time / 24) * 24 + 23
-  const { said } = until(g, 30, () => false)
+  // 戸を押す順で歩き出しが前後するので、部屋を出たことがあるかで見る。
+  const out = new Set<string>()
+  const { said } = until(g, 40, () => {
+    for (const f of g.state.foes)
+      if (f.band === 'bunk' && Math.hypot(f.x - 1172, f.y - 198) > 6) out.add(f.id)
+    return false
+  })
   expect(said.join()).toContain('角笛')
   const up = g.state.foes.filter((f) => f.band === 'bunk')
   expect(up).toHaveLength(5)
   expect(up.every((f) => !f.form['doze'])).toBe(true)
-  expect(up.filter((f) => Math.hypot(f.x - 1172, f.y - 198) > 6).length).toBeGreaterThan(2)
+  expect(out.size).toBeGreaterThan(2)
 })
 
 test('城に出る敵は、仕様にある全種類が複数いる', () => {
