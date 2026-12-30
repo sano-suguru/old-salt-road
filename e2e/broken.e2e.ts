@@ -12,6 +12,23 @@ const same = async (page: Page, old: Awaited<ReturnType<typeof hero>>) => {
   expect(Math.hypot(now.x - old.x, now.y - old.y)).toBeLessThan(0.3)
   expect(now.bag).toEqual(old.bag)
 }
+// 復旧の前後で実際に移動できたかを、記録位置の許容差より長い距離で確かめる。
+const move = async (page: Page, key: string) => {
+  const from = await hero(page)
+  await page.keyboard.down(key)
+  try {
+    await page.waitForFunction(
+      ({ x, y }) => {
+        const h = window.app.play!.game.state.hero
+        return Math.hypot(h.x - x, h.y - y) > 0.8
+      },
+      from,
+      { timeout: 60000 },
+    )
+  } finally {
+    await page.keyboard.up(key)
+  }
+}
 // 画面の中央の辺りの、色の数。描けていなければ1色になる。
 const colours = (page: Page) =>
   page.evaluate(async () => {
@@ -33,7 +50,7 @@ const colours = (page: Page) =>
 test('描画が失われると止まって知らせ、戻れば同じ所から遊べて、記録も残る', async ({ page }) => {
   const bad = watch(page)
   await start(page)
-  await walk(page, 'KeyD')
+  await move(page, 'KeyD')
   const old = await hero(page)
   await page.evaluate(() => {
     const gl = window.app.canvas.getContext('webgl2')!
@@ -54,7 +71,7 @@ test('描画が失われると止まって知らせ、戻れば同じ所から�
   await playing(page)
   await same(page, old)
   await expect.poll(() => colours(page), { timeout: 60000 }).toBeGreaterThan(200)
-  expect(await walk(page, 'KeyA')).toBeGreaterThan(0.5)
+  await move(page, 'KeyA')
   expect(bad.filter((b) => !b.includes('CONTEXT_LOST'))).toEqual([])
 })
 for (const [name, how] of [

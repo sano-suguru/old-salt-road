@@ -67,14 +67,18 @@ export async function arm(page: Page) {
   await page.waitForFunction(() => !window.app.play!.game.state.ashore?.arms.length, undefined, {
     timeout: 60000,
   })
-  for (let i = 0; i < 4; i++) {
-    // oxlint-disable-next-line no-await-in-loop -- 1つずつ順に拾う。
-    if (!(await page.evaluate(() => window.app.play!.game.state.drops.length))) return
-    // oxlint-disable-next-line no-await-in-loop -- 1つずつ順に拾う。
+  const drops = () => page.evaluate(() => window.app.play!.game.state.drops.length)
+  // 拾えたら次のキーを押す。描画の速さで余分に待つ長さが変わらないようにする。
+  let left = await drops()
+  expect(left).toBeGreaterThan(0)
+  while (left > 0) {
+    // oxlint-disable-next-line no-await-in-loop -- 足元の品を1つずつ拾う。
     await page.keyboard.press('KeyE')
-    // oxlint-disable-next-line no-await-in-loop -- 1つずつ順に拾う。
-    await pass(page, 20)
+    left--
+    // oxlint-disable-next-line no-await-in-loop -- 1回の操作で1つ拾ったことを確かめる。
+    await expect.poll(drops, { timeout: 60000 }).toBe(left)
   }
+  expect((await hero(page)).right).toBeDefined()
 }
 export const hero = (page: Page) =>
   page.evaluate(() => {
