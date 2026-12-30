@@ -194,7 +194,8 @@ void main(){
  vec3 n;
  if(cut){
   n=vec3(0.,0.,1.);
-  if(top-hit.z>.12)ink=${special.cut};
+  // 主人公を見せるために掘った土の断面。
+  if(top-hit.z>.12)ink=${tone.clay}+int(clamp(2.6-(top-hit.z)*2.4+(value(hit*vec3(5.,5.,11.))-.5)*4.,0.,5.));
  }else if(side>=0){
   n=side==0?vec3(-float(go.x),0.,0.):vec3(0.,-float(go.y),0.);
   // 岩の中の切り口は、傾いた所の段も側面を描かない。

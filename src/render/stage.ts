@@ -771,13 +771,12 @@ export class Stage {
   private sunk(s: Shot, camera: Camera) {
     if (s.cut || s.layer || !s.hero.tall) return undefined
     const { x, y, z, tall } = s.hero,
-      { land } = this.site!.survey
+      { land } = this.site!.survey,
+      // 足首を掴むような低い敵が付いている間は、足元まで見せる。
+      seen = s.rival && s.rival.far < 1.2 ? Math.min(tall * 0.45, s.rival.tall) : tall * 0.45
     const wall = (angle: number, rise: number) => {
       for (let d = 0.4; d < 7; d += 0.4)
-        if (
-          land.peek(x + Math.sin(angle) * d, y + Math.cos(angle) * d).h >
-          z + rise * d + tall * 0.45
-        )
+        if (land.peek(x + Math.sin(angle) * d, y + Math.cos(angle) * d).h > z + rise * d + seen)
           return d
       return Infinity
     }

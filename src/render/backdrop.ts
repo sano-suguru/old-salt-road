@@ -518,7 +518,7 @@ export class Paint {
     this.aim(this.programs.ground, v, ox, oy)
     const dig = cut?.mode === 2 && !cut.only ? cut : undefined,
       [x, y, k] = dig?.nearA ?? [0, 0, 0]
-    gl.uniform4f(this.programs.ground.at('scoop'), -x, -y, 0.5 - k, dig?.ceil ?? 0)
+    gl.uniform4f(this.programs.ground.at('scoop'), -x, -y, -k, dig?.ceil ?? 0)
     this.ground.draw(this.programs.ground, v, area)
     this.aim(p, v, ox, oy)
     this.cut(p, cut)
