@@ -484,8 +484,11 @@ export class Scene {
     let pressed = 0,
       loomed = 0,
       rival: Shot['rival']
+    // 喉を掴む手は主人公に全部重なるので、抜かずに描く。
+    const chokes = (f: Foe) => f.kind === 'hand' && hero.held?.by === f.id
     const press = (f: Foe) =>
       f.dead === undefined &&
+      !chokes(f) &&
       !['boss', 'large'].includes(foeOf(f.kind).size) &&
       Math.hypot(f.x - h.x, f.y - h.y) < 1.7
     // 大きな者の後ろへ回った時も、主人公の姿は隠さない。
@@ -496,7 +499,8 @@ export class Scene {
     const nears = (f: Foe) => Number(press(f)) * 2 + Number(looms(f))
     for (const f of [...g.active].toSorted((a, b) => nears(b) - nears(a))) {
       const p = this.place(f.id, f, k),
-        vis = shows(g, this.sight, f, p, eye, o.wide)
+        // 背中から掴まれた時も、何に掴まれたかを見せる。
+        vis = hero.held?.by === f.id || shows(g, this.sight, f, p, eye, o.wide)
       this.shown.set(f.id, vis)
       const fade = this.sight.fade(this.idOf(f.id), vis, seconds, () =>
         shows(g, this.sight, f, p, eye, 9),
@@ -519,14 +523,18 @@ export class Scene {
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
       const s = foeSubject(g, f, p, k, beat, fade)
       // 掴んだ這う手は、脚を登って喉を締める。足元のままでは小さすぎて、何に止められたか分からない。
-      if (f.kind === 'hand' && hero.held?.by === f.id) {
+      if (chokes(f)) {
         const { angle } = this.camera,
-          up = ease(clamp((hero.held.t + k) / 14)),
+          up = ease(clamp((hero.held!.t + k) / 14)),
           [nx, ny] = [Math.sin(angle), Math.cos(angle)]
-        s.x += (h.x + nx * 0.24 - s.x) * up
-        s.y += (h.y + ny * 0.24 - s.y) * up
-        s.z = h.z + 1.18 * up
+        s.x += (h.x + nx * 0.46 - s.x) * up
+        s.y += (h.y + ny * 0.46 - s.y) * up
+        s.z = h.z + 1.2 * up
         s.facing = Math.atan2(-ny, -nx)
+        s.form = { ...s.form, held: 1 }
+        // 白い鎧や肌に紛れないように、血を浴びた手を大きめに描く。
+        s.size = (s.size ?? 1) * (1 + 0.7 * up)
+        s.gore = 1
       }
       if (f.kind === 'oswald') s.ties = tied(g, f).map((m) => nape(this.place(m.id, m, k), m.rise))
       if (f.kind === 'lamplighter' && f.form['ax'] !== undefined)
