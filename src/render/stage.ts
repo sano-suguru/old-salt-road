@@ -823,14 +823,14 @@ export class Stage {
     }
     const { bounds } = m,
       ends = bounds.subarray(3)
-    const covers = (rise: number) => {
+    const covers = (rise: number, above: number) => {
       if (!pierced(rise, m.lo, m.hi, 0)) return false
-      for (let i = 0; i < bounds.length; i += 6) if (pierced(rise, bounds, ends, i)) return true
+      for (let i = 0; i < bounds.length; i += 6)
+        if (it.z + ends[i + 2]! * size >= above && pierced(rise, bounds, ends, i)) return true
       return false
     }
-    // 足元だけに重なる低い物は抜かない。
-    const low = it.z + m.hi[2] * size < hero.z + hero.tall
-    return covers(hero.tall * 0.8) || (!low && covers(hero.tall * 0.25))
+    // 足元だけに重なる低い所は抜かない。家に付いた石段や台も、家の高さではなく、その所の高さで分ける。
+    return covers(hero.tall * 0.8, hero.z + 1.3) || covers(hero.tall * 0.25, hero.z + hero.tall)
   }
   // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
   private omit(list: readonly Item[], hero: Shot['hero'], camera: Camera) {
