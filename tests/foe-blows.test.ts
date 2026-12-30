@@ -444,6 +444,17 @@ describe('血吸い虫', () => {
     run(g, 45)
     expect(g.state.hero.hp).toBe(100)
   })
+  it.each(['shove', 'dodge'])('%s で二度払えば死に、もう付かない', (name) => {
+    const { g, f } = latched()
+    const sweep = () => run(g, 6, (t) => ({ [name]: t === 0, mx: name === 'dodge' ? 1 : 0 }))
+    sweep()
+    expect(f.dead).toBeUndefined()
+    run(g, 20 * rate, {}, () => !!f.form['held'])
+    run(g, 20)
+    sweep()
+    expect(f.dead).toBeDefined()
+    expect(clinging(g)).toBe(false)
+  })
 })
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 // 0.4秒の間に、相手の見える向きが半周近く変わった回数。

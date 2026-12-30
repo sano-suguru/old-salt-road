@@ -59,8 +59,9 @@ export type Subject = {
   // 打たれてからの秒数と、よろめいている秒数の残り。
   hurt?: number
   stagger?: number
-  // 打たれて押された向き（世界の角度）。
+  // 打たれて押された向き（世界の角度）と、傷の重さ（0〜1）。
   shoved?: number
+  pain?: number
   // 倒れてからの秒数。起き上がる途中は rise を 0〜1 で渡す。
   dead?: number
   rise?: number

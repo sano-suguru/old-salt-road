@@ -245,6 +245,8 @@ export const ferry: Region = {
     s.store('chop', '薪割り台', s.at(139.6, 313.8), { fixed: ['hatchet'], reach: 1.8 })
     s.post('well', 'well', '渡し場の井戸', s.at(125.2, 313.2), { reach: 1.9 })
     s.zone('ferry', 133, 316, 14, { name: '渡し場' })
+    // 最初に会う死者。足元の血で、生きた漁師ではないと分かる。
+    s.put('stainD', 116.4, 326.6)
     s.seat('fisher', 'walker', { ...s.at(115.8, 327.2), turn: Math.PI }, { routine: 'well' })
     s.seat('crow', 'crow', s.at(138, 321.6))
   },

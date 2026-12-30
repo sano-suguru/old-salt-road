@@ -1,4 +1,4 @@
-import { arrivals, people, residents, type Resident } from './data/people.ts'
+import { afterwards, arrivals, people, residents, type Resident } from './data/people.ts'
 import type { Topic } from './data/topic.ts'
 import { oneOf } from '../core/keys.ts'
 import { dist, least } from '../core/math.ts'
@@ -54,6 +54,7 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
     // 自分の大槌があれば、少し早い。
     time: has(g.state.hero, 'greatHammer') ? 62 : 84,
     rank: 6,
+    main: true,
     ...(why ? { why } : {}),
   })
 }
@@ -221,6 +222,7 @@ export function topicsFor(g: Game, who: FolkId): Topic[] {
     (t) =>
       t.who === who &&
       !t.first &&
+      (t.late || !g.state.after) &&
       (t.again || !f.heard.includes(t.id)) &&
       (!t.legs || (f.place === 'road' && t.legs.includes(f.leg))) &&
       !(t.follow && (f.follow || f.place !== 'home')) &&
@@ -239,6 +241,11 @@ export const toldBy = (g: Game, who: FolkId) =>
   )
 export const greeting = (g: Game, who: FolkId): readonly string[] => {
   const f = g.state.folk[who]
+  if (g.state.after) {
+    const { name, stop, guard } = afterwards[who],
+      now = g.state.ending === 'guard' ? guard : stop
+    return f.met ? [now] : [name, now]
+  }
   if (!f.met) {
     // 初めて会う人に、前の人が来た時の挨拶を続けて言わせない。
     g.state.flags[`nth/${who}/${g.state.hero.nth}`] = 1
@@ -283,14 +290,6 @@ function hello(g: Game, who: Resident): string {
     lost = residents.filter((i) => i !== who && state.flags[`lost/${i}`]),
     n = state.stakes.length
   const gone = lost[lost.length - 1]
-  if (state.after)
-    return {
-      liese: '灯りが、ただの火になった。それでいいのよね。',
-      till: '誰も歩いてない。……静かだ。',
-      jost: '管が冷えた。……まだ、息はしてる。',
-      berta: '鐘が、ひとつの音に聞こえる。',
-      mathis: '昨夜は、数えなかった。',
-    }[who]
   if (state.flags['closing'] && !state.flags['closed'] && state.folk[who].place === 'home')
     return '岩が……動いてる。'
   if (gone && !state.flags[`mourn/${who}/${gone}`]) {

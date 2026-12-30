@@ -18,6 +18,8 @@ export type Topic = {
   follow?: boolean
   heal?: boolean
   first?: boolean
+  // 島が静まった後も話す。付いていない話は、結末の後には出さない。
+  late?: boolean
   // 旅をする人が、その何番目の場所にいる間に話すか。
   legs?: readonly number[]
   // 朝と昼に会った時の、最初の一行。

@@ -3,7 +3,16 @@ import { isAnimal, isDead } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
 import { folkIds, stageOf } from '../src/sim/state.ts'
-import { endingText, stakeOrder, succeed, type Ending } from '../src/sim/story.ts'
+import { afterwards } from '../src/sim/data/people.ts'
+import { topics } from '../src/sim/data/talk.ts'
+import {
+  endingText,
+  greeting,
+  stakeOrder,
+  succeed,
+  topicsFor,
+  type Ending,
+} from '../src/sim/story.ts'
 import { apply } from '../src/sim/step.ts'
 import { arena, at, calm, dummy, mid, order, put, reload, run, village } from './sim-arena.ts'
 
@@ -22,6 +31,23 @@ const choose = (g: Game, id: Ending) => {
 const night = 46
 
 describe('結末', () => {
+  it('結末の後は、誰もが結末に合う言葉で迎え、結末前の用件を持ち出さない', () => {
+    for (const e of ['stop', 'guard'] as const)
+      for (const met of [false, true]) {
+        const g = village()
+        Object.assign(ready(choose(ready(g), e)).state, { after: true })
+        for (const who of folkIds) {
+          const f = g.state.folk[who]
+          f.met = met
+          f.trust = 9
+          const said = greeting(g, who)
+          expect(said.at(-1), `${e} ${who}`).toBe(afterwards[who][e])
+          expect(said[0], `${e} ${who}`).toBe(met ? afterwards[who][e] : afterwards[who].name)
+          for (const t of topicsFor(g, who)) expect(t.late, `${who} ${t.id}`).toBe(true)
+        }
+        expect(topics.some((t) => t.late)).toBe(true)
+      }
+  })
   it('番人を倒す前は選べず、選んだ後は変えられない', () => {
     const g = arena()
     choose(g, 'stop')

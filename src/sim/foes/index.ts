@@ -5,6 +5,7 @@ import { bosses, foeOf, isAnimal, isDead, type Brain, type FoeDef } from '../dat
 import type { Game } from '../game.ts'
 import { drowsy, exposure, sense, type View } from './sense.ts'
 import { places } from '../../world/chart.ts'
+import { core } from '../../world/regions/heart/mains.ts'
 import type { Seat } from '../../world/site.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { former } from '../former.ts'
@@ -380,6 +381,9 @@ function burst(g: Game, f: Foe) {
 }
 // 前の主人公は、この広さの中で一人だけ起き上がる。同じ所で倒れるたびに敵が増えると、挑むほど難しくなる。
 const alone = 70
+// 心臓の広間では起き上がらない。手を当てようとして倒れるたびに、次が難しくなってしまう。
+const spared = (g: Game, f: Foe) =>
+  dist(f, core) < 20 && f.layer > 0 && g.site.cave(f.layer)?.plan.id === 'heart'
 // 鼓動。人の形の遺体は、死んだ次の夜に一度だけ起き上がる。
 export function risers(g: Game) {
   const night = nightOf(g.state),
@@ -394,6 +398,7 @@ export function risers(g: Game) {
     if (dist(f, hero) < reach.wake && f.layer === hero.layer && n >= 3) continue
     if (trait(f.seed, 30 + g.state.beat.n) < 0.45) continue
     if (former(f)) {
+      if (spared(g, f)) continue
       if (up.some((o) => o.layer === f.layer && dist(o, f) < alone)) continue
       up.push(f)
     }

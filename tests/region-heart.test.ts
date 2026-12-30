@@ -7,6 +7,7 @@ import { ring } from '../src/sim/bosses/sexton.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
 import { mouths, seat, valves } from '../src/world/regions/heart/index.ts'
 import { beside, core } from '../src/world/regions/heart/mains.ts'
+import { Order } from '../src/app/order.ts'
 import { unreached } from './world-walk.ts'
 import { forked, go, hunting, input, order, put, run, village } from './sim-arena.ts'
 
@@ -27,6 +28,23 @@ const beat = (g: ReturnType<typeof land>['g']) => {
   const { n } = g.state.beat
   run(g, 12 * rate, {}, () => g.state.beat.n > n)
 }
+const ringed = (t: number) => [core.x + Math.cos(t) * 7, core.y + Math.sin(t) * 7] as const
+// 向き a に立つ番人が大技を放ち、向き b に立つ主人公が受けた傷。
+const waved = (a: number, b: number) => {
+  const { g, at } = land()
+  at(seat.x, seat.y - 6)
+  run(g, 30, { crouch: true }, () => !!boss(g))
+  const f = boss(g)
+  ;[f.x, f.y] = ringed(a)
+  f.z = g.space.ground(f.layer, f.x, f.y)
+  at(...ringed(b))
+  f.form['wave'] = g.tick
+  f.stagger = 60
+  const before = g.state.hero.hp
+  run(g, 45)
+  return before - g.state.hero.hp
+}
+
 describe('心臓への道', () => {
   it('4本の楔を打つまで入口はなく、打てば二つの口からどこへでも歩いて行ける', () => {
     const { g } = land(),
@@ -357,6 +375,28 @@ describe('墓守', () => {
         expect(list.indexOf('deed')).toBeLessThan(list.indexOf('body'))
       }
     expect(n).toBeGreaterThan(5)
+  })
+  it('自分の遺体が足元にあっても、手を当てる方を先に出し、遺体は起き上がらない', () => {
+    const { g, at } = land()
+    at(beside(6.5).x, beside(6.5).y)
+    const h = g.state.hero
+    const f = put(g, 'walker', 0.3, 0, { dead: 1, who: 'knight' })
+    g.active = [f]
+    const list = new Order().arrange(offers(g), h)
+    expect(list[0]?.text).toBe('両手を心臓に当てる')
+    expect(list.some((o) => o.target === f.id)).toBe(true)
+    g.state.time += 40
+    at(seat.x, seat.y + 12)
+    run(g, 30 * rate, () => {
+      h.hp = 100
+      return {}
+    })
+    expect(f.dead).toBeDefined()
+  })
+  it('大技の輪は、心臓を挟んだ反対側には届かない', () => {
+    // 西の開いた側では、横に並んでいれば届く。
+    expect(waved(Math.PI, Math.PI + 0.7)).toBeGreaterThan(15)
+    for (const a of [0, 0.8, 1.6, 2.4, Math.PI]) expect(waved(a, a + Math.PI), `${a}`).toBe(0)
   })
   it('傷を受けて手が離れても、続きから当てられる。離れすぎると、初めからになる', () => {
     const { g, at } = land()

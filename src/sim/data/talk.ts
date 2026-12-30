@@ -65,7 +65,7 @@ export const topics: readonly Topic[] = [
       '都の命令よ。抜くほど神の血がよく湧くから。',
       'ヨーストが手伝った。鉱山にいるはず。責めないであげて。みんな、あの血で暮らしてた。',
     ],
-    { if: ['stakesKnown'] },
+    { if: ['stakesKnown'], late: true },
   ),
   t(
     'liese',
@@ -82,20 +82,21 @@ export const topics: readonly Topic[] = [
     again: true,
     heal: true,
     if: ['hurt'],
+    late: true,
   }),
   t(
     'liese',
     'vein',
     '手首の光が消えない',
     ['見せて。……まだ戻せる。苦い薬よ、全部飲んで。', '次は、傷を縫う方を選んで。'],
-    { again: true, heal: true, if: ['vein>=1', 'vein<4'] },
+    { again: true, heal: true, if: ['vein>=1', 'vein<4'], late: true },
   ),
   t(
     'liese',
     'veinLate',
     '手首の光が消えない',
     ['……ごめんなさい。ここまで来ると、私の薬では戻せない。', '息子も、同じ色なの。'],
-    { if: ['vein>=4'], trust: 1, sets: ['lieseTold'] },
+    { if: ['vein>=4'], trust: 1, sets: ['lieseTold'], late: true },
   ),
   t('liese', 'child', '奥の部屋に誰かいる？', ['誰もいない。', '……誰もいないわ。聞かないで。'], {
     if: ['stakes>=1', '!lieseTold'],
@@ -121,7 +122,7 @@ export const topics: readonly Topic[] = [
       '楔のことも、地鳴りのことも調べていた。「止めに行く」と言って、出ていった。',
       '一度だけ、戻ってきた。目を合わせずに、包帯だけ買っていったわ。',
     ],
-    { if: ['note:elsa1'] },
+    { if: ['note:elsa1'], late: true },
   ),
   t(
     'liese',
@@ -185,7 +186,7 @@ export const topics: readonly Topic[] = [
     'herb',
     '手伝えることは？',
     ['薬草が足りない。森の縁か、水辺にある。3束あれば、軟膏が作れる。'],
-    { if: ['stakesKnown', '!lieseHerb'], sets: ['lieseHerb'] },
+    { if: ['stakesKnown', '!lieseHerb'], sets: ['lieseHerb'], late: true },
   ),
   t(
     'liese',
@@ -197,6 +198,7 @@ export const topics: readonly Topic[] = [
       needs: [['herb', 3]],
       gives: ['salve*3'],
       trust: 2,
+      late: true,
     },
   ),
   // ティル
@@ -273,7 +275,13 @@ export const topics: readonly Topic[] = [
       '吹かないよ。持ってるだけ。……ほんとだ。普通に、しゃべれた。',
       'これ、やる。抜け道で、ひろった。',
     ],
-    { if: ['tillPipe'], needs: [['pipe', 1]], gives: ['firepot*2', 'coin*12'], trust: 3 },
+    {
+      if: ['tillPipe'],
+      needs: [['pipe', 1]],
+      gives: ['firepot*2', 'coin*12'],
+      trust: 3,
+      late: true,
+    },
   ),
   t(
     'till',
@@ -363,7 +371,7 @@ export const topics: readonly Topic[] = [
       '抜けた晩に、壁が濡れた。みんな喜んだよ。金の川だ、ってな。',
       '7日目に、下から音がした。どくん、とな。',
     ],
-    { trust: 1 },
+    { trust: 1, late: true },
   ),
   t(
     'jost',
@@ -402,7 +410,7 @@ export const topics: readonly Topic[] = [
       '声は、3日聞こえた。4日目に、静かになって、5日目に、また歌が聞こえた。',
       '札が見つかったら、持ってきてくれ。名前を板に戻してやりたい。',
     ],
-    { if: ['trust>=1'], sets: ['jostTags'] },
+    { if: ['trust>=1'], sets: ['jostTags'], late: true },
   ),
   t(
     'jost',
@@ -412,7 +420,13 @@ export const topics: readonly Topic[] = [
       '……ああ。ペーター。ヤン。こっちは、双子の。',
       '釘を貸してくれ。板に打つ。あと3人は、名前だけ彫っておく。これで、交代だ。',
     ],
-    { if: ['jostTags'], needs: [['minersTag', 4]], gives: ['bloodVial*2', 'pickaxe'], trust: 3 },
+    {
+      if: ['jostTags'],
+      needs: [['minersTag', 4]],
+      gives: ['bloodVial*2', 'pickaxe'],
+      trust: 3,
+      late: true,
+    },
   ),
   t(
     'jost',
@@ -476,7 +490,7 @@ export const topics: readonly Topic[] = [
     'towerDone',
     '鐘を落とした',
     ['聞こえた。最後の音。いい音だったでしょう。', '……少し、泣かせて。すぐ済むから。'],
-    { if: ['bellDown'], gives: ['bellToken'], trust: 2 },
+    { if: ['bellDown'], gives: ['bellToken'], trust: 2, late: true },
   ),
   t(
     'berta',
@@ -518,14 +532,14 @@ export const topics: readonly Topic[] = [
       '炉の火は落としてないわ。寒がるから。',
       'ここで手入れするなら、手を貸す。この人が起きないように、静かに打つ。',
     ],
-    { sets: ['bertaForge'] },
+    { sets: ['bertaForge'], late: true },
   ),
   t(
     'berta',
     'husbandEnd',
     'ご主人を眠らせた',
     ['そう。', '……ありがとう。言えてよかった。あなたを恨む日も、来ると思うけど。'],
-    { if: ['husbandRest'], trust: 1 },
+    { if: ['husbandRest'], trust: 1, late: true },
   ),
   t(
     'berta',
@@ -577,7 +591,7 @@ export const topics: readonly Topic[] = [
       '言うなと言われる。顔も見せるなと。荷と話すと、漕げなくなる。',
       'あれも、いつか置いていかれる。舟に乗れる数は、決まってるからな。',
     ],
-    { trust: 1 },
+    { trust: 1, late: true },
   ),
   t(
     'mathis',
@@ -621,7 +635,7 @@ export const topics: readonly Topic[] = [
       'それで207か。土手を切って、自分も流された。毎晩、うちの連中と並んで上がってきていたんだな。',
       '数には入れん。だが、穴は掘ってやる。',
     ],
-    { if: ['marshTwo'], trust: 1 },
+    { if: ['marshTwo'], trust: 1, late: true },
   ),
   t(
     'mathis',
@@ -633,7 +647,7 @@ export const topics: readonly Topic[] = [
       '足跡は、西へ。……上がってこないわけだ。沈んでいないんだから。',
       '205。それで、全部だ。合っていた。ずっと、合っていたんだ。',
     ],
-    { if: ['marshNine'], gives: ['whiteStone'], trust: 3 },
+    { if: ['marshNine'], gives: ['whiteStone'], trust: 3, late: true },
   ),
   t(
     'mathis',
@@ -643,7 +657,7 @@ export const topics: readonly Topic[] = [
       '聞こえた。ここまで。',
       '全員、返事をしたよ。水の中でな。……俺の代わりに呼んでくれて、すまん。',
     ],
-    { if: ['marshNamed'], trust: 2 },
+    { if: ['marshNamed'], trust: 2, late: true },
   ),
   t(
     'mathis',
@@ -666,7 +680,7 @@ export const topics: readonly Topic[] = [
       '都が土手を切った。血の溝を通すのに、邪魔だったんだ。',
       '夜だった。知らせは来たよ。翌朝にな。',
     ],
-    { if: ['trust>=2'], sets: ['mathisWhy'] },
+    { if: ['trust>=2'], sets: ['mathisWhy'], late: true },
   ),
   t(
     'mathis',
@@ -676,7 +690,7 @@ export const topics: readonly Topic[] = [
       '舟にいた。',
       '……舟には、8人乗れる。俺は一人で漕いでた。気づいた時には、もう遠かった。それだけだ。',
     ],
-    { if: ['mathisWhy', 'trust>=3'], trust: 2 },
+    { if: ['mathisWhy', 'trust>=3'], trust: 2, late: true },
   ),
   t(
     'mathis',

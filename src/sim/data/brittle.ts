@@ -1,11 +1,11 @@
 // 打てば壊れる物。left は壊れた後に残る部品と大きさ。plank は使える板が残る見込み。
 type Brittle = { hard: number; left: readonly [part: string, size: number]; plank?: number }
 const all: Readonly<Record<string, Brittle>> = {
-  barrel: { hard: 44, left: ['brokenStaves', 1], plank: 0.3 },
+  barrel: { hard: 34, left: ['brokenStaves', 1], plank: 0.3 },
   bucket: { hard: 10, left: ['brokenStaves', 0.45] },
   washtub: { hard: 30, left: ['brokenStaves', 0.9] },
   beehive: { hard: 20, left: ['brokenStaves', 0.7] },
-  crate: { hard: 40, left: ['brokenSlats', 1], plank: 0.6 },
+  crate: { hard: 32, left: ['brokenSlats', 1], plank: 0.6 },
   crateOpen: { hard: 30, left: ['brokenSlats', 1], plank: 0.5 },
   kennel: { hard: 45, left: ['brokenSlats', 1.2], plank: 0.6 },
   henhouse: { hard: 50, left: ['brokenSlats', 1.3], plank: 0.8 },

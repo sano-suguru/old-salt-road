@@ -12,7 +12,7 @@ import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
 import type { Look, Scene } from '../view/scene.ts'
 import type { Aim, Controls } from './controls.ts'
-import { keyOf, Lead, Order } from './order.ts'
+import { keyOf, Order } from './order.ts'
 import type { Settings } from './settings.ts'
 
 // 一つの世界を進め、映す。1コマの間に進めるのは3 tick までとし、遅れをまとめて取り戻さない。
@@ -31,13 +31,14 @@ export class Play {
   private pinned = ''
   private near = { x: 0, y: 0, layer: 0 }
   private order = new Order()
-  private lead = new Lead()
   // 建てる物を選んで、置く所を決めている間。
   placing: { kind: Built['kind']; turn: number } | undefined
   seconds = 0
   paused = true
   // 直前の数秒に、敵に追われていたか。案内を控える。
   private alarm = 0
+  // すぐそばまで追われているか。
+  private pressed = false
   onnews: (n: Game['news'][number]) => void = () => {}
   constructor(
     game: Game,
@@ -140,7 +141,8 @@ export class Play {
   }
   use() {
     this.order.boarded()
-    const o = this.lead.meant(offers(this.game), this.seconds) ?? this.list[this.pick]
+    // 画面に出ている行動を、必ず始める。
+    const o = this.list[this.pick]
     const { task } = this.game.state.hero
     // 続けて押した時に同じ行動ができるよう、選んだ物を保つ。覗いた後は、戸を開ける方へ戻す。
     if (o) this.pinned = o.act === 'peek' ? '' : keyOf(o)
@@ -167,7 +169,6 @@ export class Play {
     this.pick = (Math.max(this.pick, by < 0 ? 0 : -1) + by + this.list.length) % this.list.length
     this.pinned = keyOf(this.list[this.pick]!)
     this.picked = true
-    this.lead.show(this.list[this.pick], this.seconds, true)
     return true
   }
   advance(dt: number) {
@@ -196,13 +197,13 @@ export class Play {
         this.alarm = this.seconds + 5
       // 行動の一覧は、選んでいた物を保つ。
       const { hero } = game.state
-      const pressed = game.active.some(
+      this.pressed = game.active.some(
         (f) =>
           f.dead === undefined && f.mind === 'chase' && f.layer === hero.layer && dist(f, hero) < 6,
       )
       this.list =
         hero.dead === undefined && !this.placing
-          ? this.order.arrange(offers(game), hero, pressed)
+          ? this.order.arrange(offers(game), hero, this.pressed)
           : []
       // 覗いている間は、その戸でできることだけを出す。
       const eyed = hero.task?.act === 'peeking' ? hero.task.target : undefined
@@ -218,7 +219,6 @@ export class Play {
         this.pinned = ''
         this.picked = false
       }
-      this.lead.show(this.list[this.pick], this.seconds)
       if (this.list.length > 1) this.hud.ask(this.game, 'choose')
       if (this.paused) break
     }
@@ -311,6 +311,7 @@ export class Play {
       nearby,
       this.sound.captions(),
       now > this.alarm,
+      this.pressed,
       this.order.complete(this.list[this.pick]),
     )
     this.reticle()

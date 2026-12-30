@@ -112,6 +112,7 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
   if (h.hurt && g.tick - h.hurt < 60) s.hurt = (g.tick - h.hurt - 1 + k) / rate
   if (h.stagger > 0) s.stagger = h.stagger / rate
   if (h.shoved !== undefined) s.shoved = h.shoved
+  if (h.pain !== undefined) s.pain = clamp(h.pain / 22)
   if (h.dead !== undefined) {
     s.dead = (g.tick - h.dead - 1 + k) / rate
     if (h.fell !== undefined) s.fell = h.fell

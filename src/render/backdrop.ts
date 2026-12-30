@@ -755,7 +755,8 @@ export class Backdrop {
     // 動いていた部品が背景へ移るコマは空けない。後から届く部品は従来どおりまとめる。
     const urgent = this.dirty.some((r) => r.urgent)
     // コマの間隔が長い時は、切り替えが遅れないように一度に描く量を増やす。
-    const share = Math.min(6, Math.max(2, Math.round((clock - this.clock) * 90)))
+    const share = Math.min(6, Math.max(2, Math.round((clock - this.clock) * 90))),
+      strokes = Math.min(bands, Math.max(1, Math.round((clock - this.clock) * 60)))
     this.clock = clock
     if (settle) this.mended = clock
     if (cast) {
@@ -831,6 +832,8 @@ export class Backdrop {
         r.y1 -= my
       }
       for (const r of strips(mx, my, sheetW, sheetH)) this.fill(into, v, here, r)
+      // 描き足した所だけが新しい日影になるので、間を置かずに残りもそろえる。
+      if (this.stale) this.rested = -1
     }
     let patched = false
     if (this.dirty.length && (settle || urgent)) {
@@ -857,7 +860,8 @@ export class Backdrop {
     }
     // 描き直した所だけが新しい日影になると、影が四角く途切れて見える。同じコマで残りもそろえる。
     const uneven = patched && this.stale
-    if (this.stale && (uneven || clock - this.rested > 0.2)) {
+    // 塗り終える前に初めへ戻すと、コマの間隔が長い時に、上の帯がいつまでも古い影のまま残る。
+    if (this.stale && (uneven || (this.band === bands && clock - this.rested > 0.2))) {
       this.stale = false
       this.rested = clock
       this.band = 0
@@ -870,11 +874,13 @@ export class Backdrop {
       // 1コマに画面の一部ずつ塗り直し、引っ掛かりを減らす。
       const tall = sheetH / bands
       gl.enable(gl.SCISSOR_TEST)
-      gl.scissor(0, tall * this.band, sheetW, tall)
+      const n = Math.min(strokes, bands - this.band)
+      gl.scissor(0, tall * this.band, sheetW, tall * n)
       this.shade(this.now, v, this.at)
       gl.disable(gl.SCISSOR_TEST)
+      this.band += n
       // 抜いた所だけ古い日影が残ると、体の周りに明るさの違う輪が見える。形は同じなので、日影だけを塗り直す。
-      if (++this.band === bands && this.bareAt) this.shadeBare(this.bareAt)
+      if (this.band === bands && this.bareAt) this.shadeBare(this.bareAt)
     }
     return swapped
   }

@@ -129,6 +129,38 @@ test('後から届いた物の影は、同じコマで画面全体にそろう',
   expect(busy).toEqual([false, false])
 })
 
+test('コマの間隔が長くても、日が動いた影は1コマで画面全体に塗り終わる', async ({ page }) => {
+  await start(page)
+  await page.waitForFunction(
+    () => {
+      const { stage, play } = window.app,
+        { hero } = play!.game.state
+      return stage.ready(hero.x, hero.y)
+    },
+    undefined,
+    { timeout: 60000 },
+  )
+  const late = await page.evaluate(() => {
+    const { app } = window,
+      play = app.play!,
+      { backdrop } = app.stage
+    Object.assign(app, { frame: () => {} })
+    play.paused = true
+    play.game.state.time = 12
+    const now = performance.now() / 1000
+    for (let i = 1; i < 40; i++) play.draw(1e-4, now + i * 0.25)
+    // 日を動かしながら描く。塗り残しがあると、影が横の帯で途切れて見える。
+    let count = 0
+    for (let i = 40; i < 90; i++) {
+      play.game.state.time += 0.02
+      play.draw(1e-4, now + i * 0.25)
+      if (backdrop.busy) count++
+    }
+    return count
+  })
+  expect(late).toBe(0)
+})
+
 test('土手の裏に立っても、手前を掘って見せた地面が暗い穴にならない', async ({ page }) => {
   await start(page)
   await page.evaluate(() => {

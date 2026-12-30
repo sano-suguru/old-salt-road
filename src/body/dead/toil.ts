@@ -68,8 +68,8 @@ const chores: Readonly<Record<string, Chore>> = {
     p.hands = both([0.17, -0.02, 1.08], [0.12, 0.1, 1.14])
   },
   stand: (p, m) => {
-    crook(p, 0.02, 0)
-    p.neck = [0, p.neck[1] * 0.4, Math.sin(m.t * 0.23) * 0.7]
+    crook(p, 0.26, 0.36)
+    p.neck = [p.neck[0], p.neck[1], Math.sin(m.t * 0.23) * 0.5]
   },
   weave: (p, _, beat) => {
     crook(p, 0.2, 0.36)
@@ -102,4 +102,8 @@ export function toil(p: Pose, m: Drive, routine: string, held = false) {
   p.lock = 0
   p.knees = both([1, -0.15, 0.1], [1, 0.15, 0.1])
   chore(p, m, Math.sin(t * 1.7) * lapse, Math.sin(t * 0.6) * lapse)
+  // 首の骨が折れていて、頭が肩へ落ちたまま揺れる。背を向けていても、生きた人と見分けられる。
+  if (routine === 'eat') return
+  const lean = 0.7 + trait(m.seed, 42) * 0.35 + 0.07 * Math.sin(t * 1.1)
+  p.neck = [p.neck[0], trait(m.seed, 41) < 0.5 ? -lean : lean, p.neck[2]]
 }

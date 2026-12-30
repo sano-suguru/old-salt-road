@@ -288,6 +288,26 @@ input[type='range']:focus-visible {
 .prompt p.no {
   color: #9a7c6c;
 }
+/* 続きの行動がある側に、小さな矢印を出す。 */
+.prompt.above p:first-of-type::before,
+.prompt.below p:last-of-type::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  margin-left: calc(-4 * var(--px));
+  border: calc(4 * var(--px)) solid transparent;
+  filter: drop-shadow(0 0 calc(1 * var(--px)) #000);
+}
+.prompt.above p:first-of-type::before {
+  bottom: 100%;
+  border-top-width: 0;
+  border-bottom-color: #fff4d8;
+}
+.prompt.below p:last-of-type::after {
+  top: 100%;
+  border-bottom-width: 0;
+  border-top-color: #fff4d8;
+}
 .prompt small {
   margin-left: calc(8 * var(--px));
   color: var(--bad);

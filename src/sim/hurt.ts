@@ -86,6 +86,7 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
   if (h.cls === 'robber') harm *= 1.14
   h.hp -= harm
   h.hurt = state.tick
+  h.pain = harm
   if (b.from === undefined) delete h.shoved
   else h.shoved = b.from
   if (harm > 4) h.gore = clamp(h.gore + harm * 0.009)

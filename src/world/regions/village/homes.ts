@@ -32,6 +32,9 @@ export function homes(s: Site) {
       ['dryingRack', {}],
     ],
   })
+  // 夜でも薬屋と分かるように、戸口の脇に灯りを提げ、薬草を干しておく。
+  s.put('lanternPost', 422.5, 231.2, { lit: true })
+  s.put('dryingRack', 427.6, 231.3)
   const [shop, kitchen, room, attic] = physic.rooms
   // 奥の寝台。リーゼから話を聞くまでは、中を見せない。
   const cot = s.items.findLast((i) => i.part === 'cot')!,

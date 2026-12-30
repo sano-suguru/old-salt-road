@@ -10,7 +10,7 @@ import type { Game } from '../sim/game.ts'
 import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
-import { rate, type Built } from '../sim/state.ts'
+import { isNight, rate, type Built } from '../sim/state.ts'
 import { dropping, falling, landed, start, under, type Collapse } from '../world/collapse.ts'
 import { begun, done, ends, fling, pose, type Fall } from '../world/fall.ts'
 import { layerOf, type Pulse } from '../world/pulse.ts'
@@ -206,7 +206,8 @@ export function objects(
   knocks?: ReadonlyMap<string, number>,
 ) {
   const { state, site, space } = g,
-    h = state.hero
+    h = state.hero,
+    night = isNight(state)
   out.length = 0
   const close = (p: Pos, r = far) => p.layer === h.layer && Math.hypot(p.x - h.x, p.y - h.y) < r
   for (const d of site.doors) {
@@ -229,11 +230,25 @@ export function objects(
       })
       continue
     }
+    // 中に灯りのある家は、夜になると閉じた窓が内から明るむ。中へ入れば、ただの鎧戸に見える。
+    if (
+      d.kind === 'window' &&
+      d.house?.item.lit &&
+      night &&
+      !s.open &&
+      s.hp > 0 &&
+      !s.boards &&
+      site.room({ ...h, z: h.z + 0.3 })?.house !== d.house
+    ) {
+      const m = middle(d)
+      out.push({ part: 'windowPane', x: m.x, y: m.y, z: d.z, turn: d.turn, size: d.h, lit: true })
+      continue
+    }
     const stage = wear(d, s.hp),
       left = state.flags[`board/${d.id}`],
       at = knocks?.get(d.id),
       t = at === undefined ? 0 : g.tick + k - at,
-      shake = at === undefined ? 0 : Math.cos(t * 1.43) * 0.062 * clamp(1 - t / 9) ** 2
+      shake = at === undefined ? 0 : Math.cos(t * 1.43) * 0.1 * clamp(1 - t / 9) ** 2
     if (s.hp > 0 || stage) {
       out.push({
         part: stage ? d.part + stage : d.part,

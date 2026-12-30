@@ -1,4 +1,5 @@
 import { clamp, dist, toward, turnTo } from '../../core/math.ts'
+import { core } from '../../world/regions/heart/mains.ts'
 import type { FoeDef } from '../data/foes.ts'
 import { deeds, tryBlow } from '../foes/blow.ts'
 import { mood } from '../foes/dead.ts'
@@ -104,7 +105,14 @@ export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
   const slow = stage >= 2 ? 0.75 : 1
   go(g, f, d, h, { speed: (v.d > 7 || phase === 3 ? d.fast : d.walk) * slow, stop: 3.8 })
 }
-// 床を伝わる鼓動。輪が足元に届いた時に当たる。骨の囲いの陰までは届かず、避けていれば越せる。
+// 二人の間に、心臓の塊が挟まっているか。
+const mass = 3.6
+const screened = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+  const [dx, dy] = [b.x - a.x, b.y - a.y],
+    u = clamp(((core.x - a.x) * dx + (core.y - a.y) * dy) / (dx * dx + dy * dy || 1))
+  return Math.hypot(a.x + dx * u - core.x, a.y + dy * u - core.y) < mass
+}
+// 床を伝わる鼓動。輪が足元に届いた時に当たる。心臓と骨の囲いの陰までは届かず、避けていれば越せる。
 export const crossing = 0.8
 deeds['pulse'] = (g, f) => {
   // 打ち終えて動けない間も、胸は開いている。
@@ -124,6 +132,7 @@ export function ripple(g: Game, f: Foe) {
   if (s > ring || s > ring * Math.sqrt(u)) return
   f.form['wave'] = 0
   if (h.dead !== undefined || h.layer !== f.layer || h.act?.name === 'dodge') return
+  if (screened(f, h)) return
   const from = { x: f.x, y: f.y, z: f.z + 1.6 }
   if (g.space.ray(f.layer, from, { x: h.x, y: h.y, z: h.z + 0.8 }, 'fly') < 0.97) return
   harmHero(g, {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Lead, Order } from '../src/app/order.ts'
+import { Order } from '../src/app/order.ts'
 import type { Offer } from '../src/sim/offers.ts'
 
 const offer = (act: string): Offer => ({
@@ -87,24 +87,25 @@ describe('行動の並び順', () => {
     expect(new Order().arrange(list, at)).toHaveLength(3)
   })
 })
-describe('押した行動', () => {
-  it('先頭が入れ替わった直後に押すと、それまで見えていた方を選ぶ', () => {
-    const lead = new Lead(),
-      list = [offer('door'), offer('body')]
-    lead.show(offer('body'), 1)
-    expect(lead.meant(list, 1.1)).toBeUndefined()
-    // 敵が近づき、遺体を探る行動が下げられた。
-    lead.show(offer('door'), 2)
-    expect(lead.meant(list, 2.2)?.act).toBe('body')
-    expect(lead.meant(list, 2.5)).toBeUndefined()
+describe('欠かせない行動', () => {
+  const heart = { ...offer('deed'), main: true }
+  const nail = { ...offer('nail'), why: '金槌がない' }
+  it('立ち止まったまま後から届いても、前からあった行動より先に出す', () => {
+    const order = new Order()
+    order.arrange([nail, offer('burnBody')], at)
+    expect(acts(order.arrange([nail, offer('burnBody'), heart], at))).toEqual([
+      'deed',
+      'burnBody',
+      'nail',
+    ])
   })
-  it('もうできない行動と、自分で選び直した後には働かない', () => {
-    const lead = new Lead()
-    lead.show(offer('body'), 1)
-    lead.show(offer('door'), 2)
-    expect(lead.meant([offer('door')], 2.1)).toBeUndefined()
-    expect(lead.meant([offer('door'), { ...offer('body'), why: '空' }], 2.1)).toBeUndefined()
-    lead.show(offer('talk'), 3, true)
-    expect(lead.meant([offer('door'), offer('talk')], 3.1)).toBeUndefined()
+  it('まだできない間は、できる行動の後に出す', () => {
+    const far = { ...offer('land'), main: true, why: '岸が遠い' }
+    expect(acts(new Order().arrange([far, offer('cargo')], at))).toEqual(['cargo', 'land'])
+  })
+  it('追われている間も、眠れない理由は寝床で出す', () => {
+    const rest = { ...offer('rest'), why: '北に、何かいる' }
+    expect(acts(new Order().arrange([rest, nail], at, true))).toEqual(['rest'])
+    expect(acts(new Order().arrange([rest, offer('douse')], at))[0]).toBe('rest')
   })
 })

@@ -20,6 +20,7 @@ export const roadTopics: readonly Topic[] = [
     needs: [['coin', 6]],
     sets: ['bandToll'],
     again: true,
+    late: true,
   }),
   t('sergeant', 'food', 'パンを渡す', ['……焼いたやつか。', 'おい、四つに切れ。均等にだぞ。'], {
     if: [...toll, 'bandEye<1'],
@@ -27,13 +28,20 @@ export const roadTopics: readonly Topic[] = [
     sets: ['bandToll'],
     trust: 1,
     again: true,
+    late: true,
   }),
   t(
     'sergeant',
     'tollMore',
     '通行料を払う',
     ['14枚だ。', '高い？　その格好で、よそを回ってみるか。'],
-    { if: [...toll, 'bandEye>=1'], needs: [['coin', 14]], sets: ['bandToll'], again: true },
+    {
+      if: [...toll, 'bandEye>=1'],
+      needs: [['coin', 14]],
+      sets: ['bandToll'],
+      again: true,
+      late: true,
+    },
   ),
   t(
     'sergeant',
@@ -45,12 +53,14 @@ export const roadTopics: readonly Topic[] = [
       needs: [['bread', 2]],
       sets: ['bandToll'],
       again: true,
+      late: true,
     },
   ),
   t('sergeant', 'dare', '払わない', ['そうか。', '……悪いな。こっちも、食ってないんだ。'], {
     if: [...toll, 'bandEye>=1'],
     sets: ['bandDare'],
     again: true,
+    late: true,
   }),
   t(
     'sergeant',
@@ -61,6 +71,7 @@ export const roadTopics: readonly Topic[] = [
       if: [...toll, 'bandEye<1', 'bandFear'],
       sets: ['bandAwe'],
       again: true,
+      late: true,
     },
   ),
   t(
@@ -71,6 +82,7 @@ export const roadTopics: readonly Topic[] = [
     {
       if: [...toll, 'bandEye<1', '!bandFear'],
       again: true,
+      late: true,
     },
   ),
   t(
@@ -81,7 +93,7 @@ export const roadTopics: readonly Topic[] = [
       '見張りは、外を見る仕事だ。途中から、中を見ろと言われた。',
       '門を閉めて、昨日の当番を撃つ。3人撃った所で、縄を垂らして降りた。',
     ],
-    { if: ['!bandYield'], trust: 1 },
+    { if: ['!bandYield'], trust: 1, late: true },
   ),
   t(
     'sergeant',
@@ -109,6 +121,7 @@ export const roadTopics: readonly Topic[] = [
   ),
   t('sergeant', 'spare', '荷はどこだ？', ['あの箱だ。', '……パンは、半分残してくれ。'], {
     if: ['bandYield'],
+    late: true,
   }),
   // ユッタ
   t(
@@ -130,7 +143,7 @@ export const roadTopics: readonly Topic[] = [
       '距離を測る。布を結んであるのが、私の杭だ。',
       '杭のある所は、私が歩けた所だ。迷ったら布を探せ。',
     ],
-    { legs: [0], trust: 1 },
+    { legs: [0], trust: 1, late: true },
   ),
   t(
     'surveyor',
@@ -159,6 +172,7 @@ export const roadTopics: readonly Topic[] = [
       sets: ['surveyorLeg'],
       gives: ['rope', 'coin*8'],
       trust: 2,
+      late: true,
     },
   ),
   t(
@@ -180,7 +194,7 @@ export const roadTopics: readonly Topic[] = [
       '最後の線を引く前に、手が止まった。あれは、土地の図じゃない。',
       '持ち帰れば、次は測量士じゃない連中が来る。鋸と、樽を持って。',
     ],
-    { legs: [2], trust: 1 },
+    { legs: [2], trust: 1, late: true },
   ),
   t(
     'surveyor',
@@ -199,14 +213,14 @@ export const roadTopics: readonly Topic[] = [
     'burnt',
     '地図は？',
     ['燃やした。よく燃えたよ。', '一枚だけ残ってる。頭の中に。それは、燃やし方が分からない。'],
-    { legs: [3] },
+    { legs: [3], late: true },
   ),
   t(
     'surveyor',
     'step',
     '何の形だった？',
     ['言わない。言ったら、あんたは歩けなくなる。', '一つだけ。踏む時は、そっと踏め。'],
-    { legs: [3], trust: 1 },
+    { legs: [3], trust: 1, late: true },
   ),
   // クレメンス
   t(
@@ -228,7 +242,7 @@ export const roadTopics: readonly Topic[] = [
       '夜、耳の奥で鳴るのです。どくん、と。海の向こうでも、聞こえました。',
       'みな、地鳴りだと言う。私には、苦しんでいる音に聞こえる。',
     ],
-    { legs: [0], trust: 1 },
+    { legs: [0], trust: 1, late: true },
   ),
   t(
     'monk',
@@ -268,7 +282,7 @@ export const roadTopics: readonly Topic[] = [
       '戸を開けて、待ちました。三晩。',
       '四日目から、隣で膝をつくようになった。怖くなくなった、とは言いません。',
     ],
-    { legs: [2], trust: 1 },
+    { legs: [2], trust: 1, late: true },
   ),
   t(
     'monk',
@@ -360,7 +374,7 @@ export const roadTopics: readonly Topic[] = [
     'barrel',
     '樽はどうした？',
     ['谷へ捨てた。惜しくて、二度、拾いに行った。', '三度目に、ちゃんと捨てた。'],
-    { legs: [2, 3], if: ['buyerCured'], trust: 1 },
+    { legs: [2, 3], if: ['buyerCured'], trust: 1, late: true },
   ),
   t(
     'buyer',
@@ -393,14 +407,14 @@ export const roadTopics: readonly Topic[] = [
       '要らん。あれは真面目なだけで、字が読めん。',
       'それより、館の書記の部屋へ運んでくれ。机が空のままだ。',
     ],
-    { legs: [0], sets: ['clerkAsk'] },
+    { legs: [0], sets: ['clerkAsk'], late: true },
   ),
   t(
     'clerk',
     'carry',
     '袋に入れて、館へ運ぶ',
     ['袋はやめろ。……ほかにないのか。', '仕方ない。揺らすなよ。書記の部屋の、机の上だ。'],
-    { legs: [0], if: ['clerkAsk'], sets: ['clerkCarry'], trust: 2 },
+    { legs: [0], if: ['clerkAsk'], sets: ['clerkCarry'], trust: 2, late: true },
   ),
   t(
     'clerk',
@@ -421,7 +435,7 @@ export const roadTopics: readonly Topic[] = [
       '署名は上の者だ。上の者は、見張りの城塞へ逃げた。高い所なら、起きてくる前に見えるからと。',
       'それからは、向こうがこちらを見ている。',
     ],
-    { legs: [1] },
+    { legs: [1], late: true },
   ),
   t(
     'clerk',
@@ -431,6 +445,6 @@ export const roadTopics: readonly Topic[] = [
       '茶が飲めん。あとは、前と変わらん。',
       '引き出しの金は使え。給金だ。体の分だから、遠慮は要らん。',
     ],
-    { legs: [1], gives: ['coin*14'], trust: 1 },
+    { legs: [1], gives: ['coin*14'], trust: 1, late: true },
   ),
 ]
