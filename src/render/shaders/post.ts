@@ -328,6 +328,33 @@ const mirror = `
   else if(open(q+ivec2(-1,0)))own+=vec3(.12,.13,.15)*offing.y;
  }
 `
+const reflection = `
+ vec4 face=texelFetch(bearing,q,0);
+ if(abs(face.a*255.-150.)<2.){
+  // 水面から測った高さの2倍だけ上にある画素を探し、上下を返した像にする。重なれば手前の物を映す。
+  float z=deep(q),near=-1e6,was=0.,past=z;
+  int offsetY=0,limit=min(112,${H}-q.y);
+  for(int i=2;i<limit;i+=4){
+   vec4 front=vec4(deep(q+ivec2(0,i)),deep(q+ivec2(0,i+1)),deep(q+ivec2(0,i+2)),deep(q+ivec2(0,i+3)));
+   vec4 offset=float(i)+vec4(0.,1.,2.,3.);
+   vec4 tall=(front-z)*sinB*projection.z+offset*cosB;
+   vec4 miss=offset-tall*2.*cosB;
+   vec4 last=vec4(was,miss.xyz),prev=vec4(past,front.xyz);
+   bvec4 close=lessThan(abs(miss),vec4(1.6)),side=lessThan(miss*last,vec4(0.));
+   // 深さは4行ずつ比べる。わずかな差なら先の像が残るので、候補は元の順で選ぶ。
+   if(any(close)||any(side)){
+    for(int j=0;j<4;j++){
+     if(i+j<limit&&(close[j]||side[j]&&abs(front[j]-prev[j])<.35)&&front[j]>near+.02){near=front[j];offsetY=i+j;}
+    }
+   }
+   was=miss.w;past=front.w;
+  }
+  vec3 seen=vec3(0.);float hit=0.;
+  if(offsetY>0){seen=pick(q+ivec2(0,offsetY));hit=1.;}
+  own=mix(own,seen*vec3(.8,.86,1.),.72*hit);
+  outputColor=vec4(own,1.);return;
+ }
+`
 const glow = `
  ivec2 q=ivec2(gl_FragCoord.xy);
  bool behind=open(q);
@@ -348,23 +375,7 @@ float at(ivec2 q){return luma(pick(q));}
 ${sea ? water : ''}void draw(){
  ivec2 q=ivec2(gl_FragCoord.xy);
  vec3 own=pick(q);
- vec4 face=texelFetch(bearing,q,0);
- ${sea ? mirror : ''}
- if(abs(face.a*255.-150.)<2.){
-  // 水面から測った高さの2倍だけ上にある画素を探し、上下を返した像にする。重なれば手前の物を映す。
-  float z=deep(q),near=-1e6,was=0.,past=z;
-  vec3 seen=vec3(0.);float hit=0.;
-  for(int i=2;i<112;i++){
-   ivec2 to=q+ivec2(0,i);
-   if(to.y>${H - 1})break;
-   float front=deep(to),tall=(front-z)*sinB*projection.z+float(i)*cosB;
-   float miss=float(i)-tall*2.*cosB;
-   if((abs(miss)<1.6||miss*was<0.&&abs(front-past)<.35)&&front>near+.02){near=front;seen=pick(to);hit=1.;}
-   was=miss;past=front;
-  }
-  own=mix(own,seen*vec3(.8,.86,1.),.72*hit);
-  outputColor=vec4(own,1.);return;
- }
+ ${sea ? mirror : reflection}
  float m=luma(own),n=at(q+ivec2(0,1)),s=at(q-ivec2(0,1)),e=at(q+ivec2(1,0)),w=at(q-ivec2(1,0));
  float low=min(m,min(min(n,s),min(e,w))),high=max(m,max(max(n,s),max(e,w)));
  float range=high-low;
