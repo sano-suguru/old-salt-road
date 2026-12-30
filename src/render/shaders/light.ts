@@ -37,18 +37,24 @@ float wall(int row,vec2 d,out float axis){
  axis=abs(axis);
  return texelFetch(reach,ivec2(face*${rays}+bin,row),0).r;
 }
+float ray(int row,vec2 d,float lo,float hi){
+ float axis,stop=wall(row,d,axis);
+ return smoothstep(hi,lo,axis-stop);
+}
 // 遮る物の縁から遠いほど、影の境を広くぼかす。blur が負の壁の面では、隣の面に触れただけの光を影に数えない。
 float clear(int row,vec2 d,float blur,float lo,float hi){
- float axis,stop=wall(row,d,axis),free=smoothstep(hi,lo,axis-stop);
+ float free=ray(row,d,lo,hi);
  if(blur==0.)return free;
  if(blur<0.){lo=.35;hi=.8;}
- // 中央と両端がそろって明るいか暗い所は境ではないので、間を調べない。画面の大半を占める。
- for(int i=0;i<6;i++){
-  if(i==2&&(free==0.||free==3.))return free/3.;
-  float a=(i%2==0?-1.:1.)*float(3-i/2)/3.*blur;
-  stop=wall(row,d+vec2(-d.y,d.x)*a,axis);
-  free+=smoothstep(hi,lo,axis-stop);
- }
+ // 中央と両端がそろえば残りの4点は調べない。
+ vec2 turn=vec2(-d.y,d.x);
+ free+=ray(row,d-turn*blur,lo,hi);
+ free+=ray(row,d+turn*blur,lo,hi);
+ if(free==0.||free==3.)return free/3.;
+ free+=ray(row,d-turn*(2./3.*blur),lo,hi);
+ free+=ray(row,d+turn*(2./3.*blur),lo,hi);
+ free+=ray(row,d-turn*(1./3.*blur),lo,hi);
+ free+=ray(row,d+turn*(1./3.*blur),lo,hi);
  return free/7.;
 }
 // 近くの足元は背後でも分かる。高い屋根は手前の壁に隠れない。
@@ -349,16 +355,16 @@ void main(){
   rim=.8*max(step(.14,z-by.z),max(step(.2,z-by.y),step(.2,z-by.x)));
   rim=max(rim,.8*step(.55,n.z)*step(under,.35)*step(abs(by.w-z),.12));
  }
- // 届く灯りだけを先に選ぶ。多くの画素に届くのは1つか2つで、残りの計算を丸ごと省ける。
- // 画面の区画ごとに、区画へ届く灯りだけが詰めて送られてくる。番号を固定して書き並べると、繰り返しで調べるより速い。
- int lamp[${lampLimit}],reached=0;
- float beams[${lampLimit}];
- ${Array.from({ length: lampLimit }, (_, i) => `if(lampCount>${i}&&distance(p.xy,lamps[${i}].xy)<hues[${i}].w){float w=beam(${i},p-lamps[${i}].xyz,p.z,blur);if(w>0.){lamp[reached]=${i};beams[reached++]=w;}}`).join('\n ')}
+ // 遮りの表と同じ順で、届いた灯りから色を加える。
  float fire=0.,search=0.;
- for(int k=0;k<reached;k++){
-  int i=lamp[k];
+ vec3 tint=fogColor*2.1+night.rgb*.12;
+ if(lampCount>0)for(int i=0;i<lampCount;i++){
+  if(distance(p.xy,lamps[i].xy)>=hues[i].w)continue;
+  float power=beam(i,p-lamps[i].xyz,p.z,blur);
+  if(power<=0.)continue;
   vec3 d=lamps[i].xyz-p;
-  float power=beams[k];
+  // 霧は人物の影を掛ける前の灯りで染める。
+  if(mist.x>0.)tint+=hues[i].rgb*power*.16;
   if(cones[i].w>0.)search+=power;
   else fire+=power;
   // 人物は灯りを遮り、その向こうへ長い影を落とす。
@@ -474,8 +480,6 @@ void main(){
   vec2 w=p.xy*.17+vec2(mist.z*.05,-mist.z*.03);
   float bank=sin(w.x*1.3+sin(w.y*1.7+mist.z*.04))+sin(w.y*2.1+1.7*sin(w.x*.9))+.5*sin(w.x*3.7+w.y*2.9+mist.z*.09);
   float veil=mist.x*smoothstep(-.4,2.1,bank)*exp(-max(tall,0.)*.75)*smoothstep(2.5,9.,r);
-  vec3 tint=fogColor*2.1+night.rgb*.12;
-  for(int k=0;k<reached;k++)tint+=hues[lamp[k]].rgb*beams[k]*.16;
   c=mix(c,tint,min(veil,.9));
  }
  float air=1.-exp(-r*fog);

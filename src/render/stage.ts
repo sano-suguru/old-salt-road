@@ -46,7 +46,7 @@ import * as terrain from './shaders/ground.ts'
 import * as lighting from './shaders/light.ts'
 import * as coast from './shaders/offing.ts'
 import * as post from './shaders/post.ts'
-import { chartCells, chartMetres, type Sight } from './sight.ts'
+import { chartCells, chartMetres, lightAreas, type Sight } from './sight.ts'
 import { sheetTall, sheetWide, sprites } from './sprites.ts'
 
 const two = <T>(make: () => T): [T, T] => [make(), make()]
@@ -181,14 +181,10 @@ const local = (it: Item, x: number, y: number) => {
 const slack = 48
 // 揺れる物をひと通り描き直すコマ数。
 const turnover = 6
-// 灯りを選び分ける区画の一辺。
-const patch = 80
-const slice = (l: Float32Array, size: number, i: number) => [
-  ...l.subarray(i * size, (i + 1) * size),
-]
 type Slow = { key: string; x: number; y: number; age: number; boxes: Patch[] }
 export class Stage {
   readonly canvas: HTMLCanvasElement
+  private readonly lights = new Float32Array(4 * lampLimit)
   private kit!: Kit
   private programs!: ReturnType<typeof compile>
   private atlas!: Atlas
@@ -480,48 +476,33 @@ export class Stage {
     gl.bindVertexArray(this.blank)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  // 画面を区画に分け、それぞれへ届く灯りだけを詰めて送って計算する。
   private patches(p: Program, sight: Sight, camera: Camera) {
     const { gl } = this.kit,
-      seen = Array.from({ length: sight.count }, (_, i) => {
-        const lamp = slice(sight.lamps, 4, i),
-          hue = slice(sight.hues, 4, i),
-          cone = slice(sight.cones, 4, i),
-          [x = 0, y = 0, z = 0, power = 0] = lamp,
-          at = project(camera, x, y, z)
-        return {
-          i,
-          power,
-          x: at.x + W / 2,
-          y: H / 2 - at.y,
-          // 光の筋は高さを問わず届くので、絞らない。カメラは画素に合わせて置くので、余裕を持たせる。
-          r: cone[3] ? Infinity : hue[3]! * camera.k + 3,
-          sets: { lamps: lamp, hues: hue, cones: cone },
-          storey: slice(sight.storeys, 3, i),
-        }
-      }).filter((l) => l.power > 0)
-    let sent = ''
-    gl.enable(gl.SCISSOR_TEST)
-    for (let y = 0; y < H; y += patch)
-      for (let x = 0; x < W; x += patch) {
-        const near = seen.filter(
-            (l) => Math.hypot(l.x - clamp(l.x, x, x + patch), l.y - clamp(l.y, y, y + patch)) < l.r,
-          ),
-          key = near.map((l) => l.i).join()
-        if (key && key !== sent) {
-          sent = key
-          for (const k of ['lamps', 'hues', 'cones'] as const) {
-            const all = near.flatMap((l) => l.sets[k])
-            gl.uniform4fv(p.at(k), all)
+      areas = lightAreas(camera, sight).toSorted((a, b) => a.mask - b.mask)
+    if (areas.length > 1) gl.enable(gl.SCISSOR_TEST)
+    const slots: number[] = []
+    let sent = -1
+    // 同じ組み合わせの区画を続けて描けば、灯りを送り直さずに済む。
+    for (const { x, y, w, h, mask } of areas) {
+      if (mask !== sent) {
+        sent = mask
+        slots.length = 0
+        for (let i = 0; i < sight.count; i++) if (mask & (1 << i)) slots.push(i)
+        gl.uniform1i(p.at('lampCount'), slots.length)
+        if (mask)
+          for (const k of ['lamps', 'hues', 'cones', 'storeys'] as const) {
+            const size = k === 'storeys' ? 3 : 4
+            let n = 0
+            for (const i of slots)
+              for (let j = 0; j < size; j++) this.lights[n++] = sight[k][i * size + j]!
+            if (size === 3) gl.uniform3fv(p.at(k), this.lights, 0, n)
+            else gl.uniform4fv(p.at(k), this.lights, 0, n)
           }
-          const storeys = near.flatMap((l) => l.storey)
-          gl.uniform3fv(p.at('storeys'), storeys)
-        }
-        gl.uniform1i(p.at('lampCount'), near.length)
-        gl.scissor(x, y, patch, patch)
-        this.full()
       }
-    gl.disable(gl.SCISSOR_TEST)
+      if (areas.length > 1) gl.scissor(x, y, w, h)
+      this.full()
+    }
+    if (areas.length > 1) gl.disable(gl.SCISSOR_TEST)
   }
   private things(
     p: ReturnType<typeof compile>['brick'],
@@ -1358,6 +1339,8 @@ export class Stage {
       far,
     )
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
+    // 面を照らす時だけ、区画に合わせて patches で灯りを渡す。
+    if (p === this.programs.light) return
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
     gl.uniform3fv(p.at('storeys'), sight.storeys)
