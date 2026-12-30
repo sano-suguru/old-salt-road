@@ -15,7 +15,7 @@ import {
 test.describe.configure({ mode: 'parallel' })
 
 // 最後の番人を倒した所まで進んだ事にして、心臓の前の選択を開く。
-async function choose(page: Page, text: string) {
+async function open(page: Page) {
   await page.evaluate(() => {
     const { play } = window.app,
       { game } = play!
@@ -24,6 +24,9 @@ async function choose(page: Page, text: string) {
     game.set('sextonDown', 1)
     play!.onnews({ kind: 'panel', panel: 'choose', target: '' })
   })
+}
+async function choose(page: Page, text: string) {
+  await open(page)
   await pressIn(page, text)
   await expect(screen(page, 'ending')).toBeVisible({ timeout: 30000 })
   // 押すたびに次の文へ進み、最後の文で、次にすることを選べる。
@@ -39,6 +42,42 @@ async function choose(page: Page, text: string) {
     .toBe(true)
 }
 
+test('最後の選択は、マウスがどこにあっても、印と説明と決定キーの先が同じ', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page)
+  await open(page)
+  const list = screen(page, 'choose'),
+    then = list.locator('.then'),
+    second = list.getByRole('button', { name: '4本の楔を、すべて抜く' }),
+    at = (await second.boundingBox())!
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  // 二番目の項目が出る所へマウスを置いたまま、もう一度開く。
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+  await open(page)
+  const same = async (name: string, text: string) => {
+    await expect(list.locator('button:focus')).toHaveText(name)
+    await expect(then).toContainText(text)
+    const marked = await list
+      .locator('nav button')
+      .evaluateAll((all) =>
+        all.filter((b) => getComputedStyle(b).backgroundImage !== 'none').map((b) => b.textContent),
+      )
+    expect(marked).toEqual([name])
+  }
+  await page.waitForTimeout(400)
+  await same('4本の楔を、心臓まで打ち込む', '死者は眠る。')
+  await page.mouse.move(at.x + at.width / 2 + 3, at.y + at.height / 2)
+  await same('4本の楔を、すべて抜く', '眠っていたものが起きる。')
+  await page.mouse.move(900, 120)
+  await same('4本の楔を、すべて抜く', '眠っていたものが起きる。')
+  await page.mouse.click(900, 120)
+  await page.waitForTimeout(200)
+  await same('4本の楔を、すべて抜く', '眠っていたものが起きる。')
+  await page.keyboard.press('ArrowDown')
+  await same('両手を当てて、ここに残る', '当て続けている間だけ')
+  expect(bad).toEqual([])
+})
 test('倒れると次のクラスを選び、前の主人公の遺体が残った同じ世界で続けられる', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)

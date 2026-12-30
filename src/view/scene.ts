@@ -31,6 +31,7 @@ import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
+import { hush, taint, wells } from './welling.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
@@ -384,7 +385,7 @@ export class Scene {
     const lamps: Lamp[] = []
     const quelled = g.site.posts
       .filter((p) => p.use === 'stake' && g.flag(`stake/${textOf(p, 'id')}`))
-      .map((p) => [p.x, p.y, 48] as const)
+      .map((p) => [p.x, p.y, hush(g, textOf(p, 'id')!, k)] as const)
     const bodies = this.bodies
     bodies.count = 0
     bodies.models.length = 0
@@ -625,6 +626,7 @@ export class Scene {
     objects(g, this.things, (p) => this.sight.sees(p), k, beat, this.effects.knocks)
     if (boat) this.things.push(...boat.thrown)
     marks(g, this.scuffs, o.gore)
+    wells(g, this.scuffs, k, beat, o.gore)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
     cracks(g, this.scuffs)
     if (this.ghost) builtThings(this.ghost, this.things)
@@ -728,6 +730,8 @@ export class Scene {
       air: this.air,
       beat,
       ripple: this.effects.ripple,
+      heave: this.effects.heave,
+      taint: taint(g, k),
       quelled,
       leaks: room && leaks(g, room),
       throb: throb(g, k, o.shake),

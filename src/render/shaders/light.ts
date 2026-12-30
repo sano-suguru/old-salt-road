@@ -119,6 +119,7 @@ uniform vec3 dim;
 uniform float blood;
 uniform int cave;
 uniform vec4 ripple;
+uniform vec4 heave,taint;
 uniform float rippling;
 uniform vec3 quelled[4];
 uniform ivec2 leaking;
@@ -150,6 +151,11 @@ float swell(vec2 p,float t,float rough){
  float fine=roll(vec2(q.x*4.6-t*.9,q.y*1.5+t*.2)+23.);
  return mix(mid*.45+fine*.55,big*.5+mid*.32+fine*.18,rough);
 }
+float stilled(vec2 q){
+ float still=0.;
+ for(int i=0;i<4;i++)still=max(still,1.-smoothstep(quelled[i].z*.8,quelled[i].z+.01,distance(q,quelled[i].xy)));
+ return still;
+}
 void main(){
  ivec2 at=ivec2(gl_FragCoord.xy);
  vec4 tile=texelFetch(albedo,at,0);
@@ -168,8 +174,7 @@ void main(){
   // 地面の下の鼓動に合わせて、血だけが明滅する。
   if(b.a>.3&&b.a<.4){
    // 楔を打ち直した所の血は冷えて固まる。
-   float still=0.;
-   for(int i=0;i<4;i++)still=max(still,1.-smoothstep(quelled[i].z*.8,quelled[i].z+.01,distance(p.xy,quelled[i].xy)));
+   float still=stilled(p.xy);
    tile.rgb*=mix(mix(.62,1.35,mist.y),.14,still);
    // 昼は乾いた血の色に留め、夜は内側から熾火のように光らせる。
    if(cave==0)tile.rgb*=mix(vec3(1.),vec3(2.1,2.7,1.8),(1.-day)*(1.-still));
@@ -192,6 +197,17 @@ void main(){
   rough=smoothstep(.3,.05,abs(p.z));
   vec2 w=floor(p.xy*24.)/24.;
   float h=swell(w,t,rough),u=h-swell(w+vec2(.12,0.),t,rough),v=h-swell(w+vec2(0.,.12),t,rough);
+  float lift=0.;
+  vec3 spill=vec3(0.);
+  if(heave.w>0.){
+   // 楔に押された血が、輪になって重くうねる。輪は少し歪ませ、的のような同心円に見せない。
+   vec2 d=w-heave.xy;
+   float back=heave.z-length(d)+.5*(roll(w*.9)-.5);
+   lift=back<0.?0.:heave.w*sin(min(back*4.2,14.))*exp(-back*.6);
+   h+=.42*lift;
+   vec2 slope=d/max(length(d),.1)*lift*.5;
+   u+=slope.x;v+=slope.y;
+  }
   n=normalize(vec3(u*1.5,v*1.5,1.));
   // うねりの高さを数段の色に分け、いちばん高い所だけに細い波頭を引く。
   float band=floor(h*6.+(dust(w*24.)-.5)*.3)/6.;
@@ -216,8 +232,20 @@ void main(){
   foam=max(foam,smoothstep(.09,.0,deep)*mix(.35,.8,rough)*step(.3,roll(w*7.+t*.25)));
   tile.rgb=mix(tile.rgb,vec3(.62,.66,.64),clamp(foam+crest*.3,0.,.9)*(1.-blood));
   // 神の血は、沈んだ所ほど暗く赤く、盛り上がった所が金色に光る。
+  if(taint.z>0.&&blood<.5){
+   // 水へ溶けた血。むらのある縁が、ゆっくり動く。
+   float far=distance(w,taint.xy)+1.7*(roll(w*.9+t*.04)-.5)+.6*(roll(w*3.1-t*.06)-.5);
+   float thick=floor(smoothstep(taint.z,taint.z*.6,far)*5.+.5)/5.;
+   tile.rgb=mix(tile.rgb,mix(vec3(.15,.016,.013),vec3(.05,.014,.013),taint.w)*(.65+.8*band),.94*thick);
+   float seam=step(abs(roll(w*1.3+vec2(t*.03,3.))-.5),.022)*step(.55,roll(w*.8+7.))*thick;
+   spill=seam*(1.-taint.w)*vec3(.95,.24,.05)*mix(.5,1.1,mist.y);
+  }
   ichor=blood*mix(vec3(.2,.012,.012),vec3(1.05,.42,.08),clamp(band*band*.9+.5*crest+.25*foam,0.,1.))*mix(.75,1.35,mist.y);
+  if(blood>0.)ichor*=mix(1.,.2,stilled(p.xy));
+  // 押された輪の背は、奥の光を透かす。
+  ichor+=blood*max(lift,0.)*vec3(.5,.13,.02);
   tile.rgb=mix(tile.rgb,ichor,blood);
+  ichor+=spill;
  }
  // 雨に濡れた面は色が深くなり、平らな所には水たまりができる。
  float damp=water?0.:rainy*(1.-cover)*(1.-cover),pool=0.,shore=0.,bare=0.;

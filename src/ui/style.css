@@ -1166,7 +1166,7 @@ div.classes {
 .fate nav button {
   color: #a9a496;
 }
-:is([data-by='keys'] .fate nav button:focus, [data-by='mouse'] .fate nav button:hover) {
+.fate nav button:focus {
   color: #fff4d8;
   background: linear-gradient(#c93a22, #c93a22) left center / calc(2 * var(--px)) 70% no-repeat;
 }

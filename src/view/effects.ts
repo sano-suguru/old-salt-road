@@ -17,6 +17,7 @@ import { partOf } from '../world/site.ts'
 import type { Drift } from './airs.ts'
 import { shaken } from './below.ts'
 import { gale, gust, heading } from './breeze.ts'
+import { wedges } from './welling.ts'
 
 // 火の粉、煙、血、水しぶき、雨、葉。見た目だけの粒で、状態には戻さない。
 type Rgb = readonly [number, number, number]
@@ -115,6 +116,7 @@ export class Effects {
   clear() {
     this.list.length = 0
     this.wave.t = 9
+    this.surge.t = 9
     this.debt.clear()
     this.knocks.clear()
   }
@@ -463,6 +465,43 @@ export class Effects {
     if (u >= 2) return undefined
     return [x, y, z, far * Math.min(1, Math.sqrt(u)), u < 1 ? 1 : 2 - u]
   }
+  // 水か血に浸かった楔を打った時の波。
+  private surge = { x: 0, y: 0, high: 0, t: 9 }
+  get heave(): readonly [number, number, number, number] | undefined {
+    const { x, y, high, t } = this.surge,
+      left = high * Math.exp(-t * 0.75)
+    return left < 0.02 ? undefined : [x, y, 0.8 + t * 3, left]
+  }
+  // 楔の根元の割れ目から、血が重く盛り上がってこぼれる。share は打ち終えるまでの割合。
+  private well(g: Game, p: { layer: number; x: number; y: number }, share: number) {
+    const w = wedges(g).find((o) => o.layer === p.layer && Math.hypot(o.x - p.x, o.y - p.y) < 6)
+    if (!w) return
+    const level = g.space.water(w.layer, w.x, w.y),
+      z = w.wet ? Math.max(w.z, level) : w.z
+    if (w.wet) this.surge = { x: w.x, y: w.y, high: 0.9 + 0.5 * share, t: 0 }
+    const n = Math.round(share < 1 ? 14 + 26 * share : 110)
+    for (let i = 0; i < n; i++) {
+      const a = this.r() * 6.283,
+        r = 1.05 + this.r() * 0.9,
+        v = 0.15 + this.r() * 0.6,
+        thick = 0.7 + this.r() * 0.6
+      this.add(
+        i % 4 ? 'drop' : 'speck',
+        { layer: w.layer, x: w.x + Math.cos(a) * r, y: w.y + Math.sin(a) * r, z: z + 0.05 },
+        {
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          vz: 0.7 + this.r() * (0.9 + 1.1 * share),
+          fall: 9.8,
+          life: 0.45 + this.r() * 0.3,
+          floor: z,
+          tint: [red[0] * thick, red[1] * thick, red[2] * thick],
+          pace: 0.01,
+          near: 0.6,
+        },
+      )
+    }
+  }
   // その tick に起きたことから粒を出す。
   react(g: Game, cues: readonly Cue[]) {
     this.settle(g)
@@ -583,6 +622,7 @@ export class Effects {
           this.sparks({ ...p, z: p.z + 1.4 }, 26)
           this.dust(p, 20, 1.6)
           this.wave = { x: c.x, y: c.y, z: p.z, far: jolt, t: 0 }
+          this.well(g, p, c.vary ?? 0)
           break
         case 'quake':
         case 'fingers':
@@ -941,6 +981,7 @@ export class Effects {
   }
   step(dt: number, layer: number) {
     this.wave.t += dt
+    this.surge.t += dt
     let n = 0
     for (const p of this.list) {
       p.t += dt

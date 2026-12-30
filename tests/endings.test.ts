@@ -130,6 +130,16 @@ describe('心臓を止めた後', () => {
       ).toEqual([])
     }
   })
+  it('心臓を止めると一晩が過ぎ、次の朝から歩き始める', () => {
+    for (const [time, dawn] of [
+      [36, 54],
+      [46, 54],
+      [50, 54],
+    ] as const) {
+      const g = choose(ready(arena({ time })), 'stop')
+      expect(g.state.time, `${time}`).toBeCloseTo(dawn, 2)
+    }
+  })
   it('神の血の灯りが消える', () => {
     const g = arena({ time: night })
     g.state.hero.left = { id: 'torch', n: 1, wear: 1, loaded: true, blood: true }

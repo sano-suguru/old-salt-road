@@ -58,6 +58,8 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
     ...(why ? { why } : {}),
   })
 }
+// 最後に打った tick。根元から血が広がる様子を、ここから数える。
+export const welling = (id: string) => `well/${id}`
 export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (act !== 'drive') return false
   const p = g.site.posts.find((o) => o.id === target)
@@ -66,6 +68,7 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (driven(g, id)) return true
   const n = g.flag(`stroke/${id}`) + 1
   g.set(`stroke/${id}`, n)
+  g.set(welling(id), g.tick)
   delete g.state.hero.heave
   sink(g, id, n)
   // 地の底まで響き、辺りの者を呼び寄せる。
@@ -553,6 +556,8 @@ export function finish(g: Game, e: Ending) {
         delete s.blood
         s.loaded = false
       }
+    // 結末の文のとおり、暗闇の一晩が明けた朝から歩き始める。
+    state.time = nextDawn(state.time)
     state.beat.next = state.time + 1e6
     if (state.flags['lieseTold']) g.set('childGone', 1)
   }
@@ -695,6 +700,8 @@ function sated(g: Game, old: Hero) {
   f.form['doze'] = 1
 }
 const landing = { dawn: 6 } as const
+const nextDawn = (time: number) =>
+  (Math.floor(time / 24) + (time % 24 < landing.dawn ? 0 : 1)) * 24 + landing.dawn
 // 次の主人公。前の主人公の体と持ち物は、倒れた所に残る。
 export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
   const { state } = g,

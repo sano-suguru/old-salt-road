@@ -158,6 +158,10 @@ export type Post = Pos & {
   name: string
   turn?: number
   reach?: number
+  // 周りのどこからでも触れる大きな物の半径。いる側の表面までで測る。
+  girth?: number
+  // 手を出せる向き。物から見た方角と、その左右へ開く角度。
+  arc?: readonly [number, number]
   text?: string
   data?: Readonly<Record<string, unknown>>
   when?: string
