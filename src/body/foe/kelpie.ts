@@ -1,14 +1,14 @@
 import { clamp } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Puppet } from '../core/puppet.ts'
-import type { Vec } from '../core/rig.ts'
+import { chain, frame, type Frame, type Vec } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { living, standing, type Mood, type Nature } from './beast/life.ts'
-import { every, mixed, nudge, posed, struck, type Stance } from './beast/pose.ts'
+import { drift, every, mixed, nudge, posed, struck, type Stance } from './beast/pose.ts'
 import { dangle, spots } from './beast/rig.ts'
-import { torn, ear, manes, rig, whole } from './beast/kelpie.ts'
+import { curtains, ear, mandible, manes, rig, slain, torn, whole } from './beast/kelpie.ts'
 
 const stand = standing(rig, [-0.84, 0, 0], [-0.62, 0, 0], [0.5, 0, 0], [1.2, 0, 0.12])
 // 片膝を突いて背を差し出す。首は相手の方へ穏やかに曲げる。
@@ -39,7 +39,14 @@ const moods: NonNullable<Nature['moods']> = {
       tail: [0, 0.3 * Math.sin(o.t * 1.1), 0],
     }),
   notice: (p) => nudge(p, { neck: [0.25, 0, 0], crest: [0.4, 0, 0], head: [-0.25, 0, 0] }),
-  chase: (p) => nudge(p, { neck: [0.45, 0, 0], crest: [0.6, 0, 0], head: [-0.3, 0, 0], jaw: 0.45 }),
+  // 首を高く立て、開いた喉と胸を見せて迫る。
+  chase: (p, o) =>
+    nudge(p, {
+      neck: [-0.36 + 0.05 * Math.sin(o.t * 1.7), 0, 0.08 * Math.sin(o.t * 1.1)],
+      crest: [0.16, 0, 0.12 * Math.sin(o.t * 1.1 - 0.5)],
+      head: [0.12, 0, 0],
+      jaw: 0.35,
+    }),
   wary: (p) => nudge(p, { neck: [0.5, 0, 0], crest: [0.6, 0, 0], head: [0.1, 0, 0] }),
   eat: (p, o) =>
     nudge(p, {
@@ -139,22 +146,24 @@ const moves: Nature['moves'] = {
     )
   },
 }
-const coats = [0x2c3a42, 0x26302e, 0x343446]
+const coats = [0x1c2429, 0x1b211f, 0x222028]
 export function kelpie(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const q = (n: number) => trait(s.seed, n)
   const lure = clamp(s.form?.['lure'] ?? 0),
     reveal = clamp(s.form?.['reveal'] ?? (s.act || s.mind === 'chase' ? 1 : 0)),
     deep = s.form?.['deep'] ?? 0
-  const bare = reveal > 0.3 || s.dead !== undefined
+  const dead = s.dead !== undefined,
+    bare = reveal > 0.3 || dead
   const dress: Dress = { hair: coats[Math.floor(q(21) * 3)]!, skin: 0xa9b0ac, wet: 0.25 }
   const {
     built: b,
     dress: own,
     mood,
     live,
+    stance,
   } = living(out, s, seconds, m, {
     rig,
-    parts: bare ? torn : whole,
+    parts: dead ? slain : bare ? torn : whole,
     size: (s.size ?? 1) * (0.98 + q(17) * 0.07),
     dress,
     stand,
@@ -206,6 +215,29 @@ export function kelpie(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
     turning: s.running ? 4 : 5,
   })
   const { k } = mood
+  if (bare) {
+    // 傷の皮は喉から順に開き、息に合わせて広がる。倒れると力が抜けて半ば閉じる。
+    const gape = drift(k, 'gape', live ? clamp(reveal * 1.4 - 0.4) : 0.6, 9, m.dt)
+    const breath = 0.09 * Math.sin(m.time * 3.1) * reveal
+    const hold: readonly [Frame, Vec, number][] = [
+      [b.chest, [0.47, 0.1, -0.36], -Math.PI / 2],
+      [b.necks[0]!, [0.0, 0.075, -0.07], 0],
+      [b.necks[1]!, [0.0, 0.05, -0.05], 0],
+    ]
+    for (const j of [0, 1] as const) {
+      const y = j ? 1 : -1
+      hold.forEach(([on, [px, py, pz], pitch], i) => {
+        const roll = 2.1 - gape * 2.15 - breath * (1 + i * 0.4)
+        out.put(curtains[i]![j](), chain(on, frame(px, py * y, pz, 0, pitch, roll * y)), own)
+      })
+      const wide = gape * (0.28 + stance.jaw * 0.2)
+      out.put(
+        mandible[j](),
+        chain(b.head, frame(0.05, 0.042 * y, -0.07, wide * y, stance.jaw, -0.5 * gape * y)),
+        own,
+      )
+    }
+  }
   // たてがみ。怒ると髪だけが浮き上がる。
   const lift = reveal * (0.35 + 0.15 * Math.sin(m.time * 2.3))
   const crest: readonly [0 | 1, number][] = [

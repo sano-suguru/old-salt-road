@@ -1,7 +1,7 @@
 import { clamp, mix, smooth } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import type { Puppet } from '../core/puppet.ts'
-import type { Vec } from '../core/rig.ts'
+import { chain, frame, type Vec } from '../core/rig.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
@@ -10,7 +10,7 @@ import { drift, every, nudge, posed, struck, type Stance } from './beast/pose.ts
 import { dangle, pinned, spots } from './beast/rig.ts'
 import { wingbeat } from './wing/bird.ts'
 import { feathered, laid, unfold, wide } from './wing/rig.ts'
-import { folded, parts, rig, strands, wing } from './beast/harpy.ts'
+import { clutch, folded, parts, rig, strands, wing } from './beast/harpy.ts'
 
 const stand = standing(rig, [-0.72, 0, 0], [-0.5, 0, 0], [0.12, 0, 0], [0.62, 0, 0], {
   turn: [-0.62, 0, 0],
@@ -129,7 +129,7 @@ const moves: Nature['moves'] = {
     return posed(posed(down, strike, smooth(0.6, 0.85, u)), p, o.act.r)
   },
 }
-const coats = [0x2d3448, 0x383442, 0x283a42]
+const coats = [0x1a1e2a, 0x211d27, 0x182126]
 export function harpy(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const q = (n: number) => trait(s.seed, n)
   const aloft = s.dead !== undefined ? 0 : (s.aloft ?? 0)
@@ -167,8 +167,13 @@ export function harpy(out: Volumes, s: Subject, seconds: number, m: Puppet): Dra
     const set = wingbeat(mood, high, mix(1.7, 2.5, clamp(1 - m.speed / 4)), 0.8)
     for (const e of [-1, 1]) unfold(out, b.chest, wing, set, e, own)
   } else if (live)
-    for (const j of [0, 1] as const)
-      out.put(folded[j](), pinned(b.chest, [0.16, (j ? 1 : -1) * 0.14, 0.04]), own)
+    for (const j of [0, 1] as const) {
+      const y = j ? 1 : -1
+      out.put(folded[j](), pinned(b.chest, [0.16, y * 0.14, 0.04]), own)
+      // 息をするたびに、抱えた指が少し締まる。
+      const grip = 0.05 * Math.sin(m.time * 2.1 + s.seed)
+      out.put(clutch[j](), chain(b.chest, frame(0.22, y * 0.15, 0, 0, 0.1 + grip, y * grip)), own)
+    }
   // 倒れると、片翼だけが投げ出される。
   else
     for (const e of [-1, 1])

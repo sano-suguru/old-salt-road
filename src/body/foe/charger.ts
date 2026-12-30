@@ -2,7 +2,7 @@ import { clamp } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { cloth, tint, trim } from '../core/ink.ts'
 import type { Puppet } from '../core/puppet.ts'
-import { chain, frame, type Vec } from '../core/rig.ts'
+import { along, at, bone, chain, frame, scaleOf, type Vec } from '../core/rig.ts'
 import { mottle, swell, within } from '../core/sculpt.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import { shiver } from '../dead/gait.ts'
@@ -11,9 +11,9 @@ import type { Subject } from '../subject.ts'
 import { unit } from './beast/horse.ts'
 import { living, standing, type Nature } from './beast/life.ts'
 import { nudge, posed, struck, type Stance } from './beast/pose.ts'
-import { cord, dangle, spots } from './beast/rig.ts'
+import { dangle, spots } from './beast/rig.ts'
 import { lock, part } from './beast/shape.ts'
-import { key, parts, rein, rig, seat, shin, thigh, trunk } from './beast/charger.ts'
+import { heads, key, knee, parts, rig, seat, shin, thigh, trunk } from './beast/charger.ts'
 
 // 破れた馬衣。縁に紋の帯が残る。
 const drape = (i: number, wide: number, long: number) =>
@@ -26,7 +26,7 @@ const drape = (i: number, wide: number, long: number) =>
       const v = mottle(x, y * 1.5, z * 0.5, 8, i)
       if (z < -long * 0.7 && v > 0.5) return tint(0x2f241e, 1)
       const band = z > -long * 0.24 && z < -long * 0.12
-      return band ? trim(1.15) : cloth(0.65 + v * 0.6 + (Math.sin(y * 38 + i) > 0.4 ? 0.18 : -0.12))
+      return band ? trim(0.95) : cloth(0.65 + v * 0.55)
     },
     i + 3,
     0.017,
@@ -103,14 +103,14 @@ const rug = part(
     },
   ],
 )
-const coats = [0x8d8a86, 0x5e4f46, 0x3e3c42, 0xa59c8c]
+const coats = [0x39363b, 0x33271f, 0x201e23, 0x4a4238]
 const hues = [
-  [0x472c2a, 0x94804e],
-  [0x33466b, 0xb8b2a0],
-  [0x474c34, 0x7a3a2c],
-  [0x6d5a3a, 0x2e2a30],
+  [0x3a2221, 0x6a5c3c],
+  [0x263450, 0x7d7866],
+  [0x31362a, 0x5c5040],
+  [0x453a2a, 0x262228],
 ] as const
-const stand = standing(rig, [-1, 0, 0], [0, 0, 0], [0, 0, 0], [1.05, 0, 0.18])
+const stand = standing(rig, [-1, 0, 0], [0, 0, 0], [0.42, 0, 0], [1.05, 0, 0.18])
 const moves: Nature['moves'] = {
   // 棹立ち。後ろ脚へ沈んでから立ち上がり、前脚で掻き、両方を打ち下ろす。
   rear: (p, o) => {
@@ -230,13 +230,12 @@ export function charger(out: Volumes, s: Subject, seconds: number, m: Puppet): D
   const [clothed, edge] = hues[Math.floor(q(22) * 4)]!
   const dress: Dress = {
     hair: coats[Math.floor(q(21) * 4)]!,
-    skin: 0x8f7f78,
     cloth: clothed,
     trim: edge,
   }
   const shown = living(out, s, seconds, m, {
     rig,
-    parts,
+    parts: { ...parts, head: heads[Math.floor(q(23) * heads.length)]! },
     size: (s.size ?? 1) * (0.97 + q(17) * 0.08),
     dress,
     stand,
@@ -247,11 +246,11 @@ export function charger(out: Volumes, s: Subject, seconds: number, m: Puppet): D
     habit: (p, o) =>
       nudge(p, {
         neck: [0.1 * o.tic + 0.015 * shiver(o.t, 2), 0.1 * o.tic, 0.4 * o.tic + (q(8) - 0.5) * 0.3],
+        head: [0.12 * o.tic, 0, 0.3 * o.tic],
       }),
     moves,
     fall: { fore: 0.4, hind: 0.55, reach: 1.24 },
     turning: s.running ? 3 : 5,
-    skip: ['head'],
   })
   const { built: b, dress: own, mood, stance } = shown
   const { k } = mood
@@ -266,20 +265,11 @@ export function charger(out: Volumes, s: Subject, seconds: number, m: Puppet): D
   out.put(seat(), upon, own)
   for (const j of [0, 1] as const) {
     const y = j ? 1 : -1
-    // 片脚は鐙から外れて、だらりと揺れる。
+    // 両腿は背の肉に埋もれて動かない。片方の膝から下だけが、まだ外へ垂れて揺れる。
     const free = j === (s.seed & 1)
-    const up = dangle(
-      k,
-      `thigh${j}`,
-      m,
-      upon,
-      [0.03, 0.17 * y, 0.32],
-      [0.62, 0.62 * y, -0.62],
-      free ? 0.35 : 0.1,
-      0.4,
-      140,
-      0.4,
-    )
+    const from: Vec = [0.02, 0.15 * y, 0.34],
+      to: Vec = [knee[0], knee[1] * y, knee[2]]
+    const up = bone(at(upon, from), at(upon, to), along(upon, [1, 0, 0]), scaleOf(upon))
     out.put(thigh[j](), up, own)
     const low = dangle(
       k,
@@ -287,11 +277,11 @@ export function charger(out: Volumes, s: Subject, seconds: number, m: Puppet): D
       m,
       up,
       [0.02, 0, -0.42],
-      [free ? -0.15 : -0.75, 0, -1],
-      free ? 0.7 : 0.3,
+      free ? [-0.15, 0, -1] : [-1, -0.35 * y, -0.5],
+      free ? 0.7 : 0,
       0.42,
-      free ? 50 : 120,
-      0.6,
+      free ? 50 : 300,
+      free ? 0.6 : 0.1,
     )
     out.put(shin[j](), low, own)
   }
@@ -312,14 +302,6 @@ export function charger(out: Volumes, s: Subject, seconds: number, m: Puppet): D
       ),
       own,
     ),
-  )
-  const c = Math.cos(m.angle + 2.5),
-    e = Math.sin(m.angle + 2.5)
-  cord(k, 'reinl', m, b.necks[0]!, [0.24, -0.1, -0.06], 5, 0.25, s.z, [c, e, 0]).forEach((f) =>
-    out.put(rein(), f, own),
-  )
-  cord(k, 'reinr', m, b.necks[0]!, [0.24, 0.1, -0.06], 3, 0.25, s.z, [e, -c, 0]).forEach((f) =>
-    out.put(rein(), f, own),
   )
   const d = spots({ ...b, head: b.necks[0]! }, [0.32, 0, 0.04], [0.2, 0, 0])
   return d

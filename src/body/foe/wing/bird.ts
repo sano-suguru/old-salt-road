@@ -25,18 +25,10 @@ export type Plan = {
   bone: number
   vane: number
 }
-export function birdWing(
-  key: string,
-  unit: number,
-  o: Plan,
-  root: Wing['root'],
-  ink: Dye = hair,
-  tipInk: Dye = ink,
-  missing: readonly number[] = [],
-): Wing {
+const shade = (i: number, t: number) => hair(t > 0.88 ? 0.5 : i % 2 ? 0.72 : 0.98, 3)
+export function birdWing(key: string, unit: number, o: Plan, root: Wing['root']): Wing {
   const { upper, fore, tip, chord, bone: r, vane: w } = o
-  const shade = (i: number, t: number) => ink(t > 0.88 ? 0.5 : i % 2 ? 0.72 : 0.98, 3)
-  const cover = plume(9, ink, 0.2)
+  const cover = plume(9, hair, 0.2)
   return {
     root,
     upper,
@@ -72,7 +64,6 @@ export function birdWing(
       },
       shade,
       cover,
-      missing,
     ),
     // 風切り羽は三つの束に分け、指のように開く。
     fingers: [1, 0.93, 0.76].map((q, i) => {
@@ -88,8 +79,7 @@ export function birdWing(
           [0, 1, 2].map((n) => {
             const c = Math.cos(n * 0.13),
               s = Math.sin(n * 0.13)
-            const l =
-              long * (1 - n * 0.05) - (missing.length && i === 1 && n === 1 ? tip * 0.25 : 0)
+            const l = long * (1 - n * 0.05)
             return {
               field: (x: number, y: number, z: number) => {
                 const t = (y * c - x * s) / l
@@ -102,7 +92,7 @@ export function birdWing(
                 )
               },
               ink: (x: number, y: number) =>
-                tipInk(Math.abs(x * c + y * s) < unit * 0.55 ? 1.2 : 0.6 + 0.16 * (n % 2), 3),
+                hair(Math.abs(x * c + y * s) < unit * 0.55 ? 1.2 : 0.6 + 0.16 * (n % 2), 3),
             }
           }),
       )

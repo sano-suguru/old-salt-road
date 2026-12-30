@@ -23,7 +23,7 @@ export const beasts: Record<string, Body> = {
   wolf: { draw: wolf },
   charger: { draw: charger },
   stag: { draw: stag },
-  kelpie: { draw: kelpie, models: () => [{}, { form: { reveal: 1 } }] },
+  kelpie: { draw: kelpie, models: () => [{}, { form: { reveal: 1 } }, { dead: 9 }] },
   rat: { draw: rat },
   hare: { draw: hare },
   leech: { draw: leech },
