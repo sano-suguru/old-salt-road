@@ -3,6 +3,7 @@ import { dist } from '../src/core/math.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { doorState, middle, outward, setDoor, swing } from '../src/sim/doors.ts'
 import { offers } from '../src/sim/offers.ts'
+import { part } from '../src/sim/foes/move.ts'
 import { sense } from '../src/sim/foes/sense.ts'
 import type { Input } from '../src/sim/input.ts'
 import { rate } from '../src/sim/state.ts'
@@ -201,4 +202,40 @@ describe('夜に家へ逃げ込む', () => {
     expect(doorState(g, door).open).toBe(false)
     expect(doorState(g, door).hp).toBeLessThan(door.hard)
   })
+})
+
+it('島の閉じた戸は、どちらから押し合っても敵を反対側へ通さない', () => {
+  const g = village()
+  const front = put(g, 'walker', 4)
+  const back = put(g, 'walker', 5)
+  g.active = [front, back]
+  const crossed: string[] = []
+  let seen = 0
+  for (const d of g.site.doors) {
+    if (d.kind !== 'door' || !g.site.shown(d) || doorState(g, d).open) continue
+    const m = middle(d),
+      o = outward(d)
+    for (const side of [-1, 1]) {
+      const c = Math.cos(o) * side,
+        s = Math.sin(o) * side
+      const at = (r: number) => ({ layer: d.layer, x: m.x + c * r, y: m.y + s * r })
+      const p = at(0.31),
+        q = at(0.59),
+        z = g.space.stand(d.layer, p.x, p.y, d.z + 0.3)
+      if (
+        Math.abs(z - d.z) > 0.45 ||
+        ![p, q].every((v) => g.space.free(d.layer, v.x, v.y, z, 0.24, 1.7))
+      )
+        continue
+      seen++
+      Object.assign(front, p, { z })
+      for (let i = 0; i < 12; i++) {
+        Object.assign(back, q, { z })
+        part(g)
+      }
+      if ((front.x - m.x) * c + (front.y - m.y) * s <= 0) crossed.push(d.id)
+    }
+  }
+  expect(seen).toBeGreaterThan(100)
+  expect(crossed).toEqual([])
 })
