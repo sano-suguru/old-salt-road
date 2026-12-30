@@ -49,24 +49,22 @@ ivec2 swayed(ivec2 at,out float sheen){
  if(far<.5)return at;
  vec2 way=d/far;
  int most=min(int(far+.5),9);
- ivec2 best=at,back=at;
- float near=2.,deep=-1.;
+ ivec2 best=at;
+ float near=2.;
  for(int i=0;i<=most;i++){
   ivec2 from=at-ivec2(floor(way*float(i)+.5));
-  int go=int(yields(texelFetch(albedo,from,0).a)*far+.5);
-  if(i>0&&go==0)continue;
+  if(int(yields(texelFetch(albedo,from,0).a)*far+.5)!=i)continue;
   float z=texelFetch(depth,from,0).r;
-  if(go==i){if(z<near){near=z;best=from;}}
-  else if(z>deep){deep=z;back=from;}
+  if(z<near){near=z;best=from;}
  }
  if(near<2.)return best;
  // しなって空いた所には、後ろの景色を見せる。
+ float own=texelFetch(depth,at,0).r;
  for(int i=1;i<=most;i++){
   ivec2 from=at+ivec2(floor(way*float(i)+.5));
-  float z=texelFetch(depth,from,0).r;
-  if(yields(texelFetch(albedo,from,0).a)*far<.5||z>deep)return from;
+  if(yields(texelFetch(albedo,from,0).a)*far<.5||texelFetch(depth,from,0).r>own)return from;
  }
- return back;
+ return at;
 }
 void main(){
  ivec2 lift=ivec2(0);
