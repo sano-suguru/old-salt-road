@@ -128,3 +128,42 @@ test('後から届いた物の影は、同じコマで画面全体にそろう',
   })
   expect(busy).toEqual([false, false])
 })
+
+test('土手の裏に立っても、手前を掘って見せた地面が暗い穴にならない', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => {
+    const { game } = window.app.play!,
+      p = { x: 1175.5, y: 91.2 }
+    game.state.foes = []
+    game.active = []
+    game.state.time = 12
+    game.state.weather = { ...game.state.weather, kind: 'clear', until: 1e6, since: 0 }
+    Object.assign(game.state.hero, { layer: 0, ...p, z: game.space.ground(0, p.x, p.y) })
+  })
+  await page.waitForFunction(
+    () => {
+      const { stage, play } = window.app,
+        { hero } = play!.game.state
+      return stage.hole > 0.95 && stage.ready(hero.x, hero.y)
+    },
+    undefined,
+    { timeout: 90000 },
+  )
+  await page.waitForTimeout(3000)
+  // 掘って見せている草地の日陰の濃さ。雲の影は入らない。
+  const shaded = await page.evaluate(() => {
+    const { bare, kit } = window.app.stage.backdrop,
+      { gl } = kit,
+      wide = 40,
+      tall = 12,
+      data = new Uint8Array(wide * tall * 4)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bare.shading)
+    // 絵の中心は体の中ほどにある。足元から30画素ほど下を読む。
+    gl.readPixels(140, 88, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, data)
+    // 下の3ビットが日陰の濃さを表す。
+    let sum = 0
+    for (let i = 0; i < data.length; i += 4) sum += ((data[i]! - 1) & 7) / 7
+    return sum / (wide * tall)
+  })
+  expect(shaded).toBeLessThan(0.3)
+})
