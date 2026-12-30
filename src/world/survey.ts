@@ -29,14 +29,22 @@ const seats = regions.flatMap((r) => {
 })
 // いちばん近い地域の色。地域から離れた道は、色違いのない色にする。
 export function lookAt(x: number, y: number) {
-  let best = 1.12 + (cloud(x * 0.05, y * 0.05, 71) - 0.5) * 0.4,
+  const reach = 1.12,
+    spread = 0.2
+  let best = reach + spread,
     pick = 0
   for (const s of seats) {
-    const d = Math.hypot(x - s.x, y - s.y) / s.reach
+    const dx = x - s.x,
+      dy = y - s.y
+    // 今の候補より片方の軸だけでも遠い地域は比べない。
+    if (Math.abs(dx) > best * s.reach || Math.abs(dy) > best * s.reach) continue
+    const d = Math.hypot(dx, dy) / s.reach
     if (d < best) {
       best = d
       pick = s.look
     }
   }
-  return pick
+  // 地域の縁だけ、むらを使って色の境を決める。
+  if (!pick || best < reach - spread) return pick
+  return best < reach + (cloud(x * 0.05, y * 0.05, 71) - 0.5) * 0.4 ? pick : 0
 }
