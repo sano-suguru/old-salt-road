@@ -7,7 +7,7 @@ import type { Game } from '../game.ts'
 import { guardOf, harmHero } from '../hurt.ts'
 import { rate, type Foe } from '../state.ts'
 import { hurtFoe } from '../strike.ts'
-import { apart, pulse, tumble } from './move.ts'
+import { apart, halt, pulse, tumble } from './move.ts'
 import { hostile, type View } from './sense.ts'
 
 // 敵の攻撃。予備動作の間は向きだけを追い、当たりの間に触れた相手へ一度だけ与える。
@@ -94,6 +94,8 @@ export function swing(g: Game, f: Foe, d: FoeDef, v: View): boolean {
     }
   }
   if (!b || a.struck[0] === '#door' || a.name === 'climb') {
+    // 指す、唸るなどの構えに入ったら、直前の勢いで滑らないように足を止める。
+    if (a.name !== 'climb' && d.size !== 'air') halt(f)
     if (a.t >= wind + hit + rest) {
       delete f.act
       return true

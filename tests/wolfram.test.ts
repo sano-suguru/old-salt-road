@@ -50,7 +50,8 @@ describe('騎士団長ヴォルフラム', () => {
     const g = arena({ lay: (s) => s.wall(wall(6, 0, 0.2, 5)) }),
       f = guest(g, 10, { mind: 'wary', seen: { ...at(g), t: 0 } })
     let stood = 0,
-      far = 0
+      far = 0,
+      near = 0
     run(
       g,
       40 * rate,
@@ -59,6 +60,7 @@ describe('騎士団長ヴォルフラム', () => {
         if (f.act?.name === 'point') {
           if (!stood) far = dist(f, g.state.hero)
           stood++
+          near = dist(f, g.state.hero)
           const eye = { x: f.x, y: f.y, z: f.z + 2.4 },
             h = g.state.hero
           expect(g.space.ray(0, eye, { ...h, z: h.z + 1.4 })).toBeGreaterThan(0.97)
@@ -68,7 +70,10 @@ describe('騎士団長ヴォルフラム', () => {
       () => f.mind === 'chase',
     )
     expect(f.mind).toBe('chase')
+    // 画面に入り、すぐには斬られない距離で、滑らずに立つ。
     expect(far).toBeGreaterThan(7)
+    expect(far).toBeLessThan(11)
+    expect(far - near).toBeLessThan(0.6)
     expect(stood).toBeGreaterThan(3 * rate - 5)
   })
   it('壁の裏に隠れて動かなければ見失い、追うのをやめる', () => {

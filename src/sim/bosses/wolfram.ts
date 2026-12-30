@@ -36,6 +36,8 @@ function scrape(g: Game, f: Foe) {
 }
 // 初めて会う時は、見通せる所へ出て、しばらく立ってから追い始める。
 const met = 'captainMet'
+// 立ち止まる所までの距離。これより遠いと、画面の外で指していて気づかれない。
+const stage = 9.4
 const plain = (g: Game, p: Spot & { z: number }) => {
   const h = g.state.hero
   return (
@@ -47,9 +49,9 @@ function emerge(g: Game, f: Foe, d: FoeDef) {
     { form } = f
   form['unseen'] = (form['unseen'] ?? 0) + 1
   // 見通せる所がない相手には、いつまでも待たない。
-  if (form['unseen'] > 25 * rate || (dist(f, h) < 24 && plain(g, f))) return false
+  if (form['unseen'] > 25 * rate || (dist(f, h) < stage && plain(g, f))) return false
   if (!f.goal || !plain(g, f.goal) || dist(f, f.goal) < 1.2 || g.tick > f.plan) {
-    const spots = [12, 16, 20].flatMap((r) =>
+    const spots = [7, 8].flatMap((r) =>
       Array.from({ length: 16 }, (_, i) => {
         const x = h.x + Math.cos((i * Math.PI) / 8) * r,
           y = h.y + Math.sin((i * Math.PI) / 8) * r
@@ -145,8 +147,6 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   if (f.mind === 'wary' || (v.heard && f.seen)) {
     if (f.mind !== 'wary') mood(g, f, 'wary')
-    if (!g.flag(met) && v.d < 26 && emerge(g, f, d)) return
-
     search(g, f, d, d.walk)
     if (f.mind !== 'wary') {
       // 見失ったら、しばらく別の方を探しに行く。隠れて待てば逃げ切れる。
