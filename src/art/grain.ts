@@ -11,17 +11,19 @@ export function grain(x: number, y: number, z: number) {
     j = Math.floor(y),
     k = Math.floor(z)
   const a = ease(x - i),
-    b = ease(y - j),
-    c = ease(z - k)
+    b = ease(y - j)
   const p = chance(i, j, k),
     q = chance(i + 1, j, k),
     r = chance(i, j + 1, k),
     s = chance(i + 1, j + 1, k)
+  const low = p + (q - p) * a + (r - p + (p - q - r + s) * a) * b
+  // 整数の層では上の4点の重みが0になる。
+  if (z === k) return low
+  const c = ease(z - k)
   const t = chance(i, j, k + 1),
     u = chance(i + 1, j, k + 1),
     v = chance(i, j + 1, k + 1),
     w = chance(i + 1, j + 1, k + 1)
-  const low = p + (q - p) * a + (r - p + (p - q - r + s) * a) * b
   const top = t + (u - t) * a + (v - t + (t - u - v + w) * a) * b
   return low + (top - low) * c
 }
