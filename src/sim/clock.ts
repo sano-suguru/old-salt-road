@@ -45,8 +45,7 @@ function beat(g: Game) {
   }
   state.beat.last = state.tick
   state.beat.n++
-  const slow = state.ending === 'guard' ? 3 : 1
-  state.beat.next = state.time + gap * slow * (0.92 + g.random('beat')() * 0.16)
+  state.beat.next = state.time + gap * (0.92 + g.random('beat')() * 0.16)
   if (first) {
     state.beat.first = state.tick
     state.flags['beatNight'] = nightOf(state) + 1

@@ -3,14 +3,14 @@ import { has, isRecord, oneOf } from '../../src/core/keys.ts'
 import { foes, type FoeKind } from '../../src/sim/data/foes.ts'
 import { classes, rate, type ClassId, type Weather } from '../../src/sim/state.ts'
 
-const buttons = ['attack', 'heavy', 'draw', 'guard', 'shove', 'dodge', 'crouch'] as const
+const buttons = ['attack', 'heavy', 'draw', 'guard', 'shove', 'dodge', 'crouch', 'quell'] as const
 type Button = (typeof buttons)[number]
 export type Cut = {
   id: string
   seconds: number
   // 音の実効値の目安。音割れを防ぐため、小さくなることがある。
   db?: number
-} & ({ title: 'open' | 'close' } | Location)
+} & ({ title: 'open' | 'close' | 'cup'; hero?: ClassId } | Location)
 export type Location = {
   x: number
   y: number
@@ -24,6 +24,8 @@ export type Location = {
   bright?: number
   pre?: number
   torch?: boolean
+  // 倒れた体が目を覚ます所から始める。
+  rise?: boolean
   foes?: [FoeKind, number, number][]
   // 出来事が起きた後の島を撮る時の印。
   flags?: string[]
@@ -56,6 +58,7 @@ const at = new Set([
   'bright',
   'pre',
   'torch',
+  'rise',
   'track',
   'foes',
   'flags',
@@ -71,14 +74,15 @@ function validate(v: unknown, index: number): asserts v is Cut {
   }
   const title = 'title' in v
   for (const key of Object.keys(v))
-    check(base.has(key) || (title ? key === 'title' : at.has(key)), key)
+    check(base.has(key) || (title ? key === 'title' || key === 'hero' : at.has(key)), key)
   check(
     between(v.seconds, 0.2, 120) && number(v.seconds) && Number.isInteger(v.seconds * 5),
     'seconds',
   )
   if ('db' in v) check(between(v.db, -60, -6), 'db')
   if (title) {
-    check(v.title === 'open' || v.title === 'close', 'title')
+    check(oneOf(['open', 'close', 'cup'], v.title), 'title')
+    if ('hero' in v) check(oneOf(classes, v.hero), 'hero')
     return
   }
   check(point(v.x, v.y), 'x, y')
@@ -91,7 +95,7 @@ function validate(v: unknown, index: number): asserts v is Cut {
   if ('layer' in v) check(integer(v.layer, 0, 1000), 'layer')
   if ('bright' in v) check(between(v.bright, 0.7, 1.8), 'bright')
   if ('pre' in v) check(integer(v.pre, 0, 3600), 'pre')
-  for (const k of ['torch', 'track']) if (k in v) check(typeof v[k] === 'boolean', k)
+  for (const k of ['torch', 'rise', 'track']) if (k in v) check(typeof v[k] === 'boolean', k)
   if ('foes' in v)
     check(
       Array.isArray(v.foes) &&

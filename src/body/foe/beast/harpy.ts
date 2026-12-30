@@ -1,3 +1,4 @@
+import type { Vec } from '../../core/rig.ts'
 import { gore, hair, hot, pit, skin, tint, warm } from '../../core/ink.ts'
 import {
   ball,
@@ -9,12 +10,14 @@ import {
   within,
   type Field,
   type Ink,
+  type Layer,
 } from '../../core/sculpt.ts'
 import { homes, type Parts, type Rig } from './rig.ts'
-import { hull, legParts, lock, part, paw } from './shape.ts'
-import { birdWing, fanned, furled, plume } from '../wing/bird.ts'
+import { both, hull, legParts, lock, part, paw } from './shape.ts'
+import { fanned, furled, plume } from '../wing/bird.ts'
+import { quills, type Wing } from '../wing/rig.ts'
 
-// 人面鳥。烏の体に、長い髪を垂らした青白い人の顔が付く。
+// 人面鳥。神の肉を食べた烏。長い髪を垂らした青白い人の顔が付き、翼の先は長い人の手指に変わっている。
 const unit = 1 / 48
 export const rig: Rig = {
   tall: 0.8,
@@ -55,6 +58,8 @@ export const chest = join(
     [0.34, 0.05, 0.055, 0.02],
   ]),
 )
+// 昼でも黒く沈む羽。
+const down = (v: number, gloss = 0) => hair(v, Math.min(gloss, 1))
 const pale =
   (seed: number): Ink =>
   (x, y, z) =>
@@ -85,13 +90,16 @@ export const parts: Parts = {
       [0.4, 0.24, 0.22],
     ],
     () => [
-      // 胸の中央は羽が抜け、人の胸骨が浮く。
+      // 胸の羽は抜け、鳥肌の立った皮が出る。
       {
         field: within(swell(chest, 0.006), (x, y, z) =>
-          Math.max(Math.abs(y) - 0.055 + x * 0.05, z + 0.03, 0.08 - x),
+          Math.max(
+            Math.abs(y) - 0.07 + x * 0.05 - (mottle(x, y, z, 14, 6) - 0.5) * 0.06,
+            z + 0.03,
+            0.02 - x,
+          ),
         ),
-        ink: (x, y) =>
-          Math.abs(y) < 0.014 ? skin(1.15) : Math.floor(x * 32) % 2 ? skin(0.95) : gore(1.3),
+        ink: pale(2),
       },
       {
         field: join(
@@ -105,7 +113,7 @@ export const parts: Parts = {
             ])(x, y, z) +
             (mottle(Math.atan2(y, z), x, 0, 7, 3) - 0.5) * 0.06,
         ),
-        ink: plume(3),
+        ink: plume(3, down),
       },
     ],
   ),
@@ -128,7 +136,7 @@ export const parts: Parts = {
           ball(-0.05, 0.09, -0.08, 0.09, 0.06, 0.09),
           ball(-0.05, -0.09, -0.08, 0.09, 0.06, 0.09),
         ),
-        ink: plume(4),
+        ink: plume(4, down),
       },
     ],
   ),
@@ -152,7 +160,7 @@ export const parts: Parts = {
                 (mottle(Math.atan2(y, z) * 2, 0, 0, 5, 6) - 0.5) * 0.05,
               x - 0.06 - mottle(Math.atan2(y, z) * 2, 0, 0, 6, 5) * 0.06,
             ),
-          ink: plume(5),
+          ink: plume(5, down),
         },
         { field: limb(0, 0, 0, 0.13, 0, 0, 0.05, 0.043), ink: pale(3) },
       ],
@@ -254,23 +262,141 @@ export const parts: Parts = {
     foot: claws(0.13),
     ink: (name, side) =>
       name === 'upper'
-        ? plume(7 + side)
+        ? plume(7 + side, down)
         : name === 'lower'
-          ? (x, y, z, d) => (z > -0.13 ? plume(8)(x, y, z, d) : scaled(x, y, z, d))
+          ? (x, y, z, d) => (z > -0.13 ? plume(8, down)(x, y, z, d) : scaled(x, y, z, d))
           : scaled,
   }),
-  tails: [fanned(key, unit, 0.46, 0.04, 5, 0.075, hair, 3)],
+  tails: [fanned(key, unit, 0.46, 0.04, 5, 0.075, down, 3)],
 }
-export const wing = birdWing(
-  key,
+// 腕と手。顔より暗く、節と縁が赤紫に鬱血する。
+const livid =
+  (seed: number): Ink =>
+  (x, y, z) => {
+    const v = mottle(x, y, z, 13, seed)
+    return v > 0.68 ? tint(0x3a2a2e, 0.7 + v * 0.4, 1) : skin(0.36 + v * 0.42)
+  }
+// 人の指。節で少しずつ曲がり、先に黒い爪が伸びる。
+const finger = (r: number, ...[a, b, c, d]: readonly [Vec, Vec, Vec, Vec]): Layer[] => {
+  const nail = (t: number): Vec => [
+    d[0] + (d[0] - c[0]) * t,
+    d[1] + (d[1] - c[1]) * t,
+    d[2] + (d[2] - c[2]) * t,
+  ]
+  return [
+    { field: limb(...nail(-0.12), ...nail(0.34), 0.02, 0.0149), ink: tint(0x17131a, 1, 3) },
+    {
+      field: join(
+        0.008,
+        limb(...a, ...b, r, r * 0.8),
+        limb(...b, ...c, r * 0.8, r * 0.7),
+        limb(...c, ...d, r * 0.72, r * 0.6),
+        ball(...a, r * 1.2),
+        ball(...b, r * 1.12),
+        ball(...c, r * 0.98),
+      ),
+      ink: livid(7),
+    },
+  ]
+}
+const vane = (i: number, t: number) => down(t > 0.88 ? 0.45 : i % 2 ? 0.68 : 0.95)
+const cover = plume(9, down, 0.2)
+const arm = { upper: 0.34, fore: 0.48 }
+// 開いた翼。前腕から先は羽の抜けた人の腕で、長い指の後ろに風切り羽が残る。
+export const wing: Wing = {
+  root: [0.17, 0.12, 0.07],
+  ...arm,
+  fan: [-0.62, -0.06, 0.32, 0.7, 1.08],
+  shut: [-0.2, -0.05, 0.02, 0.1, 0.16],
+  arm: quills(
+    `${key}/arm`,
+    unit,
+    { long: arm.upper, bone: 0.05, a: 0.39, b: 0.45, n: 5, lean: [-0.1, 0.05], wide: 0.064 },
+    vane,
+    cover,
+  ),
+  forearm: quills(
+    `${key}/forearm`,
+    unit,
+    { long: arm.fore, bone: 0.046, a: 0.46, b: 0.42, n: 7, lean: [0.05, 0.4], wide: 0.06 },
+    vane,
+    (x, y, z, d) =>
+      x > -0.03 && y > 0.06 + mottle(x, z, 0, 18, 3) * 0.08
+        ? livid(8)(x, y, z, d)
+        : cover(x, y, z, d),
+    [4],
+  ),
+  fingers: [0.34, 0.82, 0.9, 0.82, 0.66].map((long, i) =>
+    both(
+      `${key}/finger${i}`,
+      unit,
+      [
+        [-0.5, -0.08, -0.1],
+        [0.12, long + 0.2, 0.1],
+      ],
+      () => [
+        ...finger(
+          0.036 - i * 0.001,
+          [0, 0, 0],
+          [0.03, long * 0.42, 0.03],
+          [0.02, long * 0.75, 0.015],
+          [-0.05, long, -0.03],
+        ),
+        ...(i ? [0, 1, 2] : []).map((n): Layer => {
+          const c = Math.cos(0.12 + n * 0.14),
+            q = Math.sin(0.12 + n * 0.14),
+            l = long * (0.8 - n * 0.06)
+          return {
+            field: (x, y, z) => {
+              const t = (y * c - x * q) / l
+              if (t < -0.05 || t > 1) return 0.05
+              const half =
+                0.042 * (t > 0.75 ? Math.sqrt(1 - ((t - 0.75) / 0.25) ** 2) : 0.7 + t * 0.4)
+              return Math.max(
+                Math.abs(x * c + y * q) - half,
+                Math.abs(z + 0.012 * n + 0.03 * t * t) - unit * 0.65,
+              )
+            },
+            ink: (x, y) => vane(n, (y * c - x * q) / l),
+          }
+        }),
+      ],
+    ),
+  ),
+}
+export const folded = furled(key, unit, 0.64, 0.25, 0.042, down)
+// 畳んだ翼の先の手。自分の体を抱くように、長い指が脇腹へ垂れる。
+export const clutch = both(
+  `${key}/clutch`,
   unit,
-  { upper: 0.34, fore: 0.46, tip: 0.84, chord: 0.5, bone: 0.045, vane: 0.043 },
-  [0.17, 0.12, 0.07],
-  hair,
-  hair,
-  [4],
+  [
+    [-0.5, -0.12, -0.56],
+    [0.16, 0.14, 0.12],
+  ],
+  () => [
+    ...[
+      [0.1, 0.4],
+      [0.42, 0.44],
+      [0.76, 0.42],
+      [1.12, 0.36],
+    ].flatMap(([turn, long], i) => {
+      const at = (t: number, y: number): Vec => [
+        -0.03 - Math.cos(turn! + t * 0.25) * long! * t - i * 0.004,
+        y,
+        -0.035 * i - Math.sin(turn! + t * 0.25) * long! * t,
+      ]
+      return finger(0.027, at(0.05, 0.05), at(0.42, 0.085), at(0.74, 0.07), at(1, 0.02))
+    }),
+    {
+      field: join(
+        0.03,
+        limb(0.09, 0.02, 0.04, -0.02, 0.05, -0.02, 0.05, 0.045),
+        ball(-0.03, 0.05, -0.06, 0.055, 0.035, 0.075),
+      ),
+      ink: livid(9),
+    },
+  ],
 )
-export const folded = furled(key, unit, 0.64, 0.25, 0.042)
 export const strands = [
   lock(
     `${key}/hair0`,

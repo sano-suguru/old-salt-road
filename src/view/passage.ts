@@ -1,11 +1,11 @@
 import { Cast, Volumes, type Subject } from '../body/index.ts'
 import { once } from '../body/core/carvings.ts'
 import { between, type Pose } from '../body/core/figure.ts'
-import { grain, tint } from '../body/core/ink.ts'
+import { bone, grain, tint, warm } from '../body/core/ink.ts'
 import { add, blend, frame, pointing, type Vec } from '../body/core/rig.ts'
-import { sculpt } from '../body/core/sculpt.ts'
+import { ball, carved, mottle, sculpt, type Field } from '../body/core/sculpt.ts'
 import { lay } from '../body/gear/present.ts'
-import { clamp, mix, smooth } from '../core/math.ts'
+import { clamp, least, mix, smooth } from '../core/math.ts'
 import { tableOf } from '../core/keys.ts'
 import { Air } from '../render/air.ts'
 import { isle } from '../render/isle.ts'
@@ -31,6 +31,8 @@ type Seat = {
   // 話す間に渡し守の灯りが照らす所と、灯りを持つ手の振れ。
   light: Vec
   swing: number
+  // 椀を持つ手。0 は左、1 は右、0.5 は両手。
+  cup: number
 }
 const pose = (p: Omit<Pose, 'hipTurn' | 'skirt' | 'lock' | 'face'>): Pose => ({
   hipTurn: [0, 0, 0],
@@ -73,6 +75,7 @@ export const seats: Readonly<Record<ClassId, Seat>> = {
     told: { neck: [-0.02, 0, -1.35] },
     light: [-1.9, 0.9, 1.3],
     swing: -0.16,
+    cup: 0.5,
   },
   // 木箱に腰掛け、背を丸めて手を見ている。
   headsman: {
@@ -107,6 +110,7 @@ export const seats: Readonly<Record<ClassId, Seat>> = {
     told: { neck: [-0.45, 0, 0], spine: [0.55, 0, 0] },
     light: [-0.6, 0.55, 1.35],
     swing: -0.06,
+    cup: 0.5,
   },
   // 舟の縁にしゃがみ、水面を目で追う。
   hunter: {
@@ -141,6 +145,7 @@ export const seats: Readonly<Record<ClassId, Seat>> = {
     told: { neck: [-0.45, 0, -0.25] },
     light: [0.6, -0.1, 1.7],
     swing: 0.02,
+    cup: 1,
   },
   // 袋にもたれ、手枷をいじっている。
   robber: {
@@ -175,6 +180,7 @@ export const seats: Readonly<Record<ClassId, Seat>> = {
     told: { neck: [0.12, 0, -0.15] },
     light: [1.5, 0.95, 1.3],
     swing: 0.06,
+    cup: 0.5,
   },
 }
 // タイトルで島を向いて座る位置、高さ、向き。4人の影が重ならないように離す。
@@ -236,6 +242,46 @@ const link = (n: number) =>
       ],
     ),
   )
+const dregs = ball(0.012, 0, 0, 0.066, 0.066, 0.066),
+  drink: Field = (x, y, z) => Math.max(dregs(x, y, z), x - 0.034)
+// 渡し守が配った骨の椀。口は +x。飲む前は、神の血が底から光る。
+const bowl = (full: boolean) =>
+  once(`passage-bowl${full ? 'full' : ''}`, () => {
+    const cup = ball(0.005, 0, 0, 0.082, 0.082, 0.082),
+      hollow = ball(0.03, 0, 0, 0.066, 0.066, 0.066)
+    const shell = carved((x, y, z) => Math.max(cup(x, y, z), x - 0.05), hollow)
+    return sculpt(
+      grain / 1.5,
+      [-0.09, -0.09, -0.09],
+      [0.06, 0.09, 0.09],
+      [
+        {
+          field: shell,
+          ink: (x, y, z) =>
+            x > 0.036 ? bone(1.5) : bone(0.7 + 0.5 * mottle(x, y, z, 30, 4) - (full ? 0 : 0.1)),
+        },
+        ...(full ? [{ field: drink, ink: warm }] : []),
+      ],
+    )
+  })
+// 飲む時刻。選ばれた人が最後に飲む。4人の血が一度に脈を打ってから、渡し守が武器を押し出す。
+const sips = { first: 0.15, every: 0.7, last: 2.3, swallow: 1.05, down: 1.45 } as const
+export const rite = { throb: 4.15, shove: 4.8, over: 5.7 } as const
+const sipOf = (c: ClassId, chosen: ClassId) =>
+  c === chosen
+    ? sips.last
+    : sips.first +
+      sips.every *
+        classes
+          .toReversed()
+          .filter((v) => v !== chosen)
+          .indexOf(c)
+// 灯りは、椀を上げた人へ順に向く。
+const litBy = (chosen: ClassId, since: number) =>
+  least(
+    classes.filter((c) => c !== chosen && sipOf(c, chosen) <= since && since < sips.last - 0.1),
+    (c) => -sipOf(c, chosen),
+  ) ?? chosen
 const across = Math.cos(deck),
   aside = Math.sin(deck)
 // 画面の奥が舟のどちら側になるか。
@@ -264,10 +310,15 @@ export class Passage {
   constructor(carver: Pick<Carver, 'ready'>) {
     this.carver = carver
   }
-  // 武器を押し出した時刻。
+  // 椀を口へ運び始めた時刻と、前のコマの頭の位置。
   private handed: number | undefined
+  private heads: Partial<Record<ClassId, Vec>> = {}
   get given() {
     return this.handed !== undefined
+  }
+  // 椀を渡してからの秒数。
+  passed(seconds: number) {
+    return this.handed === undefined ? -1 : seconds - this.handed
   }
   give(seconds: number) {
     this.handed = seconds
@@ -292,9 +343,13 @@ export class Passage {
     this.air.clear()
     const view = views[kind],
       title = kind === 'title',
-      beat = set.still ? 0 : heartbeat(seconds) * (0.4 + 0.6 * set.flash),
+      since = seconds - (this.handed ?? Infinity),
+      // 飲み終えた後の一打は、舟の4人にそろって打つ。
+      struck = since > rite.throb ? Math.exp(-(since - rite.throb) * 3.2) : 0,
+      beat = set.still ? 0 : Math.max(heartbeat(seconds), struck) * (0.4 + 0.6 * set.flash),
       facing = Math.atan2(Math.cos(view.angle), Math.sin(view.angle)),
-      floor = 0.16
+      floor = 0.16,
+      seen = litBy(this.chosen, since)
     const on = (u: number, v: number) => ({
       x: at.x + across * u - aside * v,
       y: at.y + aside * u + across * v,
@@ -308,7 +363,7 @@ export class Passage {
       ease = 1 - Math.exp(-dt * 5.5)
     let whole = true,
       flame: Vec = [at.x, at.y, 0]
-    const shove = clamp((seconds - (this.handed ?? Infinity)) / 0.7)
+    const shove = clamp((since - rite.shove) / 0.7)
     classes.forEach((c, i) => {
       const seat = seats[c],
         [u, v] = title ? ahead[c] : seat.at,
@@ -316,7 +371,12 @@ export class Passage {
       this.raised[c] += ((!title && c === this.chosen ? 1 : 0) - this.raised[c]) * ease
       const up = this.raised[c],
         idle = 1 - up
-      const own = between(seat.rest, { ...seat.rest, ...seat.told }, up)
+      const sip = title ? -1 : since - sipOf(c, this.chosen),
+        // 元から背を丸めている者は、急に下ろすと髪が跳ね上がる。
+        bent = clamp(seat.rest.spine[0] + seat.rest.neck[0]),
+        lifted = smooth(0, 0.5, sip) * (1 - smooth(sips.down, sips.down + 0.45 + 0.4 * bent, sip)),
+        tip = smooth(0.45, 0.75, sip) * (1 - smooth(sips.down - 0.15, sips.down + 0.1, sip))
+      const own = between(seat.rest, { ...seat.rest, ...seat.told }, Math.max(up, lifted))
       // 話していない間の癖。水面を追う、手を握り直す、手枷を引く。
       if (c === 'headsman') own.neck = add(own.neck, [0.05 * Math.sin(seconds * 0.5) * idle, 0, 0])
       if (c === 'hunter') own.neck = add(own.neck, [0, 0, 0.28 * Math.sin(seconds * 0.8) * idle])
@@ -330,18 +390,55 @@ export class Passage {
         const g = smooth(1.1, 1.5, talking) * (1 - smooth(2.4, 3, talking))
         own.neck = blend(own.neck, [-0.12, 0, i < now ? 0.55 : -0.55], g * 0.8)
       }
+      const z = floor + (title ? ahead[c][2] : seat.at[2]),
+        turn = facing + (title ? ahead[c][3] : seat.face)
+      if (sip > 0) {
+        // 顎を上げて飲み干し、喉を焼かれて体を折る。
+        const burn = smooth(sips.down, sips.down + 0.3, sip) * (1 - smooth(2.3, 3.2, sip)),
+          cough = Math.sin(sip * 19) * burn
+        own.spine = blend(own.spine, [Math.min(own.spine[0], 0.1) - 0.16 * tip, 0, 0], lifted)
+        own.neck = blend(own.neck, [-0.15 - 0.5 * tip, 0, 0], lifted)
+        const room = 1 - bent
+        own.spine = add(own.spine, [0.3 * burn * room + 0.03 * cough + 0.12 * struck, 0, 0])
+        own.neck = add(own.neck, [0.35 * burn * room - 0.16 * struck, 0, 0.05 * cough])
+        const head = this.heads[c]
+        if (head) {
+          const [dx, dy] = [head[0] - p.x, head[1] - p.y],
+            mouth: Vec = [
+              dx * Math.cos(turn) + dy * Math.sin(turn),
+              dy * Math.cos(turn) - dx * Math.sin(turn),
+              head[2] - z,
+            ]
+          const held = (side: number) =>
+            add(mouth, [0.17 - 0.03 * tip, 0.065 * side, -0.13 + 0.07 * tip])
+          own.hands = [blend(own.hands[0], held(-1), lifted), blend(own.hands[1], held(1), lifted)]
+          own.elbows = [
+            blend(own.elbows[0], [-0.2, -1, -0.5], lifted),
+            blend(own.elbows[1], [-0.2, 1, -0.5], lifted),
+          ]
+        }
+      }
+      const drunk = sip > sips.swallow
       const s: Subject = {
         id: `passage/${c}`,
         kind: c,
         seed: 20,
         ...p,
-        z: floor + (title ? ahead[c][2] : seat.at[2]),
-        facing: facing + (title ? ahead[c][3] : seat.face),
+        z,
+        facing: turn,
         beat,
         seat: own,
+        // 飲んだ血は、喉から腕へ透けていく。
+        ...(drunk && { vein: sip > sips.swallow + 0.6 ? 2 : 1 }),
       }
-      if (this.carver.ready(s)) hands[i] = this.cast.draw(this.bodies, s, seconds).hands
-      else whole = false
+      // 飲んだ後の体は、選んでいる間に頼んでおく。
+      if (!title) for (const vein of [1, 2]) this.carver.ready({ ...s, vein })
+      if (this.carver.ready(s)) {
+        const { head, hands: pair } = this.cast.draw(this.bodies, s, seconds)
+        this.heads[c] = head
+        hands[i] = pair
+        if (!title) this.bowl(pair, head, seat.cup, { lifted, tip, full: !drunk })
+      } else whole = false
       figures.push({ x: s.x, y: s.y, z: s.z, tall: 1.2 })
     })
     // 渡し守。タイトルでは竿で舟を押し、選ぶ間は灯りを人へ向ける。
@@ -349,8 +446,8 @@ export class Passage {
       const [u, v, face] = title ? [2.75, 0.15, 3] : [2.95, -0.35, 2.9],
         push = Math.sin(seconds * 0.75),
         kick = shove < 1 ? Math.sin(Math.PI * shove) : 0
-      this.swing += (seats[this.chosen].swing - this.swing) * ease
-      this.eye = blend(this.eye, [...spots[this.chosen], 0], ease)
+      this.swing += (seats[seen].swing - this.swing) * ease
+      this.eye = blend(this.eye, [...spots[seen], 0], ease)
       const own: Partial<Pose> = title
         ? {
             ...punting,
@@ -408,10 +505,21 @@ export class Passage {
       const [x, y, z] = flame
       lamps.push({ ...base, reach: 6, x, y, z, power: 1.7 * flicker })
     } else {
-      this.light = blend(this.light, seats[this.chosen].light, ease)
+      this.light = blend(this.light, seats[seen].light, ease)
       const [u, v, z] = this.light
       lamps.push({ ...base, ...on(u, v), z, power: 1.1 * flicker })
     }
+    // 脈を打つ間は、体の中の血が周りを照らす。
+    if (struck > 0.05)
+      for (const p of figures.slice(0, 4))
+        lamps.push({
+          ...base,
+          hue: [1.4, 0.42, 0.1],
+          reach: 1.6,
+          ...p,
+          z: p.z + 0.7,
+          power: struck,
+        })
     if (whole) this.chains(hands)
     for (const [item, du, dv, dz, turn, whose] of pile) {
       const slid = whose === this.chosen ? smooth(0.25, 1, shove) * 0.75 : 0
@@ -466,9 +574,31 @@ export class Passage {
         alive: set.still ? 0 : 1,
         lantern: [320 + bow.x, 180 + bow.y, title ? flicker : 0.55 * flicker],
         rim: title ? 1 : 0.25,
-        spot: title ? undefined : [320 + this.eye[0], 180 + this.eye[1]],
+        spot: title
+          ? undefined
+          : [
+              320 + this.eye[0],
+              180 + this.eye[1],
+              1 -
+                0.75 *
+                  smooth(rite.throb - 0.35, rite.throb, since) *
+                  (1 - smooth(rite.throb + 0.5, rite.shove + 0.3, since)),
+            ],
       },
     }
+  }
+  // 飲むまでは片手か両手で持ち、口へ運ぶ間は両手で挟む。
+  private bowl(
+    [a, b]: readonly Vec[],
+    head: Vec,
+    cup: number,
+    o: { lifted: number; tip: number; full: boolean },
+  ) {
+    const at = add(blend(a!, b!, mix(cup, 0.5, o.lifted)), [0, 0, 0.045 * (1 - 0.6 * o.lifted)]),
+      to: Vec = [head[0] - at[0], head[1] - at[1], 0],
+      far = Math.hypot(to[0], to[1]) || 1
+    const way: Vec = [(to[0] / far) * o.tip, (to[1] / far) * o.tip, 1 - 0.95 * o.tip]
+    this.bodies.put(bowl(o.full), pointing(at, way, [-to[1], to[0], 0.01]), {})
   }
   // 手首から手首へ、4人を一本の鎖でつなぐ。
   private chains(hands: readonly (readonly Vec[])[]) {

@@ -285,14 +285,14 @@ uniform sampler2D far;
 uniform vec2 offing;
 // 舳先の灯りの、画面の位置と明るさ。
 uniform vec3 lantern;
-// 話す人の、画面の位置。離れた所ほど暗くする。
+// 話す人の、画面の位置と、周りを暗くする強さ。
 uniform vec3 spot;
 float shade(){
  // 話す人がいないタイトルでは、舳先の灯りから離れた船体を闇へ沈める。
  if(spot.z<=0.)return 1.-.62*smoothstep(28.,190.,length(gl_FragCoord.xy-vec2(lantern.x,${H}.-lantern.y)));
  float d=length(gl_FragCoord.xy-vec2(spot.x,${H}.-spot.y));
  float lit=smoothstep(70.,14.,length(gl_FragCoord.xy-vec2(lantern.x,${H}.-lantern.y)))*step(.01,lantern.z);
- return 1.-.7*smoothstep(52.,135.,d)*(1.-.85*lit);
+ return 1.-.7*spot.z*smoothstep(52.,135.,d)*(1.-.85*lit);
 }
 vec3 halo(){
  float d=length(gl_FragCoord.xy-vec2(lantern.x,${H}.-lantern.y));

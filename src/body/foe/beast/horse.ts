@@ -111,9 +111,9 @@ const hoofShape: Field = (x, y, z) => {
 export function horseLegs(
   key: string,
   ink: LegSpec['ink'],
-  o: { sturdy?: number; horn?: number; more?: LegSpec['more']; size?: number } = {},
+  o: { sturdy?: number; horn?: number; size?: number } = {},
 ): { fore: LimbParts; hind: LimbParts } {
-  const { sturdy: q = 1, horn, more } = o
+  const { sturdy: q = 1, horn } = o
   const foot = (side: number) => hoof(ink('cannon', side), horn)
   return {
     fore: legParts({
@@ -139,7 +139,6 @@ export function horseLegs(
       ],
       foot,
       ink,
-      ...(more && { more }),
     }),
     hind: legParts({
       key: `${key}/hind`,
@@ -164,7 +163,6 @@ export function horseLegs(
       ],
       foot,
       ink,
-      ...(more && { more }),
     }),
   }
 }

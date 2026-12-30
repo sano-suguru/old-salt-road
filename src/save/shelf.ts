@@ -6,14 +6,12 @@ import { Broken, check, Old } from './check.ts'
 export type Kind = 'now' | 'mark'
 export type Brief = {
   cls: ClassId
-  nth: number
   day: number
   hour: number
   stakes: number
   region: string
   saved: number
   ending?: string
-  dead: boolean
 }
 type Row = { key: string; text: string; sum: string; brief: Brief }
 export type Slot = { id: number; now?: Brief; mark?: Brief; why?: string }
@@ -40,13 +38,11 @@ const parse = (text: string, mark: unknown) => {
 }
 const briefOf = (s: State): Brief => ({
   cls: s.hero.cls,
-  nth: s.hero.nth,
   day: Math.floor(s.time / 24) + 1,
   hour: s.time % 24,
   stakes: s.stakes.length,
   region: s.region,
   saved: Date.now(),
-  dead: s.hero.dead !== undefined,
   ...(s.ending ? { ending: s.ending } : {}),
 })
 export class Shelf {

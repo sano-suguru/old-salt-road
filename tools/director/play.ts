@@ -4,6 +4,7 @@ import { Game } from '../../src/sim/game.ts'
 import { still } from '../../src/sim/input.ts'
 import { settle } from '../../src/sim/journey.ts'
 import { isNight, newState, nightOf } from '../../src/sim/state.ts'
+import { waking } from '../../src/sim/rise.ts'
 import { begin, step } from '../../src/sim/step.ts'
 import type { Site } from '../../src/world/site.ts'
 import type { Location } from './story.ts'
@@ -64,7 +65,10 @@ export function start(o: Location, site?: Site) {
         input.my = Math.sin(a)
         input.run = run
       }
-    for (const [from, to, key] of o.keys ?? []) if (from <= i && i < to) input[key] = true
+    for (const [from, to, key] of o.keys ?? [])
+      if (from <= i && i < to)
+        if (key !== 'quell') input[key] = true
+        else if (i === from) input.commands.push({ do: 'quell' })
     if (o.torch && i === -pre) input.commands.push({ do: 'light' })
     if (o.track) {
       let best = Infinity
@@ -80,5 +84,6 @@ export function start(o: Location, site?: Site) {
     return true
   }
   for (let i = -pre; i < 0; i++) advance(i)
+  if (o.rise) h.act = { name: 'rise', t: 0, beat: [...waking], struck: [] }
   return { game, advance }
 }

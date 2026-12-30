@@ -13,7 +13,7 @@ import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
 import { notes } from './data/notes.ts'
 import { itemOf } from './data/items.ts'
-import { former } from './former.ts'
+import { convict } from './convict.ts'
 import {
   board,
   boardsMost,
@@ -35,6 +35,7 @@ import { arise, spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
 import { burns } from './lamps.ts'
 import { crops, folkIds, isNight, rate, type ClassId, type Foe, type Hero } from './state.ts'
+import { shoulder } from './sack.ts'
 import { storeOf } from './stores.ts'
 import { stakeOffers, stakeUse } from './story.ts'
 import { worksOffers, worksUse } from './works.ts'
@@ -122,6 +123,9 @@ export function offers(g: Game): Offer[] {
         p: d,
         rank: 2,
       })
+  for (const s of state.sacks)
+    if (close(s) && g.space.touch(h, s))
+      out.push({ act: 'sack', target: String(s.id), text: '袋を背負う', p: s, time: 14, rank: 4 })
   for (const s of g.site.stores) {
     if (!close(s, s.reach ?? 1.5)) continue
     if (!g.site.shown(s) || (s.item && !g.space.alive({ item: s.item.id, when: s.item.when })))
@@ -143,8 +147,6 @@ export function offers(g: Game): Offer[] {
     if (!g.space.touch(h, p)) continue
     postOffers(g, p, out)
   }
-  // 舟の行き先は、前の主人公が倒れた土地を先に出す。
-  const lost = state.lost && `pass/ferry/shore/${state.lost}`
   for (const p of g.site.passages) {
     const r = p.reach ?? 2.3
     if (!(close(p.a, r) || close(p.b, r)) || (p.when && !g.space.on(p.when))) continue
@@ -163,9 +165,7 @@ export function offers(g: Game): Offer[] {
           time: 10,
           ...(p.cls && p.cls !== h.cls
             ? { why: p.why ?? '使い方が分からない', rank: 0 }
-            : p.hours
-              ? { rank: p.id === lost ? 5 : 4 }
-              : { rank: 4 }),
+            : { rank: 4 }),
         })
     }
   }
@@ -519,7 +519,7 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
   }
   if (f.hidden || (d.size === 'small' && !d.loot)) return
   if (d.loot && (!f.searched || f.stock?.length)) {
-    const own = former(f)
+    const own = convict(f)
     const arm = own?.right ?? own?.back ?? own?.left
     const label = arm
       ? `${itemOf(arm.id).name}を持つ遺体`
@@ -978,6 +978,9 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       g.sound('pickUp', h, 2, { by: 'hero', stuff: s.id })
       return
     }
+    case 'sack':
+      shoulder(g, target)
+      return
     case 'store':
     case 'body':
       g.sound(act === 'body' ? 'cloths' : 'chest', h, 5, { by: 'hero' })

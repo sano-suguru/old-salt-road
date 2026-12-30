@@ -1,5 +1,6 @@
 import { grove, mallet, spike, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { strayed } from '../strayed.ts'
 import { crypt, mast, stake } from './land.ts'
 
 const quarter = Math.PI / 2
@@ -94,6 +95,8 @@ export function hill(s: Site) {
   s.seat('guard1', 'armored', { ...s.at(564.6, 786), turn: -2.2 }, { routine: 'stand' })
   s.seat('guard2', 'armored', { ...s.at(597, 818), turn: 0.6 }, { routine: 'stand' })
   s.seat('kneeler', 'walker', { ...s.at(589.6, 793.6), turn: 2.4 }, { routine: 'pray' })
+  // 楔へ上がる道に立ち、来る者を止める。
+  strayed(s, 'knight', { ...s.at(524, 726), turn: -1.9 }, 'stand')
   s.seat('wyvern', 'wyvern', { ...s.at(634, 778), turn: 2 })
   s.seat('flies9', 'flies', s.at(576, 799.4))
   s.seat('hand6', 'hand', s.at(571, 784.6))

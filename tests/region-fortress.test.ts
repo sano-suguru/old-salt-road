@@ -6,7 +6,7 @@ import { foeOf } from '../src/sim/data/foes.ts'
 import { doorState } from '../src/sim/doors.ts'
 import type { Game } from '../src/sim/game.ts'
 import { harmHero } from '../src/sim/hurt.ts'
-import { succeed } from '../src/sim/story.ts'
+import { rise } from '../src/sim/rise.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { around, eyeGate } from '../src/world/regions/fortress/socket.ts'
@@ -468,7 +468,7 @@ test('裂け目へ逃げ込む動作は、途中で傷を受けても続く', ()
   expect(g.state.hero.layer).toBe(layer(g))
 })
 
-test('主人公を倒したバジリスクは、次の主人公が来る時には巣で眠っている', () => {
+test('主人公を倒したバジリスクは、主人公が起き上がる時には巣で眠っている', () => {
   const g = castle(1169, 172, ['cave/basilisk'])
   move(g, 1184, 150, layer(g))
   const f = put(g, 'basilisk', 3, 0, hunting(g))
@@ -476,7 +476,7 @@ test('主人公を倒したバジリスクは、次の主人公が来る時に�
   harmHero(g, { harm: 999, how: 'bite', by: f.id })
   run(g, 5)
   expect(g.state.hero.dead).toBeDefined()
-  succeed(g, 'hunter', { layer: 0, x: 134, y: 318, z: g.space.ground(0, 134, 318), turn: 0 })
+  rise(g)
   expect(f.form['doze']).toBe(1)
   expect(Math.hypot(f.x - 1187, f.y - 158)).toBeLessThan(0.1)
 })

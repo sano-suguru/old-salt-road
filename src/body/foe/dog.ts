@@ -10,8 +10,8 @@ import type { Subject } from '../subject.ts'
 import { living, standing, type Mood, type Nature } from './beast/life.ts'
 import { drift, nudge, posed, struck, type Stance } from './beast/pose.ts'
 import { dangle, homes, spots, type Parts, type Rig } from './beast/rig.ts'
-import { both, coat, hull, part } from './beast/shape.ts'
-import { houndLegs, houndRig, houndTrunk, rope } from './beast/hound.ts'
+import { both, coat, hull, lock, part } from './beast/shape.ts'
+import { houndLegs, houndRig, houndTrunk } from './beast/hound.ts'
 import { houndMoves } from './hound.ts'
 
 // 村に残された、生きた番犬。白い胸と脚、立った耳、巻いた尾で、痩せた猟犬と分ける。
@@ -39,6 +39,17 @@ const skull = join(
 )
 const eyes = [1, -1].map((v) => ball(0.066, 0.036 * v, 0.024, 0.016, 0.016, 0.017))
 const key = 'dog'
+// 杭につながれた綱の一節。
+const rope = lock(
+  `${key}/rope`,
+  1 / 48,
+  0.2,
+  0.017,
+  (x, y, z) => tint(0xa88d58, Math.floor((z + y * 1.5) * 34) % 2 ? 1.25 : 0.72),
+  4,
+  0.0165,
+  0.02,
+)
 const trunk = houndTrunk(1.16)
 const parts: Parts = {
   chest: part(

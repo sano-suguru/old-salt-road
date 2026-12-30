@@ -140,9 +140,9 @@ function tell(g: Game, h: Hero, o: { rot: number }) {
     if (v) f[`tell/${name}`] = v
     else delete f[`tell/${name}`]
   }
-  // 絵だけでは区別しにくいので、主人公ごとに一度だけ言う。
+  // 絵だけでは区別しにくいので、一度だけ言う。
   const first = (name: string, on: boolean, line: string) => {
-    if (on && g.once(`felt/${h.nth}/${name}`)) g.say(line)
+    if (on && g.once(`felt/${name}`)) g.say(line)
   }
   first('food', h.food < 32, '腹が減ってきた')
   first('drink', h.drink < 32, '喉が渇いてきた')

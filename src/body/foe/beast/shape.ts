@@ -1,5 +1,6 @@
 import { once } from '../../core/carvings.ts'
 import { bone, tint } from '../../core/ink.ts'
+import type { Vec } from '../../core/rig.ts'
 import {
   ball,
   join,
@@ -25,6 +26,14 @@ export function hull(rings: readonly Ring[], square = 2): Field {
 // 下へ伸びる骨と肉。輪は付け根から先へ [下がった長さ, 前後, 左右, 前後のずれ, 左右のずれ]。
 export const shank = (rings: readonly Ring[]): Field =>
   lathe(rings.map(([d, ...r]): Ring => [-d, ...r]).toReversed())
+// 点をつないで先へ細くなる、伸びすぎた骨や爪。
+export const spur = (points: readonly Vec[], thick: number, thin: number): Field => {
+  const width = (i: number) => thick + ((thin - thick) * i) / (points.length - 1)
+  return join(
+    0,
+    ...points.slice(1).map((b, i) => limb(...points[i]!, ...b, width(i), width(i + 1))),
+  )
+}
 export const mirrored = (f: Field, side: number): Field => (side > 0 ? f : (x, y, z) => f(x, -y, z))
 const flipped = (layers: readonly Layer[], side: number): Layer[] =>
   side > 0

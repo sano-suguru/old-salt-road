@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { hourOf } from '../src/sim/state.ts'
-import { succeed } from '../src/sim/story.ts'
 import { swingMost } from '../src/sim/doors.ts'
 import { offers } from '../src/sim/offers.ts'
 import { partOf } from '../src/world/site.ts'
 import { Router } from '../src/world/route.ts'
-import { at, go, run, use, village } from './sim-arena.ts'
+import { go, run, use, village } from './sim-arena.ts'
 
 // 都の南の城壁の上。町の側には手すりがない。
 function above() {
@@ -116,21 +114,6 @@ describe('階段', () => {
       }))
       expect(Math.abs(hero.z - z)).toBeLessThan(0.7)
     }
-  })
-})
-describe('次の主人公が着く時刻', () => {
-  it.each([
-    [21, 30],
-    [3, 6],
-    [10, 17],
-    [18, 30],
-  ])('%i時に倒れると、%i時に着く', (died, comes) => {
-    const g = village()
-    g.state.time = 48 + died
-    g.state.hero.dead = g.tick
-    succeed(g, 'hunter', { ...at(g), turn: 0 })
-    expect(g.state.time).toBe(48 + comes)
-    expect([6, 17]).toContain(hourOf(g.state))
   })
 })
 function ashore(been: string[]) {

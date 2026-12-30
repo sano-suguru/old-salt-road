@@ -7,7 +7,7 @@ import type { Game } from '../src/sim/game.ts'
 import { die } from '../src/sim/hurt.ts'
 import { offers, through } from '../src/sim/offers.ts'
 import { folkIds, hourTicks, isNight, rate, type Foe, type FolkId } from '../src/sim/state.ts'
-import { succeed } from '../src/sim/story.ts'
+import { rise } from '../src/sim/rise.ts'
 import { fell } from '../src/sim/strike.ts'
 import {
   arena,
@@ -188,44 +188,6 @@ describe('起き上がり', () => {
     fell(g, f, 0, 'hero')
     expect(rises(g, f, 30)).toBe(0)
   })
-  it('同じ所で何人倒れても、前の主人公は一人しか起き上がらない。倒せば、次の夜に別の一人が起きる', () => {
-    const g = dusk(9)
-    for (const x of [0, 3, 6]) {
-      Object.assign(g.state.hero, { x: mid.x + x, y: mid.y })
-      die(g, { by: 'walker' })
-      run(g, 200)
-      succeed(g, 'hunter', { ...at(g), x: mid.x - 45, turn: 0 })
-      g.state.time = 9
-    }
-    const own = () => g.state.foes.filter((f) => f.who)
-    const up = () => own().filter((f) => f.dead === undefined)
-    const steady = () => up().forEach((f) => (f.form['fixed'] = 1))
-    expect(own()).toHaveLength(3)
-    wait(g, 30, steady)
-    expect(up()).toHaveLength(1)
-    const first = up()[0]!
-    fell(g, first, 0, 'hero')
-    wait(g, 54, steady)
-    expect(up()).toHaveLength(1)
-    expect(up()[0]).not.toBe(first)
-  })
-  it('前の主人公の遺体は次の夜に起き上がり、倒すと持ち物を取り戻せる', () => {
-    const g = dusk(9),
-      { hero } = g.state
-    const had = [hero.right!.id, ...hero.bag.map((s) => s.id)]
-    die(g, { by: 'walker' })
-    run(g, 200)
-    succeed(g, 'hunter', { ...at(g), x: mid.x + 8, turn: 0 })
-    const f = g.state.foes.find((o) => o.who === 'knight')!
-    expect(f, '前の主人公の遺体').toBeDefined()
-    wait(g, 30, () => {
-      if (f.dead === undefined) f.form['fixed'] = 1
-    })
-    expect(f.risen, '起き上がった').toBeGreaterThan(0)
-    if (f.dead === undefined) fell(g, f, 0, 'hero')
-    const left = [...(f.stock ?? []), ...g.state.drops.map((d) => d.stack)].map((s) => s.id)
-    for (const id of had) expect(left).toContain(id)
-  })
 })
 
 const comers = (g: Game) => g.state.foes.filter((f) => f.passing).length
@@ -298,11 +260,11 @@ describe('流入', () => {
     expect(g.state.night.day).toBe(0)
     expect(g.state.night.waves.length).toBeGreaterThan(0)
   })
-  it('夕方に次の主人公へ替わっても、その夜の予定が立つ', () => {
+  it('夕方に目を覚ましても、その夜の予定が立つ', () => {
     const g = dusk(38)
     die(g, { by: 'walker' })
     run(g, 200)
-    succeed(g, 'hunter', { ...at(g), turn: 0 })
+    rise(g)
     const { time } = g.state
     wait(g, Math.floor(time / 24) * 24 + 20)
     expect(isNight(g.state)).toBe(true)
@@ -489,7 +451,7 @@ describe('追跡と移動', () => {
     expect(f.x).toBeCloseTo(home.x, 0)
   })
   it.each(['chase', 'wander'] as const)(
-    '次の主人公がすぐに戻っても、倒れた所に敵は溜まっていない(%s)',
+    '起き上がってすぐに戻っても、倒れた所に敵は溜まっていない(%s)',
     (mind) => {
       const g = arena({ time: 46 }),
         f = put(g, 'walker', 6, 0)
@@ -497,7 +459,8 @@ describe('追跡と移動', () => {
       Object.assign(f, { mind, aware: mind === 'chase' ? 1 : 0, x: f.x - 3 })
       run(g, 20)
       die(g, { by: '' })
-      succeed(g, 'knight', { ...at(g), x: mid.x - 40, turn: 0 })
+      rise(g)
+      Object.assign(g.state.hero, { ...mid, x: mid.x - 40, z: 0 })
       run(g, 1)
       expect(f.x).toBeCloseTo(home.x, 0)
     },

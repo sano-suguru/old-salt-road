@@ -11,6 +11,7 @@ export const actions = {
   dodge: ['避ける', 'Space'],
   shove: ['押し返す', 'KeyF'],
   heavy: ['重い一撃', 'KeyV'],
+  quell: ['鼓動を打つ', 'KeyX'],
   use: ['調べる・使う', 'KeyE'],
   swap: ['武器を持ち替える', 'KeyQ'],
   light: ['灯りをつける・消す', 'KeyL'],

@@ -1,9 +1,11 @@
 import { clamp, ease, mix, TAU } from '../../core/math.ts'
-import type { Pose } from '../core/figure.ts'
+import { between, type Pose } from '../core/figure.ts'
 import type { Puppet } from '../core/puppet.ts'
 import { add, blend, type Vec } from '../core/rig.ts'
 import type { Act, Subject } from '../subject.ts'
 import { curve, path, type Rows } from './curve.ts'
+import { corpse } from './fall.ts'
+import { stand } from './live.ts'
 
 // 武器を振る以外の動作。立ち姿か歩く姿を受け取り、手足と背を置き直す。
 export type Scene = {
@@ -131,6 +133,187 @@ const sleep: Deed = (p, { m }) => {
   p.grip = [false, false]
   p.skirt = -0.9
   return { tool: 'floor', time: 0.9, calm: 0 }
+}
+// 伏せて倒れていた体が、鼓動に二度突き上げられて息を吹き返し、手をついて立ち上がる。
+const pose = (o: Partial<Pose>): Pose => ({ ...stand(), ...o })
+const reared = pose({
+    // 息を吸い込み、肘で上体を反らす。
+    hips: [-0.08, 0, 0.14],
+    hipTurn: [1.42, 0.06, 0],
+    spine: [-0.72, 0, 0.12],
+    neck: [-0.75, 0.1, -0.1],
+    feet: [
+      [-0.94, -0.14, 0.06],
+      [-0.86, 0.19, 0.06],
+    ],
+    toes: [
+      [1.3, 0, -0.1],
+      [1.45, 0, 0.1],
+    ],
+    knees: [
+      [0.1, -1, 0.1],
+      [0.1, 1, 0.1],
+    ],
+    hands: [
+      [0.5, -0.27, 0.05],
+      [0.38, 0.3, 0.05],
+    ],
+    elbows: [
+      [-0.6, -1, 0.3],
+      [-0.6, 1, 0.3],
+    ],
+    skirt: 0.6,
+  }),
+  crawling = pose({
+    // 四つん這いになり、頭を垂れて咳き込む。
+    hips: [-0.3, 0.03, 0.44],
+    hipTurn: [1.18, 0.05, 0.06],
+    spine: [0.24, 0, 0],
+    neck: [0.62, 0, 0.12],
+    feet: [
+      [-0.72, -0.16, 0.08],
+      [-0.6, 0.15, 0.08],
+    ],
+    toes: [
+      [1.3, 0, -0.1],
+      [1.2, 0, 0.1],
+    ],
+    knees: [
+      [0.9, -0.2, -0.5],
+      [0.9, 0.2, -0.5],
+    ],
+    hands: [
+      [0.36, -0.22, 0.04],
+      [0.27, 0.24, 0.04],
+    ],
+    elbows: [
+      [-0.5, -1, 0.2],
+      [-0.5, 1, 0.2],
+    ],
+    skirt: 0.5,
+  }),
+  kneeling = pose({
+    // 片膝を立て、膝に手を突いて体を支える。
+    hips: [-0.12, 0.02, 0.47],
+    hipTurn: [0.3, 0, 0.1],
+    spine: [0.52, 0.05, 0.12],
+    neck: [0.34, 0, -0.1],
+    feet: [
+      [0.2, -0.15, level],
+      [-0.5, 0.13, 0.09],
+    ],
+    toes: [
+      [0, 0, -0.15],
+      [1.15, 0, 0.1],
+    ],
+    hands: [
+      [0.27, -0.15, 0.53],
+      [0.33, 0.24, 0.06],
+    ],
+    elbows: [
+      [-0.5, -1, 0.3],
+      [-0.6, 0.8, 0.2],
+    ],
+    skirt: 0.15,
+  })
+// 秒ごとの姿。同じ姿を続けて書いた間は、そのまま止まる。
+const waking: readonly (readonly [number, 'prone' | Pose])[] = [
+  [1.25, 'prone'],
+  [1.5, reared],
+  [1.75, reared],
+  [2.15, crawling],
+  [2.42, crawling],
+  [2.8, kneeling],
+  [2.92, kneeling],
+]
+const rise: Deed = (p, { s, act }) => {
+  const down = corpse(s.seed, 'face'),
+    get = (v: 'prone' | Pose) => (v === 'prone' ? down : v),
+    t = act.t
+  const n = waking.findIndex(([at]) => t < at)
+  let now: Pose
+  if (n === 0) now = down
+  else if (n < 0) now = between(kneeling, { ...p }, ease(clamp((t - 2.92) / 0.44)))
+  else {
+    const [a, from] = waking[n - 1]!,
+      [b, to] = waking[n]!
+    now = between(get(from), get(to), ease((t - a) / (b - a)))
+  }
+  // 鼓動が胸を下から突き上げ、手足が遅れて跳ねる。二度目の方が強い。
+  const kick = (at: number, by: number) =>
+    t < at ? 0 : by * Math.min(1, (t - at) / 0.05) * Math.exp(-(t - at) * 6.5)
+  const jolt = kick(0.27, 0.6) + kick(0.87, 1.15),
+    // 息が整うまでの、咳と震え。
+    cough = clamp((t - 1.6) / 0.3) * clamp((2.95 - t) / 0.4) * Math.max(0, wave(t, 15)) ** 2
+  now.hips = add(now.hips, [0, 0, 0.055 * jolt])
+  now.spine = add(now.spine, [-0.34 * jolt + 0.13 * cough, 0, 0.09 * jolt])
+  now.neck = add(now.neck, [0.3 * jolt + 0.12 * cough, 0, 0])
+  now.hands = [
+    add(now.hands[0], [-0.03 * jolt, 0, 0.03 * jolt]),
+    add(now.hands[1], [0.04 * jolt, 0.02 * jolt, 0.05 * jolt]),
+  ]
+  now.grip = [jolt > 0.3 || (t > 1.6 && t < 2.1), jolt > 0.3]
+  Object.assign(p, now)
+  return { tool: t < 2.5 ? 'floor' : 'hand', time: 0.01, calm: 0 }
+}
+// 右膝を突き、左の掌を地面へ打ち付ける。打った後は腕から背へ震えが抜け、頭を垂れて耐える。
+const palmDown = pose({
+  hips: [-0.1, 0.02, 0.42],
+  hipTurn: [0.5, 0, -0.16],
+  spine: [0.62, -0.1, -0.22],
+  neck: [-0.35, 0, 0.12],
+  feet: [
+    [0.2, -0.17, level],
+    [-0.54, 0.14, 0.09],
+  ],
+  toes: [
+    [0, 0, -0.15],
+    [1.15, 0, 0.1],
+  ],
+  hands: [
+    [0.46, -0.06, 0.035],
+    [-0.02, 0.42, 0.5],
+  ],
+  elbows: [
+    [-0.3, -1, 0.35],
+    [-0.8, 0.8, 0.2],
+  ],
+  skirt: 0.2,
+})
+const raised = pose({
+  ...palmDown,
+  hips: [-0.12, 0.02, 0.6],
+  hipTurn: [0.2, 0, -0.35],
+  spine: [0.1, 0.05, -0.4],
+  neck: [0.05, 0, 0.3],
+  hands: [
+    [0.3, -0.34, 1.42],
+    [-0.04, 0.4, 0.66],
+  ],
+  elbows: [
+    [-0.5, -1, 0.1],
+    [-0.8, 0.8, 0.2],
+  ],
+})
+const quell: Deed = (p, { act }) => {
+  const { t, wind } = act
+  // 腰を落としながら掌を振り上げ、終わりの0.15秒で落とす。
+  const up = ease(clamp(t / (wind - 0.18))),
+    down = clamp((t - (wind - 0.16)) / 0.13) ** 2,
+    since = t - wind,
+    back = ease(clamp((since - 0.3) / 0.3))
+  let now = between({ ...p }, raised, up)
+  now = between(now, palmDown, down)
+  if (since > 0) {
+    const jolt = Math.exp(-since * 7),
+      shake = Math.sin(since * 70) * 0.012 * Math.exp(-since * 4)
+    now.hips = add(now.hips, [0, 0, -0.03 * jolt])
+    now.spine = add(now.spine, [0.14 * jolt + shake * 3, 0, shake * 2])
+    now.neck = add(now.neck, [0.5 * ease(clamp(since / 0.14)), 0, shake * 5])
+  }
+  Object.assign(p, back > 0 ? between(now, stand(), back) : now)
+  p.grip = [up > 0.2 && down < 0.4, true]
+  return { tool: 'hand', time: 0.02, calm: 0 }
 }
 // 瓶を口へ運び、顎を上げて飲み、口を拭う。
 const flaskPath: Rows = [
@@ -568,6 +751,8 @@ export const deeds: Readonly<Record<string, Deed>> = {
   work,
   sit,
   sleep,
+  rise,
+  quell,
   drink,
   eat,
   climb,

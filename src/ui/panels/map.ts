@@ -355,6 +355,13 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
       label('墓地の裂け目', x, y - 11, true)
     }
   }
+  // 倒れた所に残した袋。
+  for (const s of state.sacks) {
+    sack(p, s.x * S, s.y * S)
+    p.fillStyle = '#3a2412'
+    p.font = '13px "Text"'
+    label(s.layer ? '袋（地下）' : '袋', s.x * S, s.y * S - 14, true)
+  }
   arrow(p, me.x, me.y, at.facing)
   p.restore()
   north(p)
@@ -383,6 +390,20 @@ function north(p: CanvasRenderingContext2D) {
   p.textBaseline = 'middle'
   p.fillText('北', 0, -21)
   p.restore()
+}
+function sack(p: CanvasRenderingContext2D, x: number, y: number) {
+  p.fillStyle = '#7a4a1e'
+  p.strokeStyle = '#efe2bd'
+  p.lineWidth = 1.5
+  p.beginPath()
+  p.moveTo(x - 2, y - 3)
+  p.lineTo(x - 4, y - 7)
+  p.lineTo(x + 4, y - 7)
+  p.lineTo(x + 2, y - 3)
+  p.bezierCurveTo(x + 9, y + 2, x + 6, y + 7, x, y + 7)
+  p.bezierCurveTo(x - 6, y + 7, x - 9, y + 2, x - 2, y - 3)
+  p.stroke()
+  p.fill()
 }
 // 今いる所と向き。
 function arrow(p: CanvasRenderingContext2D, x: number, y: number, facing: number) {
@@ -450,6 +471,13 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
       p.fillRect((e.x - X) * S - 2, (e.y - Y) * S - 2, 5, 5)
       write(o.place ?? o.name, (e.x - X) * S, (e.y - Y) * S - 14, '#4a2c16')
     }
+  for (const s of state.sacks) {
+    if (s.layer !== hero.layer) continue
+    const x = (s.x - X) * S,
+      y = (s.y - Y) * S
+    sack(p, x, y)
+    write('袋', x, y - 14, '#4a2c16')
+  }
   // 鼓動の来る方。床と壁の脈で分かる事を、地図にも残す。
   if (cave.plan.region === 'heart' && !state.ending) {
     const x = Math.max(24, Math.min(W - 24, (core.x - X) * S)),

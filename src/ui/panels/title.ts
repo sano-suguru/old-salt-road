@@ -3,7 +3,7 @@ import type { Brief, Slot } from '../../save/shelf.ts'
 import type { ClassId } from '../../sim/state.ts'
 import { button, el } from '../dom.ts'
 import { wordmark } from '../wordmark.ts'
-import { classNames, kanji, partOfDay, regionNames } from '../words.ts'
+import { classNames, partOfDay, regionNames } from '../words.ts'
 
 // タイトル、セーブデータ、クラスを選ぶ。
 type TitleActs = {
@@ -35,7 +35,7 @@ export function titlePanel(a: TitleActs) {
   )
 }
 const briefParts = (b: Brief) => [
-  `${classNames[b.cls] ?? ''}・${kanji(b.nth)}人目　${b.day}日目の${partOfDay(b.hour)}`,
+  `${classNames[b.cls] ?? ''}　${b.day}日目の${partOfDay(b.hour)}`,
   `${regionNames[b.region]}　楔 ${b.stakes} / 4`,
 ]
 const briefWords = (b: Brief) => briefParts(b).join('　')
@@ -146,11 +146,9 @@ const frames: Record<ClassId, readonly [number, number, number, number]> = {
 // 4人の姿は後ろの画面に描く。ここでは、選ぶ所を各人の姿に重ね、言葉を下の字幕に出す。
 export function classPanel(
   now: ClassId,
-  nth: number,
-  cause: string | undefined,
   pick: (c: ClassId) => void,
   go: () => void,
-  back: (() => void) | undefined,
+  back: () => void,
 ) {
   const t = convicts[now]
   return el(
@@ -174,16 +172,10 @@ export function classPanel(
     el(
       'div',
       'told',
-      nth > 1 &&
-        el(
-          'p',
-          'before',
-          `${cause ? `${kanji(nth - 1)}人目は、${cause}。` : ''}${kanji(nth)}人目を乗せた舟が出る。`,
-        ),
       el('p', 'who', el('b', '', classNames[now]), t.crime),
       el('p', 'plea', `「${t.plea.replace(/。$/, '')}」`),
       el('p', 'can', t.can),
     ),
-    el('footer', '', button('この人で始める', go, 'main'), back && button('戻る', back, 'plain')),
+    el('footer', '', button('この人で始める', go, 'main'), button('戻る', back, 'plain')),
   )
 }

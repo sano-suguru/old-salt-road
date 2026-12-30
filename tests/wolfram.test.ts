@@ -5,7 +5,7 @@ import { arena, at, hunting, put, order, reload, run, village, wall } from './si
 import type { Game } from '../src/sim/game.ts'
 import { gates } from '../src/world/regions/city/walls.ts'
 import { die } from '../src/sim/hurt.ts'
-import { succeed } from '../src/sim/story.ts'
+import { rise } from '../src/sim/rise.ts'
 import { dist } from '../src/core/math.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 
@@ -158,12 +158,11 @@ describe('騎士団長ヴォルフラム', () => {
   })
 })
 describe('倒した後の騎士団長', () => {
-  it('次の主人公の着く所では待たず、遠い施設から探し直す', () => {
+  it('起き上がった所では待たず、遠い施設から探し直す', () => {
     const g = arena()
     const f = guest(g, 1.5, hunting(g))
     die(g, { by: f.id })
-    const shore = { ...at(g), x: g.state.hero.x + 4, turn: 0 }
-    succeed(g, 'hunter', shore)
+    rise(g)
     expect(dist(f, g.state.hero)).toBeGreaterThan(400)
     expect([f.mind, f.aware, f.target, f.act]).toEqual(['idle', 0, undefined, undefined])
     run(g, 60 * rate)
@@ -203,19 +202,6 @@ describe('細い柱の間', () => {
   })
 })
 describe('舟で回る', () => {
-  it('前の主人公が倒れた土地を、行き先の先頭に出す', () => {
-    for (const land of ['marsh', 'city', 'field']) {
-      const g = village('knight', false)
-      for (const id of ['field', 'marsh', 'mine', 'city']) g.set(`been/${id}`, 1)
-      g.state.region = land
-      die(g, { by: '' })
-      succeed(g, 'knight', { layer: 0, x: 103, y: 314, z: 0.4, turn: Math.PI })
-      Object.assign(g.state.hero, { x: 103, y: 314 })
-      const list = offers(g).filter((o) => o.target.startsWith('pass/ferry/shore/'))
-      expect(list.length).toBeGreaterThan(3)
-      expect(list[0]!.target).toBe(`pass/ferry/shore/${land}`)
-    }
-  })
   it('都の舟は、西の門が見える所に着く', () => {
     const { b } = village().site.passages.find((p) => p.id === 'pass/ferry/shore/city')!
     expect(Math.hypot(b.x - gates.west.x, b.y - gates.west.y)).toBeLessThan(30)

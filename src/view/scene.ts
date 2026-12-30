@@ -31,7 +31,7 @@ import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
-import { hush, taint, wells } from './welling.ts'
+import { hush, pulses, taint, wells } from './welling.ts'
 import { airs, evening } from './airs.ts'
 import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
@@ -627,6 +627,7 @@ export class Scene {
     if (boat) this.things.push(...boat.thrown)
     marks(g, this.scuffs, o.gore)
     wells(g, this.scuffs, k, beat, o.gore)
+    pulses(g, this.scuffs, k)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
     cracks(g, this.scuffs)
     if (this.ghost) builtThings(this.ghost, this.things)

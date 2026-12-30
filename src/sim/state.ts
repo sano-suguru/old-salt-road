@@ -74,10 +74,10 @@ type Task = {
 }
 export type Hero = Pos & {
   cls: ClassId
-  // 何人目の主人公か。
-  nth: number
   // 倒れた時に手を離れた物の番号。
-  shed?: number[]
+  shed?: { right?: number; left?: number }
+  // 最後に足で立っていた、水に浸からない所。
+  trod?: Pos
   facing: number
   vx: number
   vy: number
@@ -219,6 +219,7 @@ export type Foe = Pos & {
   // 夜が明けると去る。
   passing?: boolean
 }
+export type Sack = Pos & { id: number; load: Stack[] }
 export type Drop = Pos & { id: number; stack: Stack; lit?: boolean; since: number }
 export type Shot = Pos & {
   id: number
@@ -332,6 +333,8 @@ export type State = {
   // 舟から降ろされた時刻と場所、まだ投げられていない武器。
   ashore?: Pos & { since: number; arms: Stack[] }
   drops: Drop[]
+  // 倒れた所に残った、主人公の袋。
+  sacks: Sack[]
   shots: Shot[]
   blazes: Blaze[]
   marks: Mark[]
@@ -368,10 +371,10 @@ export type State = {
   notes: string[]
   hints: string[]
   region: string
-  // 前の主人公が倒れた土地。
-  lost?: string
   // 三つの結末と、その後。
   ending?: 'stop' | 'wake' | 'guard'
+  // 最後に鼓動を打った所と時刻。
+  quell?: Pos & { t: number }
   after?: boolean
   used: { blood: number; kills: number; deaths: number }
   // 今見えている影。
@@ -437,12 +440,7 @@ const gear: Record<
     wear: { body: { id: 'coat', n: 1, wear: 0.6 }, feet: { id: 'boots', n: 1, wear: 0.5 } },
   },
 }
-export function newHero(
-  cls: ClassId,
-  at: Pos & { turn: number },
-  nth: number,
-  hours: number,
-): Hero {
+export function newHero(cls: ClassId, at: Pos & { turn: number }, hours: number): Hero {
   const g = gear[cls]
   const stack = (id: string, n: number, wear?: number): Stack => ({
     id,
@@ -452,7 +450,6 @@ export function newHero(
   })
   return {
     cls,
-    nth,
     layer: at.layer,
     x: at.x,
     y: at.y,
@@ -474,7 +471,8 @@ export function newHero(
     tired: 22,
     dread: 0,
     wounds: [],
-    vein: 0,
+    // 舟で飲まされた分。
+    vein: 8,
     scar: 0,
     gore: 0,
     soaked: 0,
@@ -522,12 +520,13 @@ export function newState(seed: number, cls: ClassId, start: Pos & { turn: number
     time,
     next: 1,
     dice: {},
-    hero: newHero(cls, start, 1, time),
+    hero: newHero(cls, start, time),
     foes: [],
     active: [],
     noises: [],
     spent: {},
     drops: [],
+    sacks: [],
     shots: [],
     blazes: [],
     marks: [],
@@ -536,7 +535,7 @@ export function newState(seed: number, cls: ClassId, start: Pos & { turn: number
     stores: {},
     fires: {},
     gone: [],
-    flags: {},
+    flags: { [`self/${cls}`]: 1 },
     levels: {},
     folk: tableOf(folkIds, soul),
     vehicles: [],

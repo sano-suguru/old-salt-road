@@ -5,6 +5,7 @@ import { items } from '../src/sim/data/items.ts'
 import { notes } from '../src/sim/data/notes.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import { arrivals, journeys, travellers } from '../src/sim/data/people.ts'
+import { classes, newState } from '../src/sim/state.ts'
 import { stakeOrder } from '../src/sim/story.ts'
 import { begun, done } from '../src/world/fall.ts'
 import { dropping, landed } from '../src/world/collapse.ts'
@@ -71,6 +72,9 @@ for (const id of travellers) {
       if (!/(>=|<)\d+$/.test(k)) read(k, id)
   for (const [, k] of arrivals[id].flat()) if (k && !/(>=|<)\d+$/.test(k)) read(k, id)
 }
+// 始める時に、選んだ人の印を立てる。
+for (const k of Object.keys(newState(1, 'knight', { layer: 0, x: 0, y: 0, z: 0, turn: 0 }).flags))
+  for (const c of classes) writes.set(k.replace('knight', c), 'newState')
 const special = /^(hurt|night|note:.*|cls:.*|\w+(>=|<)\d+)$/
 for (const t of topics) {
   for (const k of t.if ?? []) if (!special.test(k.replace('!', ''))) read(k, t.id)

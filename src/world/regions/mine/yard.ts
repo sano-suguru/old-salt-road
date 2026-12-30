@@ -1,6 +1,7 @@
 import { ground, type Op } from '../../land.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { strayed } from '../strayed.ts'
 import { lift } from './lift.ts'
 
 const quarter = Math.PI / 2
@@ -397,6 +398,8 @@ function life(s: Site) {
   day('carry2', 'walker', 1019, 502.6, Math.PI, 'carry')
   day('winch', 'walker', 1026.4, 500, -quarter, 'stand')
   day('washer1', 'walker', 990.4, 538, quarter * 1.6, 'well')
+  // 選鉱の山を、まだ掘り返している。
+  strayed(s, 'robber', { ...s.at(975.6, 519.6), turn: 1.2 }, 'hoe')
   day('digger', 'walker', 974.6, 528.4, 2.4, 'hoe')
   s.seat('mouth', 'crawler', { ...s.at(991.8, 499.4), turn: 0.6 }, { routine: 'eat' })
   s.seat(

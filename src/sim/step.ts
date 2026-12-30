@@ -44,6 +44,8 @@ import { danger, follow, offers, perform, postOf, tilled, unrest, woken } from '
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import { isNight, lasting, rate } from './state.ts'
+import { kneel } from './quell.ts'
+import { settle } from './sack.ts'
 import { open } from './stores.ts'
 import { closing, finish, grasp, heaved, tell, trade } from './story.ts'
 import { ignite } from './strike.ts'
@@ -259,6 +261,9 @@ function command(g: Game, c: Command, i: Input, paused = false) {
     case 'cast':
       hookCast(g, i)
       return
+    case 'quell':
+      if (!wait(g, c, paused)) kneel(g)
+      return
     case 'build':
       startBuild(g, c.kind, c.x, c.y, c.turn)
       return
@@ -415,6 +420,8 @@ function slow(g: Game, hours: number) {
     p.water = clamp(p.water + (wet ? grow * 0.3 : -grow * 0.018))
     if (p.water > 0.05) p.grown = Math.min(1, p.grown + grow / 62)
   }
+  for (const s of state.sacks)
+    if (s.layer === state.hero.layer && dist(s, state.hero) < 60) settle(g, s)
   // 落ちた灯りの燃料。
   for (let i = state.drops.length - 1; i >= 0; i--) {
     const d = state.drops[i]!,

@@ -1,15 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import {
-  hero,
-  leave,
-  pickClass,
-  playing,
-  pressIn,
-  screen,
-  startUI,
-  titleUI,
-  watch,
-} from './play.ts'
+import { hero, leave, pass, playing, pressIn, screen, startUI, titleUI, watch } from './play.ts'
 
 // 結末ごとに別のページで始めるので、CI では同じファイルの中でも分けて実行できる。
 test.describe.configure({ mode: 'parallel' })
@@ -78,35 +68,39 @@ test('最後の選択は、マウスがどこにあっても、印と説明と�
   await same('両手を当てて、ここに残る', '当て続けている間だけ')
   expect(bad).toEqual([])
 })
-test('倒れると次のクラスを選び、前の主人公の遺体が残った同じ世界で続けられる', async ({ page }) => {
+test('倒れると、同じ人が土地の入口で起き上がり、袋を取り戻せる', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)
   const old = await hero(page)
   await page.evaluate(() => {
-    window.app.play!.game.state.hero.wounds.push({
-      kind: 'cut',
-      part: 'body',
-      grade: 1.5,
-      since: 0,
-      rot: 0,
-    })
-    window.app.play!.game.state.hero.hp = 0.01
+    const { hero: h } = window.app.play!.game.state
+    h.wounds.push({ kind: 'cut', part: 'body', grade: 1.5, since: 0, rot: 0 })
+    h.hp = 0.01
   })
-  await pickClass(page, 'headsman')
+  // 暗い画面には、何に倒されたかだけを出す。
+  await expect(page.locator('.veil p')).toHaveText(/倒れた/, { timeout: 60000 })
   await playing(page)
-  const now = await hero(page)
-  expect([now.cls, now.nth]).toEqual(['headsman', 2])
-  const body = await page.evaluate(() => {
-    const f = window.app.play!.game.state.foes.find((v) => v.who === 'knight')
-    return f && { x: f.x, y: f.y, dead: f.dead !== undefined, stock: f.stock?.length }
+  await expect(page.locator('.veil p')).toHaveCount(0)
+  await page.waitForFunction(() => !window.app.play!.game.state.hero.act, undefined, {
+    timeout: 60000,
   })
-  expect(body?.dead).toBe(true)
-  expect(body?.stock).toBeGreaterThan(0)
-  expect(Math.hypot(body!.x - old.x, body!.y - old.y)).toBeLessThan(3)
-  // 保存した記録も、次の主人公になっている。
+  const now = await hero(page)
+  expect([now.cls, now.right, now.left]).toEqual([old.cls, old.right, old.left])
+  expect(now.bag).toEqual([])
+  const sack = await page.evaluate(() => window.app.play!.game.state.sacks[0]!)
+  expect(Math.hypot(sack.x - old.x, sack.y - old.y)).toBeLessThan(3)
+  // 保存した記録でも、起き上がっている。
   await expect
-    .poll(() => page.evaluate(async () => (await window.app.shelf.read(1, 'now')).state.hero.nth))
-    .toBe(2)
+    .poll(() =>
+      page.evaluate(async () => (await window.app.shelf.read(1, 'now')).state.sacks.length),
+    )
+    .toBe(1)
+  await page.evaluate((s) => {
+    Object.assign(window.app.play!.game.state.hero, { x: s.x + 0.5, y: s.y, z: s.z })
+  }, sack)
+  await pass(page, 20)
+  await page.keyboard.press('KeyE')
+  await expect.poll(async () => (await hero(page)).bag).toEqual(old.bag)
   expect(bad).toEqual([])
 })
 test('心臓を止めた後は同じ世界を歩け、選ぶ前のセーブからもやり直せる', async ({ page }) => {
@@ -125,34 +119,34 @@ test('心臓を止めた後は同じ世界を歩け、選ぶ前のセーブか�
   expect(await page.evaluate(() => window.app.play!.game.state.ending)).toBeUndefined()
   expect(bad).toEqual([])
 })
-test('番人になった後は、次の主人公で続ける。題名へ戻ってから開いても同じになる', async ({
-  page,
-}) => {
+test('番人になると、そこで終わる。開き直しても、結末の画面だけが出る', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)
   await choose(page, '両手を当てて、ここに残る')
+  await expect(screen(page, 'ending').getByRole('button')).toHaveText(['タイトルへ戻る'])
   await pressIn(page, 'タイトルへ戻る')
   await page
     .getByRole('button', { name: /^続きから/ })
     .first()
     .click()
-  // 地下に残った主人公を、そのまま動かす事はできない。結末の画面からでも、次のクラスへ進めばよい。
-  // 世界を読み込む長さは機械の速さで変わるので、読み込みの終わりを先に待つ。
-  await page.waitForFunction(() => window.app.mode !== 'title', undefined, { timeout: 20000 })
-  await page.waitForFunction(() => window.app.mode !== 'loading', undefined, { timeout: 60000 })
-  await expect
-    .poll(
-      async () =>
-        (await screen(page, 'ending').count()) +
-        (await page.locator('[data-cls="hunter"]').count()),
-      { timeout: 30000 },
-    )
-    .toBeGreaterThan(0)
-  if (await screen(page, 'ending').count()) await pressIn(page, '次の人で続ける')
-  await pickClass(page, 'hunter')
-  await playing(page)
-  expect((await hero(page)).nth).toBe(2)
+  await expect(screen(page, 'ending')).toBeVisible({ timeout: 90000 })
+  expect(await page.evaluate(() => window.app.mode)).toBe('ending')
   expect(bad).toEqual([])
+})
+test('心臓を止めた後に倒れると、もう目を覚まさず、倒れる前の続きだけが残る', async ({ page }) => {
+  await startUI(page)
+  await choose(page, '4本の楔を、心臓まで打ち込む')
+  await pressIn(page, '静かになった島を歩く')
+  await playing(page)
+  await page.evaluate(() => {
+    const { hero: h } = window.app.play!.game.state
+    h.wounds.push({ kind: 'cut', part: 'body', grade: 1.5, since: 0, rot: 0 })
+    h.hp = 0.01
+  })
+  await expect(page.getByText('もう、目は覚めない')).toBeVisible({ timeout: 60000 })
+  await expect(page.getByRole('heading', { name: 'HERZGRAB' })).toBeVisible({ timeout: 60000 })
+  const kept = await page.evaluate(async () => (await window.app.shelf.read(1, 'now')).state)
+  expect([kept.ending, kept.hero.dead]).toEqual(['stop', undefined])
 })
 test('神が目を覚ました後の世界は、続きから歩けない。選ぶ前へは戻れる', async ({ page }) => {
   await startUI(page)

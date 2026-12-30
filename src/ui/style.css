@@ -92,6 +92,20 @@ canvas.world {
 .veil.on {
   opacity: 1;
 }
+.veil p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--dim);
+  animation: told 1.6s both;
+}
+@keyframes told {
+  from {
+    opacity: 0;
+  }
+}
 .veil.brisk {
   transition-duration: 0.22s;
 }
@@ -1091,10 +1105,6 @@ div.classes {
 .classes .told p {
   margin: calc(3 * var(--px)) 0 0;
   animation: tell 0.35s both;
-}
-.classes .told .before {
-  color: var(--dim);
-  animation: none;
 }
 .classes .who {
   color: #c98f6c;

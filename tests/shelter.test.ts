@@ -60,17 +60,22 @@ describe('夜に家へ逃げ込む', () => {
   it.each([[['walker']], [['walker', 'walker']], [['runner']]])(
     '%s に追われていても、戸を閉めて少し奥へ歩き、しゃがんで包帯を巻き終えられる',
     (kinds) => {
-      const { g, h, door, foes, wait } = inside(kinds, true)
-      h.wounds = [{ kind: 'cut', part: 'arm', grade: 0.4, rot: 0, since: g.tick }]
-      h.bag.push({ id: 'bandage', n: 1 })
-      wait({ mx: -0.4, my: -0.8 }, 0.5)
-      wait({ crouch: true }, 0.5)
-      wait({ crouch: true, commands: [{ do: 'quick', slot: 1 }] }, 1 / rate)
-      wait({ crouch: true }, 20)
-      expect(h.wounds.every((w) => w.dressed)).toBe(true)
-      expect(doorState(g, door).hp).toBeGreaterThan(0)
-      expect(foes.every((f) => f.mind !== 'chase')).toBe(true)
-      expect(h.hp).toBeGreaterThan(60)
+      // 諦めた後にどこを歩くかは乱数で変わり、窓の外から気づき直すこともあるので、何通りも試す。
+      for (let k = 0; k < 10; k++) {
+        const { g, h, door, foes, wait } = inside(kinds, true)
+        for (let i = 0; i < k; i++) g.random('prowl')()
+        h.wounds = [{ kind: 'cut', part: 'arm', grade: 0.4, rot: 0, since: g.tick }]
+        h.bag.push({ id: 'bandage', n: 1 })
+        wait({ mx: -0.4, my: -0.8 }, 0.5)
+        wait({ crouch: true }, 0.5)
+        wait({ crouch: true, commands: [{ do: 'quick', slot: 1 }] }, 1 / rate)
+        wait({ crouch: true }, 6)
+        expect(foes.every((f) => f.mind !== 'chase')).toBe(true)
+        wait({ crouch: true }, 14)
+        expect(h.wounds.every((w) => w.dressed)).toBe(true)
+        expect(doorState(g, door).hp).toBeGreaterThan(0)
+        expect(h.hp).toBeGreaterThan(60)
+      }
     },
   )
   it.each([

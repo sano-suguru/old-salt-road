@@ -3,11 +3,12 @@ import { clamp, mix, TAU } from '../core/math.ts'
 import { flowFrame, threadFrame, type Scuffs, type Tint } from '../render/scuffs.ts'
 import type { Game } from '../sim/game.ts'
 import { lightAt } from '../sim/lamps.ts'
+import { quell } from '../sim/quell.ts'
 import { rate } from '../sim/state.ts'
 import { driven, welling } from '../sim/story.ts'
 import { strokes } from '../world/lay/outside.ts'
 import { dry } from '../world/land.ts'
-import type { Site } from '../world/site.ts'
+import type { Pos, Site } from '../world/site.ts'
 
 // 楔を打つたびに、根元の割れ目から押し出されて広がる神の血。
 type Bead = { x: number; y: number; z: number; turn: number; far: number; wide: number }
@@ -24,24 +25,26 @@ export type Wedge = {
 const pace = 0.17
 // 打った回数ごとの、流れが届く長さ（m）。
 const reach = [0, 2.4, 3.6, 4.7, 5.7, 8] as const
+const stakeFlood: Flood = { count: 9, from: 1.4, long: reach[strokes], broad: 0.24 }
 const lasts = { stroke: 2.4, last: 5 } as const
 // 根元の岩の下から出て、曲がりながら細くなる流れを決める。壁は越えない。
-function flows(g: Game, w: Omit<Wedge, 'runs' | 'wet'>, seed: number) {
+type Flood = { count: number; from: number; long: number; broad: number }
+function flows(g: Game, w: Pos, seed: number, o: Flood) {
   const { space, site } = g,
     room = site.room({ ...w, z: w.z + 0.4 }),
-    count = 9
+    { count } = o
   return Array.from({ length: count }, (_, k) => {
     const out: Bead[] = [],
       from = ((k + 0.7 * chance(k, 1, seed)) / count) * TAU,
       share = 0.45 + 0.55 * chance(k, 2, seed),
-      broad = 0.24 + 0.26 * chance(k, 3, seed) * share
-    let x = w.x + Math.cos(from) * 1.4,
-      y = w.y + Math.sin(from) * 1.4,
+      broad = o.broad * (1 + 1.1 * chance(k, 3, seed) * share)
+    let x = w.x + Math.cos(from) * o.from,
+      y = w.y + Math.sin(from) * o.from,
       turn = from
-    for (let i = 0; i * pace < reach[strokes] * share; i++) {
+    for (let i = 0; i * pace < o.long * share; i++) {
       const z = space.stand(w.layer, x, y, w.z + 0.4)
       if (Math.abs(z - w.z) > 1 || site.room({ layer: w.layer, x, y, z: z + 0.4 }) !== room) break
-      const u = (i * pace) / (reach[strokes] * share)
+      const u = (i * pace) / (o.long * share)
       out.push({
         x,
         y,
@@ -85,7 +88,7 @@ export function wedges(g: Game): readonly Wedge[] {
         z: g.space.stand(i.layer, i.x + 1.6, i.y, i.z + 1),
       }
       const wet = g.space.water(at.layer, at.x, at.y) !== dry
-      return Object.assign(at, { wet, runs: wet ? [] : flows(g, at, 40 + n * 13) })
+      return Object.assign(at, { wet, runs: wet ? [] : flows(g, at, 40 + n * 13, stakeFlood) })
     })
   known.set(g.site, all)
   return all
@@ -190,4 +193,83 @@ export function wells(g: Game, out: Scuffs, k: number, beat: number, gore: numbe
       }),
     )
   }
+}
+
+// 倒れた体へ地面の下から集まる血と、手を当てた所から広がる血。地面の割れ目に沿って、細い筋だけが透ける。
+type Vessels = { key: string; runs: readonly (readonly Bead[])[] }
+const under = new WeakMap<Game, Vessels>()
+const vessels = (g: Game, at: Pos, o: Flood) => {
+  const key = `${at.layer}/${at.x.toFixed(2)}/${at.y.toFixed(2)}/${o.long}`,
+    old = under.get(g)
+  if (old?.key === key) return old.runs
+  const runs = flows(g, at, 7 + Math.round(at.x * 3 + at.y), o)
+  under.set(g, { key, runs })
+  return runs
+}
+const gathering: Flood = { count: 11, from: 0.25, long: 4.6, broad: 0.09 },
+  spreading: Flood = { count: 15, from: 0.3, long: quell.far, broad: 0.08 }
+// 血の流れる位置を、外から内へ、または内から外へ送る。glow は流れの頭ほど明るい。
+export function pulses(g: Game, out: Scuffs, k: number) {
+  const h = g.state.hero,
+    a = h.act
+  if (a?.name === 'rise') {
+    const t = (a.t + k) / rate
+    // 二度の鼓動で引き寄せ、息を吹き返すころには、体の周りにだけ残る。
+    const at = clamp((t + 0.15) / 1.35),
+      fade = clamp((3.1 - t) / 1.3),
+      throb =
+        Math.exp(-Math.max(0, t - 0.27) * 5) * +(t > 0.27) +
+        Math.exp(-Math.max(0, t - 0.87) * 4) * +(t > 0.87)
+    vesselsOf(g, out, h, gathering, (far) => {
+      const tip = gathering.long * (1 - at) ** 1.4
+      return (
+        fade *
+        clamp(1.3 - Math.max(0, far - tip - 0.8) * 0.8) *
+        (0.55 + 0.7 * throb) *
+        clamp((far - tip * 0.15) / 0.2 + 1)
+      )
+    })
+    return
+  }
+  const q = g.state.quell
+  if (!q || q.layer !== h.layer) return
+  const t = (g.tick + k - q.t) / rate
+  if (t < 0 || t > 4.2) return
+  vesselsOf(g, out, q, spreading, (far) => {
+    // 打った瞬間に走り抜け、止まっている間は弱く脈を打って、消える。
+    const head = t * 22 - far
+    if (head < 0) return 0
+    return (
+      (0.95 * Math.exp(-head * 0.16) + 0.42 * (0.6 + 0.4 * Math.cos(t * 5.2))) *
+      clamp((4.2 - t) / 0.9)
+    )
+  })
+}
+function vesselsOf(g: Game, out: Scuffs, at: Pos, o: Flood, glow: (far: number) => number) {
+  const lit = Math.sqrt(lightAt(g, at)),
+    hot = blend([2.6, 0.72, 0.13], [1.25, 0.3, 0.05], lit)
+  vessels(g, at, o).forEach((run, r) =>
+    run.forEach((b, i) => {
+      const v = glow(b.far)
+      if (v < 0.03) return
+      // 筋の両脇の土は、湿って暗い。
+      out.put(flowFrame((r + i) % 2), b, {
+        size: b.wide / 0.42,
+        flip: (i & 2) > 0,
+        tint: edge,
+        alpha: clamp(v * 1.4) * 0.85,
+        rim: 0,
+        far: 24,
+      })
+      if (chance(i, r, 91) < 0.18) return
+      out.put(threadFrame, b, {
+        size: 0.42 + 0.3 * chance(i, r, 92),
+        flip: i % 2 > 0,
+        tint: hot,
+        alpha: clamp(v),
+        rim: 0,
+        far: 24,
+      })
+    }),
+  )
 }

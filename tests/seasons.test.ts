@@ -8,9 +8,10 @@ import { harmHero } from '../src/sim/hurt.ts'
 import { offers } from '../src/sim/offers.ts'
 import { open } from '../src/sim/stores.ts'
 import { folkIds } from '../src/sim/state.ts'
-import { stock, succeed } from '../src/sim/story.ts'
+import { rise } from '../src/sim/rise.ts'
+import { stock } from '../src/sim/story.ts'
 import { begin } from '../src/sim/step.ts'
-import { landing, type Pos } from '../src/world/site.ts'
+import type { Pos } from '../src/world/site.ts'
 import { order, run, use, village } from './sim-arena.ts'
 
 // 作中の30日を、井戸と畑と家に残る物だけで暮らす。夜の敵はほかの試験で確かめるので、ここでは出さない。
@@ -168,14 +169,14 @@ describe('長い暮らし', () => {
         }
       if (d === 12) g = aboard(g)
       if (d === 20) {
-        // 倒れて、何も持たない主人公に替わる。
+        // 倒れて起き上がった後、袋を取りに戻らず、武器も失くした所から立て直す。
         const kept = g.state.hero.bag.reduce((n, s) => n + s.n, 0)
         harmHero(g, { harm: 999, how: 'bite', by: 'walker' })
         run(g, 60)
         expect(g.state.hero.dead).toBeDefined()
         const before = total(g, 'seeds')
-        succeed(g, 'robber', landing(g.site))
-        run(g, 2)
+        rise(g)
+        run(g, 140)
         expect(total(g, 'seeds')).toBeLessThanOrEqual(before)
         expect(kept).toBeGreaterThan(0)
         Object.assign(g.state.hero, { bag: [], right: undefined, left: undefined, back: undefined })
