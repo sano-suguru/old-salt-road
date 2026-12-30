@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
-import { digger, golm, pin } from '../src/sim/bosses/golm.ts'
+import { digger, golm } from '../src/sim/bosses/golm.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
-import { rate } from '../src/sim/state.ts'
+import { classes, rate, type ClassId } from '../src/sim/state.ts'
 import { props } from '../src/world/regions/mine/deep.ts'
 import { arena, carry, forked, put, reload, run, use, village } from './sim-arena.ts'
-import { unreached } from './world-walk.ts'
+import { stroll, unreached } from './world-walk.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 
 type Cave = 'mine-upper' | 'mine-deep'
@@ -91,7 +91,7 @@ test('巨人は投げた石の音へ歩き、綱を引いた支柱の下敷き�
   // 保存して読み直しても、挟まったまま。
   const back = digger(reload(g))!
   expect(back.form['pinned']).toBe(1)
-  run(g, 50 * rate, { crouch: true }, () => !f.form['pinned'])
+  run(g, 21 * rate, { crouch: true }, () => !f.form['pinned'])
   expect(f.form['pinned']).toBeUndefined()
   expect(f.form['open']).toBe(0)
 })
@@ -250,14 +250,65 @@ test('巨人を放っておくと、楔の音を聞いて瓦礫を崩しに来�
   expect(f.y).toBeLessThan(489)
 })
 
-test('下敷きの巨人は、楔を打ち終えるまで動けない', () => {
-  const g = mine('mine-deep', 1067, 482.4)
+// 綱を引いた所に立ち、支柱の下にいる巨人を下敷きにする。
+function topple(p: (typeof props)[number], cls: ClassId = 'knight') {
+  const g = village(cls)
+  move(g, 'mine-deep', p.rope[0], p.rope[1])
+  run(g, 2)
+  g.state.foes = g.state.foes.filter((o) => o.kind === 'golm')
   const f = digger(g)!
-  g.state.foes = g.state.foes.filter((o) => o.kind !== 'leech')
-  pin(g, f, 46)
-  drive(g)
-  expect(g.flag('stake/mine')).toBe(1)
-  expect(g.flag('mineBreach')).toBe(0)
+  Object.assign(f, { x: p.x, y: p.y, z: g.space.ground(g.state.hero.layer, p.x, p.y) })
+  g.set(p.id, 1)
+  run(
+    g,
+    rate,
+    () => (heal(g), { crouch: true }),
+    () => !!f.form['pinned'],
+  )
+  expect(f.form['pinned'], p.id).toBe(1)
+  return { g, f }
+}
+test('どの支柱で下敷きにしても、歩いて楔まで行き、巨人が来る前に打ち終えられる', () => {
+  for (const p of props) {
+    const { g } = topple(p),
+      { hero } = g.state,
+      to = { layer: hero.layer, x: 1067, y: 482.4, z: g.space.ground(hero.layer, 1067, 482.4) },
+      way = stroll(g.router, hero, to)
+    expect(way, p.id).toBeDefined()
+    // 立って歩く速さは、秒速2.35 m。
+    run(g, Math.ceil((way! / 2.35) * rate), () => (heal(g), { crouch: true }))
+    move(g, 'mine-deep', to.x, to.y)
+    drive(g)
+    expect(g.flag('stake/mine'), p.id).toBe(1)
+    expect(g.flag('mineBreach'), p.id).toBe(0)
+  }
+})
+test('支柱の下敷きにした巨人の胴を強打し続けても、1回では倒し切れない', () => {
+  for (const cls of classes) {
+    const { g, f } = topple(props[0], cls),
+      { hero } = g.state,
+      { hp } = f
+    run(
+      g,
+      30 * rate,
+      (t) => {
+        heal(g)
+        const aim = Math.atan2(f.y - hero.y, f.x - hero.x),
+          bow = cls === 'hunter',
+          i = { aim, aimed: true, far: Math.hypot(f.x - hero.x, f.y - hero.y) }
+        if (i.far > (bow ? 7 : 2.4))
+          return { ...i, mx: Math.cos(aim), my: Math.sin(aim), run: true }
+        // 弓は32 tick 引いて放つ。
+        if (bow) return { ...i, draw: t % 45 < 32, attack: t % 45 === 32 }
+        return { ...i, heavy: !hero.act && hero.breath > 25 }
+      },
+      () => !f.form['pinned'] || f.dead !== undefined,
+    )
+    expect(f.dead, cls).toBeUndefined()
+    expect(f.form['pinned'], cls).toBeUndefined()
+    // 攻撃は当たっている。
+    expect(f.hp, cls).toBeLessThan(hp - 200)
+  }
 })
 
 test('巨人は傷が深くなると、岩を投げ、突進の間を詰める', () => {
@@ -265,6 +316,11 @@ test('巨人は傷が深くなると、岩を投げ、突進の間を詰める',
     const g = mine('mine-deep', 1064, 502)
     const f = digger(g)!,
       { hero } = g.state
+    // 下敷きになると傷に関わらず岩を投げるので、支柱は先に倒しておく。
+    g.state.foes = []
+    for (const p of props) g.set(p.id, 1)
+    run(g, 2 * rate, () => (heal(g), {}))
+    Object.assign(hero, { x: 1064, y: 502, z: g.space.ground(hero.layer, 1064, 502) })
     g.state.foes = [f]
     const from = { x: hero.x, y: hero.y }
     // 巨人と主人公の間を遮る物がない、広い所を選ぶ。
@@ -308,6 +364,7 @@ test('巨人は傷が深くなると、岩を投げ、突進の間を詰める',
       return {}
     })
     const gap = Math.min(...rams.slice(1).map((t, i) => t - rams[i]!))
+    expect(f.form['pinnedBefore']).toBeUndefined()
     return { began, gap, phase: f.form['phase'] }
   })
   expect(calmer!.began['charge']).toBeGreaterThan(0)
