@@ -93,7 +93,7 @@ export function offers(g: Game): Offer[] {
   if (h.dead !== undefined || h.held || h.asleep || h.climbing || h.vz < -3) return out
   if (h.boat || h.cart) {
     worksOffers(g, out)
-    return out
+    return out.map((o) => ({ ...o, score: o.rank ?? 0 }))
   }
   // 隠れている間は、出ることだけを選べる。
   const nook = h.hidden && g.site.posts.find((p) => p.id === h.hidden)
