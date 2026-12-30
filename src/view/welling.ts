@@ -221,12 +221,12 @@ export function pulses(g: Game, out: Scuffs, k: number) {
         Math.exp(-Math.max(0, t - 0.27) * 5) * +(t > 0.27) +
         Math.exp(-Math.max(0, t - 0.87) * 4) * +(t > 0.87)
     vesselsOf(g, out, h, gathering, (far) => {
-      const edge = gathering.long * (1 - at) ** 1.4
+      const tip = gathering.long * (1 - at) ** 1.4
       return (
         fade *
-        clamp(1.3 - Math.max(0, far - edge - 0.8) * 0.8) *
+        clamp(1.3 - Math.max(0, far - tip - 0.8) * 0.8) *
         (0.55 + 0.7 * throb) *
-        clamp((far - edge * 0.15) / 0.2 + 1)
+        clamp((far - tip * 0.15) / 0.2 + 1)
       )
     })
     return

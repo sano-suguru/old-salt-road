@@ -56,9 +56,9 @@ function packed() {
 }
 
 // 護送の舟も、鼓動の光と音を同じ時計で決める。
-async function night({ title, hero = 'knight' }: Extract<Cut, { title: string }>) {
-  const closing = title === 'close',
-    view = title === 'cup' ? 'classes' : 'title'
+async function night({ title: scene, hero = 'knight' }: Extract<Cut, { title: string }>) {
+  const closing = scene === 'close',
+    view = scene === 'cup' ? 'classes' : 'title'
   open()
   stage.view(await sights('/'))
   const site = build(1),
@@ -87,7 +87,7 @@ async function night({ title, hero = 'knight' }: Extract<Cut, { title: string }>
     // oxlint-disable-next-line no-await-in-loop -- 次の描画までにワーカーに処理を渡す。
     await wait()
   }
-  if (title === 'cup') {
+  if (scene === 'cup') {
     passage.choose(hero, from)
     passage.give(from)
   }

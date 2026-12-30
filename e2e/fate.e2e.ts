@@ -1,15 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import {
-  hero,
-  leave,
-  pass,
-  playing,
-  pressIn,
-  screen,
-  startUI,
-  titleUI,
-  watch,
-} from './play.ts'
+import { hero, leave, pass, playing, pressIn, screen, startUI, titleUI, watch } from './play.ts'
 
 // 結末ごとに別のページで始めるので、CI では同じファイルの中でも分けて実行できる。
 test.describe.configure({ mode: 'parallel' })

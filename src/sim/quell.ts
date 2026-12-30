@@ -9,9 +9,15 @@ import { rate, type Foe, type Hero } from './state.ts'
 // 地面に手を当てて鼓動を打ち、近くの死者を止める。逃げるか、最初の一撃を選ぶための隙を作る。
 export const quell = { far: 7, long: 4 * rate, vein: 6 } as const
 export function kneel(g: Game) {
-  const h = g.state.hero
-  if (g.state.ending === 'stop') return refuse(g, '手を当てても、何も返ってこない')
-  if (h.boat || h.climbing || g.space.depth(h) > 0.6) return refuse(g, '地面に手が届かない')
+  const h = g.state.hero,
+    why =
+      g.state.ending === 'stop'
+        ? '手を当てても、何も返ってこない'
+        : (h.boat || h.climbing || g.space.depth(h) > 0.6) && '地面に手が届かない'
+  if (why) {
+    refuse(g, why)
+    return
+  }
   delete h.task
   delete h.cart
   act(h, 'quell')

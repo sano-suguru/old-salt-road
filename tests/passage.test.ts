@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
-import { classes, folkIds, rate, type ClassId } from '../src/sim/state.ts'
+import { classes, folkIds, rate, stageOf, type ClassId } from '../src/sim/state.ts'
 import { stakeOrder, type Ending } from '../src/sim/story.ts'
 import { beside as heartside } from '../src/world/regions/heart/mains.ts'
 import { calm, order, reload, run, use, village } from './sim-arena.ts'
@@ -115,9 +115,9 @@ describe('誰も倒さずに結末まで進む', () => {
     (cls, _, from) => {
       const g = journey(cls, from)
       expect(g.state.used).toEqual({ blood: 0, kills: 0, deaths: 0 })
-      // 鼓動も使わず、体は舟で飲まされた時より変わっていない。
+      // 鼓動も使わず、体は初めの段階のまま変わっていない。
       expect(g.state.quell).toBeUndefined()
-      expect(g.state.hero.vein).toBeLessThanOrEqual(village(cls).state.hero.vein)
+      expect(stageOf(g.state.hero.vein)).toBe(0)
       for (const kind of bosses) {
         const f = g.state.foes.find((v) => v.kind === kind)
         if (f) expect(f.dead, kind).toBeUndefined()

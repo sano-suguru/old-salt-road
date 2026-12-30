@@ -242,13 +242,13 @@ const link = (n: number) =>
       ],
     ),
   )
+const dregs = ball(0.012, 0, 0, 0.066, 0.066, 0.066),
+  drink: Field = (x, y, z) => Math.max(dregs(x, y, z), x - 0.034)
 // 渡し守が配った骨の椀。口は +x。飲む前は、神の血が底から光る。
 const bowl = (full: boolean) =>
   once(`passage-bowl${full ? 'full' : ''}`, () => {
     const cup = ball(0.005, 0, 0, 0.082, 0.082, 0.082),
-      hollow = ball(0.03, 0, 0, 0.066, 0.066, 0.066),
-      drink: Field = (x, y, z) =>
-        Math.max(ball(0.012, 0, 0, 0.066, 0.066, 0.066)(x, y, z), x - 0.034)
+      hollow = ball(0.03, 0, 0, 0.066, 0.066, 0.066)
     const shell = carved((x, y, z) => Math.max(cup(x, y, z), x - 0.05), hollow)
     return sculpt(
       grain / 1.5,
@@ -372,7 +372,9 @@ export class Passage {
       const up = this.raised[c],
         idle = 1 - up
       const sip = title ? -1 : since - sipOf(c, this.chosen),
-        lifted = smooth(0, 0.5, sip) * (1 - smooth(sips.down, sips.down + 0.45, sip)),
+        // 元から背を丸めている者は、急に下ろすと髪が跳ね上がる。
+        bent = clamp(seat.rest.spine[0] + seat.rest.neck[0]),
+        lifted = smooth(0, 0.5, sip) * (1 - smooth(sips.down, sips.down + 0.45 + 0.4 * bent, sip)),
         tip = smooth(0.45, 0.75, sip) * (1 - smooth(sips.down - 0.15, sips.down + 0.1, sip))
       const own = between(seat.rest, { ...seat.rest, ...seat.told }, Math.max(up, lifted))
       // 話していない間の癖。水面を追う、手を握り直す、手枷を引く。
@@ -396,8 +398,7 @@ export class Passage {
           cough = Math.sin(sip * 19) * burn
         own.spine = blend(own.spine, [Math.min(own.spine[0], 0.1) - 0.16 * tip, 0, 0], lifted)
         own.neck = blend(own.neck, [-0.15 - 0.5 * tip, 0, 0], lifted)
-        // 元から背を丸めている者は、髪が逆立つ所まで折らない。
-        const room = clamp((1.5 - own.spine[0] - own.neck[0]) / 0.65)
+        const room = 1 - bent
         own.spine = add(own.spine, [0.3 * burn * room + 0.03 * cough + 0.12 * struck, 0, 0])
         own.neck = add(own.neck, [0.35 * burn * room - 0.16 * struck, 0, 0.05 * cough])
         const head = this.heads[c]

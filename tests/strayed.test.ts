@@ -12,9 +12,8 @@ it('同じ舟の残り3人が、死者になって別々の土地にいる', () 
   for (const cls of classes) {
     const g = village(cls),
       own = seats(g)
-    expect(own.map((s) => s.look).toSorted(), cls).toEqual(
-      classes.filter((c) => c !== cls).toSorted(),
-    )
+    expect(new Set(own.map((s) => s.look)), cls).toEqual(new Set(classes.filter((c) => c !== cls)))
+    expect(own, cls).toHaveLength(3)
     expect(new Set(own.map((s) => s.id.split('/')[1])).size, cls).toBe(3)
     // 舟にいた時の武器を持ち、姿を見分けられる。
     for (const s of own) expect(convict(settleSeat(g, s))?.right, s.id).toBeDefined()

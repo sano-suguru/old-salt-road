@@ -51,7 +51,7 @@ it('降ろした後の舟は、選ばなかった3人を乗せて離れ、やが
 it.each(classes)('%s を選ぶと、舟の4人が順に椀を飲み干し、選んだ人が最後に飲む', (chosen) => {
   const g = arena(),
     asked = new Map<string, Subject>(),
-    passage = new Passage({ ready: (s) => !!asked.set(s.id, s as Subject) }),
+    passage = new Passage({ ready: (s) => !!asked.set(s.id, s) }),
     draw = vi.spyOn(Cast.prototype, 'draw'),
     at = { layer: 0, x: 34, y: 330, z: 0 }
   const show = (t: number) => passage.frame('classes', g.site, g.space, at, t, 1 / 30, calm)
@@ -66,8 +66,9 @@ it.each(classes)('%s を選ぶと、舟の4人が順に椀を飲み干し、選�
     show(2 + t)
     for (const [i, [, s]] of draw.mock.calls.entries()) {
       const c = classes.find((v) => s.id === `passage/${v}`),
-        { head, hands } = draw.mock.results[i]!.value as ReturnType<Cast['draw']>
-      if (!c) continue
+        made = draw.mock.results[i]!
+      if (!c || made.type !== 'return') continue
+      const { head, hands } = made.value
       if (s.vein && !drunk.has(c)) drunk.set(c, t)
       for (const h of hands) {
         const far = Math.hypot(h[0] - head[0], h[1] - head[1], h[2] - head[2])

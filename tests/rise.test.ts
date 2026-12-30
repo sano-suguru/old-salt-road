@@ -169,22 +169,20 @@ describe('目を覚ます所', () => {
       }
   })
 })
+// その土地の置き場、使う所、敵のいる所と、地下の口。どれも歩いて着けることは reach のテストで確かめている。
+const spots = (g: Game, id: string) => {
+  const all: (Pos & { id: string; when?: string })[] = [
+    ...g.site.stores,
+    ...g.site.posts.filter((p) => p.use !== 'parade'),
+    ...g.site.seats.filter((s) => !s.id.includes('/afloat/')),
+    ...g.site.passages.flatMap((p) => [
+      { ...p.a, id: p.id },
+      { ...p.b, id: p.id },
+    ]),
+  ].filter((p) => p.id.split('/')[1] === id && g.site.shown({ when: undefined, ...p }))
+  return all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 40)) === 0)
+}
 describe('どの土地のどこで倒れても', () => {
-  // その土地の置き場、使う所、敵のいる所と、地下の口。どれも歩いて着けることは reach のテストで確かめている。
-  const spots = (g: Game, id: string) => {
-    const own = (p: Pos & { id: string }) =>
-      p.id.split('/')[1] === id && g.site.shown(p as { when?: string })
-    const all: (Pos & { id: string })[] = [
-      ...g.site.stores,
-      ...g.site.posts.filter((p) => p.use !== 'parade'),
-      ...g.site.seats.filter((s) => !s.id.includes('/afloat/')),
-      ...g.site.passages.flatMap((p) => [
-        { ...p.a, id: p.id },
-        { ...p.b, id: p.id },
-      ]),
-    ].filter(own)
-    return all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 40)) === 0)
-  }
   it.each(lands)('%s で起き上がり、袋を取り戻せる', (id) => {
     const g = island(),
       list = spots(g, id),
