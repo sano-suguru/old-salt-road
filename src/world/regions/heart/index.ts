@@ -173,7 +173,15 @@ function descent(s: Site) {
     text: '燃え尽きた松明の周りに、丸く虫の死骸が積もっている。火の届いた内側には、一匹もいない。',
     reach: 1.8,
   })
-  s.seat('leech1', 'leech', s.at(1002.6, 307.4))
+  // 火鉢の周りを、虫が一定の間を空けて回っている。
+  const fire = { x: p.x - Math.sin(p.turn) * 0.5, y: p.y + Math.cos(p.turn) * 0.5 }
+  s.put('brazier', fire.x, fire.y, { lit: true })
+  for (const [i, a] of [0.4, 2.5, 4.6].entries())
+    s.seat(
+      `ember/leech${i + 1}`,
+      'leech',
+      s.at(fire.x + Math.cos(a) * 2.6, fire.y + Math.sin(a) * 2.6),
+    )
 }
 // 国が血を採っていた場所。桶と帳面が、逃げ出した時のまま残る。
 function bleeding(s: Site) {
@@ -310,6 +318,7 @@ function chamber(s: Site) {
     when: '!sextonDown',
     data: {
       verb: '両手を心臓に当てる',
+      main: true,
       time: 150,
       sets: { sextonDown: 1, calmed: 1 },
       sound: 'awaken',

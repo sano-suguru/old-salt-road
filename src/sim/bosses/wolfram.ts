@@ -34,6 +34,43 @@ function scrape(g: Game, f: Foe) {
   print(g, p, 'groove', Math.atan2(-dy, -dx), false, 0.95)
   g.sound('drag', p, 0, { who: f.kind, far: 38, stuff: g.space.footing(p).stuff })
 }
+// 初めて会う時は、見通せる所へ出て、しばらく立ってから追い始める。
+const met = 'captainMet'
+const plain = (g: Game, p: Spot & { z: number }) => {
+  const h = g.state.hero
+  return (
+    g.space.ray(h.layer, { x: p.x, y: p.y, z: p.z + 2.4 }, { ...h, z: h.z + 1.4 }, 'sight') > 0.97
+  )
+}
+function emerge(g: Game, f: Foe, d: FoeDef) {
+  const h = g.state.hero,
+    { form } = f
+  form['unseen'] = (form['unseen'] ?? 0) + 1
+  // 見通せる所がない相手には、いつまでも待たない。
+  if (form['unseen'] > 25 * rate || (dist(f, h) < 24 && plain(g, f))) return false
+  if (!f.goal || !plain(g, f.goal) || dist(f, f.goal) < 1.2 || g.tick > f.plan) {
+    const spots = [12, 16, 20].flatMap((r) =>
+      Array.from({ length: 16 }, (_, i) => {
+        const x = h.x + Math.cos((i * Math.PI) / 8) * r,
+          y = h.y + Math.sin((i * Math.PI) / 8) * r
+        return { layer: h.layer, x, y, z: g.space.ground(h.layer, x, y) }
+      }),
+    )
+    const open = spots.filter(
+      (p) =>
+        Math.abs(p.z - h.z) < 3 &&
+        g.space.free(p.layer, p.x, p.y, p.z, d.r, d.tall) &&
+        g.space.depth(p) < 0.4 &&
+        plain(g, p),
+    )
+    if (!open.length) return false
+    f.goal = open.reduce((a, b) => (dist(f, b) < dist(f, a) ? b : a))
+    f.plan = g.tick + 300
+    delete f.path
+  }
+  go(g, f, d, { ...f.goal }, { speed: d.walk * 1.35, stop: 1 })
+  return true
+}
 export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
   const h = g.state.hero
   if (f.form['drain']! >= 1) {
@@ -95,8 +132,11 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
   f.guard = false
   if (f.aware >= 1 && v.target) {
     if (f.mind !== 'notice') {
+      const first = !g.flag(met)
+      if (first && emerge(g, f, d)) return
+      g.set(met)
       mood(g, f, 'notice')
-      f.act = { name: 'point', t: 0, beat: [16, 30, 14], struck: [] }
+      f.act = { name: 'point', t: 0, beat: first ? [16, 70, 14] : [16, 30, 14], struck: [] }
       g.sound('growl', f, 0, { who: f.kind, far: 50 })
       return
     }
@@ -105,6 +145,7 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
   }
   if (f.mind === 'wary' || (v.heard && f.seen)) {
     if (f.mind !== 'wary') mood(g, f, 'wary')
+    if (!g.flag(met) && v.d < 26 && emerge(g, f, d)) return
 
     search(g, f, d, d.walk)
     if (f.mind !== 'wary') {
@@ -120,7 +161,7 @@ export function wolfram(g: Game, f: Foe, d: FoeDef, v: View) {
     const r = g.random('wolfram'),
       lost = strayed(g, f),
       a = lost ? toward(h, f) + (r() - 0.5) * 1.6 : r() * 6.28,
-      s = lost ? 26 + r() * 14 : 6 + r() * 16,
+      s = lost ? 26 + r() * 14 : g.flag(met) ? 6 + r() * 16 : 14 + r() * 8,
       x = h.x + Math.cos(a) * s,
       y = h.y + Math.sin(a) * s
     f.goal = { layer: f.layer, x, y, z: g.space.ground(f.layer, x, y) }

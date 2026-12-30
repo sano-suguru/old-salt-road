@@ -545,7 +545,15 @@ export class Effects {
           this.dust(p, c.name === 'collapse' ? 22 : 10, 0.9)
           break
         case 'pound':
-          if (c.door) this.knocks.set(c.door, g.tick)
+          if (c.door) {
+            this.knocks.set(c.door, g.tick)
+            // 音を聞き逃しても、戸が破られかけていると分かるように、板から屑と埃を落とす。
+            const d = g.doorOf.get(c.door)
+            if (d) {
+              this.chips({ ...p, z: p.z + d.h * 0.6 }, d.turn - Math.PI / 2)
+              this.dust({ ...p, z: p.z + d.h * 0.85 }, 6, 0.3)
+            }
+          }
           break
         case 'chop':
         case 'splinter':

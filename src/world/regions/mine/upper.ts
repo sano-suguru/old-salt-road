@@ -285,6 +285,10 @@ function hall(s: Site) {
     ['propFrameWide', 1038, 461, quarter],
     ['sconce', 1003, 457.7, 0, { lit: true }],
     ['lanternPost', 1035, 457.7, 0, { lit: true }],
+    // 橋の乗り口。左右の縁に柵を立て、灯りで渡る所を示す。
+    ['lanternPost', 1005.9, 459.8, 0, { lit: true }],
+    ['fenceRail', 1006.4, 458.6, quarter],
+    ['fenceRail', 1006.4, 463.2, quarter],
     ['crate', 1001.4, 458.6, 0.1],
     ['barrel', 1005, 458.4, 0],
     ['ropeCoil', 1004.2, 459.2, 0],

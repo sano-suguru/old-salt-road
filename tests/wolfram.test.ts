@@ -46,6 +46,31 @@ describe('騎士団長ヴォルフラム', () => {
     expect(last.guard).toBe(0)
     expect(last.blows).toBeGreaterThan(first.blows)
   })
+  it('初めて会う時は、見通せる所に出て立ち止まり、それから追い始める', () => {
+    const g = arena({ lay: (s) => s.wall(wall(6, 0, 0.2, 5)) }),
+      f = guest(g, 10, { mind: 'wary', seen: { ...at(g), t: 0 } })
+    let stood = 0,
+      far = 0
+    run(
+      g,
+      40 * rate,
+      () => {
+        hale(g)
+        if (f.act?.name === 'point') {
+          if (!stood) far = dist(f, g.state.hero)
+          stood++
+          const eye = { x: f.x, y: f.y, z: f.z + 2.4 },
+            h = g.state.hero
+          expect(g.space.ray(0, eye, { ...h, z: h.z + 1.4 })).toBeGreaterThan(0.97)
+        }
+        return {}
+      },
+      () => f.mind === 'chase',
+    )
+    expect(f.mind).toBe('chase')
+    expect(far).toBeGreaterThan(7)
+    expect(stood).toBeGreaterThan(3 * rate - 5)
+  })
   it('壁の裏に隠れて動かなければ見失い、追うのをやめる', () => {
     const g = arena({ lay: (s) => s.wall(wall(4, 0, 0.2, 6)) })
     const f = guest(g, 14, hunting(g))

@@ -348,7 +348,7 @@ export function rank(g: Game, f: Foe, d: FoeDef, v: View) {
       f.band &&
       dist(o, f) < 4,
   )
-  if (rouse(g, f, v, { pause: 0.7, lose: 8 })) {
+  if (rouse(g, f, v, { pause: 1, lose: 8 })) {
     const t = v.target ?? f.seen
     if (!t) return
     f.guard = !f.act && f.stagger <= 0 && v.d < 8

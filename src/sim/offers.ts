@@ -54,6 +54,8 @@ export type Offer = {
   rank?: number
   // 近さと向きも合わせた、選ばれやすさ。
   score?: number
+  // 進めるのに欠かせない行動。できる間は、ほかの行動より先に選ばれる。
+  main?: boolean
 }
 // 仕掛けの共通の形。地域の設計が post の data に書く。
 export type Deed = {
@@ -75,6 +77,7 @@ export type Deed = {
   again?: boolean
   // 済ませた事を元へ戻す行動。続けて押した時に選ばれないよう、後に回す。
   undo?: boolean
+  main?: boolean
   // 済んだ後に調べると出る言葉。
   done?: string
   // 神の血に触れて、体の変化が進む分。
@@ -230,7 +233,7 @@ export function offers(g: Game): Offer[] {
     (o.rank ?? 0) * 0.5 +
     Math.cos(wrap(toward(h, o.p) - h.facing)) * (dist(o.p, h) > 0.3 ? 0.7 : 0.3) -
     dist(o.p, h) * 0.8 -
-    (o.why ? 1.5 : 0) -
+    (barred(o) ? 1.5 : 0) -
     // 戸口に立っている間は、出入りを眺める行動より先に出す。
     (atDoor && idle.has(o.act) ? 1.2 : 0) +
     // 追われている間は、足元の遺体や箱より、ほかの行動を先に出す。
@@ -267,6 +270,8 @@ export function offers(g: Game): Offer[] {
     return [{ ...o, score: s }]
   })
 }
+// できない行動か。眠れない理由は、寝床に着いた時に知りたいことなので、後へ回さない。
+export const barred = (o: Offer) => !!o.why && o.act !== 'rest'
 const idle = new Set(['look', 'gaze', 'read'])
 const rummage = new Set(['body', 'store'])
 const bodily = new Set(['body', 'nail', 'burnBody'])
@@ -742,12 +747,14 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
       add('deed', d.verb, {
         rank: d.undo ? -1 : d.sets || d.level ? 4 : 1.2,
         time: d.time ?? 0,
+        ...(d.main ? { main: true } : {}),
         ...(why ? { why } : {}),
       })
       break
     }
     case 'core':
-      if (g.flag('sextonDown') && !g.state.ending) add('choose', '心臓に手を伸ばす', { rank: 3 })
+      if (g.flag('sextonDown') && !g.state.ending)
+        add('choose', '心臓に手を伸ばす', { rank: 3, main: true })
       break
     case 'knock':
       add('knock', '戸を叩く', { rank: 0.4 })

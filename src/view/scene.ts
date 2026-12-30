@@ -518,6 +518,16 @@ export class Scene {
       }
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
       const s = foeSubject(g, f, p, k, beat, fade)
+      // 掴んだ這う手は、脚を登って喉を締める。足元のままでは小さすぎて、何に止められたか分からない。
+      if (f.kind === 'hand' && hero.held?.by === f.id) {
+        const { angle } = this.camera,
+          up = ease(clamp((hero.held.t + k) / 14)),
+          [nx, ny] = [Math.sin(angle), Math.cos(angle)]
+        s.x += (h.x + nx * 0.24 - s.x) * up
+        s.y += (h.y + ny * 0.24 - s.y) * up
+        s.z = h.z + 1.18 * up
+        s.facing = Math.atan2(-ny, -nx)
+      }
       if (f.kind === 'oswald') s.ties = tied(g, f).map((m) => nape(this.place(m.id, m, k), m.rise))
       if (f.kind === 'lamplighter' && f.form['ax'] !== undefined)
         s.ties = [{ x: f.form['ax'], y: f.form['ay']!, z: f.form['az']! }]

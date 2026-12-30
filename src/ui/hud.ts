@@ -4,8 +4,9 @@ import { clamp } from '../core/math.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import { clinging } from '../sim/foes/small.ts'
 import type { Game } from '../sim/game.ts'
-import type { Foe } from '../sim/state.ts'
+import { lasting, type Foe } from '../sim/state.ts'
 import type { Offer } from '../sim/offers.ts'
+import { heaved } from '../sim/story.ts'
 import type { Line } from '../sound/index.ts'
 import { el } from './dom.ts'
 import { hints, type Hint } from './hints.ts'
@@ -15,6 +16,8 @@ import { icon } from './icons.ts'
 const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
 // 一度に並べる行動の数。
 const rows = 5
+// 追われている間は、敵を隠さないように行を減らす。
+const fewer = 3
 type Say = { e: HTMLElement; until: number }
 // 画面の上での体の位置。y は頭、foot は足元。
 type Body = { x: number; y: number; foot: number; folk?: boolean }
@@ -171,6 +174,7 @@ export class Hud {
     nearby: readonly Body[],
     lines: readonly Line[],
     calm: boolean,
+    pressed = false,
     boarded = false,
   ) {
     const { hero } = g.state
@@ -185,7 +189,7 @@ export class Hud {
       at = { x: own.x, y: Math.max(8, own.y - 34) }
     }
     // 行動。
-    const most = calm ? rows : 1
+    const most = calm ? rows : pressed ? 1 : fewer
     const key = caught
       ? 'held'
       : cling
@@ -221,6 +225,9 @@ export class Hud {
           .slice(first, first + most),
       )
       this.prompt.classList.toggle('many', most > 1 && offers.length > 1)
+      // 出し切れない行動があることは、上下の矢印で示す。
+      this.prompt.classList.toggle('above', first > 0)
+      this.prompt.classList.toggle('below', first + most < offers.length)
     }
     this.prompt.style.display = (offers.length || caught || doing || cling) && at ? '' : 'none'
     let top = at?.y ?? 0
@@ -240,8 +247,14 @@ export class Hud {
       )
       this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(top)}px)`
     } else this.spot.reset()
-    // 時間のかかる行動。
-    const done = caught ? 1 - caught.pull / caught.full : doing ? doing.t / doing.need : undefined
+    // 時間のかかる行動。途中で止められた行動は、続きがどこからかを出しておく。
+    const next = offers[pick],
+      kept = next?.time && lasting.has(next.act) ? heaved(g, next.target) / next.time : 0,
+      done = caught
+        ? 1 - caught.pull / caught.full
+        : doing
+          ? doing.t / doing.need
+          : kept || undefined
     this.bar.style.display = done === undefined ? 'none' : ''
     if (done !== undefined) {
       this.fill.style.width = `${clamp(done) * 100}%`

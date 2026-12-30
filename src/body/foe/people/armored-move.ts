@@ -18,17 +18,19 @@ export function march(d: Drive, s: Subject, m: Puppet): Posed {
   tread(p, d, { duty: 0.66, lift: 0.075, wide: mix(0.12, 0.13, g) })
   const land = Math.abs(w) ** 3 * go
   const breath = Math.sin(t * 1.3 + seed)
-  const slump = 1 - Math.max(g, d.hunt)
+  // 気づく前は、首が折れたように垂れ、立てた槍に寄り掛かる。生きた番兵に見せない。
+  const slump = 1 - Math.max(g, d.hunt),
+    lean = seed % 2 ? 1 : -1
   p.hips = [-0.02, 0.035 * u * go, d.hip - 0.06 - 0.04 * land - 0.07 * g]
   p.hipTurn = [0.06, -0.05 * u * go, 0.1 * w * go - 0.3 * g * (1 - wall * 0.6)]
   p.spine = [
-    0.16 + 0.15 * slump + 0.02 * breath + 0.05 * land + 0.12 * g,
-    0.06 * u * go,
+    0.16 + 0.42 * slump + 0.02 * breath + 0.05 * land + 0.12 * g,
+    0.06 * u * go + 0.2 * slump * lean,
     -0.1 * w * go - 0.18 * g * (1 - wall),
   ]
   p.neck = [
-    0.12 * slump - 0.18 + 0.06 * land,
-    0.16 * slump * (seed % 2 ? 1 : -1) + 0.4 * twitch(t, seed, 8, 3.1),
+    0.5 * slump - 0.18 + 0.06 * land,
+    0.75 * slump * lean + 0.4 * twitch(t, seed, 8, 3.1),
     d.turn + 0.4 * g * (1 - wall * 0.7),
   ]
   // 前に出した盾は胴を隠し、下ろした盾は脇で揺れる。

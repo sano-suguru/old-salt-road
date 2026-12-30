@@ -213,8 +213,12 @@ export function shiver(s: Subject, m: Puppet, pose: Pose, fixed: boolean) {
 }
 // 打たれた反動。上体を折り、よろめく間は足を送って踏みとどまる。
 export function reel(s: Subject, m: Puppet, pose: Pose) {
-  const since = s.hurt ?? 99
-  const blow = since < 0.7 ? Math.min(1, since / 0.05) * (1 - since / 0.7) ** 1.6 : 0
+  const since = s.hurt ?? 99,
+    // 重い傷ほど深く折れ、長く引きずる。体力の減りは、体の反応で伝える。
+    pain = s.pain ?? 0.35,
+    long = 0.55 + 0.5 * pain
+  const blow =
+    since < long ? Math.min(1, since / 0.05) * (1 - since / long) ** 1.6 * (0.7 + 0.9 * pain) : 0
   const side = m.seed & 1 ? 1 : -1,
     // 押された向きへ体が流れる。向きが分からない時は、後ろへのけぞる。
     way = s.shoved === undefined ? Math.PI : wrap(s.shoved - m.angle),

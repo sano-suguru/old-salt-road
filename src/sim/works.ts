@@ -293,6 +293,7 @@ export function worksOffers(g: Game, out: Offer[]) {
       text: '岸へ上がる',
       p: h,
       rank: 2,
+      main: true,
       ...(p ? {} : { why: '岸が遠い' }),
     })
     out.push({ act: 'cargo', target: boat.id, text: '舟の荷を見る', p: h })

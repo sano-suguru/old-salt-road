@@ -29,21 +29,19 @@ export function swarm(g: Game, f: Foe, d: FoeDef, v: View) {
     f.z = h.z
     f.form['held'] = f.form['held'] + 1
     if (g.tick % 30 === 0) harmHero(g, { harm: 0.8 + count * 0.16, how: 'cold', by: 'leech' })
-    const fire = h.left?.id === 'torch' && h.left.loaded !== false
-    if (
-      h.act?.name === 'dodge' ||
-      h.act?.name === 'shove' ||
-      heat(g, f, 1.6) > 0.4 ||
-      (fire && g.tick % 20 === 0) ||
-      h.dead !== undefined
-    ) {
+    const fire = h.left?.id === 'torch' && h.left.loaded !== false,
+      swept = h.act?.name === 'dodge' || h.act?.name === 'shove'
+    if (swept || heat(g, f, 1.6) > 0.4 || (fire && g.tick % 20 === 0) || h.dead !== undefined) {
       f.form['held'] = 0
       f.stagger = 40
       f.cool['latch'] = g.tick + 90
       f.x += Math.cos(h.facing) * 0.9
       f.y += Math.sin(h.facing) * 0.9
       if (fire || heat(g, f, 1.6) > 0.4) f.hp -= 9
+      // 払うたびに群れの半分が潰れる。二度払えば、もう付かない。
+      if (swept) f.hp -= d.hp * 0.55
       g.sound('chitter', f, 5, { who: f.kind, by: f.id })
+      if (f.hp <= 0) fell(g, f, h.facing, 'hero')
     }
     return
   }
@@ -77,6 +75,27 @@ export function swarm(g: Game, f: Foe, d: FoeDef, v: View) {
     )
       return
     go(g, f, d, h, { speed: barred ? d.walk : d.fast, stop: barred ? 2.6 : 0.3 })
+    return
+  }
+  // 火の届かない縁を回り続ける。火に近寄れないことが、噛まれる前に見て分かる。
+  const flame = g.lamps.find(
+    (l) => l.kind === 'fire' && l.layer === f.layer && Math.hypot(l.x - f.x, l.y - f.y) < 4.5,
+  )
+  if (flame && f.kind === 'leech') {
+    const away = toward(flame, f),
+      far = Math.hypot(flame.x - f.x, flame.y - f.y),
+      { form } = f
+    // 壁に突き当たったら、逆へ回る。
+    form['round'] ??= f.seed % 2 ? 1 : -1
+    if ((g.tick + f.seed) % 24 === 0) {
+      const moved = Math.hypot(f.x - (form['wasX'] ?? Infinity), f.y - (form['wasY'] ?? 0))
+      if (moved < 0.2) form['round'] *= -1
+      form['wasX'] = f.x
+      form['wasY'] = f.y
+    }
+    push(g, f, d, away + form['round'] * (Math.PI / 2 + clamp((far - 2.7) * 1.2, -1, 1)), {
+      speed: d.walk,
+    })
     return
   }
   idle(g, f, d)
