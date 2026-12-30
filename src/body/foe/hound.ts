@@ -8,7 +8,7 @@ import type { Subject } from '../subject.ts'
 import { living, standing, type Mood, type Nature } from './beast/life.ts'
 import { every, nudge, posed, struck, type Stance } from './beast/pose.ts'
 import { dangle, spots } from './beast/rig.ts'
-import { cagesOf, coats, flap, grownRig, houndRig, kitOf } from './beast/hound.ts'
+import { coats, flap, houndRig, kitOf, ribs } from './beast/hound.ts'
 
 const stand = standing(houndRig, [-0.42, 0, 0], [-0.3, 0, 0], [0.32, 0, 0], [0.75, 0, -0.12], {
   turn: [0.06, 0, 0],
@@ -174,11 +174,11 @@ export const houndMoves: Nature['moves'] = {
 }
 export function hound(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
   const q = (n: number) => trait(s.seed, n)
-  const v = s.seed % 2
+  const v = s.seed % 2 ? 1 : 0
   const dress: Dress = { hair: coats[Math.floor(q(21) * 4)]!, skin: 0xa39484 }
   const lame = 2 + (s.seed % 2)
   const n: Nature = {
-    rig: grownRig,
+    rig: houndRig,
     parts: kitOf(v),
     size: (s.size ?? 1) * (0.98 + q(17) * 0.14),
     dress,
@@ -211,26 +211,29 @@ export function hound(out: Volumes, s: Subject, seconds: number, m: Puppet): Dra
   const shown = living(out, s, seconds, m, n)
   const { built: b, dress: own, mood } = shown
   const k = mood.k
-  // 開いた肋は、溜めで広がり、打つと閉じる。倒れると、下になった側が潰れる。
+  // 脇腹を破った肋は、息と動作で開閉する。裂けた側は体型で決まる。
   const { act, t } = mood
   const breath = shown.live ? 0.05 * Math.sin(t * 3.1 + s.seed) : 0
-  const spread =
-    (q(30) - 0.5) * 0.3 + breath + 0.4 * act.w * (1 - act.h) - 0.3 * act.h * (1 - act.r)
-  cagesOf(v).forEach((c, i) => {
-    const side = i ? 1 : -1
-    // 横倒しで地面へ向いた度合い。
-    const under = shown.live ? 0 : clamp((-side * b.chest[5]!) / b.size)
-    const grow = (0.92 + q(31 + i) * 0.2) * (1 - 0.5 * under)
-    out.put(c(), chain(b.chest, frame(0, 0.01 * side, 0.035, 0, 0, -side * spread, grow)), own)
-  })
-  // 耳は片方だけ残る。
-  const j = v ? 0 : 1,
-    ey = j ? 1 : -1
-  out.put(
-    flap[j](),
-    dangle(k, 'ear', m, b.head, [-0.035, 0.05 * ey, 0.035], [-0.6, ey * 0.5, 0], 0.65, 0.12, 90),
-    own,
-  )
+  const spread = breath + 0.25 * act.w * (1 - act.h) - 0.15 * act.h * (1 - act.r)
+  out.put(ribs[v](), chain(b.chest, frame(0, 0, 0.02, 0, 0, v ? -spread : spread)), own)
+  for (const j of [0, 1] as const) {
+    const y = j ? 1 : -1
+    out.put(
+      flap[j](),
+      dangle(
+        k,
+        `ear${j}`,
+        m,
+        b.head,
+        [-0.03, 0.052 * y, 0.036],
+        [-0.6, y * 0.5, 0],
+        0.65,
+        0.12,
+        90,
+      ),
+      own,
+    )
+  }
   const d = spots(b, [0.12, 0, 0])
-  return { ...d, eyes: [1, -1].map((i) => at(b.head, [0.085, 0.045 * i, 0.034])) }
+  return { ...d, eyes: [1, -1].map((i) => at(b.head, [0.078, 0.045 * i, 0.026])) }
 }

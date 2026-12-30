@@ -1,5 +1,5 @@
 import { mix } from '../../../core/math.ts'
-import { bone, cloth, gore, hair, hot, pit, skin, tint, trim, warm } from '../../core/ink.ts'
+import { bone, cloth, gore, hair, hot, pit, skin, tint, warm } from '../../core/ink.ts'
 import {
   ball,
   carved,
@@ -17,15 +17,16 @@ import type { Vec } from '../../core/rig.ts'
 import { homes, type Parts, type Rig } from './rig.ts'
 import { both, coat, hull, legParts, part, shank, spur } from './shape.ts'
 
-// 人狼。肉を食べた人。片方の肩だけが人の皮を破って膨れ、食べた相手の腕がそこから生える。
+// 人狼。肉を食べた人。裂けた人の皮が肩に残り、片方の肩の後ろから、食べた相手の腕が1本生えている。
+// 小さく映っても狼だと分かるよう、変えるのはその腕だけにする。
 // form.low=1 で四つ足になる。省くと、駆けるときだけ手を突く。
 export const unit = 1 / 46
 const arm = { upper: 0.38, lower: 0.4, cannon: 0.1 }
 const base: Rig = {
   tall: 0.84,
   loin: 0.22,
-  half: 0.27,
-  skull: 1.42,
+  half: 0.21,
+  skull: 1.36,
   fore: {
     root: [0.27, 0.225, 0.02],
     ...arm,
@@ -70,7 +71,7 @@ export const rigOf = (low: number): Rig => ({
   },
 })
 const fur = (seed: number, dark = 0) =>
-  coat({ ink: (v) => hair(v), seed, dark, rough: 0.55, slope: 0.3 })
+  coat({ ink: (v) => hair(v), seed, dark, rough: 0.36, slope: 0.3 })
 // 房になって毛羽立つ毛。
 const shag = (field: Field, seed: number, long = 0.05): Layer => ({
   field: (x, y, z) => {
@@ -116,15 +117,6 @@ const trunk = join(
   // 首の後ろの瘤。
   ball(0.24, 0, 0.14, 0.17, 0.12, 0.1),
 )
-// 膨れた肩。束を浅くつなぎ、間の溝を残す。
-const hump = (f: number): Field =>
-  join(
-    0.02,
-    limb(0.38, 0.04 * f, 0.15, 0.2, 0.15 * f, 0.26, 0.09, 0.145),
-    limb(0.33, 0.13 * f, 0.08, 0.2, 0.31 * f, 0.08, 0.09, 0.12),
-    limb(0.0, 0.06 * f, 0.15, 0.13, 0.2 * f, 0.22, 0.075, 0.125),
-    limb(-0.04, 0.12 * f, 0.03, 0.12, 0.28 * f, 0.04, 0.06, 0.1),
-  )
 // 後ろへ倒れた毛束。高さも幅も揃えない。
 const spike = (x: number, seed: number) => {
   const u = x * 17 + mottle(x, 0, 0, 9, seed) * 1.6,
@@ -152,7 +144,7 @@ const skull = join(
 const eyes = [1, -1].map((v) => ball(0.082, 0.048 * v, 0.022, 0.027, 0.021, 0.02))
 export const key = 'wolf'
 const hand =
-  (r: number, long: number, claw: number, own: Ink = pale(8)) =>
+  (r: number, long: number, claw: number) =>
   (side: number): readonly Layer[] => [
     {
       field: join(
@@ -163,7 +155,7 @@ const hand =
         ),
         limb(-0.01, -r * side, 0, 0.05, -r * 2.1 * side, -0.01, r * 0.6, r * 0.5),
       ),
-      ink: (x, y, z, d) => (x > long * 0.7 ? tint(0x2a2226, 1.1, 2) : own(x, y, z, d)),
+      ink: (x, y, z, d) => (x > long * 0.7 ? tint(0x2a2226, 1.1, 2) : pale(8)(x, y, z, d)),
     },
     ...[-1.2, -0.3, 0.5, 1.2].map((v) => ({
       field: limb(long, v * r * 1.7, -0.01, long + claw, v * r * 2, -0.03, 0.019, 0.0149),
@@ -171,67 +163,36 @@ const hand =
     })),
   ]
 // 前腕の皮は手袋のようにめくれ、手首に溜まる。
-const lean = legParts({
-  key: `${key}/lean`,
+const fore = legParts({
+  key: `${key}/fore`,
   unit,
   upper: [
-    [-0.05, 0.085, 0.075],
-    [0.06, 0.075, 0.07, -0.01],
-    [0.24, 0.055, 0.05],
-    [0.38, 0.046, 0.043],
+    [-0.05, 0.1, 0.085],
+    [0.06, 0.1, 0.09, -0.01],
+    [0.24, 0.075, 0.065],
+    [0.38, 0.055, 0.05],
   ],
   lower: [
-    [0, 0.05, 0.047],
-    [0.1, 0.053, 0.048, 0.005],
-    [0.28, 0.036, 0.035],
-    [0.4, 0.032, 0.034],
+    [0, 0.06, 0.055],
+    [0.1, 0.07, 0.062, 0.005],
+    [0.28, 0.046, 0.044],
+    [0.4, 0.038, 0.04],
   ],
   cannon: [
-    [0, 0.034, 0.038],
-    [0.1, 0.032, 0.044],
+    [0, 0.04, 0.044],
+    [0.1, 0.036, 0.05],
   ],
-  foot: hand(0.032, 0.13, 0.065),
-  ink: (name, side) => (name === 'upper' ? pale(5) : fur(3 + side)),
+  foot: hand(0.036, 0.13, 0.075),
+  ink: (_name, side) => fur(3 + side),
   more: (name, side, f) =>
-    name === 'lower'
-      ? [hide(f, (x, y, z) => z + 0.18 + (mottle(x, y, 0, 13, 6 + side) - 0.5) * 0.2, 6, 0.014)]
-      : [],
-})
-// 膨れた側の腕。肉が皮を裂き、手まで倍に育つ。
-const swollen = legParts({
-  key: `${key}/swollen`,
-  unit,
-  upper: [
-    [-0.05, 0.14, 0.12],
-    [0.08, 0.16, 0.14, 0.01],
-    [0.24, 0.125, 0.105, -0.01],
-    [0.38, 0.075, 0.07],
-  ],
-  lower: [
-    [0, 0.085, 0.08],
-    [0.1, 0.12, 0.105, 0.015],
-    [0.26, 0.09, 0.08],
-    [0.4, 0.058, 0.06],
-  ],
-  cannon: [
-    [0, 0.058, 0.06],
-    [0.1, 0.05, 0.075],
-  ],
-  foot: hand(0.05, 0.16, 0.1, fur(4)),
-  ink: (name, side) => (name === 'upper' ? meat(6 + side, down) : fur(3 + side)),
-  more: (name, side, f) =>
-    name === 'lower'
-      ? [
-          shag(f, 11 + side),
-          {
-            field: within(
-              swell(f, 0.03),
-              (x, y, z) => -0.13 - z + (mottle(x, y, 0, 13, 6 + side) - 0.5) * 0.16,
-            ),
-            ink: meat(9, down),
-          },
-        ]
-      : [],
+    name === 'upper'
+      ? [hide(f, (x, y, z) => -0.27 - z + (mottle(x, y, 0, 13, 4 + side) - 0.5) * 0.2, 5, 0.012)]
+      : name === 'lower'
+        ? [
+            shag(f, 11 + side),
+            hide(f, (x, y, z) => z + 0.24 + (mottle(x, y, 0, 13, 6 + side) - 0.5) * 0.2, 6, 0.014),
+          ]
+        : [],
 })
 // ズボンの生地。縦のしわを深くし、毛並みと見分ける。
 const worn = (x: number, y: number, z: number) => {
@@ -260,10 +221,7 @@ const hind = legParts({
     [0.27, 0.038, 0.044],
   ],
   foot: hand(0.036, 0.11, 0.05),
-  ink: (name, side) =>
-    name === 'cannon'
-      ? (x, y, z) => tint(0x1a1518, 0.9 + mottle(x, y, z, 9, 5) * 0.6, 1)
-      : fur(5 + side),
+  ink: (_name, side) => fur(5 + side),
   more: (name, side, f) =>
     name === 'cannon'
       ? []
@@ -301,7 +259,28 @@ const tails = [0.05, 0.062, 0.05].map((r, i) =>
     ],
   ),
 )
-const shared: Omit<Parts, 'chest' | 'fore'> = {
+export const parts: Parts = {
+  chest: part(
+    `${key}/chest`,
+    unit,
+    [
+      [-0.2, -0.34, -0.3],
+      [0.5, 0.34, 0.42],
+    ],
+    () => [
+      bristle((x) => 0.17 + 0.09 * Math.exp(-(((x - 0.24) / 0.16) ** 2)), -0.1, 0.42, 3),
+      hide(
+        trunk,
+        (x, y, z) =>
+          Math.max(
+            0.06 - Math.abs(y) + (mottle(x, z, 0, 14, 5) - 0.5) * 0.14,
+            0.05 - x + (mottle(z, y, 0, 12, 6) - 0.5) * 0.2,
+          ),
+        4,
+      ),
+      { field: trunk, ink: fur(5) },
+    ],
+  ),
   loin: part(
     `${key}/loin`,
     unit,
@@ -478,52 +457,11 @@ const shared: Omit<Parts, 'chest' | 'fore'> = {
     ),
     [0.02, 0, -0.045],
   ],
+  fore,
   hind,
   tails,
 }
-// v ごとに、膨れる肩を左右で入れ替える。
-const kit = (v: number): Parts => {
-  const f = v ? -1 : 1
-  const pair = <T>(of: (o: typeof lean) => readonly [T, T]): readonly [T, T] => [
-    of(f < 0 ? swollen : lean)[0],
-    of(f > 0 ? swollen : lean)[1],
-  ]
-  return {
-    ...shared,
-    chest: part(
-      `${key}/chest${v}`,
-      unit,
-      [
-        [-0.2, -0.46, -0.3],
-        [0.52, 0.46, 0.46],
-      ],
-      () => [
-        { field: hump(f), ink: meat(3, [-0.55, 0.83 * f, 0]) },
-        bristle((x) => 0.17 + 0.09 * Math.exp(-(((x - 0.24) / 0.16) ** 2)), -0.1, 0.42, 3),
-        // 膨れた側の皮は、胸と脇にだけ残る。
-        hide(
-          trunk,
-          (x, y, z) =>
-            Math.max(
-              0.06 - Math.abs(y) + (mottle(x, z, 0, 14, 5) - 0.5) * 0.14,
-              0.05 - x + (mottle(z, y, 0, 12, 6) - 0.5) * 0.2,
-              y * f > 0 ? z + 0.06 + (mottle(x, y, 0, 12, 7) - 0.5) * 0.12 : -1,
-            ),
-          4,
-        ),
-        { field: trunk, ink: fur(5) },
-      ],
-    ),
-    fore: {
-      upper: pair((o) => o.upper),
-      lower: pair((o) => o.lower),
-      cannon: pair((o) => o.cannon),
-      foot: pair((o) => o.foot),
-    },
-  }
-}
-export const kits = [kit(0), kit(1)] as const
-// 肩から生えた、他人の腕。腕ごとに肌の色を替えて使う。
+// 肩の後ろから生えた、他人の腕。
 const waxen =
   (seed: number): Ink =>
   (x, y, z) => {
@@ -555,19 +493,12 @@ const upperRings: readonly Ring[] = [
   [0.1, 0.06, 0.054, 0.008],
   [0.27, 0.044, 0.042],
 ]
-const sleeve = (f: Field): Layer => ({
-  field: within(swell(f, 0.022), (x, y, z) => -0.2 - z + (mottle(x, y, 0, 18, 3) - 0.5) * 0.14),
-  ink: (x, y, z) => trim(0.75 + mottle(x, y, z * 0.4, 16, 4) * 0.5),
-})
 // 生え際は、肉に埋まって赤黒い。
 const root = (f: Field): Layer => ({
   field: within(swell(f, 0.012), (x, y, z) => -0.05 - z + (mottle(x, y, 0, 18, 5) - 0.5) * 0.08),
   ink: meat(5, down),
 })
-export const strayUpper = [
-  segment('bare', upperRings, (f) => [root(f)]),
-  segment('sleeve', upperRings, (f) => [sleeve(f)]),
-] as const
+export const strayUpper = segment('upper', upperRings, (f) => [root(f)])
 export const strayLower = segment(
   'lower',
   [

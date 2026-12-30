@@ -13,7 +13,7 @@ import { living, standing, type Nature } from './beast/life.ts'
 import { nudge, posed, struck, type Stance } from './beast/pose.ts'
 import { dangle, spots } from './beast/rig.ts'
 import { lock, part } from './beast/shape.ts'
-import { heads, key, knee, parts, rig, seat, shin, thigh, trunk } from './beast/charger.ts'
+import { key, knee, parts, rig, seat, shin, thigh, trunk } from './beast/charger.ts'
 
 // 破れた馬衣。縁に紋の帯が残る。
 const drape = (i: number, wide: number, long: number) =>
@@ -235,7 +235,8 @@ export function charger(out: Volumes, s: Subject, seconds: number, m: Puppet): D
   }
   const shown = living(out, s, seconds, m, {
     rig,
-    parts: { ...parts, head: heads[Math.floor(q(23) * heads.length)]! },
+    parts,
+    skip: ['head'],
     size: (s.size ?? 1) * (0.97 + q(17) * 0.08),
     dress,
     stand,
