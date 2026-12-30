@@ -4,7 +4,8 @@ import { causeOf } from './cause.ts'
 import { itemOf } from './data/items.ts'
 import { doorState } from './doors.ts'
 import type { Game } from './game.ts'
-import { drop, wornBy } from './bag.ts'
+import { wornBy } from './bag.ts'
+import { shed } from './sack.ts'
 import { lasting, type Hero, type Wound } from './state.ts'
 
 // 主人公の傷。体力の数値だけでなく、傷の種類が動きと手当てを変える。
@@ -142,18 +143,10 @@ export function die(g: Game, b: { from?: number; by: string; how?: Blow['how'] }
   delete h.asleep
   h.guard = false
   h.running = false
-  // 倒れた者の武器は手を離れる。
-  h.shed = []
-  for (const slot of ['right', 'left'] as const) {
-    const s = h[slot]
-    if (!s) continue
-    h.shed.push(drop(g, s, h, !!shineable(s.id) && slot === 'left').id)
-    delete h[slot]
-  }
+  shed(g, h)
   g.state.used.deaths++
   g.sound('die', h, 9, { by: 'hero', who: h.cls })
 }
-const shineable = (id: string) => itemOf(id).light
 // 相手がつかめる高さにいるか。階が違えば届かない。
 export const level = (a: Pos, b: Pos, high = 1.7) =>
   a.layer === b.layer && b.z - a.z < high && a.z - b.z < 1.5

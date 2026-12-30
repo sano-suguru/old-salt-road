@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { isAnimal, isDead } from '../src/sim/data/foes.ts'
 import type { Game } from '../src/sim/game.ts'
-import { die } from '../src/sim/hurt.ts'
 import { folkIds, stageOf } from '../src/sim/state.ts'
 import { afterwards } from '../src/sim/data/people.ts'
 import { topics } from '../src/sim/data/talk.ts'
-import {
-  endingText,
-  greeting,
-  stakeOrder,
-  succeed,
-  topicsFor,
-  type Ending,
-} from '../src/sim/story.ts'
-import { apply } from '../src/sim/step.ts'
-import { arena, at, calm, dummy, mid, order, put, reload, run, village } from './sim-arena.ts'
+import { endingText, greeting, stakeOrder, topicsFor, type Ending } from '../src/sim/story.ts'
+import { arena, calm, dummy, order, put, reload, run, village } from './sim-arena.ts'
 
 // 三つの結末と、その後の世界。番人を倒した所から始める。
 const endings = ['stop', 'wake', 'guard'] as const
@@ -32,21 +23,20 @@ const night = 46
 
 describe('結末', () => {
   it('結末の後は、誰もが結末に合う言葉で迎え、結末前の用件を持ち出さない', () => {
-    for (const e of ['stop', 'guard'] as const)
-      for (const met of [false, true]) {
-        const g = village()
-        Object.assign(ready(choose(ready(g), e)).state, { after: true })
-        for (const who of folkIds) {
-          const f = g.state.folk[who]
-          f.met = met
-          f.trust = 9
-          const said = greeting(g, who)
-          expect(said.at(-1), `${e} ${who}`).toBe(afterwards[who][e])
-          expect(said[0], `${e} ${who}`).toBe(met ? afterwards[who][e] : afterwards[who].name)
-          for (const t of topicsFor(g, who)) expect(t.late, `${who} ${t.id}`).toBe(true)
-        }
-        expect(topics.some((t) => t.late)).toBe(true)
+    for (const met of [false, true]) {
+      const g = village()
+      choose(ready(g), 'stop')
+      for (const who of folkIds) {
+        const f = g.state.folk[who]
+        f.met = met
+        f.trust = 9
+        const said = greeting(g, who)
+        expect(said.at(-1), who).toBe(afterwards[who].stop)
+        expect(said[0], who).toBe(met ? afterwards[who].stop : afterwards[who].name)
+        for (const t of topicsFor(g, who)) expect(t.late, `${who} ${t.id}`).toBe(true)
       }
+      expect(topics.some((t) => t.late)).toBe(true)
+    }
   })
   it('番人を倒す前は選べず、選んだ後は変えられない', () => {
     const g = arena()
@@ -190,110 +180,8 @@ describe('心臓を止めた後', () => {
   })
 })
 
-const beats = (e: Ending | undefined) => {
-  const g = ready(arena({ time: 42.99, sky: true }))
-  if (e) choose(g, e)
-  let n = 0
-  while (g.state.time < 53) {
-    n += run(g, 1).cues.filter((c) => c.name === 'heartbeat').length
-    g.state.time += 0.01
-    calm(g)
-    g.state.hero.hp = 100
-  }
-  return n
-}
-
-const guard = () => {
-  const g = ready(arena({ time: 42, sky: true }))
-  Object.assign(g.state.hero, { bag: [{ id: 'ring', n: 1 }] })
-  choose(g, 'guard')
-  run(g, 30)
-  succeed(g, 'hunter', { ...at(g), x: mid.x + 30, turn: 0 })
-  return g
-}
-
-describe('番人になった後', () => {
-  it('次の主人公で続けられ、前の主人公は地下に残って敵にならない', () => {
-    const g = guard()
-    expect(g.state.hero.cls).toBe('hunter')
-    expect(g.state.hero.nth).toBe(2)
-    expect(g.state.region).not.toBe('heart')
-    run(g, 60)
-    g.state.time = 43.05
-    for (let i = 0; i < 40; i++) {
-      run(g, 30)
-      g.state.time += 0.4
-      calm(g)
-    }
-    expect(g.state.foes.filter((f) => f.who === 'knight' && f.dead === undefined)).toEqual([])
-  })
-  it('夜は静かになり、死者は残っているが襲って来ない', () => {
-    const g = guard()
-    g.state.time = night
-    const f = put(g, 'walker', 6, 0)
-    run(g, 900)
-    expect(f.dead).toBeUndefined()
-    expect(g.state.hero.hp).toBe(100)
-  })
-  it('夜の鼓動は、選ぶ前より間が空く', () => {
-    expect(beats('guard')).toBeLessThan(beats(undefined))
-    expect(beats('guard')).toBeGreaterThan(0)
-  })
-})
-
-describe('次の主人公', () => {
-  it('倒れた所に遺体と持ち物が残り、調べると取り戻せる', () => {
-    const g = arena()
-    const worn = Object.values(g.state.hero.wear).map((s) => s.id),
-      bag = g.state.hero.bag.map((s) => s.id),
-      held = [g.state.hero.right!.id, g.state.hero.left!.id]
-    die(g, { by: 'walker' })
-    run(g, 170)
-    succeed(g, 'robber', { ...at(g), x: mid.x + 1, turn: 0 })
-    const f = g.state.foes.find((o) => o.who === 'knight')!
-    g.active.push(f)
-    expect(Math.hypot(f.x - mid.x, f.y - mid.y)).toBeLessThan(1)
-    apply(g, { do: 'use', act: 'body', target: f.id })
-    expect(g.news.some((n) => n.kind === 'panel')).toBe(true)
-    const box = `body/${f.id}`
-    while (f.stock!.length) {
-      const old = f.stock!.length
-      order(g, { do: 'take', store: box, index: 0, n: f.stock![0]!.n })
-      expect(f.stock!.length).toBe(old - 1)
-    }
-    const got = g.state.hero.bag.map((s) => s.id)
-    // 手に持っていた物も、遺体のそばから拾える。
-    for (const id of [...worn, ...bag, ...held]) expect(got).toContain(id)
-  })
-  it('世界はそのまま続き、着くのは夕方になる', () => {
-    const g = arena({ time: 30 })
-    g.set('met/liese', 1)
-    g.state.notes.push('elsa1')
-    die(g, { by: 'walker' })
-    succeed(g, 'hunter', { ...at(g), turn: 0 })
-    expect(g.flag('met/liese')).toBe(1)
-    expect(g.state.notes).toContain('elsa1')
-    expect(g.state.time).toBeGreaterThanOrEqual(30)
-    expect(g.state.time % 24).toBeGreaterThanOrEqual(17)
-    expect(g.state.time - 30).toBeLessThan(24)
-  })
-  it('続けて何人倒れても、遺体と持ち物はそれぞれに残る', () => {
-    const g = arena()
-    const kinds = ['knight', 'headsman', 'hunter', 'robber'] as const
-    for (const cls of kinds) {
-      if (g.state.hero.cls !== cls || g.state.hero.dead !== undefined)
-        succeed(g, cls, { ...at(g), x: g.state.hero.x + 3, turn: 0 })
-      die(g, { by: 'walker' })
-      run(g, 5)
-    }
-    succeed(g, 'knight', { ...at(g), x: mid.x - 5, turn: 0 })
-    const list = g.state.foes.filter((f) => f.who && f.dead !== undefined)
-    expect(list.map((f) => f.who)).toEqual(kinds)
-    for (const f of list) expect(f.stock!.length).toBeGreaterThan(0)
-    expect(g.state.hero.nth).toBe(5)
-    expect(() => reload(g)).not.toThrow()
-  })
-  it('倒れた者の武器は、手を離れて地面に残る', () => {
+describe('倒した相手の武器', () => {
+  it('手を離れて地面に残る', () => {
     const g = arena()
     // 武器を持った死者を、主人公が倒す。
     const f = put(g, 'armored', 1.4, 0, dummy({ hp: 1 }))

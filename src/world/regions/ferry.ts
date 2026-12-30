@@ -4,7 +4,7 @@ import { furnish } from '../lay/inside.ts'
 import { fence, grove, things } from '../lay/outside.ts'
 import type { Region } from '../region.ts'
 
-// 前の主人公が訪れた土地には、乗ってきた舟で回れる。舟は戻らないので、帰りは歩く。
+// 一度歩いて着いた土地には、置いてある小舟で回れる。舟は戻らないので、帰りは歩く。
 // 岸から遠い土地では、街道を歩いた先（inland）に着く。同じ野を何度も走らせない。
 type Landing = {
   id: string
@@ -70,7 +70,7 @@ const landings: Landing[] = [
     inland: { x: 538, y: 884, turn: -1.1 },
   },
 ]
-// 渡し場。最初の主人公は、夕方にここへ着く。
+// 渡し場。主人公は、夕方にここへ着く。
 export const ferry: Region = {
   id: 'ferry',
   name: '渡し場',

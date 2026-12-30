@@ -4,6 +4,7 @@ import { keeper, lamp } from '../lay/lamp.ts'
 import { along, verge } from '../lay/wayside.ts'
 import { spanLong } from '../../art/forms/village-pipes.ts'
 import { camps, trodden } from './camps.ts'
+import { wakes } from './wakes.ts'
 import { wear } from './wear.ts'
 
 const q = Math.PI / 2
@@ -24,7 +25,17 @@ export const road: Region = {
     toFlower(s)
     camps(s)
     wear(s)
+    seep(s)
   },
+}
+// 目を覚ます所のすぐ脇で、地面の下を通る神の血が土の上へ浮いている。
+function seep(s: Site) {
+  for (const w of Object.values(wakes).flat()) {
+    s.put('bloodVein', w.x + Math.sin(w.turn) * 2.3, w.y - Math.cos(w.turn) * 2.3, {
+      turn: w.turn + 0.2,
+    })
+    s.put('stainD', w.x - Math.cos(w.turn) * 0.5, w.y - Math.sin(w.turn) * 0.5, { turn: w.turn })
+  }
 }
 function toVillage(s: Site) {
   let v = verge(s, 'ferry-village', 0.13)

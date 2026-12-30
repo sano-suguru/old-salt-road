@@ -212,7 +212,7 @@ export function sewers(s: Site) {
     })
     s.pass('shaft', '古い採取坑への縦穴', { ...under(s, 1010.6, 324), turn: half }, shaft)
   })
-  // 一度地下へ下りた後は、裏の墓地からも下りられる。次の主人公に、正面の群れを何度も抜けさせない。
+  // 一度地下へ下りた後は、裏の墓地からも下りられる。倒れて戻るたびに、正面の群れを抜けさせない。
   s.during('been/heart', () => {
     s.put('floorBreach', 981.4, 312.4, { z: s.at(981.4, 312.4).z + 0.08, turn: 0.2, lit: true })
     s.pass(

@@ -311,6 +311,8 @@ export function objects(
       cold: !!def.light && !d.lit,
     })
   }
+  for (const s of state.sacks)
+    if (close(s) && sees(s)) out.push({ part: 'travelPack', x: s.x, y: s.y, z: s.z, turn: s.id })
   if (g.flag('millOn') && !h.layer && Math.hypot(wheel.x - h.x, wheel.y - h.y) < 34)
     out.push({
       part: 'millWheel',

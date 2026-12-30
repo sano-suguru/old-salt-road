@@ -212,6 +212,29 @@ export const hints: readonly Hint[] = [
     long: 9,
   },
   {
+    id: 'quell',
+    text: '{quell} で地面に手を当て、鼓動を打つ。近くの死者が少しの間止まる',
+    when: (g) =>
+      g.state.hero.act === undefined &&
+      g.active.some(
+        (f) =>
+          f.dead === undefined &&
+          isDead(f.kind) &&
+          f.mind === 'chase' &&
+          f.layer === g.state.hero.layer &&
+          dist(f, g.state.hero) < 9,
+      ),
+    by: ['quell'],
+    long: 10,
+  },
+  {
+    id: 'sack',
+    text: '袋は、倒れた所に残っている。地図に印がある',
+    quiet: true,
+    when: (g) => g.state.sacks.length > 0 && !g.state.hero.act,
+    long: 10,
+  },
+  {
     id: 'light',
     text: '{light} で灯りをつける。敵にも見つかりやすい',
     when: (g) =>

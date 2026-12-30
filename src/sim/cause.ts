@@ -1,4 +1,4 @@
-import { former } from './former.ts'
+import { convict } from './convict.ts'
 import { has } from '../core/keys.ts'
 import { toward } from '../core/math.ts'
 import { foeOf, foes } from './data/foes.ts'
@@ -20,7 +20,7 @@ const verbs: Record<Blow['how'], string> = {
 const winds = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']
 export const wayTo = (h: { x: number; y: number }, f: { x: number; y: number }) =>
   winds[(Math.round((toward(h, f) / Math.PI) * 4) + 8) % 8]!
-// 何に倒されたか。次の主人公が、同じ死に方を避けられるように書く。
+// 何に倒されたか。起き上がった時に、同じ死に方を避けられるように書く。
 export function causeOf(g: Game, b: { by: string; how?: Blow['how'] }): string {
   const h = g.state.hero
   if (b.by === 'bleed') return '傷の血が止まらず、倒れた'
@@ -30,7 +30,7 @@ export function causeOf(g: Game, b: { by: string; how?: Blow['how'] }): string {
   }
   const foe = g.foe(b.by),
     kind = foe?.kind ?? b.by
-  if (foe && former(foe)) return `起き上がった前の罪人に${verbs[b.how ?? 'bite']}倒れた`
+  if (foe && convict(foe)) return `同じ舟で来た罪人に${verbs[b.how ?? 'bite']}倒れた`
   if (has(foes, kind)) return `${foeOf(kind).name}に${verbs[b.how ?? 'bite']}倒れた`
   if (b.by === 'valve') return '閉じる弁に挟まれて倒れた'
   if (b.how === 'burn') return '火に焼かれて倒れた'

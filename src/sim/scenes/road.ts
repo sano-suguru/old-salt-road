@@ -67,7 +67,7 @@ scene({
   layer: 0,
   ...behind,
   r: 9,
-  if: (g) => g.state.hero.nth > 1,
+  if: (g) => g.state.used.deaths > 0,
   beats: [
     { at: 0, run: (g, p) => g.sound('howl', { ...p, ...start }, 0, { who: 'hound', far: 80 }) },
     {

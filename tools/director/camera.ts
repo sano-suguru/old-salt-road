@@ -56,7 +56,9 @@ function packed() {
 }
 
 // 護送の舟も、鼓動の光と音を同じ時計で決める。
-async function night(closing: boolean) {
+async function night({ title, hero = 'knight' }: Extract<Cut, { title: string }>) {
+  const closing = title === 'close',
+    view = title === 'cup' ? 'classes' : 'title'
   open()
   stage.view(await sights('/'))
   const site = build(1),
@@ -68,7 +70,7 @@ async function night(closing: boolean) {
   stage.quarry.world(site.seed, [])
   stage.prepare(at.x, at.y, at.layer)
   const frame = (seconds: number) =>
-    passage.frame('title', site, space, at, seconds, dt, { bright: 1, flash: 1, plain: false })
+    passage.frame(view, site, space, at, seconds, dt, { bright: 1, flash: 1, plain: false })
   const show = (seconds: number) => {
     const shot = frame(seconds)
     stage.draw(shot)
@@ -84,6 +86,10 @@ async function night(closing: boolean) {
     stage.draw({ ...frame(from), seconds: before, hidden: true })
     // oxlint-disable-next-line no-await-in-loop -- 次の描画までにワーカーに処理を渡す。
     await wait()
+  }
+  if (title === 'cup') {
+    passage.choose(hero, from)
+    passage.give(from)
   }
   let last = 1
   const ear: Hearing = {
@@ -111,7 +117,9 @@ async function night(closing: boolean) {
     const cues: Cue[] =
       beat > 0.5 && last <= 0.5 ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : []
     last = beat
+    // 髪と灯りは前のコマから動くので、写さないコマも進める。
     if (draw) show(from + i * dt)
+    else frame(from + i * dt)
     return { ear, cues, image: draw ? png(stage.canvas) : '' }
   }
 }
@@ -197,7 +205,7 @@ async function audio(track: Track[]) {
 }
 
 export async function prepare(o: Cut, skip: number) {
-  const frame = 'title' in o ? await night(o.title === 'close') : await field(o, skip)
+  const frame = 'title' in o ? await night(o) : await field(o, skip)
   const track: Track[] = []
   return {
     next() {

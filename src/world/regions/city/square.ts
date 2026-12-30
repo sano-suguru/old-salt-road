@@ -1,6 +1,7 @@
 import { fence, grove, things } from '../../lay/outside.ts'
 import { keeper, lamp } from '../../lay/lamp.ts'
 import type { Site } from '../../site.ts'
+import { strayed } from '../strayed.ts'
 import { nave } from './halls.ts'
 import { quarter, water } from './ground.ts'
 import { district } from './hung.ts'
@@ -254,6 +255,8 @@ function gallows(s: Site) {
       { routine: 'queue' },
     ),
   )
+  // 首のない列を前に、台の脇で次を待っている。
+  strayed(s, 'headsman', { ...s.at(986.6, 374), turn: 2.6 }, 'stand')
   s.seat('gallows/head1', 'severed', { ...s.at(990.6, 374.4), turn: 1 }, { mood: 'hidden' })
   s.seat('gallows/head2', 'severed', { ...s.at(979.4, 375.6), turn: 0 }, {})
   s.seat('gallows/hand1', 'hand', s.at(987.4, 376.4))

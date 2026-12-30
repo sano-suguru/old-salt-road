@@ -240,8 +240,8 @@ function farthest(g: Game, from: Spot) {
   )
   return { layer: 0, x: p.x, y: p.y, z: g.space.ground(0, p.x, p.y), turn: 0 }
 }
-// 主人公を倒すと、いちばん遠い施設まで引き上げ、次の主人公を初めから探し直す。
-// 残すと、着いた桟橋や倒れた戸口で待ち伏せて、続けて倒すことになる。
+// 主人公を倒すと、いちばん遠い施設まで引き上げ、初めから探し直す。
+// 残すと、目を覚ます所や倒れた戸口で待ち伏せて、続けて倒すことになる。
 export function depart(g: Game, at: Spot) {
   const f = captain(g)
   if (!f || f.dead !== undefined || (f.form['drain'] ?? 0) >= 1) return

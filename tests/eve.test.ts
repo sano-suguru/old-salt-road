@@ -11,7 +11,8 @@ import { most, visits } from '../src/sim/scenes/firstnight.ts'
 import { stackOf } from '../src/sim/bag.ts'
 import { rate, type ClassId, type Foe } from '../src/sim/state.ts'
 import { topics } from '../src/sim/data/talk.ts'
-import { succeed, trade } from '../src/sim/story.ts'
+import { rise } from '../src/sim/rise.ts'
+import { trade } from '../src/sim/story.ts'
 import { tap } from '../src/world/regions/village/tower.ts'
 
 // 五つ岩の村の最初の夜。来る者は主人公の居場所を知らず、灯り、物音、血の匂いで寄って来る。
@@ -229,7 +230,7 @@ const open = (g: Game) => {
   return offers(g).filter((o) => o.target === p.id)
 }
 describe('二階家の床下の抜け道', () => {
-  it('鍵がなければ開かず、鍵があれば地下から墓地の下へ出られ、次の主人公も使える', () => {
+  it('鍵がなければ開かず、鍵があれば地下から墓地の下へ出られ、倒れた後も使える', () => {
     const g = night(20)
     expect(open(g).every((o) => !!o.why)).toBe(true)
     g.state.hero.bag.push(stackOf('innKey'))
@@ -255,7 +256,8 @@ describe('二階家の床下の抜け道', () => {
       }),
     ).toBe(true)
     g.state.hero.dead = g.state.time
-    succeed(g, 'hunter', { layer: 0, x: 400, y: 250, z: 12, turn: 0 })
+    rise(g)
+    delete g.state.hero.act
     expect(open(g).some((v) => !v.why)).toBe(true)
   }, 60_000)
 })

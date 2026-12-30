@@ -271,6 +271,8 @@ const blunter = ({ armour }: FoeDef, how: Cut['how']) =>
 // 敵の傷。よろめき、部位、倒れ方をここで決める。
 export function hurtFoe(g: Game, f: Foe, c: Cut): boolean {
   if (f.dead !== undefined) return false
+  // 鼓動で止まっていた死者は、盾で受けても動き出す。
+  delete f.form['lull']
   const d = foeOf(f.kind)
   let { harm, weight } = c
   if (c.how !== 'burn' && c.how !== 'crush') harm *= d.armour?.[c.how] ?? 1

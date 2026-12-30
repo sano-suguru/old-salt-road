@@ -116,6 +116,11 @@ function verify(v: unknown): asserts v is State {
     own.add(Number(o['id']))
     stack(o['stack'])
   }
+  for (const v2 of list(s['sacks'], 6000, '袋')) {
+    const o = place(v2, '袋')
+    num(o['id'], 0, 1e9, '袋の番号')
+    list(o['load'], 400, '袋の中身').forEach(stack)
+  }
   for (const l of Object.values(obj(s['stores'], '入れ物'))) list(l, 600, '入れ物').forEach(stack)
   const carts = new Set<string>()
   for (const v2 of list(s['vehicles'], 200, '荷車')) {

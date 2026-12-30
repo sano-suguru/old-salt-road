@@ -7,7 +7,8 @@ import { maroon } from '../sim/ashore.ts'
 import { Game, type News } from '../sim/game.ts'
 import { classes, isFolk, newState, type ClassId, type State } from '../sim/state.ts'
 import { begin } from '../sim/step.ts'
-import { endingText, succeed, words, type Ending } from '../sim/story.ts'
+import { rise } from '../sim/rise.ts'
+import { endingText, words, type Ending } from '../sim/story.ts'
 import { Sound } from '../sound/index.ts'
 import { button, el } from '../ui/dom.ts'
 import { Hud } from '../ui/hud.ts'
@@ -23,7 +24,7 @@ import { talkPanel, type TalkView } from '../ui/panels/talk.ts'
 import { classPanel, savesPanel, titlePanel } from '../ui/panels/title.ts'
 import { Screens, type Screen } from '../ui/screens.ts'
 import { Carver } from '../view/carver.ts'
-import { Passage } from '../view/passage.ts'
+import { Passage, rite } from '../view/passage.ts'
 import { Scene } from '../view/scene.ts'
 import { sights } from '../view/vista.ts'
 import { build, found } from '../world/build.ts'
@@ -35,8 +36,9 @@ import { keyName, loadSettings, saveSettings } from './settings.ts'
 import { credits } from './credits.ts'
 
 // タイトルから結末までの流れをつなぐ。
-type Mode = 'title' | 'classes' | 'loading' | 'play' | 'dead' | 'ending'
+type Mode = 'title' | 'classes' | 'loading' | 'play' | 'ending'
 const autosave = 40
+const brief = 0.4
 export class App {
   readonly settings = loadSettings()
   readonly canvas = el('canvas', 'world')
@@ -153,6 +155,7 @@ export class App {
       else if (a === 'light') play.send({ do: 'light' })
       else if (a === 'ground') play.send({ do: 'ground' })
       else if (a === 'hook') play.send({ do: 'cast' })
+      else if (a === 'quell') play.send({ do: 'quell' })
       else if (a.startsWith('quick')) {
         play.send({ do: 'quick', slot: Number(a.slice(5)) - 1 })
         this.hud.showQuick(play.seconds)
@@ -416,7 +419,7 @@ export class App {
     })
   }
 
-  // クラスを選ぶ。初めての時と、次の主人公が着く時に使う。
+  // クラスを選ぶ。
   private async choose(slot: number, back: () => void) {
     if (!(await this.shelf.claim(slot))) {
       this.tell('開けない', 'このデータは、別のタブで開いている')
@@ -424,16 +427,10 @@ export class App {
     }
     this.slot = slot
     this.board(this.site, this.space)
-    this.pickClass(
-      1,
-      (cls) => {
-        const seed = Math.floor(Math.random() * 2 ** 31)
-        void this.enter(newState(seed, cls, landing(this.site)), true)
-      },
-      back,
-    )
-  }
-  private pickClass(nth: number, go: (c: ClassId) => void, back?: () => void) {
+    const go = (cls: ClassId) => {
+      const seed = Math.floor(Math.random() * 2 ** 31)
+      void this.enter(newState(seed, cls, landing(this.site)), true)
+    }
     this.screens.clear()
     this.mode = 'classes'
     this.cover.className = 'cover'
@@ -441,7 +438,7 @@ export class App {
     this.started = 0
     this.wait = 0
     this.hud.root.style.display = 'none'
-    // 前の人に武器を渡した印を消す。残すと、舟が描けるまで、押しても選べない。
+    // 前に始めた時の、椀を渡した印を消す。残すと、舟が描けるまで、押しても選べない。
     this.passage.choose(this.chosen, performance.now() / 1000)
     const pick = (c: ClassId) => {
       if (c === this.chosen || this.passage.given) return
@@ -449,27 +446,39 @@ export class App {
       this.passage.choose(c, performance.now() / 1000)
       this.screens.swap('classes', draw())
     }
-    const draw = () =>
-      classPanel(
+    // 飲む場面は、決めた時と同じ押し方でもう一度押すと、終わりまで飛ばせる。
+    let skip: (() => void) | undefined
+    const draw = () => {
+      const root = classPanel(
         this.chosen,
-        nth,
-        nth > 1 ? this.play?.game.state.hero.cause : undefined,
         pick,
         () => {
           if (this.passage.given) return
-          // 渡し守が武器を足で押し出すまで見せてから、岸へ移る。
+          // 4人が椀を飲み干し、渡し守が武器を足で押し出すまで見せてから、岸へ移る。
           this.passage.give(performance.now() / 1000)
           for (const e of this.screens.top?.root.children ?? []) e.classList.add('gone')
-          setTimeout(() => this.mode === 'classes' && go(this.chosen), 900)
+          const land = () => {
+            clearTimeout(later)
+            if (this.mode === 'classes') go(this.chosen)
+          }
+          const later = setTimeout(land, rite.over * 1000)
+          skip = () => this.passage.passed(performance.now() / 1000) > 0.6 && land()
         },
         back,
       )
+      root.addEventListener('pointerdown', () => skip?.())
+      return root
+    }
     const s: Screen = {
       name: 'classes',
       root: draw(),
       first: `[data-cls="${this.chosen}"]`,
       // 左右では、どこを選んでいても人を替える。「この人で始める」にいる時に印だけが動くと、選び違える。
       key: (e) => {
+        if (skip) {
+          if (!e.repeat && ['Enter', 'Space', 'KeyE', 'Escape'].includes(e.code)) skip()
+          return true
+        }
         const way = ({ ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 } as Record<string, number>)[
           e.code
         ]
@@ -479,8 +488,8 @@ export class App {
         s.root.querySelector<HTMLElement>(`[data-cls="${next}"]`)?.focus()
         return true
       },
+      back,
     }
-    if (back) s.back = back
     this.screens.push(s)
   }
 
@@ -567,16 +576,14 @@ export class App {
     this.mode = 'play'
     this.due = autosave
     this.veil.className = 'veil'
+    this.veil.replaceChildren()
+    this.hold = brief
     this.dark = 0.8
     this.bar.className = 'loading'
     this.screens.onchange()
     void this.save()
-    if (state.hero.dead !== undefined) this.next()
-    else if (
-      state.ending === 'wake' ||
-      (state.ending === 'guard' && state.flags['ending/guard'] === state.hero.nth)
-    )
-      this.ending()
+    if (state.hero.dead !== undefined) this.wake()
+    else if (state.ending && !state.after) this.ending()
     if (this.older) this.hud.say('オートセーブが壊れていたので、一つ前から始めた', this.last / 1000)
     this.older = false
   }
@@ -587,6 +594,8 @@ export class App {
     if (!play || !slot || this.shelf.held !== slot) return Promise.resolve(false)
     this.due = autosave
     const { state } = play.game
+    // 心臓を止めた後に倒れると、もう目を覚まさない。倒れる前の続きを残しておく。
+    if (state.after && state.hero.dead !== undefined) return Promise.resolve(false)
     const job = this.writing.then(async () => {
       try {
         await this.shelf.write(slot, kind, state)
@@ -853,6 +862,7 @@ export class App {
       [k('crouch'), 'しゃがむ'],
       [k('dodge'), '避ける'],
       [k('shove'), '押し返す、振りほどく、戸を破る'],
+      [k('quell'), '地面に手を当てて鼓動を打つ。近くの死者が少しの間止まるが、体が変わっていく'],
       [k('use'), '調べる、使う'],
       ['ホイール', '行動を選ぶ。行動が出ていない時は、画面を拡大・縮小する'],
       [k('swap'), '武器を持ち替える'],
@@ -887,27 +897,32 @@ export class App {
     )
   }
 
-  // 倒れた後。体を数秒映してから暗くし、次の主人公のクラスを選ぶ。
-  private next() {
+  // 世界へ入る時に、暗いまま待つ最短の秒数。
+  private hold = brief
+  // 倒れた後。暗い間に何に倒されたかだけを書き、倒れた土地の口で目を覚まさせる。
+  private wake() {
     const { play } = this
     if (!play) return
-    this.mode = 'dead'
     const { game } = play,
-      shore = landing(game.site)
-    this.pickClass(game.state.hero.nth + 1, (cls) => {
-      this.screens.clear()
-      succeed(game, cls, shore)
-      this.bag = { tab: 'bag', at: 'slot:right' }
-      game.state.hero.z = game.space.stand(
-        game.state.hero.layer,
-        game.state.hero.x,
-        game.state.hero.y,
-        game.state.hero.z,
-      )
-      maroon(game)
-      this.veil.className = 'veil on instant'
-      this.arrive(game)
-    })
+      { hero, after } = game.state
+    this.screens.clear()
+    this.hud.root.style.display = 'none'
+    this.veil.className = 'veil on instant'
+    this.veil.replaceChildren(
+      ...[hero.cause, after && 'もう、目は覚めない'].flatMap((t) => (t ? [el('p', '', t)] : [])),
+    )
+    if (after) {
+      this.mode = 'ending'
+      setTimeout(() => {
+        this.veil.replaceChildren()
+        void this.refresh().then(() => this.title())
+      }, 5200)
+      return
+    }
+    rise(game)
+    this.bag = { tab: 'bag', at: 'slot:right' }
+    this.hold = 3
+    this.arrive(game)
   }
   // 結末を選ぶ。選ぶ前の世界を、先に書き留めておく。
   private decide() {
@@ -978,9 +993,7 @@ export class App {
               },
               home,
             ]
-          : e === 'guard'
-            ? [{ text: '次の人で続ける', main: true, run: () => this.next() }, home]
-            : [home]
+          : [home]
       this.screens.push({ name: 'ending', ...endingPanel(e, endingText(game), choices) })
     }, 3600)
   }
@@ -988,10 +1001,8 @@ export class App {
   // タイトルとクラス選択。同じ護送の舟を、離れて見るか、寄って見る。
   private sail(now: number, dt: number) {
     const title = this.mode === 'title',
-      site = (title ? undefined : this.play?.game.site) ?? this.site,
-      space = (title ? undefined : this.play?.game.space) ?? this.space,
-      at = landing(site, 'parade'),
-      { stage, passage } = this
+      { stage, passage, site, space } = this,
+      at = landing(site, 'parade')
     at.z = space.stand(at.layer, at.x, at.y, at.z)
     const { bright, flash } = this.settings,
       shot = passage.frame(title ? 'title' : 'classes', site, space, at, now, dt, {
@@ -1023,7 +1034,13 @@ export class App {
       return
     }
     this.measure(at, !this.started && this.wait > 1.5)
-    this.sound.frame(this.quiet(), [], dt)
+    const sip = passage.passed(now),
+      struck = sip >= rite.throb && sip - dt < rite.throb
+    this.sound.frame(
+      this.quiet(),
+      struck ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30, stuff: 'first', vary: 1 }] : [],
+      dt,
+    )
   }
   // 1コマ。
   private frame(ms: number) {
@@ -1043,8 +1060,8 @@ export class App {
       play.draw(dt, now, this.wait > 0.3)
       this.wait += dt
       const { hero } = play.game.state
-      this.measure(hero, this.wait > 0.7)
-      if (this.scene.carve(play.game) && stage.ready(hero.x, hero.y) && this.wait > 0.4)
+      this.measure(hero, this.wait > this.hold + 0.3)
+      if (this.scene.carve(play.game) && stage.ready(hero.x, hero.y) && this.wait > this.hold)
         this.ready()
       else if (
         packNames.some((p) => stage.quarry.packed(p) === 'failed') &&
@@ -1070,7 +1087,7 @@ export class App {
       }
       return
     }
-    if (this.mode === 'play' || this.mode === 'dead') {
+    if (this.mode === 'play') {
       if (this.started < 0) {
         // 行き先が揃うまで暗いまま待つ。長引く時は、進み具合を出す。
         this.started += dt
@@ -1088,12 +1105,11 @@ export class App {
       this.due -= dt
       if (this.due < 0 && this.mode === 'play' && !play.paused) void this.save()
       const { hero } = play.game.state
-      if (hero.dead !== undefined && this.mode === 'play' && !this.screens.has('classes')) {
+      if (hero.dead !== undefined) {
         const since = (play.game.tick - hero.dead) / 30
         if (since > 3.6) this.veil.className = 'veil on slow'
         if (since > 5.6) {
-          void this.save()
-          this.next()
+          this.wake()
           return
         }
       }

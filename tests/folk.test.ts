@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { closeUp } from '../src/sim/folk.ts'
 import { doorState, middle, touchDoor } from '../src/sim/doors.ts'
 import { topics, wares } from '../src/sim/data/talk.ts'
-import { residents } from '../src/sim/data/people.ts'
+import { residents, returned } from '../src/sim/data/people.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, type FolkId } from '../src/sim/state.ts'
@@ -122,16 +122,19 @@ describe('住民の会話', () => {
     talk(g, 'liese', 'first')
     expect(g.state.folk.liese.met).toBe(false)
   })
-  it('二人目の主人公が初めて会っても、前の人が来た時の挨拶は言わない', () => {
-    const g = visit('liese')
-    g.state.hero.nth = 2
-    expect(words(g, 'liese', 'first')).not.toContain(
-      'また、舟が着いたのね。前の人の話を、していい？',
-    )
-    talk(g, 'liese', 'first')
-    expect(words(g, 'liese', 'greet').join('')).not.toContain('また、舟が着いたのね')
-    g.state.hero.nth = 3
-    expect(words(g, 'liese', 'greet').join('')).toContain('また、舟が着いたのね')
+  it('倒れて起き上がった後は、会った人が一度だけ驚く。二度目からは言い方が変わる', () => {
+    for (const id of folkIds) {
+      const g = visit(id)
+      talk(g, id, 'first')
+      const [first, again] = returned[id]
+      expect(words(g, id, 'greet')).not.toContain(first)
+      g.state.used.deaths = 1
+      expect(words(g, id, 'greet')).toContain(first)
+      talk(g, id, 'greet')
+      expect(words(g, id, 'greet')).not.toContain(first)
+      g.state.used.deaths = 2
+      expect(words(g, id, 'greet')).toContain(again)
+    }
   })
   it('リーゼに傷を診てもらうと、何が治ったかが分かる', () => {
     const g = visit('liese'),

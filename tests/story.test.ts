@@ -6,9 +6,10 @@ import { die } from '../src/sim/hurt.ts'
 import { offers, perform } from '../src/sim/offers.ts'
 import { classes, folkIds } from '../src/sim/state.ts'
 import { mallet, spike, strokes } from '../src/world/lay/outside.ts'
-import { stakeOrder, succeed } from '../src/sim/story.ts'
+import { rise } from '../src/sim/rise.ts'
+import { stakeOrder } from '../src/sim/story.ts'
 import type { Site } from '../src/world/site.ts'
-import { arena, at, calm, mid, order, put, reload, run, use, village } from './sim-arena.ts'
+import { arena, calm, mid, order, put, reload, run, use, village } from './sim-arena.ts'
 
 // 楔を打ち、都の地下が開くまで。楔のある地域が無くても、楔だけを平地に並べて確かめる。
 const spots = { field: [12, 0], marsh: [-12, 0], mine: [0, 12], fortress: [0, -12] } as const
@@ -165,14 +166,29 @@ describe('楔', () => {
     const log = run(g, 400)
     expect(log.cues.some((c) => c.name === 'heartbeat')).toBe(true)
   })
-  it('楔を打つ途中で主人公が替わっても、打った楔は残り、残りを打てる', () => {
+  it('一打ごとに倒れても、楔はすべて打てて、都の地下が開く', () => {
+    const g = land()
+    for (const id of stakeOrder)
+      for (let n = 0; n < strokes; n++) {
+        die(g, { by: 'walker' })
+        run(g, 5)
+        rise(g)
+        Object.assign(g.state.hero, mid)
+        delete g.state.hero.act
+        use(g, 'drive', walkTo(g, id))
+      }
+    expect(g.flag('heartOpen')).toBe(1)
+  })
+  it('楔を打つ途中で倒れても、打った楔は残り、残りを打てる', () => {
     const g = land()
     drive(g, 'field')
     drive(g, 'mine')
     g.set('stakesKnown', 1)
     die(g, { by: 'walker' })
     run(g, 200)
-    succeed(g, 'robber', { ...at(g), x: mid.x, y: mid.y, turn: 0 })
+    rise(g)
+    Object.assign(g.state.hero, mid)
+    delete g.state.hero.act
     expect(g.state.stakes).toEqual(['field', 'mine'])
     expect(g.flag('stakesKnown')).toBe(1)
     drive(g, 'marsh')

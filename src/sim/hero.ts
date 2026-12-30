@@ -10,6 +10,7 @@ import { foeOf } from './data/foes.ts'
 import { tumble } from './foes/move.ts'
 import type { Game } from './game.ts'
 import { harmHero } from './hurt.ts'
+import { throb } from './quell.ts'
 import { lay } from './lay.ts'
 import type { Input } from './input.ts'
 import { armOf, begin, follow, hurtFoe, shoot, shove } from './strike.ts'
@@ -26,6 +27,7 @@ const deedTicks = {
   throw: [9, 2, 9],
   cast: [10, 5, 15],
   coat: [16, 6, 12],
+  quell: [18, 2, 14],
 } as const
 export function act(
   h: Hero,
@@ -51,6 +53,10 @@ export function moveHero(g: Game, i: Input) {
     return
   }
   h.stone = Math.max(0, h.stone - dt / 7)
+  if (h.act?.name === 'rise') {
+    waking(g, h, i)
+    return
+  }
   if (h.held) {
     struggle(g, h, i)
     return
@@ -97,7 +103,7 @@ export function moveHero(g: Game, i: Input) {
     pace *=
       h.act.name === 'draw'
         ? 0.42
-        : h.act.name === 'dodge'
+        : h.act.name === 'dodge' || h.act.name === 'quell'
           ? 0
           : h.act.t < h.act.beat[0] + h.act.beat[1]
             ? 0.35
@@ -131,6 +137,7 @@ export function moveHero(g: Game, i: Input) {
   const before = { x: h.x, y: h.y }
   slide(g, h)
   const moved = Math.hypot(h.x - before.x, h.y - before.y)
+  if (!h.vz && !h.boat && deep < 0.5) h.trod = { layer: h.layer, x: h.x, y: h.y, z: h.z }
   h.speed += (moved * rate - h.speed) * 0.5
   // 息。
   if (swims) {
@@ -160,6 +167,17 @@ export function moveHero(g: Game, i: Input) {
   h.gore = Math.max(0, h.gore - (deep > 0.5 ? 0.01 : 0.00001))
   // 腰まで浸かれば、血の匂いも落ちる。
   if (deep > 0.9 && h.soaked > g.state.time) h.soaked = g.state.time
+}
+// 倒れていた体が、息を吹き返して立ち上がる。立ちかけてからは、動かせばすぐに歩き出す。
+const gasp = 40
+function waking(g: Game, h: Hero, i: Input) {
+  const a = h.act!
+  h.vx = h.vy = h.speed = 0
+  if (a.t === 8 || a.t === 26) g.sound('heartbeat', h, 0, { vary: 0.4, stuff: 'beat' })
+  if (a.t === gasp) g.sound('gasp', h, 0, { by: 'hero', who: h.cls })
+  a.t++
+  const up = a.beat[0] + a.beat[1]
+  if (a.t >= up + a.beat[2] || (a.t > up && Math.hypot(i.mx, i.my) > 0.2)) delete h.act
 }
 const breathMost = (h: Hero) =>
   100 - (h.tired > 70 ? (h.tired - 70) * 1.2 : 0) - (h.warm < 30 ? 12 : 0)
@@ -202,6 +220,7 @@ function attack(g: Game, h: Hero, i: Input) {
       }
     } else if (a.name === 'shove') shove(g, h, a)
     else if (a.name === 'cast') haul(g, h)
+    else if (a.name === 'quell' && a.t === a.beat[0]) throb(g)
     else if (a.name === 'reload' && a.t === a.beat[0] + a.beat[1] + a.beat[2] - 1 && h.right) {
       h.right.loaded = true
       g.sound('latch', h, 6, { by: 'hero' })

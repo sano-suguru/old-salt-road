@@ -1,5 +1,6 @@
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { strayed } from '../strayed.ts'
 
 // 葦原。水門を動かしても水位が変わらない、岸伝いの回り道。見通しが悪く、足が遅くなる。
 export function reeds(s: Site) {
@@ -83,6 +84,8 @@ export function reeds(s: Site) {
   s.seat('crawl3', 'crawler', s.at(762.2, 613), { mood: 'hidden' })
   s.seat('crawl4', 'crawler', s.at(779.4, 607.6), { mood: 'hidden' })
   s.seat('reap', 'walker', { ...s.at(748, 601.4), turn: 1 }, { routine: 'hoe' })
+  // 葦の縁にしゃがみ、水の上を動くものを待つ。
+  strayed(s, 'hunter', { ...s.at(722, 588), turn: 0.5 }, 'tend')
   s.seat('bloat', 'bloated', { ...s.at(786.6, 600.6), turn: 2 })
   s.seat('leech1', 'leech', s.at(769.6, 614.4))
   // 板道の切れ目と、水の上に集まる鬼火。急いで渡る水音に寄ってくる。

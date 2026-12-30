@@ -1,33 +1,30 @@
-import { afterwards, arrivals, people, residents, type Resident } from './data/people.ts'
+import { afterwards, arrivals, people, residents, returned, type Resident } from './data/people.ts'
 import type { Topic } from './data/topic.ts'
 import { oneOf } from '../core/keys.ts'
-import { dist, least } from '../core/math.ts'
-import { textOf, type Pos, type Post } from '../world/site.ts'
+import { dist } from '../core/math.ts'
+import { textOf, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
-import { calmed, goHome } from './foes/spawn.ts'
-import { call, depart } from './bosses/wolfram.ts'
+import { calmed } from './foes/spawn.ts'
+import { nextDawn } from './rise.ts'
+import { call } from './bosses/wolfram.ts'
 import { topics, wares } from './data/talk.ts'
 import { foeOf } from './data/foes.ts'
 import { itemOf } from './data/items.ts'
-import { regionAt } from './map.ts'
 import type { Game } from './game.ts'
 import type { Offer } from './offers.ts'
 import { dusk, omenOf } from './omen.ts'
 import { strokes } from '../world/lay/outside.ts'
 import {
-  begunNight,
   dayOf,
   folkIds,
   hourOf,
   isNight,
   lasting,
-  newHero,
   nightOf,
   rate,
   stageOf,
   type ClassId,
-  type Hero,
   type Foe,
   type FolkId,
   type Stack,
@@ -134,7 +131,8 @@ function drivenDown(g: Game, id: string) {
   }
 }
 // 4本目の後、村の岩が閉じるまでの経過。岩は1時間ごとに身じろぎし、最後に握り込む。
-const palm = { x: 431, y: 235, r: 34 }
+const palm = { x: 431, y: 235, r: 34 },
+  gap = { x: 489, y: 235 }
 export function closing(g: Game) {
   const { state } = g,
     { hero } = state,
@@ -154,6 +152,10 @@ export function closing(g: Game) {
   }
   g.set('gripping', 0)
   g.set('closed', 1)
+  // 岩に押し出されて、袋は東の隙間の外へ出る。中身を失わせない。
+  for (const s of state.sacks)
+    if (s.layer ? g.site.cave(s.layer)?.plan.region === 'village' : dist(s, palm) < palm.r + 12)
+      Object.assign(s, { layer: 0, ...gap, z: g.space.ground(0, gap.x, gap.y) })
   const r = g.random('closing')
   for (const id of folkIds) {
     const f = state.folk[id]
@@ -179,7 +181,7 @@ export function closing(g: Game) {
   }
   if (!hero.layer && dist(hero, palm) < palm.r + 12) {
     // 逃げ遅れても命は残る。東の隙間から這い出す。
-    Object.assign(hero, { x: 489, y: 235, vx: 0, vy: 0 })
+    Object.assign(hero, { ...gap, vx: 0, vy: 0 })
     hero.z = g.space.ground(0, hero.x, hero.y)
     hero.hp = Math.max(12, hero.hp - 45)
     g.news.push({ kind: 'cut', long: 30 })
@@ -245,15 +247,14 @@ export const toldBy = (g: Game, who: FolkId) =>
 export const greeting = (g: Game, who: FolkId): readonly string[] => {
   const f = g.state.folk[who]
   if (g.state.after) {
-    const { name, stop, guard } = afterwards[who],
-      now = g.state.ending === 'guard' ? guard : stop
-    return f.met ? [now] : [name, now]
+    const { name, stop } = afterwards[who]
+    return f.met ? [stop] : [name, stop]
   }
-  if (!f.met) {
-    // 初めて会う人に、前の人が来た時の挨拶を続けて言わせない。
-    g.state.flags[`nth/${who}/${g.state.hero.nth}`] = 1
-    return topics.find((t) => t.who === who && t.first)!.lines
-  }
+  const { deaths } = g.state.used,
+    told = g.flag(`back/${who}`)
+  g.state.flags[`back/${who}`] = deaths
+  if (!f.met) return topics.find((t) => t.who === who && t.first)!.lines
+  if (deaths > told) return [returned[who][told ? 1 : 0]]
   if (oneOf(residents, who)) return [hello(g, who)]
   const said = arrivals[who][f.leg] ?? []
   return [said.find(([, when]) => !when || holds(g, who, [when]))?.[0] ?? '']
@@ -321,19 +322,6 @@ function hello(g: Game, who: Resident): string {
         : '今夜は、塔が鳴ってる。',
       mathis: '今、いくつまで数えたかな。',
     }[who]
-  if (h.nth > 1 && !state.flags[`nth/${who}/${h.nth}`]) {
-    state.flags[`nth/${who}/${h.nth}`] = 1
-    return {
-      liese: 'また、舟が着いたのね。前の人の話を、していい？',
-      till:
-        h.cls === 'hunter' || h.cls === 'robber'
-          ? 'おまえ、前のやつと似てない。足音も、ずっと小さい。'
-          : 'おまえ、前のやつと似てない。でも、足音は同じくらいでかい。',
-      jost: '前に来た奴は、いい奴だった。',
-      berta: '前の人に貸した物は、返さなくていいわ。',
-      mathis: `渡ってきたのは、あんたで${h.nth}人目だ。`,
-    }[who]
-  }
   if (stageOf(h.vein) >= 3)
     return {
       liese: '……その手。袖で隠して。',
@@ -541,8 +529,6 @@ export function finish(g: Game, e: Ending) {
   const { state } = g
   if (state.ending || !g.flag('sextonDown')) return
   state.ending = e
-  // 選んだ主人公が何人目か。
-  g.set(`ending/${e}`, state.hero.nth)
   state.night.waves = []
   if (e === 'stop') {
     state.after = true
@@ -561,7 +547,6 @@ export function finish(g: Game, e: Ending) {
     state.beat.next = state.time + 1e6
     if (state.flags['lieseTold']) g.set('childGone', 1)
   }
-  if (e === 'guard') state.after = true
   g.news.push({ kind: 'ending' })
 }
 export function endingText(g: Game): string[] {
@@ -647,132 +632,22 @@ export function endingText(g: Game): string[] {
   if (lost.length)
     out.push(`${lost.map((i) => people[i].name).join('、')}は、朝に間に合わなかった。`)
   if (!alive.length) out.push('結末を見届けた人は、ほかに誰もいなかった。')
-  const b = state.used.blood
+  const b = state.used.blood,
+    stage = stageOf(state.hero.vein)
   out.push(
     b === 0
-      ? '神の血は、一度も飲まなかった。傷は、傷のまま残っている。'
+      ? stage < 2
+        ? '舟で飲まされた一杯のほかに、神の血は飲まなかった。傷は、傷のまま残っている。'
+        : '舟で飲まされた一杯のほかに、神の血は飲まなかった。それでも、手首の光は消えなかった。'
       : b < 5
         ? '袖の下に、薄い琥珀色の筋が残った。'
-        : stageOf(state.hero.vein) >= 4 || state.hero.scar
+        : stage >= 4 || state.hero.scar
           ? '飲んだ血は、もう自分の血と見分けがつかない。'
-          : stageOf(state.hero.vein) === 0
-            ? '先に来た者たちが飲んだ血の跡が、道のあちこちに乾いて残っている。'
+          : stage === 0
+            ? '飲んだ血は、体から抜けた。空の瓶だけが、道のあちこちに残っている。'
             : '飲んだ瓶の数を、途中から数えなくなった。',
   )
-  if (state.hero.nth > 1)
-    out.push(`ここまでに、${state.hero.nth - 1}人が渡し場から来て、帰らなかった。`)
+  if (e === 'stop' && state.used.deaths)
+    out.push('次に倒れた時は、もう目を覚まさない。ほかの人と同じように。')
   return out
-}
-// 次の舟が着くまでに、桟橋にいた者は散っている。着いてすぐ襲われないようにする。
-function disperse(g: Game, at: Pos) {
-  const r = g.random('disperse')
-  for (const f of g.state.foes) {
-    if (f.dead !== undefined || f.layer !== at.layer || dist(f, at) > 40) continue
-    f.mind = 'idle'
-    f.aware = 0
-    for (const k of ['seen', 'target', 'goal', 'path', 'act'] as const) delete f[k]
-    if (dist(f.home, at) < 9)
-      for (let i = 0; i < 40; i++) {
-        const a = (r() - 0.5) * 2.2,
-          x = at.x + Math.cos(a) * (18 + r() * 14),
-          y = at.y + Math.sin(a) * (18 + r() * 14),
-          z = g.space.ground(at.layer, x, y)
-        if (g.space.water(at.layer, x, y) > z || !g.space.free(at.layer, x, y, z, 0.4)) continue
-        f.home = { layer: at.layer, x, y, z, turn: a }
-        break
-      }
-    goHome(f)
-  }
-}
-// 主人公を食べたバジリスクは、腹が満ちて巣で眠る。同じ部屋へ来た次の主人公は、音を立てなければ通れる。
-function sated(g: Game, old: Hero) {
-  const f = least(
-    g.state.foes.filter(
-      (o) =>
-        o.kind === 'basilisk' && o.dead === undefined && o.layer === old.layer && dist(o, old) < 9,
-    ),
-    (o) => dist(o, old),
-  )
-  if (old.dead === undefined || !f) return
-  for (const k of ['seen', 'target', 'goal', 'path', 'act'] as const) delete f[k]
-  goHome(f)
-  Object.assign(f, { mind: 'rest', aware: 0, stagger: 0 })
-  f.form['doze'] = 1
-}
-const landing = { dawn: 6 } as const
-const nextDawn = (time: number) =>
-  (Math.floor(time / 24) + (time % 24 < landing.dawn ? 0 : 1)) * 24 + landing.dawn
-// 次の主人公。前の主人公の体と持ち物は、倒れた所に残る。
-export function succeed(g: Game, cls: ClassId, at: Pos & { turn: number }) {
-  const { state } = g,
-    old = state.hero
-  if (old.dead !== undefined || state.ending === 'guard') {
-    // 手を離れた武器も体のそばに残り、起き上がる時に拾い直す。
-    const shed = state.drops.filter((d) => old.shed?.includes(d.id))
-    state.drops = state.drops.filter((d) => !shed.includes(d))
-    const kept = [
-      ...shed.map((d) => d.stack),
-      ...old.bag,
-      ...[old.right, old.left, old.back].filter((s): s is Stack => !!s),
-      ...Object.values(old.wear),
-    ]
-    state.foes.push({
-      id: `f${g.nextId()}`,
-      kind: 'walker',
-      seed: old.nth * 7919,
-      layer: old.layer,
-      x: old.x,
-      y: old.y,
-      z: old.z,
-      facing: old.facing,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      hp: 110,
-      mind: 'idle',
-      since: g.tick,
-      home: {
-        layer: old.layer,
-        x: old.x,
-        y: old.y,
-        z: old.z,
-        turn: old.facing,
-      },
-      aware: 0,
-      plan: 0,
-      cool: {},
-      poise: 0,
-      stagger: 0,
-      hurt: -999,
-      lost: [],
-      risen: 0,
-      form: { nights: begunNight(state) },
-      dead: g.tick - 200,
-      fell: old.fell ?? old.facing,
-      who: old.cls,
-      stock: kept,
-      searched: true,
-      ...(state.ending === 'guard'
-        ? {
-            hidden: true,
-            still: 'eaten' as const,
-          }
-        : {}),
-    })
-  }
-  // 舟は朝と夕方に着く。夜に倒れた時は、明るいうちに倒れた所まで行ける。
-  const day = Math.floor(state.time / 24) * 24,
-    hour = state.time - day
-  state.lost = state.region === 'heart' ? 'city' : state.region
-  state.time = day + (hour < landing.dawn ? landing.dawn : hour < 17 ? 17 : 24 + landing.dawn)
-  state.hero = newHero(cls, at, old.nth + 1, state.time)
-  state.region = regionAt(g)
-  state.shots = []
-  state.followers = []
-  sated(g, old)
-  disperse(g, at)
-  depart(g, at)
-  g.active = []
-  state.beat.next = Math.max(state.beat.next, state.time)
-  g.news.push({ kind: 'cut', long: 30 })
 }

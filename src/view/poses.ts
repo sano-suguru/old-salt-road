@@ -1,4 +1,4 @@
-import { former } from '../sim/former.ts'
+import { convict } from '../sim/convict.ts'
 import { clamp, mix, wrap } from '../core/math.ts'
 import type { Act, Held, Mind, Subject } from '../body/index.ts'
 import { bandArms, foeOf } from '../sim/data/foes.ts'
@@ -68,9 +68,9 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
   const h = g.state.hero,
     now = (g.tick - 1 + k) / rate
   const s: Subject = {
-    id: `hero${h.nth}`,
+    id: 'hero',
     kind: h.cls,
-    seed: 7 + h.nth * 13,
+    seed: 20,
     x: p.x,
     y: p.y,
     z: p.z,
@@ -160,7 +160,7 @@ export function foeSubject(
   fade: number,
 ): Subject {
   const d = foeOf(f.kind),
-    own = former(f),
+    own = convict(f),
     who = f.who && (own || f.who in g.state.folk || f.who in bandArms) ? f.who : undefined
   const form: Record<string, number> = { ...f.form, ...f.act?.form }
   if (f.kind === 'bowel') {

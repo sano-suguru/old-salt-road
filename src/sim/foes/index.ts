@@ -5,10 +5,8 @@ import { bosses, foeOf, isAnimal, isDead, type Brain, type FoeDef } from '../dat
 import type { Game } from '../game.ts'
 import { drowsy, exposure, sense, type View } from './sense.ts'
 import { places } from '../../world/chart.ts'
-import { core } from '../../world/regions/heart/mains.ts'
 import type { Seat } from '../../world/site.ts'
 import { bossBrains } from '../bosses/index.ts'
-import { former } from '../former.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
 import { follow } from '../tracks.ts'
 import { lay } from '../lay.ts'
@@ -202,6 +200,12 @@ export function think(g: Game) {
       delete f.act
       f.form['heed'] = 1
       face(f, d, places.city, 0.7)
+    } else if ((f.form['lull'] ?? 0) > g.tick && !f.burning) {
+      // 打った者の鼓動に手を止め、その方を向いたまま動かない。
+      halt(f)
+      delete f.act
+      f.form['heed'] = 1
+      if (state.quell) face(f, d, state.quell, 0.5)
     } else if (!f.act && !f.form['charge'] && balk(g, f, d)) {
       // 動きは balk が決める。
     } else if (f.act && !f.form['swoop'] && !f.form['aims']) {
@@ -379,16 +383,10 @@ function burst(g: Game, f: Foe) {
         })
     }
 }
-// 前の主人公は、この広さの中で一人だけ起き上がる。同じ所で倒れるたびに敵が増えると、挑むほど難しくなる。
-const alone = 70
-// 心臓の広間では起き上がらない。手を当てようとして倒れるたびに、次が難しくなってしまう。
-const spared = (g: Game, f: Foe) =>
-  dist(f, core) < 20 && f.layer > 0 && g.site.cave(f.layer)?.plan.id === 'heart'
 // 鼓動。人の形の遺体は、死んだ次の夜に一度だけ起き上がる。
 export function risers(g: Game) {
   const night = nightOf(g.state),
-    { hero } = g.state,
-    up = g.state.foes.filter((f) => f.dead === undefined && !f.hidden && former(f))
+    { hero } = g.state
   let n = 0
   for (const f of g.state.foes) {
     if (f.dead === undefined || f.still || f.hidden || f.burning || f.form['sham']) continue
@@ -397,11 +395,6 @@ export function risers(g: Game) {
     // 近くで一斉に起きないよう、鼓動ごとに分ける。
     if (dist(f, hero) < reach.wake && f.layer === hero.layer && n >= 3) continue
     if (trait(f.seed, 30 + g.state.beat.n) < 0.45) continue
-    if (former(f)) {
-      if (spared(g, f)) continue
-      if (up.some((o) => o.layer === f.layer && dist(o, f) < alone)) continue
-      up.push(f)
-    }
     n++
     arise(g, f)
   }

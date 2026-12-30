@@ -83,7 +83,6 @@ export const hero = (page: Page) =>
       x: h.x,
       y: h.y,
       cls: h.cls,
-      nth: h.nth,
       bag: h.bag.map((s) => `${s.id}*${s.n}`),
       right: h.right?.id,
       left: h.left?.id,

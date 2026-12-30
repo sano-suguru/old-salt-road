@@ -28,6 +28,7 @@ export type Command =
   | { do: 'sleep'; hours: number; bed?: string }
   | { do: 'choose'; id: NonNullable<State['ending']> }
   | { do: 'cast' }
+  | { do: 'quell' }
 export type Input = {
   // 世界の向きで表した歩く向き。長さは最大1。
   mx: number

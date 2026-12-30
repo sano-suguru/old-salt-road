@@ -111,8 +111,8 @@ type Offing = {
   alive: number
   lantern: Triple
   rim: number
-  // 話す人の画面の位置。ここから離れるほど暗くする。
-  spot?: readonly [number, number] | undefined
+  // 話す人の画面の位置と、ここから離れた所を暗くする強さ。
+  spot?: Triple | undefined
 }
 export type Shot = {
   camera: Camera
@@ -1209,7 +1209,7 @@ export class Stage {
     paint.aim(trim, v, ox, oy)
     if (offing) {
       gl.uniform2f(trim.at('offing'), s.seconds % 3600, offing.rim)
-      gl.uniform3f(trim.at('spot'), ...(offing.spot ?? ([0, 0] as const)), offing.spot ? 1 : 0)
+      gl.uniform3f(trim.at('spot'), ...(offing.spot ?? ([0, 0, 0] as const)))
       gl.uniform3f(trim.at('lantern'), ...offing.lantern)
     }
     this.full()

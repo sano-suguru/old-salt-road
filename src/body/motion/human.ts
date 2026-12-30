@@ -200,7 +200,7 @@ const keeping = (p: Placed, held: Held, { blade, edge }: Aim): Tool => ({
   ...(edge && { edge }),
   ...(held.item === 'bow' && { bow: { draw: 0, arrow: false, up: [0.2, 0, 1] as Vec } }),
 })
-const inward = new Set(['caught', 'sleep', 'cower', 'climb', 'work', 'drink'])
+const inward = new Set(['rise', 'caught', 'sleep', 'cower', 'climb', 'work', 'drink'])
 const glanceUnless = (manner: Manner | undefined, s: Subject, m: Puppet, pose: Pose) => {
   if (manner && s.act && inward.has(s.act.name)) return
   glance(s, m, pose)
@@ -277,6 +277,11 @@ function carried(
     return lamp(out, p, hand, left, dress, m, 'lamp', running(s, m) ? 0.12 : 0)
   }
   if (isShield(left.item)) {
+    if (manner?.tool === 'floor' && s.act?.name === 'rise') {
+      // 倒れた時に手を離れた盾は、立ち上がる時に拾い直すまで脇に伏せておく。
+      out.put(guardOf(left), chain(p.root, frame(0.15, -0.78, 0.05, 0.4, -Math.PI / 2)), dress)
+      return undefined
+    }
     if (manner && s.act?.name !== 'shove' && s.act?.name !== 'caught' && s.act?.name !== 'dodge') {
       sling(out, p, left, dress)
       return undefined

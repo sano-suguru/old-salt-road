@@ -115,7 +115,7 @@ export class Sound {
   resume() {
     if (this.#live?.state === 'suspended') void this.#live.resume().catch(() => undefined)
   }
-  // 次の人に替わったら、前の人が聞いた音は残さない。
+  // 起き上がった時と別の世界へ入る時は、前に聞いた音を残さない。
   forget() {
     this.#log.clear()
     this.#clear = 0
