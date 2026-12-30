@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   arm,
   hero,
@@ -12,10 +12,37 @@ import {
   watch,
 } from './play.ts'
 
-test('題名の画面を開いても、コンソールに誤りが出ない', async ({ page }) => {
+const colours = (page: Page) =>
+  page.evaluate(() => {
+    const from = window.app.canvas
+    return new Promise<number>((ok) =>
+      requestAnimationFrame(() => {
+        const c = document.createElement('canvas')
+        c.width = 64
+        c.height = 36
+        const p = c.getContext('2d')!
+        // 描いた直後のコマを写す。
+        const look = () => {
+          p.drawImage(from, 0, 0, 64, 36)
+          const { data } = p.getImageData(0, 0, 64, 36),
+            seen = new Set<number>()
+          for (let i = 0; i < data.length; i += 4)
+            seen.add((data[i]! >> 3) * 1024 + (data[i + 1]! >> 3) * 32 + (data[i + 2]! >> 3))
+          ok(seen.size)
+        }
+        requestAnimationFrame(look)
+      }),
+    )
+  })
+
+test('題名の覆いが取れると舟の絵が映り、コンソールに誤りが出ない', async ({ page }) => {
   const bad = watch(page, true)
   await title(page)
-  await page.waitForTimeout(1500)
+  // 題名だけが表示され、舟の画面が暗いままになっていないか。
+  await page.waitForFunction(() => getComputedStyle(window.app.cover).opacity === '0', undefined, {
+    timeout: 90000,
+  })
+  expect(await colours(page)).toBeGreaterThan(20)
   // ブラウザが自動で取りに行くタブの印の画像も、誤りにしない。
   const icon = await page.evaluate(
     () => document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href ?? '/favicon.ico',
@@ -65,29 +92,7 @@ test('題名からクラスを選んで始め、歩いて攻撃できる', async
   await page.mouse.up()
   await expect.poll(async () => (await hero(page)).act).toBeTruthy()
   // 世界が映っている。真っ黒でも単色でもない。
-  const colors = await page.evaluate(async () => {
-    await new Promise((ok) => setTimeout(ok, 1500))
-    const from = document.querySelector('canvas')!
-    return new Promise<number>((ok) =>
-      requestAnimationFrame(() => {
-        const c = document.createElement('canvas')
-        c.width = 64
-        c.height = 36
-        const p = c.getContext('2d')!
-        // 描いた直後のコマを写す。
-        const look = () => {
-          p.drawImage(from, 0, 0, 64, 36)
-          const { data } = p.getImageData(0, 0, 64, 36),
-            seen = new Set<number>()
-          for (let i = 0; i < data.length; i += 4)
-            seen.add((data[i]! >> 3) * 1024 + (data[i + 1]! >> 3) * 32 + (data[i + 2]! >> 3))
-          ok(seen.size)
-        }
-        requestAnimationFrame(look)
-      }),
-    )
-  })
-  expect(colors).toBeGreaterThan(20)
+  expect(await colours(page)).toBeGreaterThan(20)
   expect(bad).toEqual([])
 })
 test('キーボードだけで、題名から始めるところまで進める', async ({ page }) => {

@@ -15,7 +15,6 @@ function studio() {
   const stage = new Stage(canvas, '/'),
     carver = new Carver()
   for (const p of packNames) stage.quarry.pack(p)
-  stage.quarry.world(1, [])
   return { stage, carver, site: build(1), clock: 0 }
 }
 
@@ -45,7 +44,7 @@ export function session(p: Photo) {
       const moved = advance(next++)
       if (moved && !first) scene.tick(game)
     }
-    if (first) scene.reset(game)
+    if (first) scene.enter(game)
     scene.eye.dir = p.dir ?? 0
     scene.eye.zoom = p.zoom ?? 2
     const target = p.subject

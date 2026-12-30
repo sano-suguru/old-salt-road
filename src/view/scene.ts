@@ -141,11 +141,6 @@ export class Scene {
     this.carver = carver
   }
   enter(g: Game) {
-    this.stage.quarry.world(g.site.seed, [])
-    this.reset(g)
-  }
-  // 同じ地形で別の場面を撮る時は、ワーカーで地形を作り直さずに状態を入れ替える。
-  reset(g: Game) {
     this.stage.world(g.site, g.space)
     this.gone = g.state.gone.length
     this.named = new Set(g.site.items.flatMap((i) => (i.when ? namesIn(i.when) : [])))

@@ -378,6 +378,7 @@ const nodes = tileSide + 1,
   marks = tileSide * 2 + 1
 
 export class Land {
+  readonly closed: readonly string[]
   private ops: Op[]
   private ways: Way[]
   private tiles = new Map<number, Tile>()
@@ -387,6 +388,7 @@ export class Land {
   // 水門で動く水位。名のある水域だけを変える。
   levels: Record<string, number> = {}
   constructor(ops: readonly Op[], closed: readonly string[] = []) {
+    this.closed = [...closed]
     this.ops = [...ops]
     this.ways = []
     // 道は緩やかな勾配にならし、周りの斜面をなじませる。

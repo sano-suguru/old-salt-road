@@ -394,6 +394,7 @@ export class Stage {
     return this.site === site
   }
   world(site: Site, space: Space) {
+    if (site !== this.site) this.quarry.world(site)
     this.site = site
     this.space = space
     this.paint.site = site

@@ -1,3 +1,4 @@
+import type { Site } from '../world/site.ts'
 import type { Answer, Ask } from './quarry.worker.ts'
 
 // 後ろのスレッドへの窓口。地面と部品の仕事を、手の空いた方へ渡す。
@@ -9,9 +10,9 @@ export class Quarry {
   private packs = new Map<string, 'wait' | 'ready' | 'failed'>()
   private packOf = new Map<string, string>()
   private pending = new Map<string, (d: PartData) => void>()
-  private turfs = new Map<string, (d: TurfData) => void>()
+  private next = 0
+  private turfs = new Map<number, (d: TurfData) => void>()
   private base: string
-  private seed: Ask | undefined
   constructor(
     base: string,
     count = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)),
@@ -35,8 +36,8 @@ export class Quarry {
         this.pending.get(a.name)?.(a)
         this.pending.delete(a.name)
       } else {
-        this.turfs.get(a.key)?.(a)
-        this.turfs.delete(a.key)
+        this.turfs.get(a.id)?.(a)
+        this.turfs.delete(a.id)
       }
     }
   }
@@ -45,13 +46,16 @@ export class Quarry {
     for (let i = from; i < this.hands.length; i++) if (this.load[i]! < this.load[best]!) best = i
     return best
   }
-  world(seed: number, closed: readonly string[]) {
-    this.seed = { kind: 'world', seed, closed }
+  // 先頭のスレッドは部品だけを展開する。
+  private ground(ask: Extract<Ask, { kind: 'world' | 'state' }>) {
+    for (let i = 1; i < this.hands.length; i++) this.hands[i]!.postMessage(ask)
+  }
+  world({ seed, survey, decks }: Site) {
     this.turfs.clear()
-    for (const h of this.hands) h.postMessage(this.seed)
+    this.ground({ kind: 'world', seed, closed: survey.land.closed, decks })
   }
   state(levels: Record<string, number>, flags: readonly string[]) {
-    for (const h of this.hands) h.postMessage({ kind: 'state', levels, flags } satisfies Ask)
+    this.ground({ kind: 'state', levels, flags })
   }
   // 部品の束は、先頭の一つのスレッドだけが持つ。失敗した時はもう一度頼める。
   pack(name: string) {
@@ -78,12 +82,13 @@ export class Quarry {
     this.hands[0]!.postMessage({ kind: 'part', pack, name } satisfies Ask)
     return true
   }
-  turf(key: string, layer: number, x: number, y: number, then: (d: TurfData) => void) {
-    if (this.turfs.has(key)) return
-    this.turfs.set(key, then)
+  turf(layer: number, x: number, y: number, then: (d: TurfData) => void) {
+    // 描画の復旧で同じ座標を頼み直しても、復旧前の返事と取り違えない。
+    const id = this.next++
+    this.turfs.set(id, then)
     const i = this.idle(1)
     this.load[i]!++
-    this.hands[i]!.postMessage({ kind: 'turf', key, layer, x, y } satisfies Ask)
+    this.hands[i]!.postMessage({ kind: 'turf', id, layer, x, y } satisfies Ask)
   }
   // 一度に頼む地面の数。多く頼むと、走って向きを変えた時に、新しく要る所が後ろに並ぶ。
   get room() {
