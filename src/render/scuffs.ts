@@ -104,6 +104,17 @@ function winged(u: number, v: number) {
 export const crackFrame: Frame = { x: 96, y: 192, w: 64, h: 64, ox: -32, oy: -32 }
 // その底で光る、細い筋。
 export const seamFrame: Frame = { ...crackFrame, x: 160 }
+// 地面の割れ目から押し出されて流れる血。つなげて置くので、縁を濃くせず、飛び散った粒も付けない。
+export const flowFrame = (which: number): Frame => ({
+  x: 224 + (which & 1) * 32,
+  y: 192,
+  w: 32,
+  h: 32,
+  ox: -16,
+  oy: -16,
+})
+// その上を走る、細く光る筋。絵の右が流れる向き。
+export const threadFrame: Frame = { ...flowFrame(0), y: 224, h: 16, oy: -8 }
 function cracks(thick: number, set: (x: number, y: number) => void) {
   const dig = (x: number, y: number, a: number, long: number, wide: number, seed: number) => {
     let way = a
@@ -155,6 +166,20 @@ export function scuffs(set: (x: number, y: number, c: number, a?: number) => voi
         v = Math.floor(y - at.oy)
       if (u >= 0 && v >= 0 && u < at.w && v < at.h) set(at.x + u, at.y + v, 0xffffff)
     })
+  for (const k of [0, 1]) {
+    const at = flowFrame(k)
+    for (let y = 0; y < at.h; y++)
+      for (let x = 0; x < at.w; x++) {
+        const u = x + 0.5 + at.ox,
+          v = y + 0.5 + at.oy,
+          a = Math.atan2(v, u),
+          r = 10.5 * (0.72 + 0.56 * grain(Math.cos(a) * 1.7 + k * 11, Math.sin(a) * 1.7 + 6, 66))
+        if (Math.hypot(u, v) < r + 2 * (grain(u * 0.6, v * 0.6, 67 + k) - 0.5))
+          set(at.x + x, at.y + y, 0xffffff)
+      }
+  }
+  for (let i = 0; i < 13; i++)
+    set(threadFrame.x + 9 + i, threadFrame.y + 8 + Math.round(1.7 * Math.sin(i * 0.55)), 0xffffff)
   radii.forEach((r, size) => {
     for (let k = 0; k < 2; k++) {
       const at = blotFrame(size, k),

@@ -140,6 +140,10 @@ export type Shot = {
   beat: number
   // 床を伝わる打撃の輪。中心、今の半径、明るさ。
   ripple?: readonly [number, number, number, number, number] | undefined
+  // 水面を伝う波の、中心、先頭までの距離、高さ。
+  heave?: readonly [number, number, number, number] | undefined
+  // 水に広がる血の、中心、広がり、冷えた度合い。
+  taint?: readonly [number, number, number, number] | undefined
   offing?: Offing
   leaks?: Leaks | undefined
   throb?: Throb | undefined
@@ -1142,6 +1146,8 @@ export class Stage {
     const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
     gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
     gl.uniform1f(light.at('rippling'), wide)
+    gl.uniform4f(light.at('heave'), ...(s.heave ?? ([0, 0, 0, 0] as const)))
+    gl.uniform4f(light.at('taint'), ...(s.taint ?? ([0, 0, 0, 0] as const)))
     const quiet = new Float32Array(12)
     s.quelled?.forEach((q, i) => quiet.set(q, i * 3))
     gl.uniform3fv(light.at('quelled'), quiet)

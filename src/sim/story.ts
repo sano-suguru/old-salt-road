@@ -58,6 +58,8 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
     ...(why ? { why } : {}),
   })
 }
+// 最後に打った tick。根元から血が広がる様子を、ここから数える。
+export const welling = (id: string) => `well/${id}`
 export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (act !== 'drive') return false
   const p = g.site.posts.find((o) => o.id === target)
@@ -66,6 +68,7 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (driven(g, id)) return true
   const n = g.flag(`stroke/${id}`) + 1
   g.set(`stroke/${id}`, n)
+  g.set(welling(id), g.tick)
   delete g.state.hero.heave
   sink(g, id, n)
   // 地の底まで響き、辺りの者を呼び寄せる。
