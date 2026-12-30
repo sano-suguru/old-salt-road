@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { stackOf } from '../src/sim/bag.ts'
 import { batter, board, doorState, inDoorway, touchDoor } from '../src/sim/doors.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
+import { part as spread, pound } from '../src/sim/foes/move.ts'
 import { stroll } from '../src/sim/foes/dead.ts'
 import { offers } from '../src/sim/offers.ts'
 import type { Input } from '../src/sim/input.ts'
@@ -9,7 +10,7 @@ import { Effects } from '../src/view/effects.ts'
 import { describe as caption } from '../src/sound/captions.ts'
 import { objects } from '../src/view/objects.ts'
 import type { Thing } from '../src/render/stage.ts'
-import { arena, mid, put, run } from './sim-arena.ts'
+import { arena, mid, put, run, wall } from './sim-arena.ts'
 
 const shut = (far = 0.9) => {
   const g = arena({
@@ -77,6 +78,86 @@ test('閉じた戸は蹴っても破れ、破れるまでの傷みが順に見�
   expect(doorState(g, d).hp).toBe(0)
   expect([...looks]).toEqual(['door', 'door1', 'door2', 'door3', 'door4'])
 })
+test('戸を叩いて足を止めた敵が、後ろの敵に押されても閉じた戸を抜けない', () => {
+  for (const turn of [0, Math.PI / 4, -Math.PI / 2]) {
+    const x = mid.x + 5,
+      y = mid.y,
+      c = Math.cos(turn),
+      s = Math.sin(turn)
+    const g = arena({ lay: (site) => site.door('a', x, y, turn) })
+    const door = g.site.doors[0]!,
+      front = put(g, 'walker', 5 + c * 0.3, s * 0.3),
+      back = put(g, 'walker', 5 + c * 0.58, s * 0.58)
+    const gap = () => (front.x - x) * c + (front.y - y) * s
+    // 押す側が引き続き前へ出る。押し合いだけでは戸を叩かない。
+    const crowd = () => {
+      for (let i = 0; i < 24; i++) {
+        back.x = front.x + c * 0.28
+        back.y = front.y + s * 0.28
+        spread(g)
+      }
+    }
+    pound(g, front, foeOf(front.kind), door)
+    const hp = doorState(g, door).hp
+    crowd()
+    expect(gap()).toBeGreaterThan(0.28)
+    expect(doorState(g, door).hp).toBe(hp)
+    expect(g.cues.filter((cue) => cue.name === 'pound')).toHaveLength(1)
+    batter(g, door, hp)
+    crowd()
+    expect(gap()).toBeLessThan(-0.3)
+  }
+})
+
+test('板だけ残った入口や薄い壁でも、押されて反対側へ出ない', () => {
+  for (const kind of ['plank', 'wall']) {
+    const g = arena({
+      lay: (s) => {
+        if (kind === 'wall') s.wall(wall(5, 0, 0.03, 2))
+        else s.door('a', mid.x + 5, mid.y, 0)
+      },
+    })
+    if (kind === 'plank') {
+      const door = g.site.doors[0]!
+      batter(g, door, door.hard)
+      board(g, door)
+    }
+    // 後ろの大きな敵も壁や戸に重ならない所に置く。
+    const front = put(g, 'walker', 5.33)
+    put(g, 'troll', 5.95)
+    spread(g)
+    expect(front.x).toBeGreaterThan(mid.x + 5.26)
+  }
+})
+
+test('大きな敵が一度に押す距離が小さな敵の半径を超えても、薄い壁を抜けない', () => {
+  const g = arena({ lay: (s) => s.wall(wall(5, 0, 0.03, 2)) })
+  const front = put(g, 'hand', 5.17, 0, { mind: 'chase' })
+  put(g, 'knell', 7.24, 0, { mind: 'chase' })
+  spread(g)
+  expect(front.x - mid.x).toBeCloseTo(5.03 + foeOf('hand').r, 5)
+})
+
+test('押し合っても、固定された敵や座っている敵、窓を越えている敵は動かさない', () => {
+  const g = arena()
+  const seated = put(g, 'walker', 5, 0, { form: { sits: 1 } })
+  const climbing = put(g, 'walker', 5.1, 0, {
+    act: {
+      name: 'climb',
+      t: 3,
+      beat: [2, 24, 6],
+      struck: [],
+      form: { x: mid.x + 6, y: mid.y, z: 1 },
+    },
+  })
+  const eye = put(g, 'eye', 7)
+  const positions = () => [seated, climbing, eye].map((f) => [f.x, f.y])
+  g.state.hero.x = mid.x + 4.6
+  const start = positions()
+  spread(g)
+  expect(positions()).toEqual(start)
+})
+
 test('敵を押し返す時は、後ろの戸を叩かない', () => {
   const { g, d } = shut()
   put(g, 'walker', 0.6, 0)

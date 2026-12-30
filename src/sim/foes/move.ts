@@ -361,32 +361,46 @@ export function settle(g: Game, f: Foe, d: FoeDef) {
   return bumped
 }
 // 掴むか打つ間のほかは、主人公の体に重ならない所まで下がる。列を組んで道を塞ぐ者は退かない。
-function roomy(g: Game, f: Foe, r: number) {
+function roomy(g: Game, f: Foe, def: FoeDef) {
   const h = g.state.hero
   if (f.act || h.held?.by === f.id || h.dead !== undefined || h.layer !== f.layer) return
-  if (Math.abs(h.z - f.z) > 1 || foeOf(f.kind).size !== 'human') return
-  if (foeOf(f.kind).brain === 'rank') return
+  if (Math.abs(h.z - f.z) > 1 || def.size !== 'human' || def.brain === 'rank' || f.form['sits'])
+    return
   const dx = f.x - h.x,
     dy = f.y - h.y,
     d = Math.hypot(dx, dy),
-    room = r + 0.42
+    room = def.r + 0.42
   if (d >= room || d < 1e-6) return
   const k = ((room - d) * 0.2) / d
   f.x += dx * k
   f.y += dy * k
-  g.space.push(f, r, 1.2)
+  g.space.push(f, def.r, 1.2)
+}
+// 足を止めている間も仲間には押される。次に歩くまで待つと、戸の反対側へ押し出される。
+// 一度に体の半径より遠くへ動かさない。押し合いだけでは戸を叩いたり開けたりしない。
+function separate(g: Game, f: Foe, d: FoeDef, x: number, y: number) {
+  if (!d.fast || f.form['sits'] || f.act?.name === 'climb') return
+  const r = slim(d),
+    parts = Math.max(1, Math.ceil(Math.hypot(x, y) / r))
+  for (let i = 0; i < parts; i++) {
+    f.x += x / parts
+    f.y += y / parts
+    g.space.push(f, r, Math.min(d.tall, 2))
+  }
 }
 // 重なった敵どうしを離す。触れる手前からも緩く間を空け、群れの中の一人ずつを見分けられるようにする。
 export function part(g: Game) {
   const list = g.active.filter((f) => f.dead === undefined && !f.aloft && !f.hidden),
-    radii = list.map((f) => foeOf(f.kind).r)
+    defs = list.map((f) => foeOf(f.kind))
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!,
-      ra = radii[i]!
-    roomy(g, a, ra)
+      defA = defs[i]!,
+      ra = defA.r
+    roomy(g, a, defA)
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j]!,
-        rb = radii[j]!
+        defB = defs[j]!,
+        rb = defB.r
       if (b.layer !== a.layer) continue
       const dx = b.x - a.x,
         dy = b.y - a.y,
@@ -397,10 +411,8 @@ export function part(g: Game) {
       if (d >= wide) continue
       const k = (Math.max(0, r - d) * 0.3 + (wide - d) * 0.06) / (d || 1),
         light = rb / (ra + rb)
-      a.x -= dx * k * light
-      a.y -= dy * k * light
-      b.x += dx * k * (1 - light)
-      b.y += dy * k * (1 - light)
+      separate(g, a, defA, -dx * k * light, -dy * k * light)
+      separate(g, b, defB, dx * k * (1 - light), dy * k * (1 - light))
     }
   }
 }
