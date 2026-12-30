@@ -3,7 +3,7 @@ import type { Pulse } from '../../pulse.ts'
 import type { Site } from '../../site.ts'
 
 // 島の各地から広間へ来る管。古い管ほど、丁寧に受けてある。
-export const core = { x: 1039, y: 267 } as const
+export const core = { x: 1039, y: 263 } as const
 const step = Math.PI / 24
 // 両手の届く所。手前の骨に隠れないよう、真西から少し手前へ寄せる。
 export const palms = { turn: -0.42 } as const
@@ -38,18 +38,19 @@ const mainPulse: readonly Pulse[] = mains.flatMap((m) => [swell(m, true), swell(
 // 血は西の口から心臓へ入る。広間の入口の床からも、同じ所へ流れ込む。
 const flows = [
   [
-    { x: 1024, y: 269 },
-    { x: 1028.4, y: 269.4 },
-    { x: 1034, y: 269 },
+    [-18.5, 2.4],
+    [-14, 3],
+    [-9.4, 2.6],
+    [-5, 2],
   ],
   [
-    { x: 1036.4, y: 283.4 },
-    { x: 1030.8, y: 280.6 },
-    { x: 1028.6, y: 275.6 },
-    { x: 1030.6, y: 271 },
-    { x: 1034, y: 269.2 },
+    [-2.6, 21.6],
+    [-6.2, 17.6],
+    [-10.2, 12.4],
+    [-10.6, 6.8],
+    [-8.4, 3.2],
   ],
-] as const
+].map((path) => path.map(([x, y]) => ({ x: core.x + x!, y: core.y + y! })))
 const rills = flows.flatMap((path, i) => {
   const line = curved(path, 2.7)
   return line.slice(1).map((p, k): Pulse => {
@@ -61,7 +62,7 @@ const rills = flows.flatMap((path, i) => {
       y: (a.y + p.y) / 2,
       turn: Math.atan2(p.y - a.y, p.x - a.x),
       // 二つの流れは、骨の門で一つになる。
-      wait: 0.15 + (i ? k : k + 5) * 0.13,
+      wait: 0.15 + (i ? k : k + 5) * 0.11,
     }
   })
 })
@@ -73,14 +74,14 @@ export const heartPulse: readonly Pulse[] = [
     cave: 'heart',
     ...core,
     turn: palms.turn,
-    wait: 1.45,
+    wait: 1.35,
   },
 ]
 export function gather(s: Site) {
   for (const { turn, old } of mains)
     s.put(old ? 'heartMainOld' : 'heartMainNew', core.x, core.y, { turn, lit: true })
   const read = (i: number) => {
-    const p = out(mains[i]!.turn, 14.2, 2.4)
+    const p = out(mains[i]!.turn, 16.6, 2.4)
     return s.at(p.x, p.y)
   }
   s.post('main/old', 'sign', '水盤の縁の字', read(0), {

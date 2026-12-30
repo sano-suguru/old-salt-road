@@ -4,6 +4,11 @@ import type { House, Site } from '../../site.ts'
 import { bed, chapelBed, flood, quay } from './land.ts'
 
 export const quarter = Math.PI / 2
+// 桟橋の途中の作業台。細い桟橋から逃げ込んで、避ける場所になる。会衆の腕は届く。
+export const workings = [
+  { x: 744.85, y: 563.4 },
+  { x: 754.6, y: 567.7 },
+] as const
 type At = { cx: number; cy: number; z: number }
 export const inside = (r: At, dx = 0, dy = 0, turn = 0) => ({
   layer: 0,
@@ -45,7 +50,9 @@ function roofs(s: Site) {
   things(s, [
     ['pierCorner', 756.5, 580.7, 0, { z: quay }],
     ['pierCorner', 744.8, 567.6, -quarter, { z: quay }],
-    ['pierBroken', 742.9, 566.4, 0.25, { z: quay - 0.12 }],
+    ['pierBroken', 742.9, 567.5, 0.1, { z: quay - 0.12 }],
+    ['workStageNets', workings[0].x, workings[0].y, 0, { z: quay }],
+    ['workStageBoat', workings[1].x, workings[1].y, 0, { z: quay }],
     ['pierStair', 795.4, 549.7, 0, { z: quay }],
     ['roofBridge', 762.35, 550.3, quarter, { z: chapelBed + 6.55 }],
     ['roofBridge', 762.35, 562.65, quarter, { z: bed + 5.28 }],
@@ -53,9 +60,9 @@ function roofs(s: Site) {
   ])
   piers(s, 756.5, 582.2, 1, quarter)
   piers(s, 744.8, 569.1, 1, quarter)
-  piers(s, 746.3, 567.6, 4)
+  piers(s, 746.3, 567.6, 2)
   piers(s, 733.6, 548.9, 4)
-  piers(s, 744.85, 557.8, 3, quarter)
+  piers(s, 744.85, 557.8, 1, quarter)
   piers(s, 772.9, 549.7, 7)
   // 桟橋の曲がり角と上がり口。水と板の色が近づく夕方も、道の続きが分かるようにする。
   for (const [x, y] of [
@@ -67,6 +74,17 @@ function roofs(s: Site) {
     [794.4, 548.3],
   ] as const)
     s.put('pierLamp', x, y, { z: quay })
+  // 作業台に残る、網と舟を直していた人の道具。逃げ込む場所をふさがないよう、縁に寄せる。
+  const top = quay + 0.9
+  things(s, [
+    ['netRack', 742.95, 562.6, quarter, { z: top }],
+    ['eelTrap', 746.4, 561.35, 0.2, { z: top }],
+    ['basket', 743.3, 565.3, 0.4, { z: top }],
+    ['ropeCoil', 745.6, 561.3, 0.6, { z: top }],
+    ['bucket', 752.7, 565.6, 0, { z: top }],
+    ['ropeCoil', 753.4, 565.6, 0.4, { z: top }],
+    ['basket', 756.4, 565.6, 1.2, { z: top }],
+  ])
   // 屋根の上に残る、水が来た夜の跡。
   things(s, [
     ['basket', 760.8, 568.2, 0.4, { z: bed + 5.4 }],
@@ -269,10 +287,10 @@ function nave(s: Site) {
 function streets(s: Site) {
   // 沈んだ通り。水がある間は見えず、引くと泥の中から出てくる。
   things(s, [
-    ['wellRoof', 751.4, 559.4, 0.3, { z: bed }],
-    ['cartOverturned', 754.6, 571.6, 0.7],
+    ['wellRoof', 756.4, 555.8, 0.3, { z: bed }],
+    ['cartOverturned', 748.6, 577.6, 0.7],
     ['wagonWreck', 768.6, 564.6, -0.3],
-    ['boatWreck', 767.2, 577.8, 0.9],
+    ['boatWreck', 770.4, 579.4, 0.9],
     ['boatWreck', 742.4, 560.6, 1.9],
     ['shrineRoad', 767.6, 551.8, 0.4],
     ['oakDead', 751.4, 573.6, 0.4],
@@ -282,21 +300,21 @@ function streets(s: Site) {
     ['willow', 778.6, 566.4, 0.2],
     ['stakeRow', 779.8, 551.6, 0.5],
     ['stakeRow', 749.8, 547.4, 1.4],
-    ['fenceBroken', 752.4, 566.2, -0.5],
+    ['fenceBroken', 750.2, 570.4, -0.5],
     ['fenceBroken', 771.8, 556.4, -0.3],
     ['corpseHeap', 766.6, 541.4, 0.4],
     ['corpseHeap', 780.6, 571.2, 1.3],
-    ['barrel', 757.2, 566.4, 0],
-    ['barrel', 757.9, 565.7, 0],
+    ['barrel', 758.5, 570.9, 0],
+    ['barrel', 758.9, 571.8, 0],
     ['crate', 768.6, 567.6, 0.3],
     ['sacks', 766.9, 561.9, 0.8],
     ['potShards', 758.7, 562.2, 0.4],
     ['bones', 764.6, 563.8, 1],
     ['bones', 753.3, 555.4, 2],
     ['skulls', 750.4, 549.8, 0.7],
-    ['corpseCloth', 756.6, 556.2, 0.2],
+    ['corpseCloth', 753, 557.6, 0.2],
     ['corpseCloth', 753.6, 552.4, 1.2],
-    ['handcart', 758.7, 552.6, 2.2],
+    ['handcart', 757.6, 541.4, 2.2],
     ['graveMark', 749.6, 537.6, 0.1],
     ['graveMark', 752, 538.6, -0.2],
     ['graveMark', 754.6, 537.8, 0.3],
@@ -322,13 +340,13 @@ function streets(s: Site) {
     for (const [part, x, y, turn] of [
       ['barrel', 748.8, 579, 0.4],
       ['crate', 750, 578.4, 1],
-      ['logHollow', 757.6, 573.4, 0.7],
+      ['logHollow', 761.4, 574.8, 0.1],
       ['corpseCloth', 757.8, 562.6, 1.9],
       ['corpseCloth', 767.4, 556, 0.6],
       ['corpseCloth', 768.6, 557.2, 2.4],
       ['logFallen', 779.6, 543.6, 0.5],
       ['barrel', 777.4, 547.4, 1.2],
-      ['basket', 758.4, 552.8, 0.2],
+      ['basket', 759.3, 559.6, 0.2],
       ['logFallen', 742.6, 548.4, 2.2],
       ['corpseCloth', 752, 547.6, 1.1],
       ['crate', 786.4, 560.4, 0.4],

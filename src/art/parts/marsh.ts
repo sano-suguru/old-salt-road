@@ -1,3 +1,4 @@
+import { workStageBoat, workStageNets } from '../forms/marsh-stage.ts'
 import type { Parts } from '../part.ts'
 import { lines, valves } from '../forms/marsh-valve.ts'
 import { chapelBreach, chapelGable, chapelSunken } from '../forms/marsh-chapel.ts'
@@ -43,6 +44,8 @@ export const marsh: Parts = {
   pier: pier(),
   pierCorner: pierCorner(),
   pierBroken: pierBroken(),
+  workStageNets: workStageNets(),
+  workStageBoat: workStageBoat(),
   pierStair: pierStair(),
   pierLamp,
   boardwalk: boardwalk(),

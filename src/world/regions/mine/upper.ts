@@ -159,7 +159,7 @@ const track = [
   { x: 980.4, y: 460 },
 ]
 // 線に沿って等間隔に、位置と向きを返す。
-function along(path: readonly { x: number; y: number }[], step: number) {
+export function along(path: readonly { x: number; y: number }[], step: number) {
   const p = curved(path, 0.2),
     out: [number, number, number][] = []
   let left = step / 2

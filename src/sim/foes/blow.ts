@@ -171,7 +171,14 @@ function land(g: Game, f: Foe, d: FoeDef, b: Blow) {
     h = g.state.hero,
     aim = a.aim!
   // 水に浮く者は、腕を上へ伸ばして打つ。
-  const afloat = d.float !== undefined && d.size === 'human' && g.space.depth(f) > 0.8
+  const afloat = d.float !== undefined && g.space.depth(f) > 0.8,
+    arm =
+      afloat && d.size === 'human'
+        ? d.tall
+        : // 水から立つ巨体は、足場の縁より高い肩から振り下ろす。
+          afloat && d.size === 'boss'
+          ? d.tall * 0.5
+          : Math.min(1.2, d.tall * 0.6)
   const touches = (
     p: { layer: number; x: number; y: number; z: number },
     r: number,
@@ -190,7 +197,7 @@ function land(g: Game, f: Foe, d: FoeDef, b: Blow) {
     return (
       g.space.ray(
         f.layer,
-        { x: f.x, y: f.y, z: low + (afloat ? d.tall : Math.min(1.2, d.tall * 0.6)) },
+        { x: f.x, y: f.y, z: low + arm },
         { x: p.x, y: p.y, z: p.z + tall * 0.55 },
         'fly',
       ) > 0.97

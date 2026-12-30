@@ -1,6 +1,7 @@
 import type { CavePlan } from '../../cave.ts'
 import { grove, mallet, spike as stand, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { along } from './upper.ts'
 
 const quarter = Math.PI / 2
 const sump = { dry: -18.2, full: -14.9 } as const
@@ -366,6 +367,15 @@ function dark(s: Site) {
   s.zone('dark', 1030, 516, 12)
 }
 function face(s: Site) {
+  // 骨の橇を引いた道。上を歩けて、突進の邪魔にもならない。
+  const track = [
+    { x: 1067.4, y: 494.6 },
+    { x: 1068.4, y: 499.6 },
+    { x: 1072, y: 504.2 },
+    { x: 1077, y: 506.8 },
+    { x: 1081, y: 507.4 },
+  ]
+  for (const [x, y, turn] of along(track, 2.9)) s.put('boneway', x, y, { turn })
   for (const p of props) {
     s.put('propPost', p.x, p.y, { when: `!${p.id}`, size: 1.35, turn: 0.4 })
     s.put('propFallen', p.x, p.y, { when: `fell/${p.id}`, size: 1.2, turn: 0.4 })
@@ -385,31 +395,30 @@ function face(s: Site) {
   }
   things(s, [
     ['bloodSpring', 1062, 505.4, 0.2],
-    ['bloodSpring', 1077.4, 512.6, 1.8],
+    ['bloodSpring', 1078, 513.4, 1.8],
     ['bloodVein', 1072, 499.4, 0.6],
     ['bloodVein', 1064.6, 510.4, 2.4],
     ['bloodVein', 1055, 494.6, 0.8],
-    ['bloodCrystal', 1079.4, 503.4, 0.5],
+    ['bloodCrystal', 1079.6, 498.4, 0.5],
     ['bloodCrystal', 1051, 499.4, 1.4],
-    ['bloodCrystal', 1070.8, 496, 2.2],
-    ['bloodSpring', 1072.4, 505.6, 2.6],
+    ['bloodCrystal', 1071.2, 494.8, 2.2],
     ['bloodCrystal', 1062.4, 512.6, 0.9],
     ['fleshWall', 1061.4, 492.6, 0.1],
     ['fleshWall', 1075.4, 494.8, 0.3],
-    ['fleshMound', 1070.6, 512.4, 0.2],
+    ['fleshMound', 1069.6, 513.2, 0.2],
     ['fleshMound', 1057.6, 507.6, 1.1],
-    ['tendon', 1064, 498, 0.4],
+    ['tendon', 1061.8, 495, 0.1],
     ['tendon', 1083.6, 507, 1.9],
-    ['ribBroken', 1074.8, 505.6, 0.6],
+    ['ribBroken', 1074.8, 495.2, 0.2],
     ['sledgeTipped', 1061.4, 510.6, 0.4],
-    ['corpseHeap', 1071.4, 504, 0.4],
+    ['corpseHeap', 1064.8, 513.2, 0.4],
     ['corpseHeap', 1052.4, 503.2, 1.6],
     ['rockC', 1059.4, 513, 0.4],
     ['bones', 1066, 500.4, 0.3],
     ['bones', 1073.6, 509, 1.4],
-    ['scaffoldB', 1073, 514, 0.2],
+    ['scaffoldB', 1073, 515.2, 0.2],
     ['crate', 1083.7, 511.1, 0.4],
-    ['lanternPost', 1078, 503.1, 0.4, { lit: true }],
+    ['lanternPost', 1082.2, 502.4, 0.4, { lit: true }],
     // 楔の間の口。
     ['lanternPost', 1069.2, 494.8, 0.4, { lit: true }],
   ])
@@ -429,7 +438,7 @@ function face(s: Site) {
   s.store('face', '掘り手の道具箱', s.at(1083.7, 511.1), {
     fixed: ['pot*2', 'stone*4', 'bloodVial'],
   })
-  s.post('sewn', 'sign', '大きなつるはし', s.at(1071.4, 504), {
+  s.post('sewn', 'sign', '大きなつるはし', s.at(1064.8, 513.2), {
     text: '柄の太さが、腕ほどある。刃に「ゴルム」と彫ってある。最後の一振りは、壁ではなく床に刺さっている。',
     reach: 2.2,
   })

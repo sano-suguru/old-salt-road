@@ -1,3 +1,4 @@
+import { arc, bow } from '../../../art/forms/heart-prayer.ts'
 import type { CavePlan } from '../../cave.ts'
 import { curved } from '../../land.ts'
 import { things } from '../../lay/outside.ts'
@@ -8,7 +9,7 @@ import type { Site } from '../../site.ts'
 const quarter = Math.PI / 2
 // 心臓。都の地下から、血管の道、採血場、骨の回廊を下りて、脈打つ広間へ着く。
 // 広間へは、弁を抜ける骨の道と、血に浸かって回り込む道の二つがある。
-export const seat = { x: 1039, y: 278.5 }
+export const seat = { x: core.x, y: core.y + 13.5 }
 const road = [
   { x: 997, y: 325 },
   { x: 994.5, y: 316 },
@@ -23,13 +24,13 @@ const spine = [
 const neck = [
   { x: 1041, y: 296 },
   { x: 1039, y: 291 },
-  { x: 1039, y: 285 },
+  { x: 1039, y: 286 },
 ]
 const stream = [
   { x: 1015, y: 298 },
-  { x: 1011.5, y: 287 },
-  { x: 1015, y: 276 },
-  { x: 1024, y: 269 },
+  { x: 1009, y: 287 },
+  { x: 1010.5, y: 274 },
+  { x: 1020.5, y: 265.4 },
 ]
 // 道の途中の点と、そこでの向き。
 function on(path: readonly { x: number; y: number }[], u: number) {
@@ -69,7 +70,7 @@ export const plan: CavePlan = {
       wall: 'bone',
       floor: 'tile',
     },
-    { name: '脈打つ広間', x: 1039, y: 269, w: 35, d: 33, z: -12, round: true },
+    { name: '脈打つ広間', x: 1039, y: 266.5, w: 41, d: 41, z: -12, round: true },
   ],
   galleries: [
     { path: road, wide: 3.2, z0: -4, z1: -9 },
@@ -216,8 +217,8 @@ function bleeding(s: Site) {
   })
   s.seat('swollen1', 'bloated', { ...s.at(1019.4, 300.6), turn: 0 }, { routine: 'carry' })
   s.seat('swollen2', 'bloated', { ...s.at(1012, 302), turn: quarter }, { routine: 'carry' })
-  s.seat('leech2', 'leech', s.at(1012.4, 290))
-  s.seat('leech3', 'leech', s.at(1014, 279))
+  s.seat('leech2', 'leech', s.at(1010.2, 290))
+  s.seat('leech3', 'leech', s.at(1010, 277))
   s.seat('worm', 'bowel', { ...s.at(1028, 303.6), turn: 0 })
 }
 // 胸の方を向いて祈る死者の列。足音を立てなければ、間を抜けられる。
@@ -283,6 +284,43 @@ function camp(s: Site) {
     fixed: ['bread*2', 'waterskin', 'bandage*2', 'candle*2', 'firepot*2'],
   })
 }
+// 広間の外側。心臓を拝んだ人々の敷石と供物の台が、壁際に残る。墓守が歩く輪はふさがない。
+const hall = plan.chambers.at(-1)!
+function prayers(s: Site) {
+  // 敷石は心臓を中心に弧を描く。血の流れる西の側は、床に呑まれている。
+  for (const [i, k] of [-5, -3, 0, 1, 2, 3, 5].entries()) {
+    const a = quarter - k * arc
+    s.put(
+      i % 2 ? 'prayerFloorB' : 'prayerFloorA',
+      core.x + Math.cos(a) * bow,
+      core.y + Math.sin(a) * bow,
+      {
+        turn: a + Math.PI,
+      },
+    )
+  }
+  // 壁に沿った角度（度）と、壁からの距離。
+  const rim = (
+    part: string,
+    deg: number,
+    gap: number,
+    o: { lit?: boolean; turn?: number } = {},
+  ) => {
+    const a = (deg * Math.PI) / 180,
+      r = hall.w / 2 - gap,
+      x = hall.x + Math.cos(a) * r,
+      y = hall.y + Math.sin(a) * r
+    s.put(part, x, y, {
+      turn: Math.atan2(core.y - y, core.x - x) + (o.turn ?? 0),
+      ...(o.lit ? { lit: true } : {}),
+    })
+  }
+  for (const deg of [114, 148, 24, 338]) rim('prayerAltarLit', deg, 1.5, { lit: true })
+  for (const deg of [215, 300]) rim('prayerAltar', deg, 1.5)
+  for (const deg of [125, 160, 12, 34, 227]) rim('kneelers', deg, 2.1)
+  for (const deg of [137, 0, 206, 290]) rim('ossuaryWall', deg, 0.9, { turn: quarter })
+  for (const deg of [104, 72, 350, 240]) rim('skulls', deg, 1.2)
+}
 function chamber(s: Site) {
   for (const name of ['heartMassA', 'heartMassB', 'heartMassC', 'heartMassD'])
     s.put(name, core.x, core.y, { lit: true })
@@ -300,17 +338,18 @@ function chamber(s: Site) {
   s.put('heartMourners', at.x, at.y, { turn: palms.turn })
   // 四本の楔の先。上は天井の闇に消えるので、暗い奥の側へ寄せる。
   for (const [x, y] of [
-    [1025, 261],
-    [1032, 256],
-    [1046, 256],
-    [1053, 261],
+    [-16.8, -7],
+    [-8.8, -14.2],
+    [8.8, -14.2],
+    [16.8, -7],
   ] as const)
-    s.put('stakeRoot', x, y, { turn: Math.atan2(core.y - y, core.x - x) })
-  s.put('sextonSeat', 1047.4, 283, { turn: 0.4, size: 1.65 })
-  s.put('heartVein', 1039, 253.6, {})
-  s.put('heartVein', 1051, 256.4, { turn: 1 })
+    s.put('stakeRoot', core.x + x, core.y + y, { turn: Math.atan2(-y, -x) })
+  s.put('sextonSeat', core.x + 11.4, core.y + 18.4, { turn: 0.4, size: 1.65 })
+  s.put('heartVein', core.x, core.y - 16, {})
+  s.put('heartVein', core.x + 14.4, core.y - 12.4, { turn: 1 })
+  prayers(s)
   gather(s)
-  s.zone('hall', 1039, 269, 17, { wide: true })
+  s.zone('hall', 1039, 266.5, 20.5, { wide: true })
   s.seat('sexton', 'sexton', { ...s.at(seat.x, seat.y), turn: quarter })
   // 墓守が見ている正面を除き、心臓に手の届く所なら、どこからでも両手を当てられる。
   s.post('behind', 'act', '心臓の裏', s.at(core.x, core.y), {
