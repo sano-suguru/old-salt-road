@@ -141,11 +141,13 @@ export function below(s: Site) {
     ])
     s.during(low, () => {
       s.put('straw', 734.8, 552, { turn: 0.8 })
-      s.store('names', '名札の箱', s.at(754.4, 536), {
+      s.put('coffer', 752.4, 536.6, { turn: 0.35 })
+      s.store('names', '名札の箱', s.at(752.4, 536.6), {
         fixed: ['ring', 'coin*12', 'whiteStone'],
         reach: 1.9,
       })
-      s.store('flesh', '肉に呑まれた荷', s.at(761.8, 567.4), {
+      s.put('bundle', 762.8, 567.3, { turn: 0.8, up: -0.08 })
+      s.store('flesh', '肉に呑まれた荷', s.at(762.8, 567.3), {
         fixed: ['bloodVial*2'],
         table: 'treasure',
         reach: 1.8,

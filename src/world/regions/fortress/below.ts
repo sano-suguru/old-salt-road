@@ -261,6 +261,7 @@ function nest(s: Site) {
     text: '石像ではない。鎧の下まで石だ。どの顔も、耳を塞いでいる。盾の内側に「鳴いたら、後ろへ回れ」と彫ってある。',
     reach: 1.9,
   })
+  s.put('stoneGrip', 1186.8, 162, { turn: 0.3 })
   s.store('stone', '石の手が握る袋', s.at(1186.4, 161.4), {
     fixed: ['salve*2', 'coin*12'],
     reach: 1.8,

@@ -45,6 +45,7 @@ function fist(s: Site) {
     text: '石に、名前がいくつも彫ってある。古い名は、膝で擦れて読めない。一番新しい名は、エルゼ。',
     reach: 1.9,
   })
+  s.put('offering', 1128.8, 809.6, { turn: 0.5 })
   s.store('gift', '隙間への供え物', s.at(1128.8, 809.6), {
     fixed: ['candle*2', 'apple*2', 'coin*3'],
     reach: 1.7,
@@ -146,7 +147,7 @@ function hut(s: Site) {
     { gaps: [[1170, 815.4, 1.6]] },
   )
   s.post('well', 'well', '庵の井戸', s.at(1157, 821.6), { reach: 2.4 })
-  s.store('honey', '蜂の巣箱', s.at(1170.2, 807.2), { fixed: ['tallow*2', 'salve'], reach: 1.9 })
+  s.store('honey', '蜂の巣箱', s.at(1170.2, 806.8), { fixed: ['tallow*2', 'salve'], reach: 1.9 })
   s.store('garden', '庵の畑', s.at(1172.4, 812), { fixed: ['cabbage*2', 'turnip*2'], reach: 2 })
   s.store('tree', '林檎の木', s.at(1154, 812.6), { fixed: ['apple*3'], reach: 2 })
   s.zone('hut', 1163, 814, 9, { name: '庵' })

@@ -9,7 +9,7 @@ import { Air, airStride } from './air.ts'
 import { Atlas } from './atlas.ts'
 import { Backdrop, bareSide, margin, Paint, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
-import { blockers, depart, poles, tighten, type Opened } from './cut.ts'
+import { blockers, depart, laid, poles, tighten, type Opened } from './cut.ts'
 import { Kit, supported, unit, type Program } from './gl.ts'
 import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
@@ -878,7 +878,7 @@ export class Stage {
       gone.some((g) => {
         if (g === it) return true
         const m = this.atlas.models.get(g.part)
-        if (!m || it.z < g.z - 0.5) return false
+        if (!m || it.z < g.z - 0.5 || laid(it, g)) return false
         const [x, y] = local(g, it.x, it.y)
         return x > m.lo[0] + 0.3 && x < m.hi[0] - 0.3 && y > m.lo[1] + 0.3 && y < m.hi[1] - 0.3
       })

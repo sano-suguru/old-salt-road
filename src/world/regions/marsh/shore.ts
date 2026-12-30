@@ -228,13 +228,13 @@ function graves(s: Site) {
     ['candles', 698.8, 566.6, 0, { lit: true }],
     ['bench', 700.6, 565.4, 0.3],
     ['lampOld', 704.4, 567.6, 0],
-    ['bier', 709.8, 561.4, 1.1],
+    ['bier', 711.4, 558.6, 1.1],
   ])
   s.post('graves', 'sign', '並んだ杭', s.at(701.6, 560.6), {
     text: '1本ずつ名を彫った杭が、205本。端の9つの穴には、まだ何も立っていない。',
     reach: 2.4,
   })
-  s.store('bier', '棺台の包み', s.at(709.8, 561.4), { fixed: ['cloth*2', 'candle*2'], reach: 1.9 })
+  s.store('bier', '棺台の包み', s.at(711.4, 558.6), { fixed: ['cloth*2', 'candle*2'], reach: 1.9 })
   s.seat('graves/walker', 'walker', { ...s.at(702.4, 554.2), turn: 2.2 }, { routine: 'hoe' })
   s.seat('graves/crow', 'crow', s.at(692, 552))
   s.seat('graves/crow2', 'crow', s.at(695, 549))
@@ -360,7 +360,9 @@ function dyke(s: Site) {
     fixed: ['pickaxe', 'bloodVial', 'bread'],
     reach: 1.7,
   })
+  s.put('travelPack', 778.4, 507.8, { turn: 0.4 })
   s.store('dyke/tent', '天幕の荷', s.at(778.4, 507.8), { table: 'soldier', reach: 2.2 })
+  s.put('bedroll', 752, 506.2, { turn: 0.8 })
   s.store('dyke/bed', '天幕の寝袋', s.at(752, 506.2), { fixed: ['gambeson', 'coin*4'], reach: 1.7 })
   // 水が引くと、切れ目の底に2人いる。207の夜の、余りの2人。
   s.during(low, () => {

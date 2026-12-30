@@ -90,11 +90,13 @@ export function bank(s: Site) {
     fixed: ['waterskin', 'bread', 'firepot'],
     reach: 1.8,
   })
+  s.put('cargo', 1149.9, 178.2, { turn: 0.5 })
   s.store('tower', '攻城塔の荷', s.at(1149.9, 178.2), {
     fixed: ['rope*2', 'plank*3', 'bandage'],
     reach: 2.8,
   })
-  s.store('post', '見張り小屋の箱', s.at(1200.4, 222.4), { table: 'soldier', reach: 3 })
+  s.put('coffer', 1202.3, 222, { turn: 1.4 })
+  s.store('post', '見張り小屋の箱', s.at(1202.3, 222), { table: 'soldier', reach: 2 })
   s.seat('moat1', 'ghoul', { ...s.at(1187, 214.2), turn: 1 }, { routine: 'eat' })
   s.seat('moat2', 'ghoul', { ...s.at(1204, 214.4), turn: 3 }, { routine: 'eat' })
   s.seat('breach1', 'ghoul', { ...s.at(1147.6, 194), turn: 1 }, { mood: 'asleep' })

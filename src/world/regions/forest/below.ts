@@ -123,6 +123,7 @@ export function below(s: Site) {
         loud: 4,
       },
     })
+    s.put('travelPack', 1273.9, 396.9, { turn: -0.5 })
     s.store('hunter', '猟師の荷', s.at(1275, 396), {
       fixed: ['bow', 'arrow*9', 'meatDried'],
       reach: 2,

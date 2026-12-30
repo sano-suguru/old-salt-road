@@ -20,7 +20,8 @@ type Plot = {
   loose(name: string, a: number, b: number): void
   at(a: number, b: number): Pos
   foe(kind: string, a: number, b: number, o?: Partial<Seat> & { turn?: number }): void
-  find(name: string, a: number, b: number, things: readonly string[]): void
+  // part は、その場面にほかに荷に見える物がない時に置く。
+  find(name: string, a: number, b: number, things: readonly string[], part?: string): void
   read(name: string, a: number, b: number, text: string): void
   // 夜の間だけ血が湧き、汲める所。
   well(a: number, b: number): void
@@ -45,12 +46,14 @@ const furrow: Scene = {
   lay(p) {
     const crop = p.pick(1, ['bareCrop', 'wheatDead', 'turnipPatch', 'cabbagePatch'])
     for (const b of [-3, -1, 1, 3])
-      for (const a of [-3.6, -1.2, 1.2, 3.6]) if (p.odds(a * 3 + b) > 0.22) p.put(crop, a, b)
+      for (const a of [-3.6, -1.2, 1.2, 3.6])
+        // 籠の手前は刈ってある。残すと、籠が作物に隠れる。
+        if ((a !== 1.2 || b !== 1) && p.odds(a * 3 + b) > 0.22) p.put(crop, a, b)
     p.put('scarecrow', 0, 0, q)
     for (const a of [-4.4, -1.4, 1.6]) p.put(p.pick(a, ['fenceWattle', 'fenceBroken']), a, -4.8)
     if (p.odds(2) > 0.35) p.foe('walker', 1.6, 2, { routine: 'hoe', turn: 0.4 })
     if (p.odds(3) > 0.5) p.foe('crow', -2, 0)
-    if (p.odds(4) > 0.6) p.find('案山子の足元の籠', 1, 0.4, ['turnip*2', 'seeds'])
+    if (p.odds(4) > 0.6) p.find('案山子の足元の籠', 1.3, 0.9, ['turnip*2', 'seeds'], 'basket')
   },
 }
 const orchard: Scene = {
@@ -64,7 +67,7 @@ const orchard: Scene = {
     p.put('basket', 2.6, -0.2, 1)
     p.put('beehive', -2.6, 0.2)
     p.put('beehive', -3.8, 0, 0.3)
-    p.find('落ちた林檎の籠', 1.8, 0, ['apple*3'])
+    p.find('落ちた林檎の籠', 2.1, -0.5, ['apple*3'])
     if (p.odds(5) > 0.4) p.foe('walker', 3, 0.6, { routine: 'stand', turn: 2 })
   },
 }
@@ -87,6 +90,7 @@ const chimney: Scene = {
       1.9,
       -1.2,
       p.pick(2, [['pot', 'tallow'], ['nails*5', 'candle'], ['cheese']]),
+      'coffer',
     )
     if (p.odds(3) > 0.45) p.foe('walker', 1.2, 2, { routine: 'sit', turn: -q })
     else if (p.odds(4) > 0.5) p.foe('crawler', 3.2, -1.6, { mood: 'corpse' })
@@ -180,6 +184,7 @@ const camp: Scene = {
       -2.6,
       -1,
       p.pick(2, [['meatDried', 'waterskin'], ['bandage', 'torch'], ['snare*2']]),
+      'travelPack',
     )
     if (p.odds(3) > 0.6) p.foe('walker', -2.4, 1.4, { mood: 'corpse' })
     else p.put('bones', 2.4, 1.6, 0.6)
@@ -198,7 +203,7 @@ const battle: Scene = {
     p.foe('crow', 2.6, 2.6)
     p.foe('crow', -1, 2)
     if (p.odds(1) > 0.5) p.foe('armored', -3, 3, { mood: 'corpse' })
-    p.find('倒れた兵の荷', 0.6, 1.8, p.pick(2, [['arrow*4'], ['bandage'], ['bolt*3']]))
+    p.find('倒れた兵の荷', -1.5, -0.5, p.pick(2, [['arrow*4'], ['bandage'], ['bolt*3']]), 'bundle')
   },
 }
 const felling: Scene = {
@@ -445,11 +450,12 @@ function plotAt(s: Site, key: string, x: number, y: number, turn: number, k: num
       const rule = first(p) ? { when: 'been/village', ...o } : o
       if (fits(p)) s.seat(`${key}/${nth}`, kind, { ...s.at(p.x, p.y), turn: turn + t }, rule)
     },
-    find(name, a, b, things) {
+    find(name, a, b, things, part) {
       const p = spot(a, b)
       if (odds(31) < 0.6) return
-      if (fits(p))
-        s.store(`${key}/${count++}`, name, s.at(p.x, p.y), { fixed: [...things], reach: 2 })
+      if (!fits(p)) return
+      if (part) plot.put(part, a, b, odds(33) * 2)
+      s.store(`${key}/${count++}`, name, s.at(p.x, p.y), { fixed: [...things], reach: 2 })
     },
     read(name, a, b, text) {
       s.post(key, 'sign', name, plot.at(a, b), { text, reach: 2.4 })

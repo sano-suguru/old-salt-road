@@ -141,7 +141,8 @@ function works(s: Site) {
     ['brazierIron', 533, 737.8, 0, { lit: true }],
     ['brazierIron', 513.6, 688.4, 0, { lit: true }],
   ])
-  s.store('gun', '砲座の箱', s.at(463, 701), { fixed: ['firepot', 'bolt*6'], reach: 2.6 })
+  s.put('coffer', 463.8, 698.5, { turn: 0.5 })
+  s.store('gun', '砲座の箱', s.at(463.8, 698.5), { fixed: ['firepot', 'bolt*6'], reach: 2.6 })
   s.store('cart', '矢を積んだ荷車', s.at(556.4, 740.6), {
     fixed: ['arrow*12', 'cloth*2'],
     reach: 2.4,

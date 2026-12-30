@@ -354,6 +354,7 @@ function dark(s: Site) {
     reach: 1.7,
   })
   s.store('niche', '横穴の箱', s.at(1034.4, 512.6), { fixed: ['stone*5', 'pot', 'waterskin'] })
+  s.put('listener', 1044.95, 521.7, { turn: Math.PI / 2 })
   s.store('jan', '壁へ耳を当てた坑夫', s.at(1046, 521.8), {
     fixed: ['minersTag', 'pickaxe'],
     reach: 1.8,
@@ -407,7 +408,7 @@ function face(s: Site) {
     ['bones', 1066, 500.4, 0.3],
     ['bones', 1073.6, 509, 1.4],
     ['scaffoldB', 1073, 514, 0.2],
-    ['crate', 1084.2, 511.2, 0.4],
+    ['crate', 1083.7, 511.1, 0.4],
     ['lanternPost', 1078, 503.1, 0.4, { lit: true }],
     // 楔の間の口。
     ['lanternPost', 1069.2, 494.8, 0.4, { lit: true }],
@@ -425,7 +426,7 @@ function face(s: Site) {
     512.8,
     '「七番　入るな」。板に爪で書き足してある。「叩くと縮む。歌うと緩む」',
   )
-  s.store('face', '掘り手の道具箱', s.at(1084.2, 511.2), {
+  s.store('face', '掘り手の道具箱', s.at(1083.7, 511.1), {
     fixed: ['pot*2', 'stone*4', 'bloodVial'],
   })
   s.post('sewn', 'sign', '大きなつるはし', s.at(1071.4, 504), {

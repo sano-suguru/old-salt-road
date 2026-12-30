@@ -30,7 +30,8 @@ export function reeds(s: Site) {
     ['oakDead', 744.4, 613.6, 0.2],
     ['willow', 764.4, 618.6, 1],
     ['oakDead', 786.6, 606.6, 2],
-    ['corpseCloth', 767, 609.6, 0.4],
+    // 水に浮いて、半分だけ見える。
+    ['corpseCloth', 767, 609.6, 0.4, { up: 0.3 }],
     ['bones', 755, 607.6, 1],
     ['impaled', 783.6, 607, 0.4],
     ['lanternPost', 757.8, 609.2, 0, { lit: false }],

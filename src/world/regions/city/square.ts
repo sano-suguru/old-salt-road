@@ -529,10 +529,15 @@ function wharf(s: Site) {
     text: '「鐘　釣鐘　半鐘　鋳ます」。下に新しい字で「静かに叩いてください」とある。',
     reach: 1.8,
   })
-  s.store('boat', 'つながれた舟', s.at(943.4, 391.2), {
-    fixed: ['rope', 'fishingRod', 'waterskin'],
-    reach: 2.4,
-  })
+  s.store(
+    'boat',
+    'つながれた舟',
+    { ...s.at(943.4, 392), z: water },
+    {
+      fixed: ['rope', 'fishingRod', 'waterskin'],
+      reach: 2.4,
+    },
+  )
   s.seat(
     'wharf/carry',
     'bloated',

@@ -3,6 +3,17 @@ import { lampBlood, lampEmpty, lampNiche, lampOld, lampOldEmpty } from '../forms
 import { wallChunk } from '../forms/debris.ts'
 import { barrel, boulder, brazier, cart, crate, joist, tomb } from '../forms/town.ts'
 import { bedroll, campfire, surveyStake, tripod } from '../forms/camps.ts'
+import {
+  bundle,
+  cargo,
+  coffer,
+  listener,
+  luteCase,
+  moneyTable,
+  packBasket,
+  stoneGrip,
+  travelPack,
+} from '../forms/luggage.ts'
 import { offering } from '../forms/prayer.ts'
 import { stain, wallPrint } from '../forms/stains.ts'
 import { tree } from '../forms/trees.ts'
@@ -60,6 +71,15 @@ export const common: Parts = {
   campfireCold: small(0.7, 0.4, campfire(false), { growth: { moss: 0 } }),
   bedroll: small(0.5, 0.4, bedroll),
   offering: small(0.45, 0.4, offering, { growth: { moss: 0.1 } }),
+  bundle: small(0.4, 0.5, bundle),
+  travelPack: small(0.55, 0.7, travelPack),
+  cargo: small(0.85, 0.5, cargo),
+  coffer: small(0.4, 0.4, coffer),
+  luteCase: small(0.75, 0.4, luteCase),
+  moneyTable: small(0.85, 0.75, moneyTable),
+  packBasket: small(0.8, 0.75, packBasket),
+  stoneGrip: small(0.8, 0.45, stoneGrip),
+  listener: small(0.6, 1.5, listener, { solids: round(0.3, 1.1) }),
   brazier: small(0.6, 1.5, brazier, {
     solids: round(0.4, 1.2),
     glows: [{ x: 0, y: 0, z: 1.6, kind: 'fire', power: 2.1, reach: 6, flame: 0.3 }],
