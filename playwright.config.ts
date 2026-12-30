@@ -18,7 +18,7 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: `vite --mode e2e --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `vite --mode playwright --host 127.0.0.1 --port ${port} --strictPort`,
     url: baseURL,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },

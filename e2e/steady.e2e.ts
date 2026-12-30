@@ -2,6 +2,17 @@ import { expect, test, type Page } from '@playwright/test'
 import type { Camera } from '../src/render/screen.ts'
 import { start } from './play.ts'
 
+const ready = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const { stage, play } = window.app,
+        { hero } = play!.game.state
+      return stage.ready(hero.x, hero.y) && !stage.backdrop.sun.busy
+    },
+    undefined,
+    { timeout: 60000 },
+  )
+
 // 主人公を1コマ1 cmほど動かし、画面のずれを引いた後に色が変わった画素の割合（%）を返す。
 // 時刻を止めて描くので、草や炎の動きは入らない。主人公の体の周りは除く。
 const drift = (page: Page) =>
@@ -41,6 +52,11 @@ const drift = (page: Page) =>
       play.draw(1e-4, now)
       q.drawImage(app.canvas, 0, 0, W, H)
       const next = { d: q.getImageData(0, 0, W, H).data, ...origin(scene.camera) }
+      // 黒一色のままでも差分は0になるので、毎コマ絵が出ていることも確かめる。
+      const pixels = new Uint32Array(next.d.buffer)
+      const colors = new Set<number>()
+      for (let j = 0; j < pixels.length && colors.size < 20; j += 97) colors.add(pixels[j]!)
+      if (colors.size < 20) throw Error(`背景が見えない: ${i}`)
       if (old && i > 4) {
         let moved = 0,
           all = 0
@@ -69,8 +85,9 @@ test('ゆっくり動いても、地面と物の画素がちらつかない', as
     g.state.weather = { ...g.state.weather, kind: 'clear', until: 1e6, since: 0 }
   })
   // 景色の部品が読み込まれ、塗り終わるまで待つ。
-  await page.waitForTimeout(12000)
+  await ready(page)
   const off = await drift(page)
+  expect(off).toHaveLength(19)
   expect(Math.max(...off)).toBeLessThan(0.5)
 })
 
@@ -100,15 +117,7 @@ test('壁の裏では家を透かし、家に付いた石段の横では透か�
 
 test('後から届いた物の影は、同じコマで画面全体にそろう', async ({ page }) => {
   await start(page)
-  await page.waitForFunction(
-    () => {
-      const { stage, play } = window.app,
-        { hero } = play!.game.state
-      return stage.ready(hero.x, hero.y)
-    },
-    undefined,
-    { timeout: 60000 },
-  )
+  await ready(page)
   const busy = await page.evaluate(() => {
     const { app } = window,
       play = app.play!,
@@ -131,15 +140,7 @@ test('後から届いた物の影は、同じコマで画面全体にそろう',
 
 test('コマの間隔が長くても、日が動いた影は1コマで画面全体に塗り終わる', async ({ page }) => {
   await start(page)
-  await page.waitForFunction(
-    () => {
-      const { stage, play } = window.app,
-        { hero } = play!.game.state
-      return stage.ready(hero.x, hero.y)
-    },
-    undefined,
-    { timeout: 60000 },
-  )
+  await ready(page)
   const late = await page.evaluate(() => {
     const { app } = window,
       play = app.play!,
@@ -148,17 +149,24 @@ test('コマの間隔が長くても、日が動いた影は1コマで画面全�
     play.paused = true
     play.game.state.time = 12
     const now = performance.now() / 1000
-    for (let i = 1; i < 40; i++) play.draw(1e-4, now + i * 0.25)
+    // 暗転中と同じ経路で背景を毎回描く。前景は前後と日影が替わった直後に合成する。
+    for (let i = 1; i < 40; i++) play.draw(1e-4, now + i * 0.25, i > 1)
     // 日を動かしながら描く。塗り残しがあると、影が横の帯で途切れて見える。
-    let count = 0
+    let count = 0,
+      changes = 0,
+      show = true
     for (let i = 40; i < 90; i++) {
+      const [x, y] = backdrop.sun.slant
       play.game.state.time += 0.02
-      play.draw(1e-4, now + i * 0.25)
+      play.draw(1e-4, now + i * 0.25, !show && i < 89)
+      show = x !== backdrop.sun.slant[0] || y !== backdrop.sun.slant[1]
+      if (show) changes++
       if (backdrop.busy) count++
     }
-    return count
+    return { count, changes }
   })
-  expect(late).toBe(0)
+  expect(late.changes).toBeGreaterThan(1)
+  expect(late.count).toBe(0)
 })
 
 test('土手の裏に立っても、手前を掘って見せた地面が暗い穴にならない', async ({ page }) => {
@@ -176,12 +184,11 @@ test('土手の裏に立っても、手前を掘って見せた地面が暗い�
     () => {
       const { stage, play } = window.app,
         { hero } = play!.game.state
-      return stage.hole > 0.95 && stage.ready(hero.x, hero.y)
+      return stage.hole > 0.95 && stage.ready(hero.x, hero.y) && !stage.backdrop.sun.busy
     },
     undefined,
     { timeout: 90000 },
   )
-  await page.waitForTimeout(3000)
   // 掘って見せている草地の日陰の濃さ。雲の影は入らない。
   const shaded = await page.evaluate(() => {
     const { bare, kit } = window.app.stage.backdrop,
