@@ -1,9 +1,20 @@
-import { bone, gore, hair, hot, pit, skin, tint, warm } from '../../core/ink.ts'
-import { ball, carved, join, limb, mottle, swell, within, type Layer } from '../../core/sculpt.ts'
+import { bone, gore, hair, pit, skin, tint } from '../../core/ink.ts'
+import {
+  ball,
+  carved,
+  join,
+  limb,
+  mottle,
+  swell,
+  within,
+  type Ink,
+  type Layer,
+} from '../../core/sculpt.ts'
+import type { Vec } from '../../core/rig.ts'
 import { homes, type Parts, type Rig } from './rig.ts'
-import { both, coat, hull, legParts, lock, part, patch, paw, ribbed } from './shape.ts'
+import { both, coat, hull, legParts, part, patch, paw, spur } from './shape.ts'
 
-// 死んだ猟犬。痩せて肋が剥き出し、耳は片方だけ、切れた綱を首から引きずる。
+// 死んだ猟犬。かじった骨のせいで自分の骨が止まらずに伸び、肋が背から外へ開き、顎が口に収まらない。
 const unit = 1 / 52
 export const houndRig: Rig = {
   tall: 0.6,
@@ -45,6 +56,7 @@ export const houndRig: Rig = {
     home: homes(0.24, 0.085, -0.31, 0.085),
   },
 }
+export const grownRig: Rig = { ...houndRig, half: 0.15, skull: 1.42 }
 const hide = (seed: number, dark = 0) => coat({ ink: (v) => hair(v), seed, dark, slope: 0.4 })
 const skinned = (seed: number) => (x: number, y: number, z: number) =>
   mottle(x, y, z, 9, seed) > 0.72 ? gore(1) : skin(0.8 + mottle(x, y, z, 6, seed) * 0.3, 2)
@@ -72,14 +84,30 @@ export const houndTrunk = (lean: number) => ({
     ball(-0.09, -0.055, -0.03, 0.075, 0.04, 0.07),
   ),
 })
-const chain = (n: number, from: number, step: number, z: number): Layer => ({
+// 育ちすぎた骨。先ほど白く、古い血が根元に残る。
+const grown =
+  (seed: number, v = 1.3): Ink =>
+  (x, y, z) =>
+    bone(v * (0.82 + mottle(x, y, z, 24, seed) * 0.34))
+// 背骨から突き出た棘。高さと向きを揃えない。[前後, 高さ, 後ろへの倒れ, 横への倒れ]
+type Thorn = readonly [x: number, high: number, back: number, side: number]
+const thorns = (list: readonly Thorn[], top: number, seed: number): Layer => ({
   field: join(
     0,
-    ...Array.from({ length: n }, (_, i) =>
-      ball(from + i * step, 0, z - Math.abs(i - n / 2) * 0.002, 0.014, 0.013, 0.016),
+    ...list.map(([x, high, back, side]) =>
+      spur(
+        [
+          [x, 0, top - 0.03],
+          [x - back * 0.35, side * 0.4, top + high * 0.55],
+          [x - back, side, top + high],
+        ],
+        0.03,
+        0.017,
+      ),
     ),
   ),
-  ink: bone(1.15),
+  ink: (x, y, z, d) =>
+    z < top - 0.012 ? gore(0.9) : grown(seed, 0.95 + (z - top) * 4)(x, y, z, d),
 })
 export const houndLegs = (
   key: string,
@@ -138,52 +166,137 @@ export const houndLegs = (
     ...(more && { more }),
   }),
 })
-// 垂れ耳の付いた細長い頭。片側の頬は骨まで剥がれている。
-function skull(seed: number): readonly Layer[] {
+// 目から先は皮が残らず、育った牙が顔からはみ出す。
+function skull(seed: number, flank: number): readonly Layer[] {
   const f = join(
     0.03,
-    ball(-0.005, 0, 0.012, 0.072, 0.06, 0.056),
-    limb(0.04, 0, 0.012, 0.165, 0, -0.01, 0.043, 0.026),
-    limb(0.02, 0.028, 0.038, 0.06, 0.02, 0.03, 0.022, 0.018),
-    limb(0.02, -0.028, 0.038, 0.06, -0.02, 0.03, 0.022, 0.018),
+    ball(-0.005, 0, 0.012, 0.074, 0.062, 0.058),
+    limb(0.04, 0, 0.016, 0.175, 0, 0.014, 0.041, 0.025),
+    limb(0.02, 0.03, 0.04, 0.06, 0.022, 0.034, 0.024, 0.02),
+    limb(0.02, -0.03, 0.04, 0.06, -0.022, 0.034, 0.024, 0.02),
   )
-  const eyes = [1, -1].map((v) => ball(0.058, 0.04 * v, 0.022, 0.024, 0.018, 0.019))
-  const own = hide(seed)
+  const eyes = [1, -1].map((v) => ball(0.082, 0.044 * v, 0.036, 0.034, 0.027, 0.03))
+  const own = hide(seed, 0.1)
   return [
+    // 頭の頂きから後ろへ伸びた稜。
     {
-      field: carved(f, ...eyes),
-      ink: (x, y, z, d) => {
-        // 鼻面から右の頬まで、皮がなく骨が見える。
-        const bare = y > -0.012 - (x - 0.1) * 0.12 && x > 0.0 + mottle(y, z, 0, 20, seed) * 0.03
-        if (x > 0.172) return pit
-        if (bare) return bone(z > 0.03 ? 1.5 : 1.2)
-        return own(x, y, z, d)
-      },
+      field: spur(
+        [
+          [0.0, 0, 0.055],
+          [-0.06, 0.008 * flank, 0.084],
+          [-0.13, 0.022 * flank, 0.078],
+        ],
+        0.026,
+        0.0155,
+      ),
+      ink: grown(seed),
     },
-    { field: within(join(0, ...eyes), swell(f, -0.006)), ink: (x) => (x > 0.055 ? pit : warm) },
-    // 上の牙。
-    ...[-0.02, 0.02].map((y) => ({
-      field: limb(0.15, y, -0.025, 0.152, y * 1.1, -0.058, 0.0149),
-      ink: bone(1.6),
+    {
+      field: carved(f, ...eyes, ball(0.185, 0, 0.034, 0.03, 0.015, 0.017)),
+      ink: (x, y, z, d) =>
+        x > 0.012 + mottle(y, z, 0, 20, seed) * 0.04
+          ? grown(seed + 1, z > 0.02 ? 1.45 : 1.2)(x, y, z, d)
+          : own(x, y, z, d),
+    },
+    { field: within(join(0, ...eyes), swell(f, -0.006)), ink: pit },
+    ...[-1, 1].map((y) => ({
+      field: spur(
+        [
+          [0.145, y * 0.024, 0.0],
+          [0.17, y * 0.032, -0.045],
+          [0.158, y * 0.034, y === flank ? -0.115 : -0.075],
+        ],
+        0.02,
+        0.0149,
+      ),
+      ink: bone(1.55),
     })),
-    { field: limb(0.05, 0, -0.035, 0.12, 0, -0.03, 0.022, 0.016), ink: tint(0x4a1216, 1, 4) },
+    { field: limb(0.04, 0, -0.03, 0.11, 0, -0.022, 0.024, 0.017), ink: tint(0x35141a, 1, 4) },
   ]
 }
-const jaw: readonly Layer[] = [
+// 下顎は鼻先より長く、牙が上顎の外を通って伸びる。閉じても口は塞がらない。
+const jaw = (flank: number): readonly Layer[] => [
   {
     field: join(
       0.014,
-      limb(0, 0.028, -0.002, 0.13, 0.012, -0.012, 0.0165, 0.0149),
-      limb(0, -0.028, -0.002, 0.13, -0.012, -0.012, 0.0165, 0.0149),
+      limb(0, 0.036, -0.004, 0.18, 0.024, -0.075, 0.021, 0.02),
+      limb(0, -0.036, -0.004, 0.18, -0.024, -0.075, 0.021, 0.02),
+      limb(0.17, 0, -0.074, 0.225, 0, -0.068, 0.024, 0.021),
     ),
-    ink: (x) => (x > 0.03 ? bone(1.15) : gore(1.4)),
+    ink: (x, y, z, d) => (x > 0.02 ? grown(4, 1.25)(x, y, z, d) : gore(1.3)),
   },
-  { field: limb(0.0, 0, 0, 0.1, 0, 0.0, 0.017), ink: (x) => (x < 0.05 ? hot : warm) },
-  ...[-0.012, 0.012].map((y) => ({
-    field: limb(0.13, y, -0.01, 0.135, y, 0.024, 0.0149),
-    ink: bone(1.6),
-  })),
+  {
+    field: join(
+      0,
+      ...[-1, 1].map((y) =>
+        spur(
+          [
+            [0.205, y * 0.024, -0.065],
+            [0.25, y * 0.05, -0.02],
+            [0.235, y * 0.06, y === flank ? 0.06 : 0.015],
+          ],
+          0.022,
+          0.015,
+        ),
+      ),
+      ...[0.09, 0.135].flatMap((x) =>
+        [-1, 1].map((y) => limb(x, y * 0.03, -0.045, x + 0.008, y * 0.036, -0.004, 0.0165, 0.0149)),
+      ),
+    ),
+    ink: bone(1.55),
+  },
+  { field: limb(0, 0, 0, 0.13, 0, -0.045, 0.02), ink: tint(0x35141a, 1.1, 5) },
 ]
+// 皮の外へ出た肋。片側は胸から外れて上へ開き、もう片側は体を抱えたまま二回り大きく育つ。
+// 付け根を軸に、息と動作で開閉する。原点は背の真ん中で、右側の形を書く。
+const cage = (v: number, side: number): readonly Layer[] => {
+  // 体型ごとに、上へ開く側を入れ替える。
+  const open = side === (v ? 1 : -1)
+  // [付け根の前後, 先の前後, 長さ]
+  const bars: readonly (readonly [number, number, number])[] = open
+    ? [
+        [0.25, 0.36, 0.8],
+        [0.165, 0.18, 1.14],
+        [0.08, -0.02, 1],
+        [0.0, -0.2, 0.84],
+      ]
+    : [
+        [0.25, 0.31, 0.92],
+        [0.16, 0.16, 1.1],
+        [0.06, 0.0, 1],
+        [-0.03, -0.14, 0.72],
+      ]
+  return bars.map(([x, to, long], i) => {
+    const bend = (t: number, y: number, z: number): Vec => [x + (to - x) * t, y * long, z * long]
+    return {
+      field: spur(
+        open
+          ? [
+              [x, 0.02, 0],
+              bend(0.15, 0.15, 0.05),
+              bend(0.45, 0.28, 0.17),
+              bend(0.8, 0.31, 0.33),
+              bend(1, 0.2, 0.47),
+            ]
+          : [
+              [x, 0.02, 0],
+              bend(0.2, 0.13, 0.055),
+              bend(0.5, 0.235, 0),
+              bend(0.8, 0.265, -0.12),
+              // 1本は途中で折れている。
+              ...(i === 2 ? [] : [bend(1, 0.2, -0.24)]),
+            ],
+        0.036,
+        0.0165,
+      ),
+      // 根元は古く黄ばみ、先ほど新しく白い。
+      ink: (px, y, z, d) => {
+        const far = Math.hypot(y, z) / (0.5 * long)
+        return far < 0.1 ? gore(0.9) : grown(i + v * 5, 0.8 + 0.7 * Math.min(1, far))(px, y, z, d)
+      },
+    }
+  })
+}
 const parts = (v: number): Parts => {
   const seed = 11 + v * 7,
     key = `hound/${v}`
@@ -199,49 +312,75 @@ const parts = (v: number): Parts => {
       -y * flank,
     ) * 0.05
   const ink = hide(seed)
-  const rib = ribbed(0.047, 0.35)
   return {
     chest: part(
       `${key}/chest`,
       unit,
       [
         [-0.12, -0.14, -0.22],
-        [0.4, 0.14, 0.16],
+        [0.4, 0.14, 0.24],
       ],
       () => [
+        // 肋が抜けた脇は、皮がへこんで暗く開く。
         {
-          field: t.chest,
-          ink: (x, y, z, d) =>
-            hole(x, y, z) < 0
-              ? rib(x, y, z, d)
-              : y * flank > 0 && hole(x, y, z) < 0.012
-                ? gore(1)
-                : ink(x, y, z, d),
+          field: carved(t.chest, (x, y, z) => hole(x, y, z) + 0.004),
+          ink: (x, y, z, d) => {
+            const h = hole(x, y, z)
+            return h < 0.008 ? pit : h < 0.016 ? gore(1.1) : ink(x, y, z, d)
+          },
         },
-        chain(9, -0.05, 0.034, 0.088),
+        thorns(
+          [
+            [0.29, 0.11, 0.05, 0.01],
+            [0.1, 0.05, 0.05, -0.01],
+          ],
+          0.055,
+          seed,
+        ),
       ],
     ),
     loin: part(
       `${key}/loin`,
       unit,
       [
-        [-0.26, -0.1, -0.12],
-        [0.08, 0.1, 0.13],
+        [-0.28, -0.1, -0.12],
+        [0.08, 0.1, 0.26],
       ],
-      () => [{ field: t.loin, ink: hide(seed + 1, 0.1) }, chain(7, -0.2, 0.034, 0.085)],
+      () => [
+        { field: t.loin, ink: hide(seed + 1, 0.1) },
+        thorns(
+          [
+            [-0.03, 0.15, 0.08, -0.015],
+            [-0.13, 0.085, 0.05, 0.02],
+          ],
+          0.065,
+          seed + 1,
+        ),
+      ],
     ),
     pelvis: part(
       `${key}/pelvis`,
       unit,
       [
-        [-0.24, -0.13, -0.14],
-        [0.1, 0.13, 0.12],
+        [-0.24, -0.16, -0.14],
+        [0.1, 0.16, 0.22],
       ],
       () => [
+        // 腰骨も片側だけ皮を破る。
+        {
+          field: spur(
+            [
+              [-0.02, 0.05 * flank, 0.03],
+              [-0.08, 0.09 * flank, 0.09],
+              [-0.15, 0.1 * flank, 0.13],
+            ],
+            0.034,
+            0.018,
+          ),
+          ink: grown(seed + 2),
+        },
         { field: t.pelvis, ink: hide(seed + 2) },
         { field: patch(swell(t.pelvis, 0.004), 11, seed + 5, 0.66), ink: skinned(seed) },
-        chain(4, -0.08, 0.034, 0.075),
-        { field: ball(-0.1, 0.085 * flank, 0.02, 0.03, 0.02, 0.025), ink: bone(1.3) },
       ],
     ),
     necks: [
@@ -249,10 +388,11 @@ const parts = (v: number): Parts => {
         `${key}/neck0`,
         unit,
         [
-          [-0.08, -0.12, -0.13],
-          [0.22, 0.12, 0.12],
+          [-0.1, -0.12, -0.13],
+          [0.22, 0.12, 0.2],
         ],
         () => [
+          thorns([[0.0, 0.07, 0.05, 0]], 0.05, seed + 3),
           {
             field: hull([
               [-0.05, 0.088, 0.062, -0.02],
@@ -297,20 +437,20 @@ const parts = (v: number): Parts => {
       `${key}/head`,
       unit,
       [
-        [-0.1, -0.1, -0.09],
-        [0.22, 0.1, 0.1],
+        [-0.15, -0.1, -0.15],
+        [0.22, 0.1, 0.13],
       ],
-      () => skull(seed),
+      () => skull(seed, flank),
     ),
     jaw: [
       part(
         `${key}/jaw`,
         unit,
         [
-          [-0.03, -0.06, -0.05],
-          [0.17, 0.06, 0.06],
+          [-0.03, -0.09, -0.12],
+          [0.29, 0.09, 0.1],
         ],
-        () => jaw,
+        () => jaw(flank),
       ),
       [0.03, 0, -0.035],
     ],
@@ -319,24 +459,59 @@ const parts = (v: number): Parts => {
         ? (x, y, z) => (mottle(x, y, z, 12, seed) > 0.62 ? gore(1.2) : skin(0.92 + z * 0.5, 2))
         : hide(seed + 6 + side),
     ),
-    tails: [0.024, 0.02, 0.0165].map((r, i) =>
+    // 皮の付いた根元の先に、節の太った尾の骨が続く。
+    tails: [0.024, 0.0165, 0.0155].map((r, i) =>
       part(
         `${key}/tail${i}`,
         unit,
         [
-          [-0.04, -0.05, -0.05],
-          [0.18, 0.05, 0.05],
+          [-0.04, -0.06, -0.06],
+          [0.2, 0.06, 0.08],
         ],
         () => [
           {
-            field: limb(0, 0, 0, 0.13, 0, 0, r, r * 0.8),
-            ink: i ? (x) => (Math.floor(x * 42) % 2 ? bone(1.1) : gore(1)) : hide(seed + 9),
+            field: join(
+              0.01,
+              limb(0, 0, 0, 0.13, 0, 0, r, r * 0.8),
+              ...(i
+                ? [
+                    ball(0.03, 0, 0.004, 0.022, 0.026, 0.03),
+                    ball(0.1, 0, 0.004, 0.02, 0.022, 0.027),
+                  ]
+                : []),
+              ...(i === 2
+                ? [
+                    spur(
+                      [
+                        [0.12, 0, 0],
+                        [0.165, 0, 0.02],
+                        [0.18, 0, 0.055],
+                      ],
+                      0.022,
+                      0.0149,
+                    ),
+                  ]
+                : []),
+            ),
+            ink: i ? grown(seed + i, 1.05 + i * 0.1) : hide(seed + 9),
           },
         ],
       ),
     ),
   }
 }
+const cages = [0, 1].map((v) =>
+  both(
+    `hound/cage${v}`,
+    unit,
+    [
+      [-0.26, -0.02, -0.32],
+      [0.4, 0.42, 0.6],
+    ],
+    (side) => cage(v, side),
+  ),
+)
+export const cagesOf = (v: number) => cages[v]!
 export const flap = both(
   'hound/ear',
   unit,
@@ -355,29 +530,8 @@ export const flap = both(
     },
   ],
 )
-export const rope = lock(
-  'hound/rope',
-  1 / 48,
-  0.2,
-  0.017,
-  (x, y, z) => tint(0xa88d58, Math.floor((z + y * 1.5) * 34) % 2 ? 1.25 : 0.72),
-  4,
-  0.0165,
-  0.02,
-)
-export const end = lock(
-  'hound/rope-end',
-  1 / 48,
-  0.22,
-  0.026,
-  (_x, y, z) =>
-    tint(z < -0.1 ? 0xbda877 : 0xa88d58, Math.floor((z + y * 1.5) * 34) % 2 ? 1.25 : 0.72),
-  5,
-  0.0165,
-  0.4,
-)
 
-export const coats = [0x48484c, 0x57514a, 0x36383f, 0x6b6860]
+export const coats = [0x1a181c, 0x261d17, 0x15171b, 0x2f2822]
 const kits = new Map<number, Parts>()
 export const kitOf = (v: number) => {
   let k = kits.get(v)
