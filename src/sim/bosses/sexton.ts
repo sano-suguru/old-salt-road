@@ -1,5 +1,6 @@
 import { clamp, dist, toward, turnTo } from '../../core/math.ts'
 import { core } from '../../world/regions/heart/mains.ts'
+import type { Pos } from '../../world/site.ts'
 import type { FoeDef } from '../data/foes.ts'
 import { deeds, tryBlow } from '../foes/blow.ts'
 import { mood } from '../foes/dead.ts'
@@ -92,8 +93,9 @@ export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
     f.running = false
     return
   }
-  // 鼓動が近ければ、間に合わない攻撃を始めない。
-  if (left > 70 && !open) {
+  const bared = reaches(g, f, h)
+  // 鼓動が近ければ、間に合わない攻撃を始めない。骨の柱に腕を遮られる所からも打たず、回り込む。
+  if (left > 70 && !open && bared) {
     const names = stage >= 2 ? ['reach', 'slam'] : ['slam', 'sweep', 'reach']
     if (tryBlow(g, f, d, { ...v, sees: v.sees || v.d < 8 }, names)) return
   }
@@ -103,8 +105,15 @@ export function sexton(g: Game, f: Foe, d: FoeDef, v: View) {
     return
   }
   const slow = stage >= 2 ? 0.75 : 1
-  go(g, f, d, h, { speed: (v.d > 7 || phase === 3 ? d.fast : d.walk) * slow, stop: 3.8 })
+  go(g, f, d, h, {
+    speed: (v.d > 7 || phase === 3 ? d.fast : d.walk) * slow,
+    stop: bared ? 3.8 : 1,
+  })
 }
+// 腕を振るう高さで、間に骨や心臓がないか。
+const reaches = (g: Game, f: Foe, h: Pos) =>
+  g.space.ray(f.layer, { x: f.x, y: f.y, z: f.z + 1.2 }, { x: h.x, y: h.y, z: h.z + 0.93 }, 'fly') >
+  0.97
 // 二人の間に、心臓の塊が挟まっているか。
 const mass = 3.6
 const screened = (a: { x: number; y: number }, b: { x: number; y: number }) => {

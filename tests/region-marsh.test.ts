@@ -204,7 +204,7 @@ describe('沼の会衆', () => {
     expect(g.flag('congregationDown')).toBe(1)
   })
   test('分かれた者は、桟橋の上の相手を足の下で重ならずに取り囲む', () => {
-    const g = meet({ x: 757, y: 567.6, z: 5.6 }),
+    const g = meet({ x: 749, y: 567.6, z: 5.6 }),
       h = g.state.hero
     angry(g)
     g.set('marshLow')

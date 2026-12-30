@@ -175,8 +175,10 @@ export function gate(): Part {
 }
 
 // 心臓の脇で膝をつき、両腕を伸ばしたまま骨になった者。原点は膝の下で、+x が心臓の方。
-// 左右で腕の高さと首の傾きを変える。
-function devout(m: Mason, y0: number, seed: number, hood: boolean) {
+// 左右で腕の高さと首の傾きを変える。pale は、煤けていない衣。
+export function devout(m: Mason, y0: number, seed: number, hood: boolean, pale = false) {
+  const cloak = pale ? tone.linen : tone.earth,
+    light = pale ? 0.16 : 0
   const tip = (seed % 2 ? 1 : -1) * 0.1,
     neck: P = [0.16, y0 + tip * 0.4, 1.06],
     hip: P = [-0.3, y0, 0.42],
@@ -249,8 +251,8 @@ function devout(m: Mason, y0: number, seed: number, hood: boolean) {
       put(
         cloth * 0.8,
         stuff.tint,
-        tone.earth,
-        0.05 + 0.2 * step(0.3, 0.7, grain(a * 6, z * 2, seed)),
+        cloak,
+        light + 0.05 + 0.2 * step(0.3, 0.7, grain(a * 6, z * 2, seed)),
         1,
       )
     // 頭巾は後ろへ残り、額だけがのぞく。
@@ -258,8 +260,8 @@ function devout(m: Mason, y0: number, seed: number, hood: boolean) {
       put(
         Math.max(Math.abs(egg(hx + 0.05, hy, hz - 0.01, 0.2, 0.165, 0.19)) - 0.022, hx - 0.04),
         stuff.tint,
-        tone.earth,
-        0.08 + 0.18 * grain(hy * 14, hz * 9, seed),
+        cloak,
+        light + 0.08 + 0.18 * grain(hy * 14, hz * 9, seed),
         1,
       )
   })

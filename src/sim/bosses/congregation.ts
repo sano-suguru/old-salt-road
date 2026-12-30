@@ -131,7 +131,7 @@ deeds['ram'] = (g, f) => {
 function beside(g: Game, f: Foe, t: Spot) {
   let best: Spot | undefined,
     least = 1e9
-  for (const r of [0, 2.6, 4, 5.8])
+  for (const r of [0, 2.6, 4, 5.2])
     for (let k = 0; k < (r ? 12 : 1); k++) {
       const x = t.x + Math.cos((k * Math.PI) / 6) * r,
         y = t.y + Math.sin((k * Math.PI) / 6) * r,
