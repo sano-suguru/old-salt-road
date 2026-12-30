@@ -494,11 +494,14 @@ export const shade = (shading: string) =>
   shading +
   `
 uniform sampler2D albedo,bearing,depth;
+uniform vec4 scoop;
 out vec4 outputColor;
 void main(){
  ivec2 at=ivec2(gl_FragCoord.xy);
  if(texelFetch(albedo,at,0).a<.47){outputColor=vec4(0.);return;}
  vec3 p=locate(gl_FragCoord.xy,front(depth,at));
+ // 主人公を見せるために掘った所。影の図には掘る前の地面があり、そのままでは真っ暗になる。
+ if(scoop.xy!=vec2(0.)&&dot(p.xy,scoop.xy)>scoop.z-.08&&p.z<scoop.w+.3)p.z+=2.5;
  vec3 n=normalize(texelFetch(bearing,at,0).xyz*2.-1.);
  outputColor=vec4(layers(p+n*.32,n,.7+1.1*step(.2,n.z)*step(n.z,.78)));
 }

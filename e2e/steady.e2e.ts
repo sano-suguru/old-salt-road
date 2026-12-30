@@ -97,3 +97,73 @@ test('壁の裏では家を透かし、家に付いた石段の横では透か�
   await stand(805.4, 557.8)
   await expect.poll(cleared, { timeout: 30000 }).toBe(false)
 })
+
+test('後から届いた物の影は、同じコマで画面全体にそろう', async ({ page }) => {
+  await start(page)
+  await page.waitForFunction(
+    () => {
+      const { stage, play } = window.app,
+        { hero } = play!.game.state
+      return stage.ready(hero.x, hero.y)
+    },
+    undefined,
+    { timeout: 60000 },
+  )
+  const busy = await page.evaluate(() => {
+    const { app } = window,
+      play = app.play!,
+      { hero } = play.game.state,
+      { backdrop } = app.stage
+    Object.assign(app, { frame: () => {} })
+    play.paused = true
+    const now = performance.now() / 1000
+    // 塗り直しの間隔より後の時刻で描く。
+    for (let i = 1; i < 12; i++) play.draw(1e-4, now + i)
+    const before = backdrop.busy
+    const far = (o: { x: number; y: number }) => Math.hypot(o.x - hero.x, o.y - hero.y),
+      it = play.game.site.items.filter((o) => !o.layer).toSorted((a, b) => far(a) - far(b))[0]!
+    backdrop.mend(it)
+    play.draw(1e-4, now + 20)
+    return [before, backdrop.busy]
+  })
+  expect(busy).toEqual([false, false])
+})
+
+test('土手の裏に立っても、手前を掘って見せた地面が暗い穴にならない', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => {
+    const { game } = window.app.play!,
+      p = { x: 1175.5, y: 91.2 }
+    game.state.foes = []
+    game.active = []
+    game.state.time = 12
+    game.state.weather = { ...game.state.weather, kind: 'clear', until: 1e6, since: 0 }
+    Object.assign(game.state.hero, { layer: 0, ...p, z: game.space.ground(0, p.x, p.y) })
+  })
+  await page.waitForFunction(
+    () => {
+      const { stage, play } = window.app,
+        { hero } = play!.game.state
+      return stage.hole > 0.95 && stage.ready(hero.x, hero.y)
+    },
+    undefined,
+    { timeout: 90000 },
+  )
+  await page.waitForTimeout(3000)
+  // 掘って見せている草地の日陰の濃さ。雲の影は入らない。
+  const shaded = await page.evaluate(() => {
+    const { bare, kit } = window.app.stage.backdrop,
+      { gl } = kit,
+      wide = 40,
+      tall = 12,
+      data = new Uint8Array(wide * tall * 4)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bare.shading)
+    // 絵の中心は体の中ほどにある。足元から30画素ほど下を読む。
+    gl.readPixels(140, 88, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, data)
+    // 下の3ビットが日陰の濃さを表す。
+    let sum = 0
+    for (let i = 0; i < data.length; i += 4) sum += ((data[i]! - 1) & 7) / 7
+    return sum / (wide * tall)
+  })
+  expect(shaded).toBeLessThan(0.3)
+})

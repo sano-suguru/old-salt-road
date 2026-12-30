@@ -536,7 +536,11 @@ export function slide(g: Game, h: Hero) {
       (careful &&
         !afloat &&
         ((h.z - space.stand(h.layer, x, y, h.z) > edge && !wet(x, y)) || (!!deck && dunk(x, y))))
-    if ((!afloat && deep(h.x, h.y)) || steep(h.x, h.y)) {
+    // 坂で高さが変わり、岩などの中に入った時は、押し出された先が急でも戻さない。戻すと、どちらへも動けなくなる。
+    const inside = (p: { x: number; y: number }) =>
+      !space.free(h.layer, p.x, p.y, h.z, heroR - 0.02, tall)
+    const freed = () => inside(old) && !inside(h)
+    if ((!afloat && deep(h.x, h.y)) || (steep(h.x, h.y) && !freed())) {
       const sx = h.x - old.x,
         sy = h.y - old.y
       const ok = (p: { x: number; y: number }) =>

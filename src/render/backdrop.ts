@@ -516,9 +516,7 @@ export class Paint {
     const { gl } = this.kit,
       p = this.programs.brick
     this.aim(this.programs.ground, v, ox, oy)
-    const dig = cut?.mode === 2 && !cut.only ? cut : undefined,
-      [x, y, k] = dig?.nearA ?? [0, 0, 0]
-    gl.uniform4f(this.programs.ground.at('scoop'), -x, -y, -k, dig?.ceil ?? 0)
+    gl.uniform4f(this.programs.ground.at('scoop'), ...scoop(cut))
     this.ground.draw(this.programs.ground, v, area)
     this.aim(p, v, ox, oy)
     this.cut(p, cut)
@@ -564,7 +562,7 @@ export class Paint {
 }
 
 export class Backdrop {
-  private kit: Kit
+  kit: Kit
   private paint: Paint
   private sets: Set[]
   private now = 0
@@ -581,7 +579,7 @@ export class Backdrop {
   private clock = 0
   readonly sun: Chart
   readonly sky: Chart
-  private bare: {
+  bare: {
     albedo: WebGLTexture
     bearing: WebGLTexture
     depth: WebGLTexture
@@ -589,6 +587,7 @@ export class Backdrop {
     shading: WebGLFramebuffer
   }
   bareAt: { x: number; y: number; key: string } | undefined
+  private dug = scoop()
   constructor(kit: Kit, paint: Paint) {
     this.kit = kit
     this.paint = paint
@@ -833,6 +832,7 @@ export class Backdrop {
       }
       for (const r of strips(mx, my, sheetW, sheetH)) this.fill(into, v, here, r)
     }
+    let patched = false
     if (this.dirty.length && (settle || urgent)) {
       const list = merge(settle ? this.dirty : this.dirty.filter((r) => r.urgent))
       this.dirty = settle ? [] : this.dirty.filter((r) => !r.urgent)
@@ -851,15 +851,18 @@ export class Backdrop {
         else {
           left -= (c.x1 - c.x0) * (c.y1 - c.y0)
           this.fill(this.now, v, this.at, c)
+          patched = true
         }
       }
     }
-    if (this.stale && clock - this.rested > 0.2) {
+    // 描き直した所だけが新しい日影になると、影が四角く途切れて見える。同じコマで残りもそろえる。
+    const uneven = patched && this.stale
+    if (this.stale && (uneven || clock - this.rested > 0.2)) {
       this.stale = false
       this.rested = clock
       this.band = 0
     }
-    if (swapped && !this.band) {
+    if ((swapped || uneven) && !this.band) {
       this.shade(this.now, v, this.at)
       this.band = bands
       if (this.bareAt) this.shadeBare(this.bareAt)
@@ -889,6 +892,7 @@ export class Backdrop {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     const h = bareSide / 2
     this.paint.surfaces(v, -x, -y, { x0: x - h, y0: y - h, x1: x + h, y1: y + h }, cut, skip)
+    this.dug = scoop(cut)
     this.shadeBare({ x, y })
   }
   // 抜いた所にも、周りと同じ日向と日陰を付ける。
@@ -904,11 +908,19 @@ export class Backdrop {
     gl.viewport(0, 0, bareSide, bareSide)
     this.paint.aim(p, v, -x, -y)
     gl.uniform2f(p.at('extent'), bareSide, bareSide)
+    gl.uniform4f(p.at('scoop'), ...this.dug)
     this.light(p, v.layer)
     this.paint.screen()
+    gl.uniform4f(p.at('scoop'), 0, 0, 0, 0)
   }
 }
 export const bareSide = 320
+// 手前の地面を掘る面と、掘った底の高さ。物だけを抜く時は掘らない。
+function scoop(cut?: Cut) {
+  const dig = cut?.mode === 2 && !cut.only ? cut : undefined,
+    [x, y, k] = dig?.nearA ?? [0, 0, 0]
+  return [-x, -y, -k, dig?.ceil ?? 0] as const
+}
 function tiles(): Rect[] {
   const out: Rect[] = [],
     n = 4,

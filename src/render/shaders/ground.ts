@@ -194,8 +194,15 @@ void main(){
  vec3 n;
  if(cut){
   n=vec3(0.,0.,1.);
-  // 主人公を見せるために掘った土の断面。
-  if(top-hit.z>.12)ink=${tone.clay}+int(clamp(2.6-(top-hit.z)*2.4+(value(hit*vec3(5.,5.,11.))-.5)*4.,0.,5.));
+  // 主人公を見せるために掘った土の断面。一色に塗ると、地面に黒い板が載って見える。
+  float deep=top-hit.z;
+  if(deep>.12){
+   vec3 e=floor(hit*24.)/24.;
+   float line=e.z*2.6+value(e*vec3(.9,.9,1.))*2.2,grain=value(e*vec3(9.,9.,14.)),stone=value(e*vec3(4.6,4.6,6.4)+40.);
+   float layer=hash(vec2(floor(line),5.)),lift=fract(line)<.12?-1.2:0.;
+   ink=stone>.74?${tone.stone}+int(clamp(1.8+(stone-.74)*18.+grain*1.6-deep*.4,0.,7.))
+    :(layer>.62?${tone.clay}:${tone.earth})+int(clamp(3.+layer*1.4+lift+(grain-.5)*4.6-min(deep*.8,1.3),0.,7.));
+  }
  }else if(side>=0){
   n=side==0?vec3(-float(go.x),0.,0.):vec3(0.,-float(go.y),0.);
   // 岩の中の切り口は、傾いた所の段も側面を描かない。
