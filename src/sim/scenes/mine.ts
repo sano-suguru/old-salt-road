@@ -88,9 +88,9 @@ function falls(g: Game, layer: number) {
   // 石が着いた時に、下にいる者を潰す。
   for (const p of props)
     if (g.flag(landed(p)) && g.once(`mineFell/${p.id}`))
-      crush(g, at(g, layer, p.x, p.y), 2.9, 46, 220)
+      crush(g, at(g, layer, p.x, p.y), 2.9, 20, 220)
   if (g.flag('fell/mineCage') && g.once('mineFell/cage'))
-    crush(g, at(g, layer, cage.x, cage.y), 2.6, 90, 300)
+    crush(g, at(g, layer, cage.x, cage.y), 2.6, 30, 300)
 }
 // 天井の石が落ちる。範囲にいる者は、主人公も巨人も下敷きになる。
 function crush(g: Game, p: Pos, r: number, long: number, harm: number) {
