@@ -833,6 +833,7 @@ export class Backdrop {
       }
       for (const r of strips(mx, my, sheetW, sheetH)) this.fill(into, v, here, r)
     }
+    let patched = false
     if (this.dirty.length && (settle || urgent)) {
       const list = merge(settle ? this.dirty : this.dirty.filter((r) => r.urgent))
       this.dirty = settle ? [] : this.dirty.filter((r) => !r.urgent)
@@ -851,15 +852,18 @@ export class Backdrop {
         else {
           left -= (c.x1 - c.x0) * (c.y1 - c.y0)
           this.fill(this.now, v, this.at, c)
+          patched = true
         }
       }
     }
-    if (this.stale && clock - this.rested > 0.2) {
+    // 描き直した所だけが新しい日影になると、影が四角く途切れて見える。同じコマで残りもそろえる。
+    const uneven = patched && this.stale
+    if (this.stale && (uneven || clock - this.rested > 0.2)) {
       this.stale = false
       this.rested = clock
       this.band = 0
     }
-    if (swapped && !this.band) {
+    if ((swapped || uneven) && !this.band) {
       this.shade(this.now, v, this.at)
       this.band = bands
       if (this.bareAt) this.shadeBare(this.bareAt)

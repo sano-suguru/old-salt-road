@@ -191,7 +191,7 @@ export class Stage {
   private ground!: Ground
   private crowd!: Crowd
   private paint!: Paint
-  private backdrop!: Backdrop
+  backdrop!: Backdrop
   private near!: { albedo: WebGLTexture; bearing: WebGLTexture; depth: WebGLTexture }
   private frames!: {
     moving: WebGLFramebuffer

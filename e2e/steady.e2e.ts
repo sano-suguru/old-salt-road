@@ -97,3 +97,34 @@ test('壁の裏では家を透かし、家に付いた石段の横では透か�
   await stand(805.4, 557.8)
   await expect.poll(cleared, { timeout: 30000 }).toBe(false)
 })
+
+test('後から届いた物の影は、同じコマで画面全体にそろう', async ({ page }) => {
+  await start(page)
+  await page.waitForFunction(
+    () => {
+      const { stage, play } = window.app,
+        { hero } = play!.game.state
+      return stage.ready(hero.x, hero.y)
+    },
+    undefined,
+    { timeout: 60000 },
+  )
+  const busy = await page.evaluate(() => {
+    const { app } = window,
+      play = app.play!,
+      { hero } = play.game.state,
+      { backdrop } = app.stage
+    Object.assign(app, { frame: () => {} })
+    play.paused = true
+    const now = performance.now() / 1000
+    // 塗り直しの間隔より後の時刻で描く。
+    for (let i = 1; i < 12; i++) play.draw(1e-4, now + i)
+    const before = backdrop.busy
+    const far = (o: { x: number; y: number }) => Math.hypot(o.x - hero.x, o.y - hero.y),
+      it = play.game.site.items.filter((o) => !o.layer).toSorted((a, b) => far(a) - far(b))[0]!
+    backdrop.mend(it)
+    play.draw(1e-4, now + 20)
+    return [before, backdrop.busy]
+  })
+  expect(busy).toEqual([false, false])
+})
