@@ -159,3 +159,71 @@ test('住民に話しかけて話を聞き、物を交換し、立ち去れる',
   await pressIn(page, '立ち去る')
   await expect(talk).toHaveCount(0)
 })
+test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動が止まると消える', async () => {
+  const seen = await page.evaluate(async () => {
+    const { Outlook } = await import('../src/view/vista.ts'),
+      out: { id: string; near: number; far: number; still: number }[] = []
+    for (const id of ['village', 'field', 'flower'] as const) {
+      const view = new Outlook(id)
+      // oxlint-disable-next-line no-await-in-loop -- 眺めを1つずつ読む。
+      await view.load('/')
+      const { x, y } = view.marks.find((m) => m.id === 'city')!
+      // 血の筋だけが変わるように、楔をすべて打った後の赤い画素を比べる。
+      const shot = (seconds: number, still = false) => {
+        const far = { day: 0, driven: view.marks.map((m) => m.id), open: false, still }
+        view.draw(far, seconds, 1)
+        return view.canvas.getContext('2d')!.getImageData(0, 0, 640, 360).data
+      }
+      const none = shot(0, true)
+      const spread = (seconds: number) => {
+        const now = shot(seconds)
+        let sum = 0,
+          all = 0
+        for (let i = 0; i < now.length; i += 4) {
+          const v = Math.max(0, now[i]! - none[i]! - 60)
+          sum += v * Math.hypot(((i / 4) % 640) - x, Math.floor(i / 2560) - y)
+          all += v
+        }
+        return all ? sum / all : 0
+      }
+      const quiet = shot(0.9, true)
+      let still = 0
+      for (let i = 0; i < quiet.length; i++) still = Math.max(still, quiet[i]! - none[i]!)
+      out.push({ id, near: spread(1), far: spread(1.7), still })
+    }
+    return out
+  })
+  for (const v of seen) {
+    expect(v.near, v.id).toBeGreaterThan(0)
+    expect(v.far, v.id).toBeGreaterThan(v.near * 1.3)
+    expect(v.still, v.id).toBe(0)
+  }
+})
+test('タイトルの岩では、血管の光が根元から左右の先へ順に届く', async () => {
+  // 血管のある画素を20画素ごとの列に分け、光が届く時間の平均を根元から順に並べる。
+  const sides = await page.evaluate(async () => {
+    const { sights } = await import('../src/view/vista.ts'),
+      [, glow] = await sights('/'),
+      pen = new OffscreenCanvas(glow.width, glow.height).getContext('2d')!
+    pen.drawImage(glow, 0, 0)
+    const half = glow.height / 2,
+      { data } = pen.getImageData(0, half, glow.width, half)
+    return [-1, 1].map((way) => {
+      const bins: { sum: number; n: number }[] = []
+      for (let i = 0; i < data.length; i += 4) {
+        const out = (((i / 4) % glow.width) - 300) * way
+        if (out < 0 || data[i]! < 40) continue
+        const bin = (bins[Math.floor(out / 40)] ??= { sum: 0, n: 0 })
+        bin.sum += data[i + 1]! / 255
+        bin.n++
+      }
+      return bins.filter((b) => b && b.n > 60).map((b) => b.sum / b.n)
+    })
+  })
+  for (const times of sides) {
+    expect(times.length).toBeGreaterThan(3)
+    for (const [i, t] of times.slice(1).entries()) expect(t).toBeGreaterThan(times[i]!)
+    expect(times[0]!).toBeLessThan(0.35)
+    expect(times.at(-1)!).toBeGreaterThan(0.6)
+  }
+})

@@ -572,6 +572,7 @@ export class Passage {
         ahead: title,
         row: title ? isle.row : 78,
         alive: set.still ? 0 : 1,
+        force: 0.4 + 0.6 * set.flash,
         lantern: [320 + bow.x, 180 + bow.y, title ? flicker : 0.55 * flicker],
         rim: title ? 1 : 0.25,
         spot: title

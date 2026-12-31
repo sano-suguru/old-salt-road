@@ -6,7 +6,7 @@ import { fireOf, frames, wispOf } from '../render/sprites.ts'
 import { behind, cutaway, severed } from '../render/cut.ts'
 import { Sight, type Lamp } from '../render/sight.ts'
 import { type Camera } from '../render/screen.ts'
-import { daylight, heartbeat, skyOf } from '../render/sky.ts'
+import { daylight, heartbeat, skyOf, thud } from '../render/sky.ts'
 import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
 import { lasts, where } from '../sim/shade.ts'
@@ -37,7 +37,7 @@ import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
 import { moths } from './moths.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
-import { throb } from './throb.ts'
+import { coursing, flow, throb } from './throb.ts'
 import { Breeze, cells, gust, gale, heading, metres } from './breeze.ts'
 
 const soaked = (kind: string) => kind === 'rain' || kind === 'storm'
@@ -359,10 +359,8 @@ export class Scene {
     const hour = hourOf(state),
       day = daylight(hour)
     const sinceBeat = (g.tick - state.beat.last + k) / rate
-    const thump =
-      state.beat.last >= 0 && sinceBeat < 3.4
-        ? Math.max(0, Math.sin(sinceBeat * 5)) * Math.exp(-sinceBeat * 1.1)
-        : 0
+    const thump = state.beat.last >= 0 ? thud(sinceBeat) : 0,
+      stream = flow(g, k, eye, seconds, o.flash)
     // 心臓が止まった後は脈打たず、神の血の光も失われる。
     const beat =
       state.ending === 'stop'
@@ -397,7 +395,7 @@ export class Scene {
         l.kind === 'blood'
           ? quelled.some(([x, y, far]) => Math.hypot(l.x - x, l.y - y) < far)
             ? 0.12
-            : 0.34 + 0.3 * beat + (l.power > 1 ? 0.35 : 0)
+            : 0.34 + 0.3 * coursing(stream, l.x, l.y) + (l.power > 1 ? 0.35 : 0)
           : 1 - 0.09 * o.flash * (0.5 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3))
       const open = !l.item || !site.room(l)
       const power =
@@ -731,6 +729,7 @@ export class Scene {
       quelled,
       leaks: room && leaks(g, room),
       throb: throb(g, k, o.shake),
+      flow: stream,
       breeze: under ? undefined : { ...this.stir(g, h, k, dt), cells, metres },
       gore: o.gore,
       aided: o.outline,

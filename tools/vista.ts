@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
 import { coast, places, size, veins } from '../src/world/chart.ts'
-import { marksOf, outlooks } from '../src/world/outlooks.ts'
+import { marksOf, outlooks, spread } from '../src/world/outlooks.ts'
 import { survey } from '../src/world/survey.ts'
 import { png } from './png.ts'
 import { arches, cloud2, cloud3, dot, egg, noise3, spires, unit, type V } from './sculpt.ts'
@@ -12,7 +12,7 @@ import { usage } from './usage.ts'
 
 usage(`node tools/vista.ts
 public/packs へ、場所ごとの昼と夜の眺め outlook-場所-Day.png・outlook-場所-Night.png と、
-楔の立つ位置 outlook.json を描く。`)
+楔の立つ位置 outlook.json、大地を走る神の血 outlook-場所.bin を描く。`)
 
 const job = stale(
   'vista',
@@ -26,7 +26,11 @@ const job = stale(
     'src/world/regions',
   ],
   [
-    ...Object.keys(outlooks).flatMap((id) => [`outlook-${id}-Day.png`, `outlook-${id}-Night.png`]),
+    ...Object.keys(outlooks).flatMap((id) => [
+      `outlook-${id}-Day.png`,
+      `outlook-${id}-Night.png`,
+      `outlook-${id}.bin`,
+    ]),
     'outlook.json',
     'endStop.png',
     'endGuard.png',
@@ -277,7 +281,8 @@ function paint({
       g = mix(g, mist[1], far)
       b = mix(b, mist[2], far)
       const v = dry && !water ? sample(away, x, y, 99) : 99,
-        reach = 1.5 + d * 0.0028
+        // 近くの筋は、川のように広がらない幅に抑える。
+        reach = Math.min(1.5 + d * 0.0028, 0.35 + d * 0.0075)
       for (let yy = from; yy < top[sx]!; yy++) {
         const q = 0.93 + noise(sx, yy) * 0.14
         put(sx, yy, r * q, g * q, b * q)
@@ -287,7 +292,7 @@ function paint({
           const power =
             (vein * (0.55 + 0.45 * noise(Math.floor(x / 3), Math.floor(y / 3))) + halo) *
             (1 - far * 0.55) *
-            (1 - wood * 0.55)
+            (1 - wood * 0.8)
           if (power > 0.03) glows.push({ at: yy * W + sx, a: sample(along, x, y, 0), b: power })
         }
       }
@@ -458,8 +463,19 @@ const tint = (list: Light[], page: Float32Array, c: Rgb, k: number) => {
 }
 const views = { Day: day, Night: night }
 for (const [id, v] of Object.entries(outlooks))
-  for (const [name, t] of Object.entries(views))
-    save(`outlook-${id}-${name}`, paint({ ...v, t }).base)
+  for (const [name, t] of Object.entries(views)) {
+    const { base, glows } = paint({ ...v, t })
+    save(`outlook-${id}-${name}`, base)
+    if (t !== night) continue
+    // 位置3バイト、都からの遠さと明るさを1バイトずつ。
+    const bin = Buffer.alloc(glows.length * 5)
+    for (const [i, l] of glows.entries()) {
+      bin.writeUIntLE(l.at, i * 5, 3)
+      bin[i * 5 + 3] = clamp(Math.round(l.a / spread), 0, 255)
+      bin[i * 5 + 4] = clamp(Math.round(l.b * 200), 0, 255)
+    }
+    fs.writeFileSync(path.join(out, `outlook-${id}.bin`), bin)
+  }
 fs.writeFileSync(
   path.join(out, 'outlook.json'),
   JSON.stringify(

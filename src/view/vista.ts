@@ -1,7 +1,8 @@
 import { cloud } from '../art/grain.ts'
 import { isRecord } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
-import type { OutlookId } from '../world/outlooks.ts'
+import { heartbeat, surge } from '../render/sky.ts'
+import { spread, type OutlookId } from '../world/outlooks.ts'
 
 const W = 640,
   H = 360
@@ -12,7 +13,7 @@ const brow = (x: number) => 304 + 7 * Math.sin(x / 83) + 3 * Math.sin(x / 19) - 
 // tools/vista.ts が描いた絵に、動く光を重ねて見せる。
 class Picture {
   readonly canvas = document.createElement('canvas')
-  protected pen: CanvasRenderingContext2D
+  pen: CanvasRenderingContext2D
   constructor() {
     this.canvas.width = W
     this.canvas.height = H
@@ -36,7 +37,12 @@ export type Far = {
   driven: readonly string[]
   // 都の地下が開いたか。
   open: boolean
+  // 鼓動が止まったか。
+  still: boolean
 }
+// 都から far m離れた血の筋の明るさ。
+export const gleam = (far: number, seconds: number, flash: number) =>
+  0.2 + (0.4 + 0.6 * flash) * surge(seconds - far / 420, 0.7)
 // 高い所からの眺め。抜けた楔は血の色に光り、打ち直した楔は暗く立つ。
 export class Outlook extends Picture {
   readonly id: OutlookId
@@ -49,19 +55,20 @@ export class Outlook extends Picture {
   }
   async load(base: string) {
     if (this.day) return
-    const [day, night, marks] = await Promise.all([
+    const [day, night, marks, veins] = await Promise.all([
       fetchPicture(`${base}packs/outlook-${this.id}-Day.png`),
       fetchPicture(`${base}packs/outlook-${this.id}-Night.png`),
       fetch(`${base}packs/outlook.json`).then((r): Promise<unknown> => r.json()),
+      fetch(`${base}packs/outlook-${this.id}.bin`).then((r) => r.arrayBuffer()),
     ])
     const mine = isRecord(marks) ? marks[this.id] : undefined
     if (!Array.isArray(mine) || !mine.every(isMark)) throw Error('眺めを読めない')
     this.day = day
     this.night = night
     this.marks = mine
+    this.veins = new Uint8Array(veins)
   }
-  // beat は鼓動の強さ（0〜1）。
-  draw(far: Far, beat: number, flash: number) {
+  draw(far: Far, seconds: number, flash: number) {
     const { pen, day, night } = this
     if (!day || !night) return
     pen.globalAlpha = 1
@@ -69,7 +76,9 @@ export class Outlook extends Picture {
     pen.globalAlpha = far.day
     pen.drawImage(day, 0, 0)
     pen.globalAlpha = 1
-    const dim = 0.4 + 0.6 * far.day
+    if (far.day < 1 && !far.still) this.course(seconds, flash, 1 - far.day)
+    const beat = far.still ? 0 : heartbeat(seconds),
+      dim = 0.4 + 0.6 * far.day
     for (const m of this.marks) {
       if (m.id === 'city') {
         if (far.open) this.glow(m.x, m.y - 6, 46, 0.5 + 0.5 * beat * flash)
@@ -103,6 +112,30 @@ export class Outlook extends Picture {
       }
     }
     pen.drawImage(this.foreground(Math.round(dim * 50) / 50), 0, 0)
+  }
+  // 大地を走る神の血。鼓動のたびに、都から外へ光が伝わる。1つ5バイトで、位置、都からの遠さ、明るさ。
+  private veins = new Uint8Array(0)
+  private stream = new Picture()
+  private light: ImageData | undefined
+  private course(seconds: number, flash: number, dark: number) {
+    const { veins, stream } = this,
+      light = (this.light ??= new ImageData(W, H)),
+      { data } = light,
+      // 遠さごとの明るさ。
+      lead = Float32Array.from({ length: 256 }, (_, a) => gleam(a * spread, seconds, flash))
+    data.fill(0)
+    for (let q = 0; q < veins.length; q += 5) {
+      const k = (veins[q + 4]! / 200) * lead[veins[q + 3]!]! * dark,
+        i = (veins[q]! | (veins[q + 1]! << 8) | (veins[q + 2]! << 16)) * 4
+      data[i] = data[i]! + 250 * k
+      data[i + 1] = data[i + 1]! + 52 * k * k + 22 * k
+      data[i + 2] = data[i + 2]! + 14 * k * k + 6 * k
+      data[i + 3] = 255
+    }
+    stream.pen.putImageData(light, 0, 0)
+    this.pen.globalCompositeOperation = 'lighter'
+    this.pen.drawImage(stream.canvas, 0, 0)
+    this.pen.globalCompositeOperation = 'source-over'
   }
   private glow(x: number, y: number, r: number, k: number) {
     const { pen } = this

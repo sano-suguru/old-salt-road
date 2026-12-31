@@ -1,4 +1,5 @@
 import { special } from '../../art/tones.ts'
+import { rush } from '../sky.ts'
 
 export const span = 1024
 // 日影の図は72 m四方。1画素の長さは、ずらして使い回せるよう固定する。
@@ -108,5 +109,9 @@ float layers(vec3 world,vec3 normal,float bias){
 export const screen =
   version + `void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0.,1.);}`
 export const bayer = `const float bayer[16]=float[16](.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5);
+`
+// sky.ts の surge と同じ計算。
+export const surge = `float flare(float s,float tail){return s<0.?0.:min(1.,s/${rush.rise})*exp(-s/tail);}
+float surge(float t,float tail){float s=mod(t-${rush.first},${rush.long.toFixed(5)});return max(flare(s,tail),.6*flare(s-${rush.gap},tail));}
 `
 export const lit = { first: special.pane, vein: [special.ember, special.spark] } as const

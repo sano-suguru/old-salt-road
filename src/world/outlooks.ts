@@ -45,6 +45,8 @@ export const outlookOf = (post: string): OutlookId => {
   const id = post.split('/')[1] ?? ''
   return id === 'field' || id === 'flower' ? id : 'village'
 }
+// 神の血の光を記録する時の、1段あたりの都からの距離（m）。
+export const spread = 3.9
 export const pictureSize = { w: 640, h: 360 }
 const targets = {
   field: 'hill',
