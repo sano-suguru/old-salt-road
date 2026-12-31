@@ -6,7 +6,7 @@ import { offers } from '../src/sim/offers.ts'
 import { classes, type ClassId } from '../src/sim/state.ts'
 import { search } from '../src/sim/stores.ts'
 import type { Site } from '../src/world/site.ts'
-import { arena, dummy, mid, order, put, run } from './sim-arena.ts'
+import { arena, dummy, hunting, mid, order, put, run, wall } from './sim-arena.ts'
 
 // 同じ場面を4クラスで試し、得意なクラスだけに差が出ることを確かめる。
 const each = <T>(f: (cls: ClassId) => T): Record<ClassId, T> => ({
@@ -118,6 +118,23 @@ const fallen = (cls: ClassId, shield: boolean) => {
   return { n, spent: 100 - hero.breath }
 }
 
+const rush = (cls: ClassId, shield = true, breath = 100) => {
+  const g = arena({ cls, lay: (s) => [-1.3, 1.3].forEach((y) => s.wall(wall(6, y, 10, 0.3))) }),
+    { hero } = g.state
+  if (shield) hero.left = stackOf('shield')
+  else delete hero.left
+  hero.breath = breath
+  const foes = [-0.7, 0, 0.7].map((y) => put(g, 'walker', 5, y, hunting(g)))
+  let down = 0,
+    held = false
+  run(g, 100, { mx: 1, run: true }, () => {
+    held ||= !!hero.held
+    down = Math.max(down, foes.filter((f) => f.form['fallen']).length)
+    return hero.x > mid.x + 9
+  })
+  return { through: hero.x > mid.x + 9 && !held, down, breath: hero.breath }
+}
+
 describe('クラスの特性', () => {
   it('狩人は足音が小さく、しゃがんでも速い。騎士の足音は大きい', () => {
     const loud = each(steps),
@@ -156,6 +173,28 @@ describe('クラスの特性', () => {
       Object.assign(f, { x: g.state.hero.x + 1, y: g.state.hero.y })
       run(g, 20, (t) => ({ shove: t === 0, aimed: true, aim: 0 }))
       expect(f.form['fallen']).toBeUndefined()
+    }
+  })
+  it('盾を持った騎士は、道を塞ぐ群れへ走り込むと、押し倒して抜ける。息が尽きれば倒せない', () => {
+    const knight = rush('knight')
+    expect(knight.through).toBe(true)
+    expect(knight.down).toBeGreaterThan(1)
+    expect(knight.breath).toBeLessThan(75)
+    expect(rush('knight', false).down).toBe(0)
+    expect(rush('knight', true, 15).down).toBeLessThan(2)
+    for (const c of others('knight')) expect(rush(c).down, c).toBe(0)
+  })
+  it('騎士は、塀の向こうの死者を、押しても走り込んでも倒さない', () => {
+    for (const input of [
+      { mx: 1, run: true },
+      { aim: 0, aimed: true, shove: true },
+    ]) {
+      const g = arena({ cls: 'knight', lay: (s) => s.wall(wall(1.2, 0, 0.1, 4)) })
+      g.state.hero.left = stackOf('shield')
+      const f = put(g, 'walker', 1.75, 0)
+      let down = false
+      run(g, 40, input, () => (down ||= !!f.form['fallen']))
+      expect(down).toBe(false)
     }
   })
   it('騎士は、盾で受けた時に息を失いにくい', () => {

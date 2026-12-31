@@ -13,7 +13,7 @@ import { harmHero } from './hurt.ts'
 import { throb } from './quell.ts'
 import { lay } from './lay.ts'
 import type { Input } from './input.ts'
-import { armOf, begin, follow, hurtFoe, shoot, shove } from './strike.ts'
+import { armOf, begin, charge, follow, hurtFoe, shoot, shove } from './strike.ts'
 import { rate, stageOf, type Foe, type Hero } from './state.ts'
 import { print } from './tracks.ts'
 
@@ -134,6 +134,7 @@ export function moveHero(g: Game, i: Input) {
       h.vy = Math.sin(h.act.aim) * k
     }
   }
+  charge(g, h)
   const before = { x: h.x, y: h.y }
   slide(g, h)
   const moved = Math.hypot(h.x - before.x, h.y - before.y)
