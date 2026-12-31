@@ -44,33 +44,48 @@ export function bearing(x: number, y: number, z: number) {
   return Math.max(1, Math.round((u * 0.5 + 0.5) * 15) + 16 * Math.round((v * 0.5 + 0.5) * 15))
 }
 // 空の画素には、いちばん近い中身までの升の数を入れる。光線はその分をまとめて進む。
+// 1行は最大16升。中身から縦・横・高さの3方向へ1升ずつ広げると、斜めも含む26近傍に届く。
 export function clearance(data: Uint8Array, w: number, d: number, h: number) {
-  const gap = new Uint8Array(w * d * h)
-  for (let i = 0; i < gap.length; i++) gap[i] = data[i * 2] ? 0 : 64
-  const pass = (back: boolean) => {
-    const way = back ? -1 : 1
-    for (let k = back ? h - 1 : 0; back ? k >= 0 : k < h; k += way)
-      for (let j = back ? d - 1 : 0; back ? j >= 0 : j < d; j += way)
-        for (let i = back ? w - 1 : 0; back ? i >= 0 : i < w; i += way) {
-          const at = i + (j + k * d) * w
-          let best = gap[at]!
-          if (!best) continue
-          for (let c = -1; c <= 0; c++)
-            for (let b = -1; b <= (c ? 1 : 0); b++)
-              for (let a = -1; a <= (c || b ? 1 : -1); a++) {
-                const x = i + a * way,
-                  y = j + b * way,
-                  z = k + c * way
-                if (x < 0 || y < 0 || z < 0 || x >= w || y >= d || z >= h) continue
-                const near = gap[x + (y + z * d) * w]! + 1
-                if (near < best) best = near
-              }
-          gap[at] = best
-        }
+  const rows = new Uint16Array(d * h),
+    spread = new Uint16Array(d * h),
+    full = (1 << w) - 1
+  let filled = 0
+  for (let r = 0, at = 0; r < rows.length; r++) {
+    let mask = 0
+    for (let x = 0; x < w; x++, at += 2) if (data[at]) mask |= 1 << x
+    rows[r] = mask
+    if (mask === full) filled++
   }
-  pass(false)
-  pass(true)
-  for (let i = 0; i < gap.length; i++) if (gap[i]) data[i * 2 + 1] = gap[i]!
+  for (let distance = 1; filled < rows.length; distance++) {
+    for (let r = 0; r < rows.length; r++) {
+      let mask = rows[r]!
+      if (r % d > 0) mask |= rows[r - 1]!
+      if (r % d < d - 1) mask |= rows[r + 1]!
+      spread[r] = (mask | (mask << 1) | (mask >> 1)) & full
+    }
+    let changed = false
+    for (let r = 0; r < rows.length; r++) {
+      const old = rows[r]!
+      if (old === full) continue
+      const mask = spread[r]! | (spread[r - d] ?? 0) | (spread[r + d] ?? 0)
+      if (mask === old) continue
+      changed = true
+      rows[r] = mask
+      if (mask === full) filled++
+      // 初めて届いた升だけに距離を書き、中身の向きは残す。
+      let added = mask ^ old
+      while (added) {
+        const x = 31 - Math.clz32(added)
+        data[(r * w + x) * 2 + 1] = distance
+        added ^= 1 << x
+      }
+    }
+    if (!changed) {
+      // 中身が一つもない塊。
+      for (let i = 1; i < data.length; i += 2) data[i] = 64
+      return
+    }
+  }
 }
 
 const band = (base: number, v: number) => base + clamp(Math.floor(v * steps), 0, steps - 1)

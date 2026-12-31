@@ -1065,7 +1065,8 @@ export class App {
   // 1コマ。
   private frame(ms: number) {
     requestAnimationFrame((t) => this.frame(t))
-    const dt = Math.min(0.1, Math.max(0, (ms - this.last) / 1000)),
+    const elapsed = Math.max(0, (ms - this.last) / 1000),
+      dt = Math.min(0.1, elapsed),
       now = ms / 1000
     this.last = ms
     if (document.hidden) return
@@ -1115,8 +1116,9 @@ export class App {
     if (this.mode === 'play') {
       if (this.started < 0) {
         // 行き先が揃うまで暗いまま待つ。長引く時は、進み具合を出す。
-        this.started += dt
-        this.wait += dt
+        // 暗転は実時間で測る。ゲームの進みに設けた上限で引き延ばさない。
+        this.started += elapsed
+        this.wait += elapsed
         const { hero } = play.game.state
         if (this.started >= 0) {
           if (stage.ready(hero.x, hero.y)) {

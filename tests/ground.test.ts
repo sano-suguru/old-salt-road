@@ -62,3 +62,20 @@ it('高さと水位をまとめて送り、区画を入れ替えても環の反�
   move(-plot, plot, 0)
   move(0, 0, 1)
 })
+
+it('通路を選んだ時だけ、次の描画を待たずに移動先の区画を一度ずつ頼む', () => {
+  const gl = new Proxy({}, { get: () => () => ({}) })
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 描画命令は受け流す。
+  const kit = { gl, plane: () => ({}) } as unknown as Kit
+  const asked: string[] = []
+  const request: Quarry['turf'] = (l, x, y) => asked.push(`${l}/${x}/${y}`)
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 先の依頼を処理している間の窓口。
+  const ground = new Ground(kit, { turf: request, room: 0 } as unknown as Quarry)
+  ground.foresee(1, 32, 32, 19)
+  expect(asked).toHaveLength(0)
+  ground.foresee(1, 32, 32, 19, true)
+  ground.foresee(1, 32, 32, 19, true)
+  expect(asked).toHaveLength(36)
+  expect(new Set(asked).size).toBe(36)
+  expect(asked).toContain('1/32/32')
+})

@@ -474,9 +474,13 @@ export class Stage {
     return { left: left + ground.left, all: all + ground.all }
   }
   // 別の場所へ移る前に、行き先の地面と部品を頼んでおく。
-  prepare(x: number, y: number, layer: number) {
-    this.ground.foresee(layer, x, y, 19)
+  prepare(x: number, y: number, layer: number, urgent = false) {
+    this.ground.foresee(layer, x, y, 19, urgent)
     if (!this.site) return
+    // 戸は開閉するので、下の固定物の一覧には入っていない。
+    for (const d of this.site.doors)
+      if (d.layer === layer && Math.hypot(d.x - x, d.y - y) < 21 && this.site.shown(d))
+        this.atlas.want(d.part)
     for (const it of this.site.itemsNear(layer, x - 30, y - 30, x + 30, y + 30, new Set()))
       this.atlas.want(it.part)
     for (const name of this.moving(layer, x, y)) this.atlas.want(name)
@@ -909,7 +913,11 @@ export class Stage {
     const dt = Math.min(0.1, Math.max(0, s.seconds - this.last))
     this.last = s.seconds
     this.atlas.clock++
-    this.layer = s.layer
+    if (this.layer !== s.layer) {
+      this.layer = s.layer
+      this.atlas.changeLayer()
+      for (const t of s.things) this.atlas.want(t.part)
+    }
     paint.gather(s.camera.x, s.camera.y, s.layer)
     // 1コマに送る量は経った時間に合わせる。
     this.atlas.feed(s.hidden ? 900 : Math.max(60, dt * 9000))

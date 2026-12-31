@@ -39,6 +39,7 @@ export class Atlas {
   readonly models = new Map<string, Model>()
   private loading: Loading[] = []
   private asked = new Set<string>()
+  private readonly stale = new Set<string>()
   // 主人公から、その部品を使ういちばん近い物までの距離。入りきらない時は遠い物を諦める。
   private near = new Map<string, number>()
   private skipped = new Set<string>()
@@ -119,6 +120,10 @@ export class Atlas {
     // 今も見えている物は、次のコマで使用中に戻る。
     for (const m of this.models.values()) if (!near.has(m.name)) m.used = -1e6
   }
+  // 階を移ったら前の階の転送を打ち切る。移動先でも使う部品は途中から続ける。
+  changeLayer() {
+    for (const name of this.asked) if (!this.models.has(name)) this.stale.add(name)
+  }
   // 使う部品を頼む。置き終えていれば返す。
   want(name: string): Model | undefined {
     const m = this.models.get(name)
@@ -126,9 +131,14 @@ export class Atlas {
       m.used = this.clock
       return m
     }
+    this.stale.delete(name)
     if (!this.asked.has(name) && !this.skipped.has(name))
       if (
         this.quarry.part(name, (d) => {
+          if (this.stale.delete(name)) {
+            this.asked.delete(name)
+            return
+          }
           const n = d.table.length / 6
           // 近い塊どうしを並べ、まとめて見えるかを調べられるようにする。
           const key = (i: number) => {
@@ -172,8 +182,14 @@ export class Atlas {
     this.kit.gl.activeTexture(gl.TEXTURE0 + 3)
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
     while (budget > 0 && this.loading.length) {
-      const job = this.loading[0]!,
-        { table, data } = job.d,
+      const job = this.loading[0]!
+      if (this.stale.size && this.stale.delete(job.d.name)) {
+        this.loading.shift()
+        for (const s of job.seats) this.leave(s)
+        this.asked.delete(job.d.name)
+        continue
+      }
+      const { table, data } = job.d,
         i = job.order[job.at]!
       const w = table[i * 6 + 3]!,
         d = table[i * 6 + 4]!,

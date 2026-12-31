@@ -43,7 +43,18 @@ test('開始と再開では島を映し、通路では楔だけで待ち、操�
   await pickClass(page, 'knight')
   await playing(page)
   await expect(loading).toBeHidden()
-  await page.evaluate(() => window.app.play!.onnews({ kind: 'cut', long: 14 }))
+  const layer = await page.evaluate(() => {
+    const { game, scene } = window.app.play!
+    const { a, b } = game.site.passages.find((p) => p.id === 'pass/village/rock')!
+    Object.assign(game.state.hero, a, { vx: 0, vy: 0, vz: 0 })
+    scene.eye.jump(game.state.hero)
+    return b.layer
+  })
+  await expect(page.getByText('岩の隙間').first()).toBeVisible({ timeout: 60000 })
+  await page.keyboard.press('KeyE')
+  await page.waitForFunction((to) => window.app.play!.game.state.hero.layer === to, layer, {
+    timeout: 60000,
+  })
   await expect(loading).toBeHidden({ timeout: 60000 })
   await leave(page)
   await resume(page)
