@@ -24,6 +24,32 @@ vec3 locate(vec2 frag,float z){
  return vec3(projection.x*q.x-projection.y*v,projection.y*q.x+projection.x*v,h);
 }
 `
+// 主人公のすぐ外の背景が、どれだけ斑か。1画素の絵に少しずつ重ね、歩く間に値が細かく揺れないようにする。
+// 主人公の色は比べない。傷を受けて白く光る間に値が飛び、輪郭が点滅する。
+export const clutter =
+  version +
+  `
+uniform sampler2D albedo;
+uniform vec3 sunColor;
+uniform float day;
+// 体の中央の画素と、1 m の画素数。
+uniform vec3 subject;
+uniform float ease;
+out vec4 color;
+void main(){
+ const vec3 weigh=vec3(.35,.5,.15);
+ float sky=mix(.4,.6,day),sun=.8*dot(sunColor,weigh);
+ vec3 sum=vec3(0.);
+ for(int j=0;j<32;j++)for(int i=0;i<20;i++){
+  vec4 o=texelFetch(albedo,ivec2(subject.xy+(vec2(i,j)/vec2(19.,31.)-.5)*vec2(1.7,2.7)*subject.z),0);
+  int flags=int(o.a*255.+.5);
+  if(flags>128)continue;
+  float tone=dot(o.rgb,weigh)*(sky+sun*(1.-float((flags-1)&7)/7.));
+  sum+=vec3(tone,tone*tone,1.);
+ }
+ sum/=max(sum.z,1.);
+ color=vec4(smoothstep(.22,.38,sqrt(max(sum.y-sum.x*sum.x,0.))/(sum.x+.02))*ease,0.,0.,ease);
+}`
 // 視界と灯り。表示だけに使い、敵の判定へは戻さない。
 export const seeing = `
 uniform sampler2D reach;
@@ -126,6 +152,8 @@ export const light = (dryGround: boolean) =>
 uniform sampler2D albedo,bearing,depth,moving;
 // 囲む者を抑える度合いと、主人公の輪郭を引く度合い。
 uniform vec2 pressed;
+uniform sampler2D cluttered;
+uniform vec3 subject;
 uniform float aided;
 uniform vec2 slant;
 uniform vec3 moveAt;
@@ -489,17 +517,19 @@ void main(){
    }
    c=mix(c*mix(1.,.6,pressed.x),vec3(.95,.62,.3)*mix(.5,1.1,alarm),border);
   }
- }else if(pressed.y>0.){
-  // 群れに囲まれた時は、主人公の輪郭を明るい線と暗い線で囲む。
+ }else if(pressed.y>0.||distance(gl_FragCoord.xy,subject.xy)<2.2*subject.z){
+  // 群れに囲まれた時と、斑な背景に紛れる時は、主人公の輪郭を明るい線と暗い線で囲む。
+  float lost=texelFetch(cluttered,ivec2(0),0).r;
+  float line=max(pressed.y,.85*lost);
   float border=0.;
   for(int i=0;i<4;i++){
    int o=int(texelFetch(albedo,at+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0),0).a*255.+.5);
    if((o>128)!=self)border=1.;
   }
-  if(self)c+=pressed.y*border*(tile.rgb*.9+vec3(.3,.25,.17));
+  if(self)c=c*(1.+.3*lost*(1.-pressed.y))+line*border*(tile.rgb*.9+vec3(.3,.25,.17));
   // 囲む者は色と明るさを抑え、主人公だけを浮かせる。
-  else if(near>0.)c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(.92,.96,1.04),.45*pressed.x)*(1.-.42*pressed.x)*(1.-pressed.y*.75*border);
-  else c*=1.-pressed.y*.75*border;
+  else if(near>0.)c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(.92,.96,1.04),.45*pressed.x)*(1.-.42*pressed.x)*(1.-line*.75*border);
+  else c*=1.-line*.75*border;
  }
  c+=edge*mix(.22,1.,slick)*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
  if(mist.x>0.){

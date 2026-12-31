@@ -214,6 +214,7 @@ export class Stage {
     slowFace: WebGLFramebuffer[]
     surface: WebGLFramebuffer
     scuffed: WebGLFramebuffer
+    cluttered: WebGLFramebuffer
     lit: WebGLFramebuffer
     floating: WebGLFramebuffer
     trimmed: WebGLFramebuffer
@@ -367,6 +368,7 @@ export class Stage {
       slowFace,
       surface,
       scuffed: kit.target([this.near.albedo]),
+      cluttered: kit.target([kit.plane('cluttered', gl.RGBA8, 1, 1)]),
       lit: kit.target([lit]),
       floating: kit.target([lit]),
       trimmed: kit.target([trimmed]),
@@ -1145,8 +1147,21 @@ export class Stage {
 
     gl.disable(gl.DEPTH_TEST)
     gl.viewport(0, 0, W, H)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.lit)
     this.bindNear()
+    const mid = project(camera, s.hero.x, s.hero.y, s.hero.z + s.hero.tall / 2),
+      subject = [W / 2 + mid.x, H / 2 - mid.y, camera.k] as const
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.cluttered)
+    gl.useProgram(programs.clutter.p)
+    gl.uniform3f(programs.clutter.at('sunColor'), ...s.sky.sun)
+    gl.uniform1f(programs.clutter.at('day'), s.sky.day)
+    gl.uniform3f(programs.clutter.at('subject'), ...subject)
+    gl.uniform1f(programs.clutter.at('ease'), 1 - Math.exp(-dt * 3))
+    gl.viewport(0, 0, 1, 1)
+    gl.enable(gl.BLEND)
+    this.full()
+    gl.disable(gl.BLEND)
+    gl.viewport(0, 0, W, H)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.lit)
     const light = lighting.dry(s) ? programs.dry : programs.light
     paint.aim(light, v, ox, oy)
     paint.cut(light, v.cut)
@@ -1163,6 +1178,7 @@ export class Stage {
     gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
     gl.uniform1f(light.at('aided'), s.aided ? 1 : 0)
     gl.uniform2f(light.at('pressed'), this.crush, Math.max(this.crush, this.loom))
+    gl.uniform3f(light.at('subject'), ...subject)
     gl.uniform1f(light.at('fog'), s.sky.fog)
     gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
     gl.uniform3f(light.at('mist'), s.sky.mist, s.beat, s.seconds)
@@ -1429,6 +1445,7 @@ function compile(kit: Kit) {
     shiftOne: make('shiftOne', screen, post.shiftOne),
     shiftDepth: make('shiftDepth', screen, post.shiftDepth),
     copy: make('copy', screen, post.copy),
+    clutter: make('clutter', screen, lighting.clutter),
     light: make('light', screen, lighting.light(false)),
     dry: make('dry', screen, lighting.light(true)),
     air: make('air', post.spriteVertex, post.spriteColor),
