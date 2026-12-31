@@ -118,13 +118,14 @@ const fallen = (cls: ClassId, shield: boolean) => {
   return { n, spent: 100 - hero.breath }
 }
 
-const rush = (cls: ClassId, shield = true, breath = 100) => {
+const rush = (cls: ClassId, kind = 'runner', shield = true, breath = 100) => {
   const g = arena({ cls, lay: (s) => [-1.3, 1.3].forEach((y) => s.wall(wall(6, y, 10, 0.3))) }),
     { hero } = g.state
   if (shield) hero.left = stackOf('shield')
   else delete hero.left
   hero.breath = breath
-  const foes = [-0.7, 0, 0.7].map((y) => put(g, 'walker', 5, y, hunting(g)))
+  const foes = [-0.7, 0, 0.7].map((y) => put(g, kind, 5, y, hunting(g)))
+  const { hp } = hero
   let down = 0,
     held = false
   run(g, 100, { mx: 1, run: true }, () => {
@@ -132,7 +133,8 @@ const rush = (cls: ClassId, shield = true, breath = 100) => {
     down = Math.max(down, foes.filter((f) => f.form['fallen']).length)
     return hero.x > mid.x + 9
   })
-  return { through: hero.x > mid.x + 9 && !held, down, breath: hero.breath }
+  const through = hero.x > mid.x + 9 && !held
+  return { through, down, breath: hero.breath, lost: hp - hero.hp }
 }
 
 describe('クラスの特性', () => {
@@ -175,14 +177,39 @@ describe('クラスの特性', () => {
       expect(f.form['fallen']).toBeUndefined()
     }
   })
-  it('盾を持った騎士は、道を塞ぐ群れへ走り込むと、押し倒して抜ける。息が尽きれば倒せない', () => {
+  it('盾を持った騎士は、走ってくる死者の群れへ走り込むと、押し倒して抜ける。息が尽きれば倒せない', () => {
     const knight = rush('knight')
     expect(knight.through).toBe(true)
     expect(knight.down).toBeGreaterThan(1)
     expect(knight.breath).toBeLessThan(75)
-    expect(rush('knight', false).down).toBe(0)
-    expect(rush('knight', true, 15).down).toBeLessThan(2)
-    for (const c of others('knight')) expect(rush(c).down, c).toBe(0)
+    expect(rush('knight', 'runner', false).down).toBe(0)
+    expect(rush('knight', 'runner', true, 15).down).toBeLessThan(2)
+    for (const c of others('knight')) {
+      const other = rush(c)
+      expect(other.down, c).toBe(0)
+      expect(knight.lost, c).toBeLessThan(other.lost * 0.3)
+    }
+  })
+  it('騎士が歩く死者の横を走り抜けても、盾がない時より息を多く失わない', () => {
+    const knight = rush('knight', 'walker')
+    expect(knight.through).toBe(true)
+    expect(knight.down).toBe(0)
+    expect(knight.breath).toBeGreaterThan(rush('knight', 'walker', false).breath - 5)
+  })
+  it('騎士が走り込むと、掴む手が届く寸前の歩く死者は倒れる', () => {
+    const g = arena({ cls: 'knight' }),
+      { hero } = g.state
+    hero.left = stackOf('shield')
+    const f = put(g, 'walker', 5, 0, { ...hunting(g), facing: Math.PI })
+    let down = false
+    run(g, 60, { mx: 1, run: true }, () => {
+      const d = f.x - hero.x
+      if (d < 1.6 && !f.act && !down)
+        f.act = { name: 'grab', t: 13, beat: [17, 4, 20], struck: [], aim: Math.PI }
+      return (down ||= !!f.form['fallen'])
+    })
+    expect(down).toBe(true)
+    expect(hero.held).toBeUndefined()
   })
   it('騎士は、塀の向こうの死者を、押しても走り込んでも倒さない', () => {
     for (const input of [
@@ -191,9 +218,14 @@ describe('クラスの特性', () => {
     ]) {
       const g = arena({ cls: 'knight', lay: (s) => s.wall(wall(1.2, 0, 0.1, 4)) })
       g.state.hero.left = stackOf('shield')
-      const f = put(g, 'walker', 1.75, 0)
+      const f = put(g, 'walker', 1.75, 0, { ...hunting(g), facing: Math.PI })
       let down = false
-      run(g, 40, input, () => (down ||= !!f.form['fallen']))
+      run(g, 40, input, () => {
+        // 掴む手が届く寸前の姿勢で、塀のすぐ向こうに立たせ続ける。
+        if (!f.form['fallen'])
+          f.act = { name: 'grab', t: 15, beat: [17, 4, 20], struck: [], aim: Math.PI }
+        return (down ||= !!f.form['fallen'])
+      })
       expect(down).toBe(false)
     }
   })

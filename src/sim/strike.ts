@@ -470,8 +470,16 @@ const topples = (g: Game, h: Hero, f: Foe) => {
     g.space.ray(h.layer, { ...h, z: h.z + 1 }, { ...f, z: f.z + 1 }, 'fly') >= 1
   )
 }
-// 騎士は、盾を持って走ると、ぶつかった死者を押し倒して抜ける。一体ごとに息を大きく使う。
+// 騎士は、盾を持って走ると、向かってきた死者を押し倒して抜ける。一体ごとに息を大きく使う。
 const charging = { breath: 12, speed: 3 } as const
+// 走ってくるか、飛びかかるか、掴む手が届く所か。腕を伸ばし始めただけの死者の横は、息を使わずに走り抜けられる。
+const lunging = (f: Foe) => {
+  if (Math.hypot(f.vx, f.vy) > charging.speed) return true
+  const { act: a } = f
+  if (!a || a.t >= a.beat[0] + a.beat[1]) return false
+  const b = foeOf(f.kind).blows.find((o) => o.name === a.name)
+  return (b?.dash ?? 0) > 2 || (!!b?.grip && a.t >= a.beat[0] - 3)
+}
 export function charge(g: Game, h: Hero) {
   if (h.cls !== 'knight' || !h.running || !h.left || !itemOf(h.left.id).shield) return
   if (Math.hypot(h.vx, h.vy) < charging.speed) return
@@ -480,7 +488,7 @@ export function charge(g: Game, h: Hero) {
     if (h.breath < charging.breath) return
     if (f.dead !== undefined || f.hidden || f.layer !== h.layer || Math.abs(f.z - h.z) > 1) continue
     if (dist(h, f) > foeOf(f.kind).r + 0.75 || Math.abs(wrap(toward(h, f) - way)) > 0.9) continue
-    if (!topples(g, h, f)) continue
+    if (!lunging(f) || !topples(g, h, f)) continue
     // 進む先の左右へはじき、道を空ける。
     const side = way + (wrap(toward(h, f) - way) < 0 ? -0.9 : 0.9)
     f.vx += Math.cos(side) * 5

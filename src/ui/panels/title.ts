@@ -118,7 +118,7 @@ const convicts: Record<ClassId, { crime: string; plea: string; can: string }> = 
   knight: {
     crime: '楔が抜かれるのを見過ごした',
     plea: '止めた。誰も聞かなかっただけだ。',
-    can: '盾を持って走り、群れを押し倒して抜ける。鎧の音で気づかれる。',
+    can: '盾を持って走り、襲ってくる死者を押し倒す。鎧の音で気づかれる。',
   },
   headsman: {
     crime: '生きている者の首を落とした',
