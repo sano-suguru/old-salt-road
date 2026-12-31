@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { H, project, W, type Camera } from '../src/render/screen.ts'
-import { lightAreas, Sight, touches, type Lamp } from '../src/render/sight.ts'
+import { bodyMask, lightAreas, Sight, touches, type Lamp } from '../src/render/sight.ts'
 import { ladder } from '../src/view/camera.ts'
 
 const camera: Camera = { x: 100, y: 200, z: 1, k: 24, angle: Math.PI / 6 }
@@ -99,4 +99,28 @@ it('隣の区画をまとめても、灯りの範囲と遮りの行を保ち、�
         }
     }
   }
+})
+
+it('人物が区画の外にいても、その区画へ影を落とす灯りと主人公の順番を保つ', () => {
+  const s = new Sight()
+  s.count = 12
+  s.lamps.set([105, 200, 1, 1], 44)
+  s.hues[47] = 4
+  const figures = [100, 97, 109.2, 111].map((x) => ({ x, y: 200, z: 1, tall: 1.7 }))
+  const visible = bodyMask({ ...camera, angle: 0 }, s, figures)
+  const corner = { x: 0, y: 0, w: 80, h: 80, mask: 0 }
+  expect(visible(corner)).toBe(0)
+  expect(visible({ ...corner, mask: 1 << 11 })).toBe(0b0101)
+  expect(visible({ ...corner, x: 210, y: 160, w: 20 })).toBe(0b0011)
+})
+
+it('離れた大きな敵が横穴の天井を照らす範囲を残し、人物の上限は変えない', () => {
+  const figures = Array.from({ length: 9 }, (_, i) => ({
+    x: 100,
+    y: 200,
+    z: 1,
+    tall: i >= 7 ? 6 : 1.7,
+  }))
+  const visible = bodyMask(camera, new Sight(), figures)
+  expect(visible({ x: 0, y: 0, w: 80, h: 80, mask: 0 })).toBe(0b10000001)
 })

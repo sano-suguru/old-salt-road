@@ -700,31 +700,46 @@ export class Backdrop {
     const m = this.paint.atlas.models.get(it.part)
     if (!m) return
     if (this.view?.layer === it.layer) this.touch(viewBounds(it, m.lo, m.hi, this.view), urgent)
-    if (this.making) this.making.left = tiles()
+    if (this.making) this.making.left = sheets.slice()
     this.bareAt = undefined
   }
   // 地面の一区画を描き直す。
   relay(x: number, y: number, side: number, z0: number, z1: number) {
     if (!this.view) return
     if (!this.view.layer) this.sun.relay(x, y, side, z0, z1)
-    const { k, angle, tilt: down } = this.view,
-      sinB = Math.sin(down),
-      cosB = Math.cos(down),
-      ca = Math.cos(angle),
-      sa = Math.sin(angle),
-      cx = x + side / 2,
-      cy = y + side / 2,
-      w = (side / 2) * (Math.abs(ca) + Math.abs(sa))
-    const u = cx * ca - cy * sa,
-      v = cx * sa + cy * ca
-    this.touch({
-      x0: (u - w) * k,
-      x1: (u + w) * k,
-      y0: ((v - w) * sinB - z1 * cosB) * k,
-      y1: ((v + w) * sinB - z0 * cosB) * k,
-    })
-    if (this.making) this.making.left = tiles()
-    this.bareAt = undefined
+    const bounds = (view: View) => {
+      const { k, angle, tilt: down } = view,
+        sinB = Math.sin(down),
+        cosB = Math.cos(down),
+        ca = Math.cos(angle),
+        sa = Math.sin(angle),
+        cx = x + side / 2,
+        cy = y + side / 2,
+        w = (side / 2) * (Math.abs(ca) + Math.abs(sa))
+      const u = cx * ca - cy * sa,
+        v = cx * sa + cy * ca
+      return {
+        x0: (u - w) * k,
+        x1: (u + w) * k,
+        y0: ((v - w) * sinB - z1 * cosB) * k,
+        y1: ((v + w) * sinB - z0 * cosB) * k,
+      }
+    }
+    const here = bounds(this.view)
+    this.touch(here)
+    // 新しく届いた地面が映る区画だけを、切り替え先の倍率と向きで選び直す。
+    const m = this.making
+    if (m) {
+      const next = bounds(m.view)
+      for (const tile of sheets)
+        if (!m.left.includes(tile) && meets(this.area(tile, m.at), next)) m.left.unshift(tile)
+    }
+    const old = this.bareAt
+    if (old) {
+      const h = bareSide / 2
+      if (meets(here, { x0: old.x - h, y0: old.y - h, x1: old.x + h, y1: old.y + h }))
+        this.bareAt = undefined
+    }
   }
   private touch(b: Rect, urgent = false) {
     const { at } = this
@@ -782,7 +797,8 @@ export class Backdrop {
     if (this.view.key !== want.key) {
       const m = this.making
       const far = m && Math.max(Math.abs(m.at.x - to.x), Math.abs(m.at.y - to.y)) > margin - 8
-      if (!m || m.view.key !== want.key || far) this.making = { view: want, at: to, left: tiles() }
+      if (!m || m.view.key !== want.key || far)
+        this.making = { view: want, at: to, left: sheets.slice() }
     } else this.making = undefined
     if (this.making) {
       const m = this.making
@@ -941,6 +957,7 @@ function scoop(cut?: Cut) {
     [x, y, k] = dig?.nearA ?? [0, 0, 0]
   return [-x, -y, -k, dig?.ceil ?? 0] as const
 }
+const sheets = tiles()
 function tiles(): Rect[] {
   const out: Rect[] = [],
     n = 4,

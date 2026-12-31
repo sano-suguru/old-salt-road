@@ -171,3 +171,33 @@ it('日影と天井の図の外側を直しても、今見えている面の影�
   expect(shadows).toHaveBeenCalledTimes(2)
   expect(shade).toHaveBeenCalledTimes(1)
 })
+
+it('倍率を切り替える間に遠い地面が続けて届いても、同じ区画を描き直さない', () => {
+  const { b, draw, fill } = setup()
+  const next = { ...b.view!, key: 'next', k: 14 }
+  expect(draw(1.1, next)).toBe(false)
+  for (const y of [-16, -8, 0, 8]) b.relay(30, y, 8, 0, 3)
+  expect(draw(1.2, next)).toBe(true)
+  expect(fill.mock.calls.filter(([v]) => v === next)).toHaveLength(8)
+})
+
+it('今の画面の外でも、次の向きで地面が映る区画だけは重ねて予約する', () => {
+  const { b, draw, fill } = setup()
+  const next = { ...b.view!, key: 'turn', angle: Math.PI / 2, k: 14 }
+  expect(draw(1.1, next)).toBe(false)
+  // 今は右端の外、回転後は左下の描き終えた区画。
+  b.relay(20, 3, 1, 0, 1)
+  b.relay(21, 3, 1, 0, 1)
+  expect(draw(1.2, next)).toBe(true)
+  expect(fill.mock.calls.filter(([v]) => v === next)).toHaveLength(9)
+})
+
+it('透かして見せる地面は、その範囲に届く変化だけで捨てる', () => {
+  const { b } = setup()
+  const old = { x: 140, y: 0, key: 'wall/one' }
+  b.bareAt = old
+  b.relay(-8, 0, 1, 0, 1)
+  expect(b.bareAt).toBe(old)
+  b.relay(12, 0, 1, 0, 1)
+  expect(b.bareAt).toBeUndefined()
+})

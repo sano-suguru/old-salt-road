@@ -46,7 +46,7 @@ import * as terrain from './shaders/ground.ts'
 import * as lighting from './shaders/light.ts'
 import * as coast from './shaders/offing.ts'
 import * as post from './shaders/post.ts'
-import { chartCells, chartMetres, lightAreas, type Sight } from './sight.ts'
+import { bodyMask, chartCells, chartMetres, lightAreas, type Sight } from './sight.ts'
 import { sheetTall, sheetWide, sprites } from './sprites.ts'
 
 const two = <T>(make: () => T): [T, T] => [make(), make()]
@@ -199,7 +199,7 @@ const turnover = 6
 type Slow = { key: string; x: number; y: number; age: number; boxes: Patch[] }
 export class Stage {
   readonly canvas: HTMLCanvasElement
-  private readonly lights = new Float32Array(4 * lampLimit)
+  private readonly lights = new Float32Array(4 * Math.max(lampLimit, bodyLimit))
   private kit!: Kit
   private programs!: ReturnType<typeof compile>
   private atlas!: Atlas
@@ -493,14 +493,32 @@ export class Stage {
     gl.bindVertexArray(this.blank)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  private patches(p: Program, sight: Sight, camera: Camera) {
+  private patches(p: Program, sight: Sight, camera: Camera, figures: Shot['figures']) {
     const { gl } = this.kit,
+      visible = bodyMask(camera, sight, figures),
       areas = lightAreas(camera, sight).toSorted((a, b) => a.mask - b.mask)
     if (areas.length > 1) gl.enable(gl.SCISSOR_TEST)
     const slots: number[] = []
-    let sent = -1
+    let sent = -1,
+      last = -1
     // 同じ組み合わせの区画を続けて描けば、灯りを送り直さずに済む。
-    for (const { x, y, w, h, mask } of areas) {
+    for (const area of areas) {
+      const { x, y, w, h, mask } = area
+      const bits = visible(area)
+      if (bits !== last) {
+        last = bits
+        let n = 0
+        for (let i = 0; i < bodyLimit; i++) {
+          if (!(bits & (1 << i))) continue
+          const f = figures[i]!
+          this.lights[n++] = f.x
+          this.lights[n++] = f.y
+          this.lights[n++] = f.z
+          this.lights[n++] = f.tall
+        }
+        gl.uniform1i(p.at('bodyCount'), n / 4)
+        if (n) gl.uniform4fv(p.at('bodies'), this.lights, 0, n)
+      }
       if (mask !== sent) {
         sent = mask
         slots.length = 0
@@ -1161,15 +1179,7 @@ export class Stage {
       gl.uniform4fv(light.at('leaks'), leaks.lamps.flat())
       if (leaks.shades.length) gl.uniform2fv(light.at('shades'), leaks.shades.flat())
     }
-    const n = Math.min(bodyLimit, s.figures.length),
-      figures = new Float32Array(bodyLimit * 4)
-    for (let i = 0; i < n; i++) {
-      const f = s.figures[i]!
-      figures.set([f.x, f.y, f.z, f.tall], i * 4)
-    }
-    gl.uniform4fv(light.at('bodies'), figures)
-    gl.uniform1i(light.at('bodyCount'), n)
-    this.patches(light, s.sight, camera)
+    this.patches(light, s.sight, camera, s.figures)
 
     if (s.air.count) {
       const p = programs.air

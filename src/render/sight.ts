@@ -3,7 +3,7 @@ import type { Cave } from '../world/cave.ts'
 import type { Box, Pos } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
 import { H, W, project, type Camera } from './screen.ts'
-import { lampLimit, rays } from './shaders/common.ts'
+import { bodyLimit, lampLimit, rays } from './shaders/common.ts'
 import { Thicket } from './thicket.ts'
 
 // 主人公に見える範囲と、灯りの届く範囲。表示だけに使い、敵の判定へは戻さない。
@@ -451,4 +451,41 @@ export function lightAreas(camera: Camera, sight: Sight) {
     }
   }
   return areas
+}
+
+// 足元の影と輪郭が映る区画に加え、体が遮る可能性のある灯りの区画にも残す。
+export function bodyMask(
+  camera: Camera,
+  sight: Sight,
+  figures: readonly { x: number; y: number; z: number; tall: number }[],
+) {
+  const bodies = figures.slice(0, bodyLimit).map(({ x, y, z, tall }) => {
+    const mid = project(camera, x, y, z + tall / 2)
+    // 足元から頭上までを囲む球。高さ5 m超の敵は横穴の天井の暗さにも関わる。
+    const r =
+      tall > 5
+        ? Infinity
+        : Math.hypot(Math.max(0.8, tall * 0.46) + 0.3, tall / 2 + 0.4) * camera.k + 3
+    let lamps = 0
+    for (let i = 0; i < sight.count; i++) {
+      const j = 4 * i
+      // 光線からの距離は、影の半幅とぼかしを足しても0.41 m以内。
+      if (Math.hypot(x - sight.lamps[j]!, y - sight.lamps[j + 1]!) <= sight.hues[j + 3]! + 0.5)
+        lamps |= 1 << i
+    }
+    return { x: W / 2 + mid.x, y: H / 2 - mid.y, r, lamps }
+  })
+  return ({ x, y, w, h, mask }: Area) => {
+    let bits = 0
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i]!
+      if (
+        b.lamps & mask ||
+        (Math.abs(b.x - x - w / 2) <= w / 2 + b.r && Math.abs(b.y - y - h / 2) <= h / 2 + b.r)
+      )
+        bits |= 1 << i
+    }
+    // シェーダーは先頭の体だけを主人公として扱う。
+    return bits ? bits | 1 : 0
+  }
 }
