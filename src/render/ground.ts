@@ -109,11 +109,16 @@ export class Ground {
       }
     return { left, all }
   }
-  foresee(layer: number, x: number, y: number, r: number) {
+  foresee(layer: number, x: number, y: number, r: number, urgent = false) {
+    // 行き先が決まった時だけ、次の描画を待たずに画面内の区画をまとめて頼む。
+    if (urgent) {
+      this.ask(layer, x, y, r, true)
+      return
+    }
     if (this.soon.some((p) => p.layer === layer && Math.hypot(p.x - x, p.y - y) < 1)) return
     this.soon.push({ layer, x, y, r })
   }
-  private ask(layer: number, x: number, y: number, r: number) {
+  private ask(layer: number, x: number, y: number, r: number, urgent = false) {
     const list: [number, number, number][] = []
     for (let i = Math.floor((x - r) / plot); i <= Math.floor((x + r) / plot); i++)
       for (let j = Math.floor((y - r) / plot); j <= Math.floor((y + r) / plot); j++)
@@ -133,7 +138,7 @@ export class Ground {
         continue
       }
       if (this.asked.has(k)) continue
-      if (!this.quarry.room) {
+      if (!urgent && !this.quarry.room) {
         left++
         continue
       }

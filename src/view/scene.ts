@@ -186,7 +186,15 @@ export class Scene {
     this.extra.push(...this.figments.step(g, (x, y) => this.sight.sees({ ...state.hero, x, y })))
     for (const n of g.news) if (n.kind === 'shake') this.eye.shake(n.force, n.long)
     this.sync(g)
-    if (g.tick % 20 === 0) this.foresee(g)
+    // 通路を選んだら、次の定期確認を待たずに行き先を準備する。
+    const { task } = state.hero
+    if (task?.act === 'pass' && task.t === 1) {
+      const pass = g.site.passages.find((p) => p.id === task.target)
+      if (pass) {
+        const to = task.data === 'b' ? pass.a : pass.b
+        this.stage.prepare(to.x, to.y, to.layer, true)
+      }
+    } else if (g.tick % 20 === 0) this.foresee(g)
   }
   // 近くの出入口の先を、入る前に頼んでおく。倒れた後は、次に映すクラス選択の場所を頼む。
   private foresee(g: Game) {

@@ -36,3 +36,26 @@ it('場所を移った直後でも、前の場所の部品を空けて新しい�
   settle(a, there)
   expect(there.every((n) => a.models.has(n))).toBe(true)
 })
+
+it('前の階だけで使う部品は転送途中の場所を空け、戻った時に頼み直せる', () => {
+  const a = new Atlas(kit, quarry, {})
+  a.want('家')
+  a.feed(2)
+  expect(a.full).toBeGreaterThan(0)
+  a.changeLayer()
+  a.feed(2)
+  expect(a.full).toBe(0)
+  expect(a.busy).toBe(0)
+  settle(a, ['家'])
+  expect(a.models.has('家')).toBe(true)
+})
+
+it('次の階でも使う部品は残りだけを転送する', () => {
+  const a = new Atlas(kit, quarry, {})
+  a.want('戸')
+  a.feed(2)
+  a.changeLayer()
+  a.want('戸')
+  a.feed((blocks - 1) * 2)
+  expect(a.models.has('戸')).toBe(true)
+})
