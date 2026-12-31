@@ -61,3 +61,16 @@ describe('草に遮られる視界', () => {
     expect(past(0.1, 0.4)).toBe(false)
   })
 })
+
+it('視界の向きの境にある壁は両側を遮り、目線が壁を越えると見通せる', () => {
+  const g = arena(),
+    sight = new Sight()
+  for (const x of [-4, 4]) for (const y of [-4, 4]) g.site.wall(wall(x, y, 0.7, 0.7, { z1: 1.3 }))
+  for (const crouch of [true, false]) {
+    sight.look(g.space, { layer: 0, ...mid, z: 0, facing: 0, storey: '', crouch }, 1, 18)
+    for (const x of [-4, 4])
+      for (const y of [-4, 4])
+        for (const offset of [-0.02, 0.02])
+          expect(sight.free(Math.atan2(y, x) + offset) < 8).toBe(crouch)
+  }
+})

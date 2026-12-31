@@ -16,6 +16,8 @@ function segment(out: Float32Array, at: number, ax: number, ay: number, bx: numb
       y0 = f < 2 ? ay : ax,
       x1 = (f < 2 ? bx : by) * sign,
       y1 = f < 2 ? by : bx
+    // 両端が同じ境界の外なら、この向きへは投影されない。
+    if ((x0 < y0 && x1 < y1) || (x0 < -y0 && x1 < -y1) || (x0 < 0.02 && x1 < 0.02)) continue
     // |y| <= x の楔へ切り詰める。
     let t0 = 0,
       t1 = 1
@@ -166,9 +168,15 @@ export class Sight {
 
   private cast(space: Space, at: number, p: Pos, r: number, height: number, eye: boolean) {
     this.reach.fill(99, at, at + row)
-    space.within(p.layer, p.x, p.y, r, this.boxes)
+    space.within(
+      p.layer,
+      p.x,
+      p.y,
+      r,
+      this.boxes,
+      (b) => !b.open && (!eye || b.look) && b.z0 <= height && height <= b.z1,
+    )
     for (const b of this.boxes) {
-      if (b.open || (eye && !b.look) || b.z0 > height || b.z1 < height) continue
       if (eye && slender(space, b)) continue
       const ax = b.c * b.hw,
         ay = b.s * b.hw,

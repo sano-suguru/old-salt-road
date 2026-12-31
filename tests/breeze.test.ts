@@ -3,7 +3,7 @@ import { partOf } from '../src/world/site.ts'
 import { Air } from '../src/render/air.ts'
 import type { Lamp } from '../src/sim/game.ts'
 import { airs } from '../src/view/airs.ts'
-import { Breeze, cells, gust, metres, gale, surge } from '../src/view/breeze.ts'
+import { Breeze, cells, gust, heading, metres, gale, surge } from '../src/view/breeze.ts'
 import { Effects } from '../src/view/effects.ts'
 import { moths } from '../src/view/moths.ts'
 import { regions } from '../src/world/regions/index.ts'
@@ -40,6 +40,34 @@ describe('風', () => {
       later += Math.abs(breath(t, 0) - breath(t + (7 * 0.94) / 7, 7))
     }
     expect(later).toBeLessThan(same * 0.6)
+  })
+  it('風の図が負の座標や端をまたいでも、周りの4点から同じ強さと向きを求める', () => {
+    const b = new Breeze(),
+      cell = metres / cells
+    for (const c of [
+      { x: -0.2, y: -3 },
+      { x: 417.6, y: 237.5 },
+    ]) {
+      b.update(c, 7, 1 / 60, 0.8, [])
+      const left = Math.floor(c.x / cell) - cells / 2,
+        top = Math.floor(c.y / cell) - cells / 2
+      const wind = (i: number, j: number) =>
+        Math.fround(gale(7, 0.8, (left + i) * cell, (top + j) * cell))
+      for (const i of [0, 7, 8, 43, 111])
+        for (const j of [0, 1, 38, 95, 111]) {
+          const x = i - (i % 8),
+            y = j - (j % 8),
+            u = (i - x) / 8,
+            v = (j - y) / 8
+          const s =
+            (wind(x, y) * (1 - u) + wind(x + 8, y) * u) * (1 - v) +
+            (wind(x, y + 8) * (1 - u) + wind(x + 8, y + 8) * u) * v
+          const at = (slot((left + i + 0.5) * cell) + slot((top + j + 0.5) * cell) * cells) * 4
+          expect(b.data.slice(at, at + 3)).toEqual(
+            new Uint8Array([128 + 100 * s * heading[0], 128 + 100 * s * heading[1], 255 * s]),
+          )
+        }
+    }
   })
   it('通った所の草は体から外へ倒れ、離れると起きる', () => {
     const b = new Breeze(),

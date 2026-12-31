@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { at, bone, chain, frame, pointing, type Vec } from '../src/body/core/rig.ts'
 import { casting } from '../src/body/dead/walker.ts'
 import { bodies, Cast, Volumes, type Subject } from '../src/body/index.ts'
 import { settleSeat } from '../src/sim/foes/spawn.ts'
@@ -50,7 +51,18 @@ const workingHands = (routine: string, scared = false) => {
   if (scared) s.act = { name: 'cower', t: 1, wind: 0.2, hit: 10, rest: 0.2, power: 0 }
   return cast.draw(new Volumes(), s, 4).hands
 }
+const expectPoint = (p: Vec, q: Vec) => p.forEach((v, i) => expect(v).toBeCloseTo(q[i]!, 12))
 describe('体の姿', () => {
+  test('姿勢を合成しても、手足と道具の付け根や先端がずれない', () => {
+    const root = frame(3, -5, 2, 0.7, -0.4, 0.3, 1.25),
+      from = [1, 2, 3] as const,
+      tip = [4, 2, -1] as const
+    const leg = chain(root, bone(from, tip, [1, 0, 0], 2)),
+      tool = chain(root, pointing(from, [3, 0, -4], [0, 0, 1], 2))
+    for (const m of [leg, tool]) expectPoint(at(m, [0, 0, 0]), at(root, from))
+    expectPoint(at(leg, [0, 0, -2.5]), at(root, tip))
+    expectPoint(at(tool, [2.5, 0, 0]), at(root, tip))
+  })
   test.each([...kinds, ...foes])('%s は、どの動作と向きでも行列が有限になる', (kind) => {
     const names = foes.includes(kind) ? seizes : [...deeds, ...strikes]
     for (const name of names)
