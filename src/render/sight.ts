@@ -2,7 +2,7 @@ import { clamp, wrap } from '../core/math.ts'
 import type { Cave } from '../world/cave.ts'
 import type { Box, Pos } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
-import { H, W, project, type Camera } from './screen.ts'
+import { H, W, project, tilt, type Camera } from './screen.ts'
 import { bodyLimit, lampLimit, rays } from './shaders/common.ts'
 import { Thicket } from './thicket.ts'
 
@@ -409,48 +409,100 @@ export class Sight {
   }
 }
 
-// 80画素ごとに届く灯りを選ぶ。隣と同じ組み合わせなら境を消し、一度に描く。
 // ビットの位置は遮りの表の行。灯りが消えて空いた行は詰めない。
 type Area = { x: number; y: number; w: number; h: number; mask: number }
 export function lightAreas(camera: Camera, sight: Sight) {
-  const tileSize = 80
-  if (!sight.count) return [{ x: 0, y: 0, w: W, h: H, mask: 0 }]
-  const lamps = []
+  const lamps: { bit: number; x: number; y: number; rr: number; bottom: number; top: number }[] = []
+  let everywhere = 0
+  const angle = camera.tilt ?? tilt,
+    down = Math.abs(Math.sin(angle)),
+    up = Math.cos(angle)
   for (let i = 0; i < sight.count; i++) {
     const k = 4 * i
     if (sight.lamps[k + 3]! <= 0) continue
-    const at = project(camera, sight.lamps[k]!, sight.lamps[k + 1]!, sight.lamps[k + 2]!)
+    // 光の筋は高さによらず届く。
+    if (sight.cones[k + 3]) {
+      everywhere |= 1 << i
+      continue
+    }
+    const z = sight.lamps[k + 2]!,
+      at = project(camera, sight.lamps[k]!, sight.lamps[k + 1]!, z),
+      x = at.x + W / 2,
+      y = H / 2 - at.y,
+      r = sight.hues[k + 3]! * camera.k
+    // 部屋の上下限と光の球の両方に収め、カメラを画素に合わせる分を残す。
+    const low = (sight.storeys[3 * i]! - z) * camera.k * up,
+      high = (sight.storeys[3 * i + 1]! - z) * camera.k * up
     lamps.push({
       bit: 1 << i,
-      x: at.x + W / 2,
-      y: H / 2 - at.y,
-      // 光の筋は高さを問わず届く。カメラを画素に合わせる分、半径に余裕を持たせる。
-      r: sight.cones[k + 3] ? Infinity : sight.hues[k + 3]! * camera.k + 3,
+      x,
+      y,
+      rr: (r + 3) ** 2,
+      bottom: y + Math.min(low, high) - r * down - 3,
+      top: y + Math.max(low, high) + r * down + 3,
     })
   }
-  const areas: Area[] = []
-  for (let y = 0; y < H; y += tileSize) {
-    const strip: Area[] = []
-    for (let x = 0; x < W; x += tileSize) {
-      let mask = 0
-      for (const l of lamps) {
-        const dx = l.x - clamp(l.x, x, x + tileSize),
-          dy = l.y - clamp(l.y, y, y + tileSize)
-        if (Math.hypot(dx, dy) < l.r) mask |= l.bit
-      }
-      const left = strip.at(-1)
-      if (left?.mask === mask) left.w += tileSize
-      else strip.push({ x, y, w: tileSize, h: Math.min(tileSize, H - y), mask })
+
+  // 各辺から、灯りが届かない帯を切り取ったときに省ける画素数を数える。
+  const inspect = (x: number, y: number, w: number, h: number) => {
+    const gaps: number[][] = [[], [], [], []]
+    let mask = everywhere
+    for (const l of lamps) {
+      if (l.top <= y || l.bottom >= y + h) continue
+      const dx = l.x - clamp(l.x, x, x + w),
+        dy = l.y - clamp(l.y, Math.max(y, l.bottom), Math.min(y + h, l.top))
+      if (dx * dx + dy * dy >= l.rr) continue
+      mask |= l.bit
+      const rx = Math.sqrt(l.rr - dy * dy),
+        ry = Math.sqrt(l.rr - dx * dx)
+      gaps[0]!.push(l.x - rx - x)
+      gaps[1]!.push(x + w - l.x - rx)
+      gaps[2]!.push(Math.max(l.y - ry, l.bottom) - y)
+      gaps[3]!.push(y + h - Math.min(l.y + ry, l.top))
     }
-    for (const r of strip) {
-      const below = areas.findLast(
-        (a) => a.y + a.h === y && a.x === r.x && a.w === r.w && a.mask === r.mask,
-      )
-      if (below) below.h += r.h
-      else areas.push(r)
+    let gain = 0,
+      across = false,
+      cut = 0
+    for (const [edgeIndex, lengths] of gaps.entries()) {
+      // 長い順なら、先頭から i までの灯りはどれもこの幅の帯に届かない。
+      lengths.sort((a, b) => b - a)
+      for (let i = 0; i < lengths.length; i++) {
+        const span = Math.floor(lengths[i]!)
+        if (span <= 0) break
+        // 円が辺に接するとき、丸めで区画と同じ幅になることがある。
+        if (span >= (edgeIndex < 2 ? w : h)) continue
+        const saved = span * (i + 1) * (edgeIndex < 2 ? h : w)
+        if (saved > gain) {
+          gain = saved
+          across = edgeIndex < 2
+          cut = edgeIndex % 2 ? (across ? w : h) - span : span
+        }
+      }
+    }
+    return { area: { x, y, w, h, mask }, gain, across, cut }
+  }
+  // 以前の80画素格子と同じ最大40回の描画で、効果の大きい境から選ぶ。
+  const parts = [inspect(0, 0, W, H)]
+  while (parts.length < 40) {
+    let best = 0
+    for (let i = 1; i < parts.length; i++) if (parts[i]!.gain > parts[best]!.gain) best = i
+    const {
+      area: { x, y, w, h },
+      gain,
+      across,
+      cut,
+    } = parts[best]!
+    // 灯り1個で40画素四方に満たない節約なら、描画命令を増やさない。
+    if (gain < 1600) break
+    if (across) {
+      parts[best] = inspect(x, y, cut, h)
+      parts.push(inspect(x + cut, y, w - cut, h))
+    } else {
+      parts[best] = inspect(x, y, w, cut)
+      parts.push(inspect(x, y + cut, w, h - cut))
     }
   }
-  return areas
+  return parts.map((p) => p.area)
 }
 
 // 足元の影と輪郭が映る区画に加え、体が遮る可能性のある灯りの区画にも残す。

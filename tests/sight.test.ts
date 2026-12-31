@@ -51,7 +51,7 @@ it('灯りがない横穴と、画面全体を照らす光の筋はそれぞれ�
   expect(lightAreas(camera, s)).toEqual([{ x: 0, y: 0, w: W, h: H, mask: 0 }])
 })
 
-it('隣の区画をまとめても、灯りの範囲と遮りの行を保ち、全画素を一度ずつ描く', () => {
+it('灯りに合わせて区画を分けても、届く範囲と遮りの行を保ち、全画素を一度ずつ描く', () => {
   const s = new Sight()
   s.count = 12
   for (let i = 0; i < s.count; i++) {
@@ -60,6 +60,7 @@ it('隣の区画をまとめても、灯りの範囲と遮りの行を保ち、�
       4 * i,
     )
     s.hues[4 * i + 3] = 3 + (i % 4) * 2
+    s.storeys.set([-999, 999, i], 3 * i)
   }
   for (const k of ladder) {
     for (const angle of [0, Math.PI / 6, Math.PI / 2, Math.PI * 1.5]) {
@@ -67,36 +68,75 @@ it('隣の区画をまとめても、灯りの範囲と遮りの行を保ち、�
       const areas = lightAreas(c, s)
       expect(areas.length).toBeLessThanOrEqual(40)
       let painted = 0
-      for (const r of areas) {
+      for (const [index, r] of areas.entries()) {
+        expect([r.x, r.y, r.w, r.h].every(Number.isInteger)).toBe(true)
         expect(r.x).toBeGreaterThanOrEqual(0)
         expect(r.y).toBeGreaterThanOrEqual(0)
+        expect(r.w).toBeGreaterThan(0)
+        expect(r.h).toBeGreaterThan(0)
         expect(r.x + r.w).toBeLessThanOrEqual(W)
         expect(r.y + r.h).toBeLessThanOrEqual(H)
+        expect(
+          areas
+            .slice(0, index)
+            .some((a) => a.x < r.x + r.w && r.x < a.x + a.w && a.y < r.y + r.h && r.y < a.y + a.h),
+        ).toBe(false)
         painted += r.w * r.h
+        let mask = 0
+        for (let i = 0; i < s.count; i++) {
+          const j = 4 * i,
+            p = project(c, s.lamps[j]!, s.lamps[j + 1]!, s.lamps[j + 2]!),
+            dx = p.x + W / 2 - r.x,
+            dy = H / 2 - p.y - r.y
+          if (
+            s.lamps[j + 3]! > 0 &&
+            Math.hypot(Math.max(-dx, dx - r.w, 0), Math.max(-dy, dy - r.h, 0)) <
+              s.hues[j + 3]! * k + 3
+          )
+            mask |= 1 << i
+        }
+        expect(r.mask).toBe(mask)
       }
       expect(painted).toBe(W * H)
-      // 以前と同じ80画素ごとの選び方で、最上段の半分の高さの区画も調べる。
-      for (let y = 0; y < H; y += 80)
-        for (let x = 0; x < W; x += 80) {
-          const covering = areas.filter(
-            (r) => r.x <= x && r.x + r.w >= x + 80 && r.y <= y && r.y + r.h >= Math.min(y + 80, H),
-          )
-          expect(covering).toHaveLength(1)
-          const lamps = []
-          for (let i = 0; i < s.count; i++) {
-            const j = 4 * i,
-              p = project(c, s.lamps[j]!, s.lamps[j + 1]!, s.lamps[j + 2]!),
-              dx = p.x + W / 2 - x,
-              dy = H / 2 - p.y - y
-            if (
-              s.lamps[j + 3]! > 0 &&
-              Math.hypot(Math.max(-dx, dx - 80, 0), Math.max(-dy, dy - 80, 0)) <
-                s.hues[j + 3]! * k + 3
-            )
-              lamps.push(i)
-          }
-          expect(covering[0]!.mask).toBe(lamps.reduce((m, i) => m | (1 << i), 0))
-        }
+    }
+  }
+})
+
+it('区画の境にある小さな灯りのために、周りの広い範囲を照らさない', () => {
+  const s = new Sight()
+  s.count = 1
+  s.lamps.set([camera.x, camera.y, camera.z, 1])
+  s.hues[3] = 1
+  s.storeys.set([-999, 999, 0])
+  const areas = lightAreas(camera, s)
+  const pixels = areas.reduce((n, r) => n + r.mask * r.w * r.h, 0)
+  // 半径24画素と丸めの余裕で、以前は80画素四方の4区画が対象だった。
+  expect(pixels).toBeGreaterThan(0)
+  expect(pixels).toBeLessThan((4 * 80 * 80) / 2)
+})
+
+it('上下の階に届かない灯りも、見下ろす角度に応じて床と天井の端まで残す', () => {
+  const s = new Sight()
+  s.count = 1
+  s.lamps.set([camera.x, camera.y, camera.z, 1])
+  s.hues[3] = 6
+  s.storeys.set([0, 1.5, 0])
+  for (const tilt of [0, 0.32, Math.PI / 4, Math.PI / 2]) {
+    const c = { ...camera, tilt }
+    const areas = lightAreas(c, s)
+    if (tilt === 0)
+      expect(areas.some((r) => r.mask && r.y <= H / 2 - 80 && r.y + r.h > H / 2 - 80)).toBe(false)
+    for (const z of [0, 1, 1.5]) {
+      const radius = Math.sqrt(36 - (z - camera.z) ** 2)
+      for (let i = 0; i < 64; i++) {
+        const a = (i * Math.PI) / 32
+        const p = project(c, c.x + radius * Math.cos(a), c.y + radius * Math.sin(a), z)
+        const x = W / 2 + p.x,
+          y = H / 2 - p.y
+        expect(
+          areas.some((r) => r.mask === 1 && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h),
+        ).toBe(true)
+      }
     }
   }
 })
