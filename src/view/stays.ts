@@ -4,9 +4,9 @@ import type { Space } from '../world/space.ts'
 import type { Game } from '../sim/game.ts'
 
 // 倒れる施設を支えていた綱。倒れ始めに切れ、杭の側は跳ね返り、塔の側は引きずられて落ちる。
-// 節の動きは一度だけ計算して覚えておき、途中から読み込んでも同じ所に出す。
+// 節の動きは倒れ始めから順に計算して覚えておき、途中から読み込んでも同じ所に出す。
 type Vec = [u: number, v: number, h: number]
-type Track = readonly (readonly Vec[])[]
+type Track = { past: Vec[][]; next: Generator<Vec[], void> }
 const rate = 30,
   joints = 22,
   // 切れる節。杭から数える。
@@ -22,7 +22,9 @@ function carried(f: Fall, [u, v, h]: Stay['head'], t: number): Vec {
     s = Math.sin(at.tilt)
   return [at.u + u * c + h * s, at.v + v, at.h - u * s + h * c]
 }
-function swing(f: Fall, stay: Stay, floor: (u: number, v: number) => number): Track {
+// 残骸に変わった後も、落ち着くまで2秒動かす。
+const still = (f: Fall) => ends(f) + 2 * rate
+function* swing(f: Fall, stay: Stay, floor: (u: number, v: number) => number) {
   const { foot, head, slack } = stay,
     line = Array.from({ length: joints }, (_, i): Vec => {
       const q = i / (joints - 1)
@@ -35,10 +37,8 @@ function swing(f: Fall, stay: Stay, floor: (u: number, v: number) => number): Tr
     was = line.map(([u, v, h]): Vec => [u, v, h]),
     long = line.slice(1).map((p, i) => between(line[i]!, p)),
     snap = Math.round(f.warn * rate),
-    end = ends(f),
-    out: Vec[][] = []
-  // 残骸に変わった後も、落ち着くまで2秒動かす。
-  for (let t = 0; t <= end + 2 * rate; t++) {
+    end = ends(f)
+  for (let t = 0; t <= still(f); t++) {
     const loose = t > snap,
       // 切れた腱は、すぐに縮む。
       short = loose ? 1 - 0.24 * Math.min(1, (t - snap) / 9) : 1
@@ -89,9 +89,12 @@ function swing(f: Fall, stay: Stay, floor: (u: number, v: number) => number): Tr
       }
       for (const p of line) p[2] = Math.max(p[2], floor(p[0], p[1]) + thick)
     }
-    out.push(line.map(([u, v, h]): Vec => [u, v, h]))
+    yield line.map(([u, v, h]): Vec => [u, v, h])
   }
-  return out
+}
+function frame({ past, next }: Track, t: number) {
+  while (past.length <= t) past.push(next.next().value!)
+  return past[t]!
 }
 const known = new WeakMap<Space, Map<Fall, readonly Track[]>>()
 function tracks(space: Space, f: Fall, z: number) {
@@ -107,7 +110,7 @@ function tracks(space: Space, f: Fall, z: number) {
         // 塔の側は、倒れた骨組みの上に載る。
         return u > 2 && u < to && Math.abs(v) < half ? Math.max(ground, 0.75) : ground
       }
-    held.set(f, (list = (f.stays ?? []).map((o) => swing(f, o, floor))))
+    held.set(f, (list = (f.stays ?? []).map((o) => ({ past: [], next: swing(f, o, floor) }))))
   }
   return list
 }
@@ -119,9 +122,9 @@ export function stays(g: Game, f: Fall, k: number, out: Thing[]) {
     s = Math.sin(f.turn),
     snap = Math.round(f.warn * rate)
   for (const track of tracks(g.space, f, z)) {
-    const t = Math.min(track.length - 1, Math.max(0, g.tick + k - g.flag(begun(f)))),
-      from = track[Math.floor(t)]!,
-      to = track[Math.ceil(t)]!,
+    const t = Math.min(still(f), Math.max(0, g.tick + k - g.flag(begun(f)))),
+      from = frame(track, Math.floor(t)),
+      to = frame(track, Math.ceil(t)),
       q = t % 1,
       line = from.map((p, i): Vec => {
         const n = to[i]!
