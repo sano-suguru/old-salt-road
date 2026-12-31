@@ -1,5 +1,5 @@
 // oxlint-disable no-unsafe-type-assertion -- 使う機能だけを持つ代役を、ブラウザの型として渡す。
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { beds as bedCuts, clips as clipCuts } from '../scripts/cuts.ts'
 import sources from '../scripts/sources.json' with { type: 'json' }
@@ -15,7 +15,10 @@ import { cueNames, danger, recipe } from '../src/sound/recipes.ts'
 import { bedNames, clipNames, type Bank } from '../src/sound/samples.ts'
 import table from '../src/sound/samples/table.json' with { type: 'json' }
 import { fall, locate, room } from '../src/sound/space.ts'
-import { tableOf } from '../src/sound/table.ts'
+import { spill } from '../src/sound/music.ts'
+import { pieces } from '../src/sound/pieces.ts'
+import { keysOf, tableOf } from '../src/sound/table.ts'
+import { notes, scores, voices } from '../scripts/notes.ts'
 
 const here: Hearing = {
   x: 0,
@@ -183,7 +186,7 @@ describe('距離と向き', () => {
 })
 
 describe('環境音', () => {
-  it('地域と結末ごとに違う持続音を持ち、追われると追跡の音を加える', () => {
+  it('地域と結末ごとに違う曲を持ち、追われると追跡の曲を加える', () => {
     const first = regions.map((region) => {
       const all = Array.from({ length: 60 }, (_, i) => tones({ ...here, region }, i * 5, 0))
       return all.find((l) => l.length)?.[0]?.name
@@ -191,6 +194,23 @@ describe('環境音', () => {
     expect(new Set(first).size).toBe(regions.length)
     const chase = tones({ ...here, chased: 1 }, 0, 0).find((t) => t.name === 'chase')
     expect(chase?.gain).toBeGreaterThan(0)
+  })
+  it('村の節は、夜の三度に一度だけ鳴らし、昼には鳴らさない', () => {
+    const turns = [0, 1, 2, 3, 4, 5]
+    for (const day of [0, 1]) {
+      const village = { ...here, region: 'village', day }
+      const heard = turns.filter((turn) =>
+        tones(village, turn * 97 + 40, 0).some((t) => t.name === 'tune' && t.gain > 0),
+      )
+      expect(heard).toEqual(day ? [] : [0, 3])
+    }
+  })
+  it('追跡と楔の曲は、鳴らす前と止めている間も用意しておく', () => {
+    for (const paused of [false, true])
+      for (const region of regions.filter((r) => r !== 'title' && !r.startsWith('end'))) {
+        const names = tones({ ...here, region, paused }, 0, 0).map((t) => t.name)
+        expect(names, region).toEqual(expect.arrayContaining(['chase', 'stake']))
+      }
   })
   it('雨と火と水は、場所と天気に従う', () => {
     const rain = scene({ ...here, weather: 'rain' }, 0)
@@ -344,7 +364,7 @@ function desk() {
     clips: tableOf(clipNames, () => [short, short]),
     beds: tableOf(bedNames, () => long),
   }
-  const sound = new Sound(deck as unknown as BaseAudioContext, bank)
+  const sound = new Sound(deck as unknown as BaseAudioContext, bank, new Map())
   sound.start()
   const run = (seconds: number, cues: (i: number) => Cue[], h = here) => {
     let count = 0
@@ -411,17 +431,33 @@ describe('鳴らす仕組み', () => {
 })
 
 describe('素材の記録', () => {
-  const cited = new Set(
-    [...Object.values(clipCuts), ...Object.values(bedCuts)].flatMap((c) =>
+  const cited = new Set([
+    ...[...Object.values(clipCuts), ...Object.values(bedCuts)].flatMap((c) =>
       c.cuts.map(([source]) => source),
     ),
-  )
+    ...Object.values(voices).flatMap((v) => Object.values(v.notes).flat()),
+  ])
   it('切り出した録音の出典が、過不足なく CC0 として記録されている', () => {
     expect([...cited].toSorted()).toEqual(Object.keys(sources).toSorted())
     for (const [key, s] of Object.entries(sources)) {
       expect(s.license, key).toBe('CC0 1.0')
       expect(s.author, key).not.toBe('')
       expect(s.checked, key).toMatch(/^\d{4}-\d\d-\d\d$/)
+    }
+  })
+  it('曲は譜面と同じ長さで配布され、録音から離れすぎた高さでは鳴らさない', () => {
+    const files = readdirSync('src/sound/music').map((f) => f.replace('.mp3', ''))
+    expect(files.toSorted()).toEqual(Object.keys(pieces).toSorted())
+    for (const name of keysOf(pieces)) {
+      // 56 kbps の固定ビットレートと、前後に足した続き。
+      const seconds = statSync(`src/sound/music/${name}.mp3`).size / 7000
+      expect(Math.abs(seconds - pieces[name] - spill * 2), name).toBeLessThan(0.3)
+      const list = notes(scores[name], pieces[name])
+      expect(list.length, name).toBeGreaterThan(0)
+      for (const { by, to, at } of list) {
+        expect(at, name).toBeLessThan(pieces[name])
+        if (!voices[by.name].free) expect(Math.abs(to - by.key[1]), name).toBeLessThanOrEqual(4)
+      }
     }
   })
   it('言葉を話す録音を、どの音にも使わない', () => {

@@ -4,7 +4,9 @@ import { W, H, viewport } from '../../src/render/screen.ts'
 import { heartbeat } from '../../src/render/sky.ts'
 import { rate } from '../../src/sim/state.ts'
 import type { Cue, Hearing } from '../../src/sound/cue.ts'
+import { tones } from '../../src/sound/ambience.ts'
 import { Sound } from '../../src/sound/index.ts'
+import { loadMusic } from '../../src/sound/music.ts'
 import { loadBank } from '../../src/sound/samples.ts'
 import { Carver } from '../../src/view/carver.ts'
 import { Scene } from '../../src/view/scene.ts'
@@ -171,7 +173,8 @@ async function audio(track: Track[]) {
   const pad = 45,
     per = sampleRate / rate
   const ctx = new OfflineAudioContext(2, (track.length + pad) * per, sampleRate)
-  const player = new Sound(ctx, await bank)
+  const names = track.flatMap(({ ear }) => tones(ear, 0, 0).map((t) => t.name))
+  const player = new Sound(ctx, await bank, await loadMusic(names))
   player.settings({ master: 0.92, ambience: 0.87, effects: 1 })
   player.start()
   const first = track.some((t) => t.cues.some((c) => c.stuff === 'first'))

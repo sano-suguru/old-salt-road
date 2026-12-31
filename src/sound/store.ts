@@ -1,5 +1,6 @@
 import { forge, labelOf, type Made, type Order } from './forge.ts'
-import type { HueName } from './hues.ts'
+import { loadPiece, type Music } from './music.ts'
+import type { Piece } from './pieces.ts'
 import type { Layer } from './layer.ts'
 import { isOwn, patchNames, type Grain } from './patches.ts'
 import { bedNames, type Bank, type BedName } from './samples.ts'
@@ -20,9 +21,13 @@ export class Store {
   readonly #made = new Map<string, AudioBuffer[]>()
   readonly #asked = new Set<string>()
   readonly #turned = new WeakMap<AudioBuffer, AudioBuffer>()
-  constructor(ctx: BaseAudioContext, bank?: Bank, worker?: Worker) {
+  // 曲を渡されなければ、使う物だけを読み込む。読み込み中は undefined を入れておく。
+  readonly #given: Music | undefined
+  readonly #music = new Map<Piece, AudioBuffer | undefined>()
+  constructor(ctx: BaseAudioContext, bank?: Bank, music?: Music, worker?: Worker) {
     this.#ctx = ctx
     this.bank = bank
+    this.#given = music
     this.#worker = worker
     worker?.addEventListener('message', ({ data }: MessageEvent<Made & { label: string }>) => {
       this.#put(data.label, data)
@@ -83,26 +88,30 @@ export class Store {
     const [thump, iron, ground] = this.#now({ kind: 'beat', stakes })
     return { thump: thump!, iron: iron!, ground: ground! }
   }
-  // 次の三つは、できるまで undefined を返す。
+  // 環境音、残響、曲は、できるまで undefined を返す。
   bed(name: BedName): AudioBuffer | undefined {
     if (this.bank) return this.bank.beds[name]
     return this.alone ? this.#ask({ kind: 'bed', name })?.[0] : undefined
   }
-  hue(name: HueName): AudioBuffer | undefined {
-    return this.#ask({ kind: 'hue', name })?.[0]
-  }
   echo(name: Room): AudioBuffer | undefined {
     return this.#ask({ kind: 'echo', name, rate: this.#ctx.sampleRate })?.[0]
   }
-  // 持続音は一つ2.5 MBある。離れた地域の分は手放す。
-  drop(keep: ReadonlySet<string>) {
-    const hues = [...this.#made.keys()].filter((label) => label.startsWith('hue:'))
-    if (hues.length <= 6) return
-    for (const label of hues)
-      if (!keep.has(label.slice(4))) {
-        this.#made.delete(label)
-        this.#asked.delete(label)
-      }
+  music(name: Piece): AudioBuffer | undefined {
+    if (this.#given) return this.#given.get(name)
+    if (!this.#music.has(name)) {
+      this.#music.set(name, undefined)
+      loadPiece(name)
+        .then((piece) => {
+          if (this.#music.has(name)) this.#music.set(name, piece)
+        })
+        // 通信が途切れた時は、間を置いて読み直す。
+        .catch(() => setTimeout(() => this.#music.delete(name), 10_000))
+    }
+    return this.#music.get(name)
+  }
+  // 曲は一つ10 MBほどある。使わない曲は手放す。
+  drop(keep: ReadonlySet<Piece>) {
+    for (const [name, piece] of this.#music) if (piece && !keep.has(name)) this.#music.delete(name)
   }
   close() {
     this.#worker?.terminate()
