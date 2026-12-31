@@ -1,4 +1,4 @@
-import { begun, closest, done, ends, type Fall } from '../world/fall.ts'
+import { begun, closest, done, ends, strikes, type Fall } from '../world/fall.ts'
 import { dropping, landed, landing } from '../world/collapse.ts'
 import { collapses } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
@@ -20,8 +20,9 @@ runner((g) => {
     }
     const t = g.tick - from,
       warn = Math.round(f.warn * rate)
+    if (t === strikes(f)) strike(g, f)
     if (t >= ends(f)) {
-      land(g, f)
+      settle(g, f)
       continue
     }
     if (t < warn) creak(g, f, t, warn)
@@ -85,36 +86,40 @@ function creak(g: Game, f: Fall, t: number, warn: number) {
   if (t % 8 === 0 && away(g, f) < 46)
     g.news.push({ kind: 'shake', force: 0.12 + (0.3 * t) / warn, long: 10 })
 }
-function land(g: Game, f: Fall) {
-  const { hero } = g.state,
-    { from, to, half } = f.hit,
+// 倒れた向きの左右へ、はじき出される。範囲の外なら undefined。
+function caught(f: Fall, p: Pos) {
+  const { from, to, half } = f.hit,
     c = Math.cos(f.turn),
-    s = Math.sin(f.turn)
-  g.set(done(f), 1)
+    s = Math.sin(f.turn),
+    x = p.x - f.x,
+    y = p.y - f.y,
+    u = x * c + y * s,
+    v = y * c - x * s
+  if (p.layer || u < from || u > to || Math.abs(v) > half) return undefined
+  return f.turn + (v < 0 ? -1 : 1) * (Math.PI / 2)
+}
+// 地面に着いた時。下にいる者を潰す。
+function strike(g: Game, f: Fall) {
+  const { from, to } = f.hit
   g.sound('collapse', spot(g, f, (from + to) / 2), 46, { stuff: 'wood', far: 90, who: f.id })
   for (const u of [from, to]) g.sound('collapse', spot(g, f, u), 0, { stuff: 'rubble', far: 40 })
-  if (away(g, f) < 60) {
-    g.news.push({ kind: 'shake', force: 1.2, long: 34 })
-    g.say(f.told)
-  }
-  // 倒れた向きの左右へ、はじき出される。
-  const caught = (p: Pos) => {
-    const x = p.x - f.x,
-      y = p.y - f.y,
-      u = x * c + y * s,
-      v = y * c - x * s
-    if (p.layer || u < from || u > to || Math.abs(v) > half) return undefined
-    return f.turn + (v < 0 ? -1 : 1) * (Math.PI / 2)
-  }
+  if (away(g, f) < 60) g.news.push({ kind: 'shake', force: 1.2, long: 34 })
   for (const o of g.active) {
     if (o.dead !== undefined || o.aloft) continue
-    const way = caught(o)
+    const way = caught(f, o)
     if (way !== undefined)
       hurtFoe(g, o, { harm: 120, how: 'crush', weight: 120, from: way, by: '' })
   }
-  const way = caught(hero)
-  if (way !== undefined) {
+  const way = caught(f, g.state.hero)
+  if (way !== undefined)
     harmHero(g, { harm: 38, how: 'crush', from: way, by: '', heavy: true, push: 3 })
+}
+// 残骸に変わる時。
+function settle(g: Game, f: Fall) {
+  const { hero } = g.state
+  g.set(done(f), 1)
+  if (away(g, f) < 60) g.say(f.told)
+  if (caught(f, hero) !== undefined) {
     // 足場ごと落ちた分は下敷きの傷に含める。落下の傷を重ねると、傷のない体でも死ぬ。
     hero.z = g.space.stand(0, hero.x, hero.y, g.space.ground(0, hero.x, hero.y) + 0.6)
     hero.vz = 0

@@ -155,9 +155,8 @@ const timber: Form = (() => {
   }
   return bars(list)
 })()
-// 芯の腱。下は骨の座に、上は頂の梁に付き、縮むと頂の綱を引く。
-const core: Form = join(
-  bundle([0, 0, 1.1], [0, 0, 9.1], 0.36, 5),
+// 芯の腱が付く、頂の梁と骨の座。
+const seats: Form = join(
   limb({
     path: [
       [-0.1, -1.7, 9.35, 0.17],
@@ -236,7 +235,7 @@ const banner: Form = join(
 const tie: Form[] = levels.flatMap((z, k) =>
   corners.map(([a, b]) => lashing(post(z + 0.06, a, b), 0.29 - 0.02 * k, 0.17)),
 )
-const frame: Form = join(...legs, timber, core, hides, banner, ...tie, (x, y, z) => {
+const frame: Form = join(...legs, timber, seats, hides, banner, ...tie, (x, y, z) => {
   const p = post(2.1, -1, -1)
   knotted(x - p[0], y - p[1], z - 2.1, 0.32, 0.6, 4, true)
   const q = post(2.4, -1, 1)
@@ -277,6 +276,64 @@ export const siegeStand: Part = {
     { x: 0.2, y: 0, w: 2.4, d: 0.9, z0: 0, z1: 3, ...flesh },
   ],
   glows: [{ x: 0.9, y: -1.2, z: 5, kind: 'blood', power: 0.5, reach: 7, flame: 0 }],
+}
+// 芯の腱。縮むと頂の綱を引く。
+export const siegeCore: Part = {
+  lo: [-0.4, -1.1, 0],
+  hi: [5.4, 1.1, 9.6],
+  form: wrap(lean.form(bundle([0, 0, 1.1], [0, 0, 9.1], 0.36, 5))),
+  growth: { moss: 0, shelter: () => true },
+  slack: 0.12,
+}
+// 根元で切れた芯。上は縮んで太くなり、先がほどけて曲がる。根元には短い切れ端が残る。
+const parted: Form = (() => {
+  const end = curve(
+    [
+      [0, 0, 5],
+      [-0.12, 0.08, 4.3],
+      [-0.42, 0.2, 3.75],
+      [-0.62, 0.12, 3.95],
+    ],
+    4,
+  )
+  return join(
+    bundle([0, 0, 4.9], [0, 0, 9.1], 0.45, 5),
+    sinew(end, 0.27, 5),
+    sinew(
+      curve(
+        [
+          [0, 0, 1.1],
+          [-0.05, 0.05, 1.5],
+          [-0.35, 0.1, 1.72],
+          [-0.6, 0, 1.45],
+        ],
+        4,
+      ),
+      0.2,
+      8,
+    ),
+    ...[-0.5, -0.15, 0.2, 0.5].map((k, i) =>
+      sinew(
+        curve(
+          [
+            [-0.55, 0.14 + k * 0.2, 3.9],
+            [-0.75 - 0.1 * i, 0.12 + k * 0.6, 3.75 - 0.1 * (i % 2)],
+            [-0.85 + 0.12 * i, 0.12 + k, 3.3 + 0.12 * i],
+          ],
+          3,
+        ),
+        0.06,
+        i,
+      ),
+    ),
+  )
+})()
+export const siegeCoreCut: Part = {
+  lo: [-0.8, -1.1, 0],
+  hi: [5.4, 1.1, 9.6],
+  form: wrap(lean.form(parted)),
+  growth: { moss: 0, shelter: () => true },
+  slack: 0.12,
 }
 // 前の足が沈んで、押し上げた土。
 const sunk = upheave({ x: 2.05, y: 0, rx: 0.9, ry: 2.2, reach: 1.1, high: 0.55, seed: 7 })
@@ -554,19 +611,6 @@ const fallen: Form = (() => {
     ...down.map((q, i) => limb({ ...q, seed: i * 2 + 5, raw: true, mud: 0.34 })),
     sunk,
     sinew(cord, 0.17, 5),
-    // 切れて縮んだ、後ろの綱。
-    ...siegeAnchors.map(([x, y], i) => {
-      const line = curve(
-        [
-          [x + 0.05, y, 0.75],
-          [x + 0.9, y + 0.2, -0.1],
-          [x + 2, y - 0.35, -0.14],
-          [x + 3.1, y + 0.3, -0.08],
-        ],
-        3,
-      )
-      return join(sinew(line, 0.095, i + 3), rags(line.slice(1, 4), 0.75, i + 5, 0.4))
-    }),
     // 溝へ垂れた濡れ皮。
     near([6.2, -2.6, -1.4], [8.9, -1.4, 1.1], (x, y, z) => {
       const u = x - 7.6,
@@ -596,7 +640,7 @@ const fallen: Form = (() => {
   )
 })()
 export const siegeFallen: Part = {
-  lo: [-7.2, -4.5, -1.4],
+  lo: [-5, -4.5, -1.4],
   hi: [16, 3.8, 2.2],
   form: wrap(fallen),
   growth: { moss: 0, shelter: () => true },
@@ -635,14 +679,16 @@ export const siegePeg: Part = {
   ),
   solids: [{ x: 0.1, y: 0, w: 0.9, d: 0.8, z0: 0, z1: 1.4, ...flesh }],
 }
-// 鼓動で引かれる物。pull が 0 で緩み、1 で張る。綱の弛みと、前の渡し板の上がりが揃って変わる。
-export function siegePull(pull: number): Part {
-  const top = (y: number) => lean.to([-1.5, y, 9.2]),
-    forms: Form[] = []
-  for (const [i, [x, y]] of siegeAnchors.entries()) {
-    const line = sag([x + 0.05, y, 0.75], top(i ? 1.1 : -1.1), 1.25 - 1.1 * pull, 10)
-    forms.push(sinew(line, 0.095, i + 3), rags(line.slice(1, 8), 0.75, i + 5, 0.7))
-  }
+// 後ろの綱の両端。杭と、塔の頂。
+export const siegeStays = siegeAnchors.map(([x, y], i): readonly [P, P] => [
+  [x + 0.05, y, 0.75],
+  lean.to([-1.5, i ? 1.1 : -1.1, 9.2]),
+])
+// 緩んだ綱の弛み。
+export const siegeSlack = 1.25
+// 前の渡し板と、それを吊る綱。
+function hoist(pull: number): Form[] {
+  const forms: Form[] = []
   // 渡し板。鼓動のたびに持ち上がろうとして、また落ちる。
   const hinge = lean.to([1.75, 0, 6.35]),
     turn = -0.62 + 0.3 * pull,
@@ -670,14 +716,73 @@ export function siegePull(pull: number): Part {
         6 + y,
       ),
     )
+  return forms
+}
+const tied = { growth: { moss: 0, shelter: () => true }, slack: 0.15 } as const
+// 鼓動で引かれる物。pull が 0 で緩み、1 で張る。綱の弛みと、前の渡し板の上がりが揃って変わる。
+export function siegePull(pull: number): Part {
+  const stays = siegeStays.map(([foot, head], i) => {
+    const line = sag(foot, head, siegeSlack - 1.1 * pull, 10)
+    return join(sinew(line, 0.095, i + 3), rags(line.slice(1, 8), 0.75, i + 5, 0.7))
+  })
   return {
     lo: [-8.7, -3.3, 0],
     hi: [7, 3.3, 10.8],
-    form: wrap(join(...forms)),
-    growth: { moss: 0, shelter: () => true },
-    slack: 0.15,
+    form: wrap(join(...stays, ...hoist(pull))),
+    ...tied,
   }
 }
+// 倒れる塔に付いていく分。後ろの綱は、節ごとに動かす。
+export const siegeBridge: Part = {
+  lo: [0.5, -1.6, 3.5],
+  hi: [7, 1.6, 10.8],
+  form: wrap(join(...hoist(0))),
+  ...tied,
+}
+// 切れて動く綱の一節。長さは +x の向きに取る。
+const strandOf = (seed: number, more?: Form): Part => {
+  const line: P[] = [
+    [-0.31, 0, 0],
+    [0, 0.012, 0.01],
+    [0.31, 0, 0],
+  ]
+  return {
+    lo: [-0.75, -0.4, -0.95],
+    hi: [0.75, 0.4, 0.4],
+    form: wrap(join(sinew(line, 0.095, seed), ...(more ? [more] : []))),
+    ...tied,
+  }
+}
+export const siegeStrand = strandOf(3)
+export const siegeStrandRag = strandOf(
+  4,
+  rags(
+    [
+      [-0.3, 0, 0],
+      [0.3, 0, 0],
+    ],
+    0.5,
+    6,
+    0.7,
+  ),
+)
+// 切れた先。細い筋にほどける。
+export const siegeStrandEnd = strandOf(
+  5,
+  join(
+    ...[-1, -0.35, 0.3, 1].map((k, i) =>
+      sinew(
+        [
+          [0.26, 0, 0],
+          [0.44, 0.09 * k, 0.05 * (i % 2 ? 1 : -1)],
+          [0.6 + 0.03 * i, 0.24 * k, 0.12 * (i % 2 ? 1 : -1)],
+        ],
+        0.032,
+        i,
+      ),
+    ),
+  ),
+)
 // 前へ伸ばしたまま切れた綱。先に、結んだ手首ほどの輪が残る。
 export const siegeSnapped: Part = {
   lo: [-3.4, -1.4, -0.1],

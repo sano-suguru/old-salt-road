@@ -262,13 +262,15 @@ export class Effects {
     const c = Math.cos(f.turn),
       s = Math.sin(f.turn),
       { from, to, half } = f.hit,
-      long = to - from
+      long = to - from,
+      // 倒れた物が残骸に変わるまで形を残す時は、その上まで煙で覆って、変わる所を隠す。
+      cover = !!f.settle
     const at = (u: number, v: number) => {
       const x = f.x + c * u - s * v,
         y = f.y + s * u + c * v
       return { layer: 0, x, y, z: g.space.ground(0, x, y) }
     }
-    const count = Math.min(900, Math.round(long * half * 24))
+    const count = Math.min(cover ? 1250 : 900, Math.round(long * half * (cover ? 40 : 24)))
     for (let i = 0; i < count; i++) {
       // 先へ行くほど速く落ちたので、多く、遠くまで広がる。
       const q = this.r() ** 0.7,
@@ -276,16 +278,19 @@ export class Effects {
         push = side * 4 * this.r() ** 1.6 * (0.4 + 0.6 * q),
         ahead = this.spread(0.8) + (q > 0.8 ? 2.4 * this.r() : 0),
         thick = 0.8 + 0.4 * this.r(),
+        life = cover ? 2.4 + this.r() * 2 : 2.6 + this.r() * 3.8,
         p = at(from + long * q, side * half * this.r())
       this.add(
-        i % 3 ? 'smoke' : 'dust',
-        { ...p, z: p.z + this.r() * 1.3 },
+        i % (cover ? 8 : 3) ? 'smoke' : 'dust',
+        { ...p, z: p.z + (cover && i % 5 > 1 ? 5.4 * this.r() ** 0.6 : 1.3 * this.r()) },
         {
           vx: c * ahead - s * push,
           vy: s * ahead + c * push,
           vz: 0.2 + this.r() * 1.5,
           drag: 1.5,
-          life: 2.6 + this.r() * 3.8,
+          t: cover ? life * 0.3 * this.r() : 0,
+          life,
+          near: cover ? 0.9 : 0.12,
           sway: 0.16,
           tint: [f.dust[0] * thick, f.dust[1] * thick, f.dust[2] * thick],
           alpha: 0.8,

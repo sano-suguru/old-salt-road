@@ -14,11 +14,17 @@ import {
 import { ossuary, tollGate, tollHouse } from '../forms/field-toll.ts'
 import {
   siegeBase,
+  siegeBridge,
+  siegeCore,
+  siegeCoreCut,
   siegeFallen,
   siegePeg,
   siegePull,
   siegeSnapped,
   siegeStand,
+  siegeStrand,
+  siegeStrandEnd,
+  siegeStrandRag,
 } from '../forms/siege.ts'
 import type { Parts } from '../part.ts'
 
@@ -40,6 +46,12 @@ export const field: Parts = {
   siegeBase,
   siegeFallen,
   siegeStand,
+  siegeCore,
+  siegeCoreCut,
+  siegeBridge,
+  siegeStrand,
+  siegeStrandRag,
+  siegeStrandEnd,
   siegePeg,
   siegeSnapped,
   siegePull0: siegePull(0),

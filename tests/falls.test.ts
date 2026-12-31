@@ -5,7 +5,7 @@ import type { Game } from '../src/sim/game.ts'
 import { rate } from '../src/sim/state.ts'
 import { open } from '../src/sim/stores.ts'
 import { objects } from '../src/view/objects.ts'
-import { begun, done, ends, type Fall } from '../src/world/fall.ts'
+import { begun, done, ends, strikes, type Fall } from '../src/world/fall.ts'
 import { falls } from '../src/world/regions/falls.ts'
 import { Router } from '../src/world/route.ts'
 import { partOf, type Pos } from '../src/world/site.ts'
@@ -62,7 +62,9 @@ describe.each(falls.map((f) => [f.id, f] as const))('%s', (_, f) => {
     const last = wait(f)
     const snap = last.cues.find((c) => c.name === 'tendon' && c.stuff === 'rope')
     expect(snap?.t).toBe(g.flag(begun(f)) + Math.round(f.warn * rate))
-    const hits = last.cues.filter((c) => c.name === 'collapse' && c.t === g.tick)
+    const landed = g.flag(begun(f)) + strikes(f)
+    expect(g.tick).toBe(g.flag(begun(f)) + ends(f))
+    const hits = last.cues.filter((c) => c.name === 'collapse' && c.t === landed)
     expect(hits.map((c) => c.stuff)).toEqual(['wood', 'rubble', 'rubble'])
     expect(hits[1]?.x).not.toBe(hits[2]?.x)
     expect(last.said).toContain(f.told)
