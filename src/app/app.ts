@@ -77,14 +77,17 @@ export class App {
   // 場面を切り替えた後の、明け方の速さ。
   private lift = 'veil'
   private shut = 0
-  private fill = el('i')
-  private bar = el('div', 'loading', this.fill)
+  private loading: HTMLElement
+  private meter: HTMLElement
+  private nextMeasure = 0
   constructor(root: HTMLElement) {
     this.stage = new Stage(this.canvas, import.meta.env.BASE_URL)
     this.scene = new Scene(this.stage, this.carver)
     this.passage = new Passage(this.carver)
     const layer = el('div', 'screens')
-    root.append(this.canvas, this.cover, this.hud.root, this.veil, this.bar, layer)
+    this.loading = root.querySelector<HTMLElement>('.loading')!
+    this.meter = this.loading.querySelector<HTMLElement>('.meter')!
+    root.append(this.canvas, this.cover, this.hud.root, this.veil, this.loading, layer)
     this.screens = new Screens(layer)
     this.controls = new Controls(this.canvas, this.settings)
     this.site = build(1)
@@ -193,6 +196,7 @@ export class App {
   }
   // 文字は、書体の画素が崩れない16の倍数に揃える。
   private style() {
+    this.loading.classList.toggle('quiet', !this.settings.flash)
     const k = devicePixelRatio || 1,
       size = Math.max(
         1,
@@ -238,6 +242,7 @@ export class App {
     }
   }
   title() {
+    this.loading.hidden = true
     this.mode = 'title'
     this.play = undefined
     this.board(this.site, this.space)
@@ -515,6 +520,7 @@ export class App {
     this.veil.className = 'veil on brisk'
     this.cover.className = 'cover'
     this.wait = 0
+    this.showLoad(fresh ? '島を生成中' : '記録を復元中', true)
     // 暗くなってから、世界を組み立てる。
     await new Promise((ok) => setTimeout(ok, 260))
     let site: Site
@@ -544,6 +550,7 @@ export class App {
     begin(game, fresh)
     if (fresh) maroon(game)
     this.arrive(game)
+    this.showLoad('周辺を読み込み中', true)
   }
   private arrive(game: Game) {
     this.mode = 'loading'
@@ -561,12 +568,21 @@ export class App {
       (p, i) => (i > 5 && p !== region) || this.stage.quarry.packed(p) === 'ready',
     )
   }
-  // 読み込みの進み具合を出す。
-  private measure(p: { x: number; y: number }, on: boolean) {
-    this.bar.className = `loading${on ? ' on' : ''}`
-    if (!on) return
+  private showLoad(text: string, island = false) {
+    this.loading.querySelector('span')!.textContent = text
+    this.loading.classList.toggle('island', island)
+    this.meter.hidden = true
+    this.nextMeasure = 0
+    this.loading.hidden = false
+  }
+  // 進み具合のために、毎コマ周囲の部品を数え直さない。
+  private measure(p: { x: number; y: number }) {
+    if (this.last < this.nextMeasure) return
+    this.nextMeasure = this.last + 150
     const { left, all } = this.stage.progress(p.x, p.y)
-    this.fill.style.width = `${Math.round((1 - left / Math.max(1, all)) * 100)}%`
+    this.meter.hidden = false
+    this.meter.querySelector('i')!.style.width =
+      `${Math.round((1 - left / Math.max(1, all)) * 100)}%`
   }
   private ready() {
     const { state } = this.play!.game
@@ -576,7 +592,7 @@ export class App {
     this.veil.replaceChildren()
     this.hold = brief
     this.dark = 0.8
-    this.bar.className = 'loading'
+    this.loading.hidden = true
     this.screens.onchange()
     void this.save()
     if (state.hero.dead !== undefined) this.wake()
@@ -624,6 +640,7 @@ export class App {
       )
     } else if (n.kind === 'cut') {
       this.veil.className = 'veil on instant'
+      this.showLoad('移動中')
       this.started = -Math.max(0.25, n.long / 30)
       // 出入りの直後は敵も動き出すので、暗い間を短くする。
       this.lift = n.long < 30 ? 'veil brisk' : 'veil'
@@ -1033,7 +1050,10 @@ export class App {
       )
       return
     }
-    this.measure(at, !this.started && this.wait > 1.5)
+    if (!this.started && this.wait > 1.5) {
+      if (this.loading.hidden) this.showLoad('')
+      this.measure(at)
+    } else if (!this.loading.hidden) this.loading.hidden = true
     const sip = passage.passed(now),
       struck = sip >= rite.throb && sip - dt < rite.throb
     this.sound.frame(
@@ -1057,12 +1077,17 @@ export class App {
     if (stage.lost) return
     if (!play) return
     if (this.mode === 'loading') {
-      play.draw(dt, now, this.wait > 0.3)
       this.wait += dt
       const { hero } = play.game.state
-      this.measure(hero, this.wait > this.hold + 0.3)
-      if (this.scene.carve(play.game) && stage.ready(hero.x, hero.y) && this.wait > this.hold)
-        this.ready()
+      // 覆いの下では地面と部品だけを準備し、最初の絵を描いてから明ける。
+      const ready =
+        this.scene.carve(play.game) && this.wait > this.hold && stage.ready(hero.x, hero.y)
+      play.draw(dt, now, !ready)
+      if (!ready && (this.hold === brief || this.wait > this.hold + 0.3)) {
+        if (this.loading.hidden) this.showLoad('')
+        this.measure(hero)
+      }
+      if (ready) this.ready()
       else if (
         packNames.some((p) => stage.quarry.packed(p) === 'failed') &&
         !this.screens.has('tell')
@@ -1095,11 +1120,12 @@ export class App {
         const { hero } = play.game.state
         if (this.started >= 0) {
           if (stage.ready(hero.x, hero.y)) {
+            this.loading.hidden = true
             this.veil.className = this.lift
             this.dark = this.lift === 'veil' ? 0.8 : 0.2
           } else this.started = -0.05
         }
-        this.measure(hero, this.started < 0 && this.wait > 1.5)
+        if (this.started < 0 && this.wait > 1.5) this.measure(hero)
       } else if (this.dark > 0) this.dark -= dt
       else play.advance(dt)
       this.due -= dt
@@ -1114,7 +1140,7 @@ export class App {
         }
       }
     }
-    play.draw(dt, now)
+    play.draw(dt, now, this.started < 0)
   }
 }
 export const supported = () => {

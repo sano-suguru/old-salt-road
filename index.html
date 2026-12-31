@@ -4,11 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0a0a10" />
+    <link rel="stylesheet" href="/src/ui/style.css" />
     <title>HERZGRAB</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="loading" role="status">
+        <div class="spike"></div>
+        <span>読み込み中</span>
+        <div class="meter" hidden><i></i></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

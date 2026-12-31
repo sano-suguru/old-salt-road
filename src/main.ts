@@ -1,6 +1,5 @@
 import { App, supported } from './app/app.ts'
 import { el } from './ui/dom.ts'
-import './ui/style.css'
 
 const root = document.querySelector<HTMLElement>('#app')!
 if (supported()) {
@@ -8,7 +7,7 @@ if (supported()) {
   const app = new App(root)
   if (import.meta.env.DEV) Object.assign(window, { app })
 } else
-  root.append(
+  root.replaceChildren(
     el(
       'p',
       'refuse',

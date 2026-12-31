@@ -436,7 +436,7 @@ export class Stage {
   // 画面の隅は、中央から18 mほど離れている。
   ready(x: number, y: number) {
     if (this.lost) return false
-    const missing = this.ground.missing(x, y, 19)
+    const missing = this.ground.progress(x, y, 19).left
     let parts = 0
     for (const it of this.paint.items())
       if (
@@ -470,7 +470,8 @@ export class Stage {
       all++
       if (this.atlas.waiting(it.part)) left++
     }
-    return { left: left + this.ground.missing(x, y, 19), all: all + 25 }
+    const ground = this.ground.progress(x, y, 19)
+    return { left: left + ground.left, all: all + ground.all }
   }
   // 別の場所へ移る前に、行き先の地面と部品を頼んでおく。
   prepare(x: number, y: number, layer: number) {

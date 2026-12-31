@@ -94,17 +94,20 @@ export class Ground {
   get waiting() {
     return this.asked.size + this.queue.length + this.left
   }
-  // 着くまで待つべき区画の数。near は画面に入る区画だけを数える。
-  missing(x: number, y: number, r: number) {
-    let n = 0
+  // 区画の境目をまたぐ位置によって、待つべき区画の総数も変わる。
+  progress(x: number, y: number, r: number) {
+    let left = 0,
+      all = 0
     for (let i = Math.floor((x - r) / plot); i <= Math.floor((x + r) / plot); i++)
-      for (let j = Math.floor((y - r) / plot); j <= Math.floor((y + r) / plot); j++)
+      for (let j = Math.floor((y - r) / plot); j <= Math.floor((y + r) / plot); j++) {
+        all++
         if (
           this.seats[(i & (across - 1)) + (j & (across - 1)) * across] !==
           this.name(this.layer, i, j)
         )
-          n++
-    return n
+          left++
+      }
+    return { left, all }
   }
   foresee(layer: number, x: number, y: number, r: number) {
     if (this.soon.some((p) => p.layer === layer && Math.hypot(p.x - x, p.y - y) < 1)) return
