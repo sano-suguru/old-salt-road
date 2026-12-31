@@ -182,19 +182,17 @@ export function lantern(x: number, y: number, z: number) {
   put(rod(x, y, z, [0, 0, 0.25], [0, 0, 0.42], 0.03), stuff.iron)
 }
 export function brazier(x: number, y: number, z: number) {
+  // 鉄輪で鉢を支え、脚先は外径を変えずに平たく広げる。
+  const r = Math.hypot(x, y)
+  put(Math.max(Math.abs(r - 0.26) - 0.045, Math.abs(z - 0.93) - 0.055), stuff.iron, 0, 0, 0.65)
   for (let i = 0; i < 3; i++) {
-    const a = i * 2.09 + 0.4
-    put(
-      rod(
-        x,
-        y,
-        z,
-        [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0],
-        [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 1],
-        0.04,
-      ),
-      stuff.iron,
-    )
+    const a = (i * TAU) / 3 + 0.4,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      u = x * c + y * s,
+      v = y * c - x * s
+    put(rod(u, v, z, [0.45, 0, 0.04], [0.24, 0, 0.94], 0.052, 0.067), stuff.iron)
+    put(tube(u - 0.45, v, z + 0.05, 0.09, 0.13), stuff.iron, 0, 0, 0.45)
   }
   put(
     Math.max(Math.hypot(x, y, z - 1.2) - 0.38, z - 1.24, 0.3 - Math.hypot(x, y, z - 1.28)),

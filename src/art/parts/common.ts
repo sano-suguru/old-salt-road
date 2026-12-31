@@ -1,3 +1,4 @@
+import { cell } from '../bake.ts'
 import { wreck } from '../forms/wreck.ts'
 import { lampBlood, lampEmpty, lampNiche, lampOld, lampOldEmpty } from '../forms/veins.ts'
 import { wallChunk } from '../forms/debris.ts'
@@ -81,6 +82,8 @@ export const common: Parts = {
   stoneGrip: small(0.8, 0.45, stoneGrip),
   listener: small(0.6, 1.5, listener, { solids: round(0.3, 1.1) }),
   brazier: small(0.6, 1.5, brazier, {
+    // 斜面の下り側に脚先が届くよう、地上の断面の位置を保って下に2升広げる。
+    lo: [-0.6, -0.6, -0.1 - 2 * cell],
     solids: round(0.4, 1.2),
     glows: [{ x: 0, y: 0, z: 1.6, kind: 'fire', power: 2.1, reach: 6, flame: 0.3 }],
   }),
