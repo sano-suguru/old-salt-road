@@ -1,4 +1,4 @@
-import { siegeAnchors, siegeHole } from '../../../art/forms/siege.ts'
+import { siegeAnchors, siegeHole, siegeSlack, siegeStays } from '../../../art/forms/siege.ts'
 import type { Fall } from '../../fall.ts'
 import type { Pulse } from '../../pulse.ts'
 import type { Site } from '../../site.ts'
@@ -21,6 +21,7 @@ export const breach = { x: hx, y: hy, turn: tower.turn } as const
 export function siege(s: Site) {
   s.put('siegeBase', tower.x, tower.y, { turn: tower.turn, when: '!fell/siege' })
   s.put('siegeStand', tower.x, tower.y, { turn: tower.turn, when: up })
+  s.put('siegeCore', tower.x, tower.y, { turn: tower.turn, when: up })
   s.put('siegeFallen', tower.x, tower.y, { turn: tower.turn, when: down })
   for (const [i, [u, v]] of siegeAnchors.entries()) {
     const [x, y] = along(u, v)
@@ -66,8 +67,10 @@ export const siegeFall: Fall = {
   id: 'siege',
   ...tower,
   warn: 2.8,
-  drop: 1,
-  pieces: ['siegeStand', 'siegePull0'].map((part) => ({
+  drop: 1.6,
+  settle: 0.4,
+  stays: siegeStays.map(([foot, head]) => ({ foot, head, slack: siegeSlack })),
+  pieces: ['siegeStand', 'siegeCoreCut', 'siegeBridge'].map((part) => ({
     part,
     axis: [1.7, -0.5],
     tilt: 1.24,
@@ -94,7 +97,7 @@ export const siegeFall: Fall = {
     ['wreckChips', 18.6, 0.9, 4],
     ['wreckChips', 5.4, -5.6, 5, 1.1],
   ],
-  dust: [1.5, 1.42, 1.12],
+  dust: [0.98, 0.85, 0.66],
   hit: { from: 0.6, to: 14.6, half: 2.4 },
   when: ['towerCut', 'stake/field'],
   near: 12,

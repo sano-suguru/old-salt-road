@@ -34,6 +34,7 @@ export function bank(s: Site) {
     ['lanternPost', 1145.6, 199.6, 0.2, { lit: true }],
     ['siegeBase', 1146.4, 180.8, Math.PI - 0.15],
     ['siegeStand', 1146.4, 180.8, Math.PI - 0.15],
+    ['siegeCore', 1146.4, 180.8, Math.PI - 0.15],
     ['ladderLong', 1153.45, 184.6, quarter, { size: 1.09 }],
     ['scree', 1149.6, 192.6, 0.3],
     ['rockBig', 1141.6, 191.4, 0.7],

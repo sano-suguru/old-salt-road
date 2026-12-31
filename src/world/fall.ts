@@ -11,6 +11,10 @@ export type Fall = {
   // 傾いてから倒れ始めるまでと、そこから地面に着くまでの秒数。
   warn: number
   drop: number
+  // 地面に着いてから、残骸に変わるまでの秒数。その間に砂煙が広がる。
+  settle?: number
+  // 倒れ始めに切れる綱。
+  stays?: readonly Stay[]
   pieces: readonly Piece[]
   // 落ちた後に見せる部品。落ちる前から読み込んでおく。
   rest: readonly string[]
@@ -39,6 +43,12 @@ export type Piece = {
   // 原点からの位置。省くと原点に置く。
   at?: readonly [u: number, v: number, h: number]
 }
+// 地面の杭から、最初の部品の一点へ張った綱。位置は原点から測り、head は倒れる前の所。
+export type Stay = {
+  foot: readonly [u: number, v: number, h: number]
+  head: readonly [u: number, v: number, h: number]
+  slack: number
+}
 // 落ちて止まる所を、倒れる向きに沿う長さと左右の幅で表す。turn は倒れる向きから測る。
 type Shard = readonly [part: string, u: number, v: number, turn: number, size?: number]
 const rate = 30
@@ -49,7 +59,10 @@ export function pose(f: Fall, p: Piece, t: number) {
     // 初めは少しずつ傾き、時々引っ掛かっては進む。倒れ始めると速くなる。
     lean = 0.055 * w * w + 0.012 * w * Math.sin(t * 0.21) + 0.004 * w * Math.sin(t * 1.9),
     fall = q ** 2.2,
-    tilt = Math.sign(p.tilt) * lean * (1 - fall) + p.tilt * fall,
+    // 着いた勢いで一度だけ小さく跳ね、少し沈む。
+    rest = f.settle ? Math.min(1, Math.max(0, (t / rate - f.warn - f.drop) / f.settle)) : 0,
+    bounce = 0.05 * Math.sin(Math.min(1, rest * 1.5) * Math.PI),
+    tilt = Math.sign(p.tilt) * (lean * (1 - fall) - bounce) + p.tilt * fall,
     c = Math.cos(tilt),
     s = Math.sin(tilt),
     [a, b] = p.axis,
@@ -59,7 +72,7 @@ export function pose(f: Fall, p: Piece, t: number) {
     tilt,
     u: x + a - a * c - b * s + u * fall,
     v: y,
-    h: z + b + a * s - b * c + h * fall,
+    h: z + b + a * s - b * c + h * fall - 0.3 * rest,
   }
 }
 // 地面に当たってから t 秒後の、i 番目の破片のずれと回り。止まる所からの差で返す。
@@ -85,4 +98,6 @@ export function closest(f: Fall, p: { x: number; y: number }) {
 }
 export const begun = (f: Fall) => `fall/${f.id}`
 export const done = (f: Fall) => `fell/${f.id}`
-export const ends = (f: Fall) => Math.round((f.warn + f.drop) * rate)
+// 地面に着くコマと、残骸に変わるコマ。
+export const strikes = (f: Fall) => Math.round((f.warn + f.drop) * rate)
+export const ends = (f: Fall) => Math.round((f.warn + f.drop + (f.settle ?? 0)) * rate)

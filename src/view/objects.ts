@@ -12,7 +12,7 @@ import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
 import { isNight, rate, type Built } from '../sim/state.ts'
 import { dropping, falling, landed, start, under, type Collapse } from '../world/collapse.ts'
-import { begun, done, ends, fling, pose, type Fall } from '../world/fall.ts'
+import { begun, done, fling, pose, strikes, type Fall } from '../world/fall.ts'
 import { layerOf, type Pulse } from '../world/pulse.ts'
 import { collapses, wreckOf } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
@@ -20,6 +20,7 @@ import { pulses } from '../world/regions/pulses.ts'
 import { wheel } from '../world/regions/village/mill.ts'
 import type { Door, Pos } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
+import { stays, strands } from './stays.ts'
 
 // 戸、荷車、落とした物、作物、焼き付けずに毎コマ置く部品を並べる。
 type Sees = (p: Pos) => boolean
@@ -84,10 +85,9 @@ function topple(g: Game, out: Thing[], k: number) {
     if (!from || Math.hypot(f.x - h.x, f.y - h.y) > 60) continue
     const z = f.z ?? g.space.ground(0, f.x, f.y),
       t = g.tick + k - from
-    if (g.flag(done(f))) {
-      scatter(g, f, out, (t - ends(f)) / rate)
-      continue
-    }
+    stays(g, f, k, out)
+    if (t >= strikes(f)) scatter(g, f, out, (t - strikes(f)) / rate)
+    if (g.flag(done(f))) continue
     for (const p of f.pieces) {
       const at = pose(f, p, t),
         c = Math.cos(f.turn),
@@ -102,7 +102,11 @@ function topple(g: Game, out: Thing[], k: number) {
       })
     }
     // 倒れた後の形は、地面の下に置いて先に読み込ませる。
-    for (const part of new Set([...f.rest, ...f.shards.map(([name]) => name)]))
+    for (const part of new Set([
+      ...f.rest,
+      ...f.shards.map(([name]) => name),
+      ...(f.stays ? strands : []),
+    ]))
       out.push({ part, x: f.x, y: f.y, z: z - 90, turn: f.turn })
   }
 }
