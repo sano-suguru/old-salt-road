@@ -3,35 +3,15 @@
 // 素材を足す時は、作者と利用条件を配布ページで確かめ、確かめた日とともに sources.json に記録する。
 // 使うのは CC0 だけとする。第三者が市販の音に CC0 の表示を付けた疑いのあるページは使わない。
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { extname, join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beds, clips, type Clips } from './cuts.ts'
-import sources from './sources.json' with { type: 'json' }
+import { original } from './source.ts'
 
 const rate = 32000
 const output = 'src/sound/samples'
 const cache = process.argv[2]
 if (!cache) throw Error('原音の保存先を指定する')
-mkdirSync(cache, { recursive: true })
-
-type Source = { url: string; sha256: string; member?: string }
-
-// 記録したハッシュと一致した原音だけを使う。書庫は展開せず、必要な一件を取り出す。
-function original(key: string) {
-  const source = (sources as Record<string, Source>)[key]
-  if (!source) throw Error('出典がない ' + key)
-  const file = join(cache!, source.sha256.slice(0, 16) + (source.member ? '.zip' : '.flac'))
-  if (!existsSync(file))
-    execFileSync('curl', ['-sSL', '--fail', '-A', 'sound-asset-script/1.0', '-o', file, source.url])
-  const data = readFileSync(file)
-  if (createHash('sha256').update(data).digest('hex') !== source.sha256)
-    throw Error('原音が記録と違う ' + key)
-  if (!source.member) return file
-  const part = join(cache!, key + extname(source.member))
-  writeFileSync(part, execFileSync('unzip', ['-p', file, source.member], { maxBuffer: 1 << 28 }))
-  return part
-}
 
 function decode(key: string, at: number, span: number, c: Clips) {
   const from = Math.max(0, at - 0.4)
@@ -49,7 +29,7 @@ function decode(key: string, at: number, span: number, c: Clips) {
   const pcm = execFileSync(
     'ffmpeg',
     // prettier-ignore
-    ['-v', 'error', '-ss', String(from), '-t', String(span + 0.9), '-i', original(key),
+    ['-v', 'error', '-ss', String(from), '-t', String(span + 0.9), '-i', original(cache!, key),
       '-ac', '1', '-af', filters.join(','), '-f', 'f32le', '-'],
     { maxBuffer: 1 << 28 },
   )

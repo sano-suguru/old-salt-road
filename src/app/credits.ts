@@ -13,6 +13,7 @@ export const credits: readonly (readonly [string, readonly string[]])[] = [
     [
       '録音は、CC0 1.0 で公開された素材を加工して使っています。',
       'USC Sound Effect Archive（Red Library / Gold Library）ほか',
+      '曲の楽器　Versilian Studios、Karoryfer Samples',
     ],
   ],
 ]

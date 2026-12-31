@@ -4,9 +4,10 @@ import { distant, scene, tones } from './ambience.ts'
 import { Log, type Line } from './captions.ts'
 import type { Cue, Hearing } from './cue.ts'
 import { weigh } from './heart.ts'
-import { hueOf, type HueName } from './hues.ts'
 import { use, type Recipe } from './layer.ts'
 import { Channel, Mixer, lead, type BusName } from './mixer.ts'
+import type { Music } from './music.ts'
+import { headed, type Piece } from './pieces.ts'
 import { recipe } from './recipes.ts'
 import { bedNames, loadBank, type Bank, type BedName } from './samples.ts'
 import { locate, rank, room, type Spot } from './space.ts'
@@ -48,13 +49,14 @@ export class Sound {
   #loading = false
   #waited = 0
   readonly #given: Bank | undefined
+  readonly #music: Music | undefined
   #settings: Settings = { master: 0.8, effects: 1, ambience: 0.8 }
   readonly #rng = rng(1471, 'sound')
   readonly #log = new Log()
   #voices: Voice[] = []
   readonly #held = new Map<string, Held>()
   readonly #beds = new Map<BedName, Bed>()
-  readonly #hues = new Map<HueName, Bed>()
+  readonly #playing = new Map<Piece, Bed>()
   #time = 0
   #alarm = 0
   #clear = 0
@@ -67,9 +69,10 @@ export class Sound {
   #ringing: Bed | undefined
 
   // 試験と書き出しの道具は、自分の AudioContext と録音を渡す。
-  constructor(ctx?: BaseAudioContext, bank?: Bank) {
+  constructor(ctx?: BaseAudioContext, bank?: Bank, music?: Music) {
     this.#ctx = ctx
     this.#given = bank
+    this.#music = music
   }
 
   // 最初の操作の中で呼ぶ。何度呼んでもよい。
@@ -85,7 +88,7 @@ export class Sound {
     }
     if (!this.#mixer) {
       this.#mixer = new Mixer(this.#ctx)
-      this.#store = new Store(this.#ctx, this.#given, this.#live && helper())
+      this.#store = new Store(this.#ctx, this.#given, this.#music, this.#live && helper())
       this.settings(this.#settings)
     }
     this.resume()
@@ -385,7 +388,7 @@ export class Sound {
     bed.gain.disconnect()
     for (const s of bed.sources) s.stop()
   }
-  #lay(buffer: AudioBuffer): Bed {
+  #lay(buffer: AudioBuffer, from = this.#rng()): Bed {
     const { ctx, buses } = this.#mixer!
     const gain = ctx.createGain()
     gain.gain.value = 0
@@ -399,14 +402,14 @@ export class Sound {
       source.start(0, offset)
       sources.push(source)
     }
-    if (buffer.numberOfChannels > 1) run(gain, 0, this.#rng() * buffer.duration)
+    if (buffer.numberOfChannels > 1) run(gain, 0, from * buffer.duration)
     else {
       // 一本の録音を、半周ずらして左右から鳴らす。
       const sides = ctx.createChannelMerger(2)
       sides.connect(gain)
-      const from = (this.#rng() * buffer.duration) / 2
-      run(sides, 0, from)
-      run(sides, 1, from + buffer.duration / 2)
+      const half = buffer.duration / 2
+      run(sides, 0, from * half)
+      run(sides, 1, (from + 1) * half)
     }
     return { gain, sources, to: 0, quiet: 0 }
   }
@@ -419,13 +422,14 @@ export class Sound {
     now: number,
     dt: number,
     find: () => AudioBuffer | undefined,
+    start?: number,
   ) {
     let bed = from.get(key)
     if (!bed) {
       if (to < 0.004) return
       const buffer = find()
       if (!buffer) return
-      from.set(key, (bed = this.#lay(buffer)))
+      from.set(key, (bed = this.#lay(buffer, start)))
     }
     bed.quiet = to < 0.004 ? bed.quiet + dt : 0
     if (bed.quiet > pace * 6 + 4) {
@@ -441,21 +445,24 @@ export class Sound {
     const store = this.#store!
     const beds = scene(h, this.#time)
     for (const name of bedNames) {
-      // 屋根や壁の内外ではすぐに替え、持続音は気づかないうちに替える。
+      // 屋根や壁の内外ではすぐに替え、低い軋みは気づかないうちに替える。
       const held = this.#beds.get(name)
       const slow = name === 'dread' || name === 'strain'
       const pace = slow ? 2 : name === 'pulse' && beds.pulse < (held?.to ?? 0) ? 3 : 0.35
       this.#fade(this.#beds, name, beds[name], pace, now, dt, () => store.bed(name))
     }
     const want = new Map(tones(h, this.#time, this.#stake).map((t) => [t.name, t.gain]))
-    for (const name of new Set([...this.#hues.keys(), ...want.keys()])) {
+    for (const name of new Set([...this.#playing.keys(), ...want.keys()])) {
+      // 追跡と楔の曲は、鳴り出す瞬間に間に合うよう、地域に入った時から読み込んでおく。
+      const piece = store.music(name)
       const to = want.get(name) ?? 0
-      const rising = to > (this.#hues.get(name)?.to ?? 0)
+      const rising = to > (this.#playing.get(name)?.to ?? 0)
       const pace =
         name === 'stake' ? (rising ? 0.3 : 3) : name === 'chase' ? (rising ? 0.7 : 3.5) : 2.4
-      this.#fade(this.#hues, name, to, pace, now, dt, () => store.hue(name))
+      const start = headed.has(name) ? 0 : undefined
+      this.#fade(this.#playing, name, to, pace, now, dt, () => piece, start)
     }
-    store.drop(new Set([hueOf(h.region), 'chase', 'stake', ...this.#hues.keys()]))
+    store.drop(new Set([...want.keys(), ...this.#playing.keys()]))
   }
   // 自分の体の音。傷と神の血の影響を、画面を見なくても分かるようにする。
   #inside(h: Hearing, now: number, dt: number) {

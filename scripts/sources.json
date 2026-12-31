@@ -1620,5 +1620,497 @@
     "license": "CC0 1.0",
     "checked": "2026-12-25",
     "sha256": "7d8bfe314faf8a579ac3f3ed00d15839cc5666379f53717a432956e8f6af3059"
+  },
+  "bass-a1-down": {
+    "page": "https://shop.karoryfer.com/pages/free-meatbass",
+    "url": "https://github.com/sfzinstruments/karoryfer.meatbass/releases/download/v1.001/Karoryfer.Meatbass.v1.001.zip",
+    "member": "Meatbass/Samples/arco/a1_vl1_down.wav",
+    "author": "Karoryfer Samples",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "bc053061d4f39fb76ba56bc1f323efa228d1f63757c331738812479bcf04fe96"
+  },
+  "bass-a1-up": {
+    "page": "https://shop.karoryfer.com/pages/free-meatbass",
+    "url": "https://github.com/sfzinstruments/karoryfer.meatbass/releases/download/v1.001/Karoryfer.Meatbass.v1.001.zip",
+    "member": "Meatbass/Samples/arco/a1_vl1_up.wav",
+    "author": "Karoryfer Samples",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "bc053061d4f39fb76ba56bc1f323efa228d1f63757c331738812479bcf04fe96"
+  },
+  "bass-c2-down": {
+    "page": "https://shop.karoryfer.com/pages/free-meatbass",
+    "url": "https://github.com/sfzinstruments/karoryfer.meatbass/releases/download/v1.001/Karoryfer.Meatbass.v1.001.zip",
+    "member": "Meatbass/Samples/arco/c2_vl1_down.wav",
+    "author": "Karoryfer Samples",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "bc053061d4f39fb76ba56bc1f323efa228d1f63757c331738812479bcf04fe96"
+  },
+  "bass-c2-up": {
+    "page": "https://shop.karoryfer.com/pages/free-meatbass",
+    "url": "https://github.com/sfzinstruments/karoryfer.meatbass/releases/download/v1.001/Karoryfer.Meatbass.v1.001.zip",
+    "member": "Meatbass/Samples/arco/c2_vl1_up.wav",
+    "author": "Karoryfer Samples",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "bc053061d4f39fb76ba56bc1f323efa228d1f63757c331738812479bcf04fe96"
+  },
+  "bass-eb1-down": {
+    "page": "https://shop.karoryfer.com/pages/free-meatbass",
+    "url": "https://github.com/sfzinstruments/karoryfer.meatbass/releases/download/v1.001/Karoryfer.Meatbass.v1.001.zip",
+    "member": "Meatbass/Samples/arco/eb1_vl1_down.wav",
+    "author": "Karoryfer Samples",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "bc053061d4f39fb76ba56bc1f323efa228d1f63757c331738812479bcf04fe96"
+  },
+  "bass-eb1-up": {
+    "page": "https://shop.karoryfer.com/pages/free-meatbass",
+    "url": "https://github.com/sfzinstruments/karoryfer.meatbass/releases/download/v1.001/Karoryfer.Meatbass.v1.001.zip",
+    "member": "Meatbass/Samples/arco/eb1_vl1_up.wav",
+    "author": "Karoryfer Samples",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "bc053061d4f39fb76ba56bc1f323efa228d1f63757c331738812479bcf04fe96"
+  },
+  "bell-d3": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Tubular%20Bells%201/chimes_D3_ff_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "ca1c64961ce8e96f6ea3ed3bf67bde09c0beb723b0fe346881b317695b1ce84f"
+  },
+  "bell-gs3": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Tubular%20Bells%201/chimes_G%233_ff_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "ec7743ccc27b4546f51852965e7d96e97cc14270f6051040c2890fd4d34c24c2"
+  },
+  "cello-a1-p-d": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/A1_p_d.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-a1-p-g": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/A1_p_g.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-c1-p-d": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/C1_p_d.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-c1-p-g": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/C1_p_g.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-c2-p-d": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/C2_p_d.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-c2-p-g": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/C2_p_g.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-eb1-p-d": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/Eb1_p_d.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-eb1-p-g": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/Eb1_p_g.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-eb2-mp-d": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/Eb2_mp_d.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-eb2-mp-g": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/Eb2_mp_g.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-gb1-p-d": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/Gb1_p_d.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cello-gb1-p-g": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/sus/Gb1_p_g.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "cellos-a2": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_A2_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "c97a003184fdcb153d6b6c0bae8d82a90592a1b04b06bd7caaeda8b9776d5284"
+  },
+  "cellos-b1": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_B1_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "4f95c087c4b8d87ee591e9d39c3c9caf085c6f1b9125eac3ca9e4e637da628ee"
+  },
+  "cellos-c1": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_C1_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "abdcea431f384e135c469b0f3e4ac2a437f282f521dc5bcbe22abc221536e8de"
+  },
+  "cellos-c3": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_C3_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "a614ee7ca821b44660236e47b89620cf914ec6ad27a99bc0d9764f47dbe512e1"
+  },
+  "cellos-d2": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_D2_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8"
+  },
+  "cellos-e1": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_E1_v1_2.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "3f8c250028d5364fc9c5584ad204d7a1d4c8c02ae41e90ad482e7b0d7d1bc674"
+  },
+  "cellos-f2": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_F2_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "162054eab4ba118924f8f8986cf1b17ccfd65211d1945743ffbae30b4953f901"
+  },
+  "cellos-g1": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_G1_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "9e5d24e8e28d6c7f650f9bb2b33d43c13e341a8bd33124c64e23881378b181ba"
+  },
+  "drum-roll": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Bass%20Drum%202/bassdrum_roll_pp.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "34a7375c14c54f1691340b5735bb53f4b3416d1455c36a190faed6cb928dede5"
+  },
+  "flute-as3": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Aerophones/Edge-blown%20Aerophones/Baroque%20Bass%20Recorder/Sustain/BassRecorder_Sus_A%233_rr1_Main.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "5347791817026afbd2649b01e1b4f1edf0c8323dc20c708730ab34ed2b50fb69"
+  },
+  "flute-c4": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Aerophones/Edge-blown%20Aerophones/Baroque%20Bass%20Recorder/Sustain/BassRecorder_Sus_C4_rr1_Main.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "9520d45e7f7d0089caee00bdb5c653a85610ddc338ee381e805726cbdbe2b44a"
+  },
+  "flute-d3": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Aerophones/Edge-blown%20Aerophones/Baroque%20Bass%20Recorder/Sustain/BassRecorder_Sus_D3_rr1_Main.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "ebe2e0c4819b808137b1634d2f70888ed06a8dfc3791a5aaa656c3c754626f3c"
+  },
+  "flute-fs3": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Aerophones/Edge-blown%20Aerophones/Baroque%20Bass%20Recorder/Sustain/BassRecorder_Sus_F%233_rr1_Main.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "48f81c43496afbfdff999ede2e72213657341d807ecd568530a2b485cdce8f52"
+  },
+  "glass-d5": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass4_D5_Slow_2_Main.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "ffb776b67e6d43f6eeb8ff2b73d9a45e233919a83d4cb104c5dad2807f681322"
+  },
+  "glass-ds4": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass1_D%234_Slow_1_Main.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "6cdc2f602fac912a768561b3831ebb9099c884cb5ea76c88befedf545bab1997"
+  },
+  "glass-fs4": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass2_F%234_Slow_1_Main.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "a6dea146ee3b11fb1d667742ac4a3c16f0bdb567103ef5602cdf3df163b52080"
+  },
+  "gong-f": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Gong%201/gong_f.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "348226a7aceea02fa2d508f329283ea0329d76d21afa6f5a56af95bfaa037048"
+  },
+  "gong-p": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Gong%201/gong_p.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "3d103e1a7af12eeb17e0c5488f11933ca92b9fbdefa39b8020b64238da2db0d0"
+  },
+  "harp-c3": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Folk%20Harp/EWHarp_Normal_C3_v2_RR1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "bfc5a2cae93793ac46bfe50c1b71d1e64e29eba34e71164c47c29e67488abd96"
+  },
+  "harp-e3": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Folk%20Harp/EWHarp_Normal_E3_v2_RR1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "ed514f90376b971b75d7ff605e6b97a1767599d312ef60bf18e91f2d6c9b43c3"
+  },
+  "horn-a2": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_A2_v2_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "8fab29daee8570e8a272b373e7ad906bbe6b4845c1994897e45112e71233c708"
+  },
+  "horn-as1": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_A%231_v2_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "1a65415731a0be8a1a51ce31f7989180fde674173821acceaceef0f3511d5f35"
+  },
+  "horn-f2": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_F2_v2_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "2e487a49c834ff2d76aff1c9755875fc03013bf202b949a5c5fe354d0c2123c2"
+  },
+  "organ-c2": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Aerophones/Edge-blown%20Aerophones/Renaissance%20Organ/8%27/RenOrgan_8foot_Room_C2_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "c70dd11e9ad2a61868fa456c9ddc0795ac82ebb83a851ef2730e99f8eb0b0b1f"
+  },
+  "organ-d1": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Aerophones/Edge-blown%20Aerophones/Renaissance%20Organ/8%27/RenOrgan_8foot_Room_D1_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "31d71980fd60d27349d6593b7d347c9af4a70662d5cdd3cc7d3b9a1e4547d145"
+  },
+  "organ-gs1": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Aerophones/Edge-blown%20Aerophones/Renaissance%20Organ/8%27/RenOrgan_8foot_Room_G%231_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "8a63983124b6269104a67b5291f5cbcd0de3f8ec6aa4481e45f849e1b48a703e"
+  },
+  "psaltery-as3": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_A%233_Main_LongBow_rr2.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "e3538b10f32200b70e4fdeb60eea57d395109b5a080181c2cb7cfde6c0b772bb"
+  },
+  "psaltery-c4": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_C4_Main_LongBow_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "57f455c9412f2d642e8d423207aa7a12f48dde77293283d058636b08cd8fdfb0"
+  },
+  "psaltery-d4": {
+    "page": "https://versilian-studios.com/vcsl/",
+    "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_D4_Main_LongBow_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "4c64bc3bddc10651c780eddc0e8438d76c4e93128158ed345daeacb7702244b4"
+  },
+  "shiver-b2": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/trem/Violas_trem_B2_v1_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "99cc4e8dab3b5f6bdcbc785e35ad9a317cbfaf635240ee74dc88b006a304a1b7"
+  },
+  "shiver-c1": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Contrabass/Trem/BKCtbss_Trem_C1_v1_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "89563f96a41c9d37640a4c18b0f21f0c82c0b2464a440cc304d6fbda5d90134c"
+  },
+  "shiver-f2": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/trem/trem_F2_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "4dc64fd269ed7e86c5db56e99b5e6291c15e8d3b39876d064eee07e5be08cad2"
+  },
+  "shiver-f3": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/trem/Violas_trem_F3_v1_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "4498a2c5c9fd9718e477b22591227524a6fe9ca55829e0ec46feb03a188858e0"
+  },
+  "shiver-g0": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Contrabass/Trem/BKCtbss_Trem_G0_v1_rr1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "1cae60ab6881466cd42ce42e351f7ac51c84c3a8bfcbff0da30cb8b28e11a726"
+  },
+  "shiver-g1": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/trem/trem_G1_v1_1.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "e920881183482db9b77de7e7bdc6d1c68e4952254bfbc915ce9811aa576e366f"
+  },
+  "tuba-as0": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%230_v2_rr1_Mid.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "044f31773953d600c2591b78132e7e839cf064c29fbe41b039241de83efce777"
+  },
+  "tuba-ds1": {
+    "page": "https://versilian-studios.com/vsco-community/",
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_D%231_v2_rr1_Mid.wav",
+    "author": "Versilian Studios",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f97bec1f3266319482635f19c3717a5d3b8579c7c2c62e3f5f0ea3ed58365744"
+  },
+  "whistle-a2": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/noises/a2_harmonics.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
+  },
+  "whistle-d2": {
+    "page": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+    "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello/releases/download/v1.001/Karoryfer_Bigcat_cello.v1.001.zip",
+    "member": "Karoryfer_Bigcat_cello/Samples/noises/d2_harmonics.wav",
+    "author": "Karoryfer Samples / bigcat instruments",
+    "license": "CC0 1.0",
+    "checked": "2026-12-31",
+    "sha256": "f340e2afc161de70b0484cda964f2e17e5b0c1e271fc18ade6a21bd0cc3c5e22"
   }
 }

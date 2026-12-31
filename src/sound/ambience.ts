@@ -1,16 +1,17 @@
 import { clamp, smooth } from '../core/math.ts'
 import type { Hearing } from './cue.ts'
-import { hueOf, type HueName } from './hues.ts'
 import { use, type Layer } from './layer.ts'
+import { pieceOf, type Piece } from './pieces.ts'
 import { bedNames, type BedName } from './samples.ts'
 import { tableOf } from './table.ts'
 
 export type Scene = Record<BedName, number>
 const title = (region: string) => region === 'title' || region.startsWith('end')
 
-// 約七十秒ごとに、風も持続音もほとんど止まる時間を挟む。0で無音、1で通常。
+// 約七十秒ごとに、風も曲もほとんど止まる時間を挟む。0で無音、1で通常。
+const round = 97
 function presence(t: number) {
-  const turn = (t % 97) / 97
+  const turn = (t % round) / round
   return smooth(0.02, 0.14, turn) * (1 - smooth(0.6, 0.76, turn))
 }
 
@@ -71,7 +72,7 @@ export function scene(h: Hearing, t: number): Scene {
     mix.windWood *= 0.55
     mix.windTown *= 0.6
   }
-  // 夕暮れから持続音が入り、真夜中に最も濃くなる。花の丘だけは静かなままにする。
+  // 夕暮れから低い軋みが入り、真夜中に最も濃くなる。花の丘だけは静かなままにする。
   const calm = h.region === 'flower' ? 0.15 : 1
   mix.dread = (0.05 + 0.2 * night) * presence(t) * calm * (h.under ? 1.4 : 1)
   mix.strain = (0.02 + 0.11 * night) * presence(t + 21) * calm
@@ -79,20 +80,28 @@ export function scene(h: Hearing, t: number): Scene {
   return mix
 }
 
-type Tones = { name: HueName; gain: number }[]
-// 地域の持続音と、追跡と楔の場面の持続音。
+type Tones = { name: Piece; gain: number }[]
+// 地域の曲と、追跡と楔の場面の曲。
 export function tones(h: Hearing, t: number, stake: number): Tones {
-  if (title(h.region)) return [{ name: hueOf(h.region), gain: h.paused ? 0.25 : 0.85 }]
-  if (h.paused) return [{ name: hueOf(h.region), gain: 0 }]
+  if (title(h.region)) return [{ name: pieceOf(h.region), gain: h.paused ? 0.25 : 0.85 }]
   const night = 1 - smooth(0.12, 0.5, h.day)
   const chased = clamp(h.chased)
   const heart = h.region === 'heart' ? 0.45 : 0
+  // 止めている間も名前は返し、読み込んだ曲を手放さない。
+  const live = h.paused ? 0 : 1
   const place =
-    Math.max(heart, presence(t) * (0.3 + 0.3 * night)) * (1 - 0.8 * chased) * (1 - 0.9 * stake)
+    live *
+    Math.max(heart, presence(t) * (0.3 + 0.3 * night)) *
+    (1 - 0.8 * chased) *
+    (1 - 0.9 * stake)
   return [
-    { name: hueOf(h.region), gain: place },
-    { name: 'chase', gain: 0.6 * smooth(0.1, 0.9, chased) * (1 - 0.6 * stake) },
-    { name: 'stake', gain: 0.95 * stake },
+    { name: pieceOf(h.region), gain: place },
+    // 村の節は聞き飽きないよう、夜の三度に一度だけ鳴らす。
+    ...(h.region === 'village'
+      ? [{ name: 'tune' as const, gain: Math.floor(t / round) % 3 ? 0 : place * night }]
+      : []),
+    { name: 'chase', gain: live * 0.6 * smooth(0.1, 0.9, chased) * (1 - 0.6 * stake) },
+    { name: 'stake', gain: live * 0.95 * stake },
   ]
 }
 

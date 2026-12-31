@@ -5,6 +5,7 @@ import { chromium, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import type { Cue, CueName, Hearing } from '../src/sound/cue.ts'
 import { sounds } from '../src/sound/captions.ts'
+import type { Piece } from '../src/sound/pieces.ts'
 import { creatures } from '../src/sound/creatures.ts'
 import { png } from './png.ts'
 import { usage } from './usage.ts'
@@ -55,11 +56,16 @@ async function render(job: Job) {
   const sound = await import(/* @vite-ignore */ path)
   const samples = await import(/* @vite-ignore */ file)
   const hz = 32000
+  const extra = ['/src/sound/ambience.ts', '/src/sound/music.ts']
+  const [{ tones }, { loadMusic }] = await Promise.all(
+    extra.map((f) => import(/* @vite-ignore */ f)),
+  )
   const ctx = new OfflineAudioContext(2, Math.round(job.seconds * hz), hz)
   let bank
   if (!job.plain) bank = await samples.loadBank()
   else globalThis.fetch = () => Promise.reject(Error('読めない録音'))
-  const player = new sound.Sound(ctx, bank)
+  const names = job.hear.flatMap(({ h }) => tones(h, 0, 0).map((t: { name: Piece }) => t.name))
+  const player = new sound.Sound(ctx, bank, job.plain ? new Map() : await loadMusic(names))
   player.settings(job.settings)
   player.start()
   const step = 1 / 30
@@ -403,7 +409,7 @@ const beat = (t: number): Event => ({
   t,
   cue: { name: 'heartbeat', x: 200, y: 60, z: -20, loud: 999 },
 })
-// 場面。環境音と持続音の違い、危険な音の聞こえ方を確かめる。
+// 場面。環境音と曲の違い、危険な音の聞こえ方を確かめる。
 const at = (h: Partial<Hearing>): Hearing => ({
   ...here,
   ...h,
@@ -544,7 +550,7 @@ try {
           : [beat(8), foe(15, 'growl', 'walker', 9, 3), foe(19, 'step', 'armored', -6, 2), beat(21)]
       const { sides, most, lines } = await run(page, {
         seconds,
-        // 静かな区間を避けて、持続音が入った所から聞く。
+        // 静かな区間を避けて、曲が入った所から聞く。
         hear: [{ t: 0, h }],
         events,
         settings: { master: 0.8, effects: 1, ambience: 0.8 },
