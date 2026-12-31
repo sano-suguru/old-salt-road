@@ -166,58 +166,57 @@ export class Space {
     skip?: (b: Box) => boolean,
   ) {
     this.touched.length = 0
-    let hit = false
+    let hit = false,
+      moved = false
+    const solve = (b: Box) => {
+      if (b.ghost || b.z0 > p.z + tall || b.z1 < p.z + stride(b, r)) return
+      const dx = p.x - b.x,
+        dy = p.y - b.y,
+        u = dx * b.c + dy * b.s,
+        v = dy * b.c - dx * b.s
+      if (Math.abs(u) >= b.hw + r || Math.abs(v) >= b.hd + r) return
+      if (!this.alive(b) || skip?.(b)) return
+      const nu = clamp(u, -b.hw, b.hw),
+        nv = clamp(v, -b.hd, b.hd)
+      let pu = u - nu,
+        pv = v - nv
+      const d = Math.hypot(pu, pv)
+      if (d >= r) return
+      if (d > 1e-6) {
+        const k = (r - d) / d
+        pu *= k
+        pv *= k
+      } else {
+        // 中に入ってしまった時は、いちばん近い面から出す。
+        const gu = b.hw + r - Math.abs(u),
+          gv = b.hd + r - Math.abs(v)
+        pu = gu < gv ? (u < 0 ? -gu : gu) : 0
+        pv = gu < gv ? 0 : v < 0 ? -gv : gv
+      }
+      p.x += pu * b.c - pv * b.s
+      p.y += pu * b.s + pv * b.c
+      moved = hit = true
+      if (!this.touched.includes(b)) this.touched.push(b)
+    }
     for (let pass = 0; pass < 3; pass++) {
-      let moved = false
+      moved = false
       for (let ox = -1; ox <= 1; ox += 2)
         for (let oy = -1; oy <= 1; oy += 2) {
           const qx = p.x + ox * r,
             qy = p.y + oy * r
-          // 半径の四隅が同じ升に入る時は一度だけ調べる。
+          // 動く物の升（2 m）は固定物の升（4 m）を四分割している。
+          if (ox > 0 && Math.floor(qx / 2) === Math.floor((p.x - r) / 2)) continue
+          if (oy > 0 && Math.floor(qy / 2) === Math.floor((p.y - r) / 2)) continue
+          // 押されて位置が変わるまでは、同じ升の壁を調べ直さなくてよい。
           if (
-            ox > 0 &&
-            Math.floor(qx / 4) === Math.floor((p.x - r) / 4) &&
-            Math.floor(qx / 2) === Math.floor((p.x - r) / 2)
+            moved ||
+            skip ||
+            ((ox < 0 || Math.floor(qx / 4) !== Math.floor((p.x - r) / 4)) &&
+              (oy < 0 || Math.floor(qy / 4) !== Math.floor((p.y - r) / 4)))
           )
-            continue
-          if (
-            oy > 0 &&
-            Math.floor(qy / 4) === Math.floor((p.y - r) / 4) &&
-            Math.floor(qy / 2) === Math.floor((p.y - r) / 2)
-          )
-            continue
-          const solve = (b: Box) => {
-            if (b.ghost || b.z0 > p.z + tall || b.z1 < p.z + stride(b, r)) return
-            const dx = p.x - b.x,
-              dy = p.y - b.y,
-              u = dx * b.c + dy * b.s,
-              v = dy * b.c - dx * b.s
-            if (Math.abs(u) >= b.hw + r || Math.abs(v) >= b.hd + r) return
-            if (!this.alive(b) || skip?.(b)) return
-            const nu = clamp(u, -b.hw, b.hw),
-              nv = clamp(v, -b.hd, b.hd)
-            let pu = u - nu,
-              pv = v - nv
-            const d = Math.hypot(pu, pv)
-            if (d >= r) return
-            if (d > 1e-6) {
-              const k = (r - d) / d
-              pu *= k
-              pv *= k
-            } else {
-              // 中に入ってしまった時は、いちばん近い面から出す。
-              const gu = b.hw + r - Math.abs(u),
-                gv = b.hd + r - Math.abs(v)
-              pu = gu < gv ? (u < 0 ? -gu : gu) : 0
-              pv = gu < gv ? 0 : v < 0 ? -gv : gv
-            }
-            p.x += pu * b.c - pv * b.s
-            p.y += pu * b.s + pv * b.c
-            moved = hit = true
-            if (!this.touched.includes(b)) this.touched.push(b)
-          }
-          for (const b of this.site.boxesAt(p.layer, qx, qy)) solve(b)
-          for (const b of this.near(p.layer, qx, qy)?.boxes ?? []) solve(b.shape)
+            for (const b of this.site.boxesAt(p.layer, qx, qy)) solve(b)
+          const cell = this.near(p.layer, qx, qy)
+          if (cell) for (const b of cell.boxes) solve(b.shape)
         }
       if (p.layer) {
         const cave = this.site.cave(p.layer)!

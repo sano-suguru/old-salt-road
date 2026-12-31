@@ -205,8 +205,7 @@ export function prowl(g: Game, f: Foe, d: FoeDef) {
     f.form['roam'] = g.tick + 24 * rate
   }
   if ((g.tick + f.seed) % 20 === 0) stamp(g, f)
-  const goal = f.goal
-  go(g, f, d, { ...goal }, { speed: lurch(g, f, d.walk * (f.form['pace'] ?? 1)), stop: 1 })
+  go(g, f, d, f.goal, { speed: lurch(g, f, d.walk * (f.form['pace'] ?? 1)), stop: 1 })
 }
 export const idle = (g: Game, f: Foe, d: FoeDef) =>
   isNight(g.state) || f.passing ? prowl(g, f, d) : daily(g, f, d)

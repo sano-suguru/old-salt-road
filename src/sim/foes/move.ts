@@ -100,12 +100,9 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
     swims = float !== undefined && g.space.depth(f) > 0.8,
     // 桟橋の上の相手には、板の下へ潜らず縁から手を伸ばす。
     stop = Math.max(o.stop ?? 0.4, swims && to.z - f.z > 1.2 ? 1.15 : 0, waiting(g, f, d))
-  if (
-    f.layer === to.layer &&
-    dist(f, to) < stop &&
-    Math.abs(f.z - to.z) < (swims ? 2.6 : 0.9) &&
-    (swims || !apart(g, f, to))
-  ) {
+  const level = f.layer === to.layer && Math.abs(f.z - to.z) < (swims ? 2.6 : 0.9),
+    away = level ? dist(f, to) : Infinity
+  if (away < stop && (swims || !apart(g, f, to))) {
     halt(f)
     // 追いついた相手が背後にいても、振り向く。
     if (f.mind === 'chase') face(f, d, to)
@@ -113,9 +110,7 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
   }
   let next: { x: number; y: number; z: number } = to
   const straight =
-    f.layer === to.layer &&
-    Math.abs(f.z - to.z) < (swims ? 2.6 : 0.9) &&
-    dist(f, to) < 22 &&
+    away < 22 &&
     (o.direct ||
       ((g.tick + f.seed) % 6 !== 0 && f.form['clear'] === 1) ||
       g.router.clear(f.layer, f, to, wants(d, float)))
@@ -160,10 +155,9 @@ export function go(g: Game, f: Foe, d: FoeDef, to: Pos, o: Go): boolean {
 }
 // 向きと速さを決める。全速の間は急に曲がれない。
 export function push(g: Game, f: Foe, d: FoeDef, way: number, o: Go) {
-  const fast = Math.hypot(f.vx, f.vy)
   f.running = !!o.run
   if (o.run && d.sharp) {
-    const turn = fast > d.fast * 0.45 ? d.sharp : d.turn
+    const turn = Math.hypot(f.vx, f.vy) > d.fast * 0.45 ? d.sharp : d.turn
     f.facing = turnTo(f.facing, way, turn * dt)
     const off = Math.abs(wrap(way - f.facing)),
       v = o.speed * clamp(1.25 - off * 0.55, 0.25, 1)
@@ -399,14 +393,16 @@ export function part(g: Game) {
     roomy(g, a, defA)
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j]!,
+        dx = b.x - a.x,
         defB = defs[j]!,
-        rb = defB.r
-      if (b.layer !== a.layer) continue
-      const dx = b.x - a.x,
-        dy = b.y - a.y,
+        rb = defB.r,
         r = (ra + rb) * 0.92,
-        wide = r * (a.mind === 'chase' && b.mind === 'chase' && !a.act && !b.act ? 2.3 : 1.7)
-      if (Math.abs(dx) > wide || Math.abs(dy) > wide || Math.abs(a.z - b.z) > 1) continue
+        chase = r * 2.3
+      // 遠い組は追跡状態を調べる前に除く。押し出されるたびに現在位置で比べる。
+      if (Math.abs(dx) > chase) continue
+      const dy = b.y - a.y
+      if (Math.abs(dy) > chase || b.layer !== a.layer || Math.abs(a.z - b.z) > 1) continue
+      const wide = a.mind === 'chase' && b.mind === 'chase' && !a.act && !b.act ? chase : r * 1.7
       const d = Math.hypot(dx, dy)
       if (d >= wide) continue
       const k = (Math.max(0, r - d) * 0.3 + (wide - d) * 0.06) / (d || 1),
