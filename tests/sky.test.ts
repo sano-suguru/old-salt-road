@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fireAt, fireCell, fireFrames, fireSizes } from '../src/render/fire.ts'
+import { dry } from '../src/render/shaders/light.ts'
 import { skyOf } from '../src/render/sky.ts'
 
 const at = (hour: number) => skyOf({ hour, weather: 'clear', strength: 1, layer: 0, seconds: 0 })
@@ -12,6 +13,16 @@ const count = (wide: number, pose: number) => {
   return n
 }
 describe('空の光', () => {
+  it('乾いた昼夜でも、濡れや血や波紋が少しでもあればその照明を残す', () => {
+    for (const sky of [at(12), at(23)]) {
+      expect(dry({ sky })).toBe(true)
+      expect(dry({ sky: { ...sky, wet: 0.001 } })).toBe(false)
+      expect(dry({ sky: { ...sky, blood: 0.5 } })).toBe(false)
+      expect(dry({ sky, ripple: [1, 2, 3, 4, 0.01] })).toBe(false)
+      expect(dry({ sky, heave: [1, 2, 3, 0.02] })).toBe(false)
+      expect(dry({ sky, taint: [1, 2, 3, 1] })).toBe(false)
+    }
+  })
   it('影は朝と夕方に長く、反対の向きへ伸びる', () => {
     const [morning, noon, evening] = [at(7), at(12.5), at(18)] as const
     expect(long(morning.slant)).toBeGreaterThan(long(noon.slant) * 1.6)

@@ -1138,7 +1138,7 @@ export class Stage {
     gl.viewport(0, 0, W, H)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.lit)
     this.bindNear()
-    const { light } = programs
+    const light = lighting.dry(s) ? programs.dry : programs.light
     paint.aim(light, v, ox, oy)
     paint.cut(light, v.cut)
     gl.uniform2f(light.at('extent'), W, H)
@@ -1151,22 +1151,24 @@ export class Stage {
     gl.uniform3f(light.at('fogColor'), ...s.sky.fogColor)
     gl.uniform4f(light.at('night'), ...s.sky.night)
     gl.uniform3f(light.at('dim'), ...s.sky.dim)
-    gl.uniform1f(light.at('blood'), s.sky.blood)
     gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
     gl.uniform1f(light.at('aided'), s.aided ? 1 : 0)
     gl.uniform2f(light.at('pressed'), this.crush, Math.max(this.crush, this.loom))
     gl.uniform1f(light.at('fog'), s.sky.fog)
-    gl.uniform1f(light.at('rainy'), s.sky.wet)
     gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
     gl.uniform3f(light.at('mist'), s.sky.mist, s.beat, s.seconds)
     const { x: fx, y: fy, clock, force, since, gate } = s.flow ?? calm
     gl.uniform4f(light.at('flow'), fx, fy, clock, force)
     gl.uniform2f(light.at('gush'), since, gate)
-    const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
-    gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
-    gl.uniform1f(light.at('rippling'), wide)
-    gl.uniform4f(light.at('heave'), ...(s.heave ?? ([0, 0, 0, 0] as const)))
-    gl.uniform4f(light.at('taint'), ...(s.taint ?? ([0, 0, 0, 0] as const)))
+    if (light === programs.light) {
+      gl.uniform1f(light.at('blood'), s.sky.blood)
+      gl.uniform1f(light.at('rainy'), s.sky.wet)
+      const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
+      gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
+      gl.uniform1f(light.at('rippling'), wide)
+      gl.uniform4f(light.at('heave'), ...(s.heave ?? ([0, 0, 0, 0] as const)))
+      gl.uniform4f(light.at('taint'), ...(s.taint ?? ([0, 0, 0, 0] as const)))
+    }
     const quiet = new Float32Array(12)
     s.quelled?.forEach((q, i) => quiet.set(q, i * 3))
     gl.uniform3fv(light.at('quelled'), quiet)
@@ -1371,7 +1373,7 @@ export class Stage {
     )
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
     // 面を照らす時だけ、区画に合わせて patches で灯りを渡す。
-    if (p === this.programs.light) return
+    if (p === this.programs.light || p === this.programs.dry) return
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
     gl.uniform3fv(p.at('storeys'), sight.storeys)
@@ -1418,7 +1420,8 @@ function compile(kit: Kit) {
     shiftOne: make('shiftOne', screen, post.shiftOne),
     shiftDepth: make('shiftDepth', screen, post.shiftDepth),
     copy: make('copy', screen, post.copy),
-    light: make('light', screen, lighting.light),
+    light: make('light', screen, lighting.light(false)),
+    dry: make('dry', screen, lighting.light(true)),
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),
     trim: make('trim', screen, post.trim(false)),

@@ -10,6 +10,7 @@ import {
   version,
 } from './common.ts'
 import { rush } from '../sky.ts'
+import type { Shot } from '../stage.ts'
 
 // 画素の位置と奥行きから、世界での位置を解く。
 export const locate = `
@@ -106,7 +107,17 @@ float beam(int i,vec3 d,float z,float blur){
  return fall*fall*lamps[i].w*clear(int(storeys[i].z),d.xy,blur,.02,.12);
 }
 `
-export const light =
+// 濡れや波紋がない間だけ強さを定数にし、使わない処理をコンパイル時に省く。
+export function dry({
+  sky,
+  ripple,
+  heave,
+  taint,
+}: Pick<Shot, 'sky' | 'ripple' | 'heave' | 'taint'>) {
+  return sky.wet === 0 && sky.blood === 0 && !ripple && !heave && !taint
+}
+
+export const light = (dryGround: boolean) =>
   version +
   locate +
   seeing +
@@ -124,11 +135,14 @@ uniform float day;
 uniform vec3 fogColor;
 uniform vec4 night;
 uniform vec3 dim;
-uniform float blood;
 uniform int cave;
-uniform vec4 ripple;
-uniform vec4 heave,taint;
-uniform float rippling;
+${
+  dryGround
+    ? `const float rainy=0.,blood=0.,rippling=0.;
+const vec4 ripple=vec4(0.),heave=vec4(0.),taint=vec4(0.);`
+    : `uniform float rainy,blood,rippling;
+uniform vec4 ripple,heave,taint;`
+}
 uniform vec3 quelled[4];
 uniform ivec2 leaking;
 uniform vec4 boards;
@@ -141,7 +155,6 @@ uniform vec3 mist;
 // 心臓の位置と、そこで光が出る時計、強さ。gush は大きな鼓動からの秒数と、現れ始めの強さ。
 uniform vec4 flow;
 uniform vec2 gush;
-uniform float rainy;
 uniform vec4 bodies[${bodyLimit}];
 uniform int bodyCount;
 uniform vec3 nearA,nearB;
