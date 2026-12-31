@@ -43,7 +43,8 @@ export class Breeze {
   readonly data = new Uint8Array(cells * cells * 4)
   private bent = new Float32Array(cells * cells * 2)
   private owner = new Int32Array(cells * cells).fill(-1 << 30)
-  private wind = new Float32Array(knots * knots)
+  // 横の補間を同じ8行で使い回す。縦を補間する前に丸めない。
+  private rows = new Float64Array(cells * knots)
   // 体の周りの草を外へ押し、離れた後は少しずつ起こす。
   private tread(dt: number, list: readonly Walker[]) {
     const { bent } = this,
@@ -73,9 +74,8 @@ export class Breeze {
     }
   }
   // 歩いて図がずれた時に、前の場所の跡を残さない。
-  private claim(i: number, j: number) {
-    const at = wrap(i) + wrap(j) * cells,
-      own = i * 8191 + j
+  private claim(i: number, j: number, at = wrap(i) + wrap(j) * cells) {
+    const own = i * 8191 + j
     if (this.owner[at] !== own) {
       this.owner[at] = own
       this.bent[at * 2] = this.bent[at * 2 + 1] = 0
@@ -94,27 +94,39 @@ export class Breeze {
     const { data, bent } = this,
       i0 = Math.floor(c.x / cell) - cells / 2,
       j0 = Math.floor(c.y / cell) - cells / 2
-    for (let j = 0; j < knots; j++)
-      for (let i = 0; i < knots; i++)
-        this.wind[i + j * knots] =
-          wind === undefined ? 0 : gale(t, wind, (i0 + i * coarse) * cell, (j0 + j * coarse) * cell)
+    const { rows } = this
+    for (let j = 0; j < knots; j++) {
+      const y = (j0 + j * coarse) * cell
+      let left = 0
+      for (let i = 0; i < knots; i++) {
+        const right =
+          wind === undefined ? 0 : Math.fround(gale(t, wind, (i0 + i * coarse) * cell, y))
+        if (i) {
+          const start = j * cells + (i - 1) * coarse
+          for (let k = 0; k < coarse; k++) {
+            const u = k / coarse
+            rows[start + k] = left * (1 - u) + right * u
+          }
+        }
+        left = right
+      }
+    }
+    const start = wrap(i0)
     for (let j = 0; j < cells; j++) {
       const v = j / coarse,
         q = Math.floor(v),
-        fv = v - q
+        fv = v - q,
+        row = wrap(j0 + j) * cells
+      let col = start
       for (let i = 0; i < cells; i++) {
-        const u = i / coarse,
-          p = Math.floor(u),
-          fu = u - p,
-          k = p + q * knots
-        const s =
-          (this.wind[k]! * (1 - fu) + this.wind[k + 1]! * fu) * (1 - fv) +
-          (this.wind[k + knots]! * (1 - fu) + this.wind[k + knots + 1]! * fu) * fv
-        const at = this.claim(i0 + i, j0 + j),
+        const k = i + q * cells,
+          s = rows[k]! * (1 - fv) + rows[k + cells]! * fv
+        const at = this.claim(i0 + i, j0 + j, row + col),
           bx = bent[at * 2]!,
           by = bent[at * 2 + 1]!,
           // 押さえられた草は、風では揺れにくい。
-          free = 1 - 0.7 * Math.min(1, Math.hypot(bx, by))
+          free = bx || by ? 1 - 0.7 * Math.min(1, Math.hypot(bx, by)) : 1
+        if (++col === cells) col = 0
         data[at * 4] = clamp(128 + 100 * (bx + s * free * heading[0]), 0, 255)
         data[at * 4 + 1] = clamp(128 + 100 * (by + s * free * heading[1]), 0, 255)
         data[at * 4 + 2] = clamp(255 * s * free, 0, 255)

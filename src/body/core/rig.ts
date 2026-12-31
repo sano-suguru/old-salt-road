@@ -36,14 +36,16 @@ export function frame(
 }
 export function chain(a: Frame, b: Frame): Frame {
   const out: Frame = []
-  for (let c = 0; c < 4; c++)
-    for (let r = 0; r < 3; r++)
-      out.push(
-        a[r]! * b[c * 3]! +
-          a[r + 3]! * b[c * 3 + 1]! +
-          a[r + 6]! * b[c * 3 + 2]! +
-          (c === 3 ? a[r + 9]! : 0),
-      )
+  for (let i = 0; i < 12; i += 3) {
+    const x = b[i]!,
+      y = b[i + 1]!,
+      z = b[i + 2]!
+    out.push(
+      a[0]! * x + a[3]! * y + a[6]! * z + (i === 9 ? a[9]! : 0),
+      a[1]! * x + a[4]! * y + a[7]! * z + (i === 9 ? a[10]! : 0),
+      a[2]! * x + a[5]! * y + a[8]! * z + (i === 9 ? a[11]! : 0),
+    )
+  }
   return out
 }
 export const at = (m: Frame, v: Vec): Vec => [
@@ -60,6 +62,23 @@ export const cross = (a: Vec, b: Vec): Vec => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ]
+// 3軸だけを拡大し、原点はそのまま置く。
+function axes(x: Vec, y: Vec, z: Vec, from: Vec, size: number): Frame {
+  return [
+    x[0] * size,
+    x[1] * size,
+    x[2] * size,
+    y[0] * size,
+    y[1] * size,
+    y[2] * size,
+    z[0] * size,
+    z[1] * size,
+    z[2] * size,
+    from[0],
+    from[1],
+    from[2],
+  ]
+}
 // z軸を from から to の逆向きへ合わせる。骨は原点から下へ伸びる形に彫る。
 export function bone(from: Vec, to: Vec, forward: Vec, size = 1): Frame {
   const z = norm([from[0] - to[0], from[1] - to[1], from[2] - to[2]])
@@ -67,7 +86,7 @@ export function bone(from: Vec, to: Vec, forward: Vec, size = 1): Frame {
   if (Math.hypot(...y) < 1e-4) y = [0, 1, 0]
   y = norm(y)
   const x = cross(y, z)
-  return [...x, ...y, ...z].map((v) => v * size).concat(from)
+  return axes(x, y, z, from, size)
 }
 // 刃先へ向かって x軸が伸びる道具。
 export function pointing(from: Vec, dir: Vec, up: Vec = [0, 0, 1], size = 1): Frame {
@@ -76,7 +95,7 @@ export function pointing(from: Vec, dir: Vec, up: Vec = [0, 0, 1], size = 1): Fr
   if (Math.hypot(...y) < 1e-4) y = [0, 1, 0]
   y = norm(y)
   const z = cross(x, y)
-  return [...x, ...y, ...z].map((v) => v * size).concat(from)
+  return axes(x, y, z, from, size)
 }
 // 二つの骨の先を目標へ届かせる。bend の側へ膝や肘を出す。
 export function reach(from: Vec, to: Vec, a: number, b: number, bend: Vec): [Vec, Vec] {

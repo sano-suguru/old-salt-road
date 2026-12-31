@@ -407,13 +407,14 @@ export class Space {
     )
   }
   // 円に掛かる当たり判定を集める。
-  within(layer: number, x: number, y: number, r: number, out: Box[]) {
+  within(layer: number, x: number, y: number, r: number, out: Box[], accept?: (b: Box) => boolean) {
     out.length = 0
     const seen = new Set<Box>()
     const take = (b: Box) => {
-      if (seen.has(b)) return
+      // 遠くの戸や、高さの違う物を重複確認の表に入れない。
+      if ((accept && !accept(b)) || !inBox(b, x, y, r) || seen.has(b)) return
       seen.add(b)
-      if (inBox(b, x, y, r) && this.alive(b)) out.push(b)
+      if (this.alive(b)) out.push(b)
     }
     for (let i = Math.floor((x - r) / 4); i <= Math.floor((x + r) / 4); i++)
       for (let j = Math.floor((y - r) / 4); j <= Math.floor((y + r) / 4); j++)
