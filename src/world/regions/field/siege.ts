@@ -104,6 +104,11 @@ export const siegeFall: Fall = {
   fire: 2.4,
   warned: '塔がきしみ、溝の方へ傾き始めた。離れないと下敷きになる',
   told: '塔が溝を跨いで倒れ、頂が地面を突き抜けた。下に、掘った穴がある',
+  under: {
+    flag: 'sapDug',
+    warned: '土が崩れ、真上で塔がきしみ始めた',
+    told: '塔の頂が天井を突き破った。瓦礫の間から、外の光が差している',
+  },
 }
 export const siegePulse: readonly Pulse[] = [
   {

@@ -1,4 +1,4 @@
-import { soak } from './body.ts'
+import { mark, soak } from './body.ts'
 import { people, remains, residents } from './data/people.ts'
 import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
@@ -7,7 +7,7 @@ import { dry } from '../world/land.ts'
 import { wayTo } from './cause.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
-import { count, drop, give, has, stackOf, take, twoHands } from './bag.ts'
+import { count, drop, give, has, stackOf, take, toolOf, twoHands, wornBy } from './bag.ts'
 import { drain, drainable } from './bosses/wolfram.ts'
 import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
@@ -283,7 +283,7 @@ export function offers(g: Game): Offer[] {
 export const barred = (o: Offer) => !!o.why && o.act !== 'rest'
 const idle = new Set(['look', 'gaze', 'read'])
 const rummage = new Set(['body', 'store'])
-const bodily = new Set(['body', 'nail', 'burnBody'])
+const bodily = new Set(['body', 'sinew', 'nail', 'burnBody'])
 // 地下から地上へ戻る口には、入った時の名ではなく、出る先を書く。
 const wayOut = (g: Game, to: Pos) =>
   to.layer || !g.state.hero.layer
@@ -292,10 +292,9 @@ const wayOut = (g: Game, to: Pos) =>
       ? `${g.site.room(to)!.house.name}へ上がる`
       : '外へ出る'
 const kindName = { door: '戸', gate: '門', window: '窓', hatch: '落とし戸' } as const
-const pries = (g: Game) => {
-  const h = g.state.hero
-  return h.cls === 'robber' || ['pickaxe', 'hatchet', 'mace', 'greataxe'].some((id) => has(h, id))
-}
+// 錠をこじ開けられる物と、起き上がる足の筋を断てる物。
+const levers = ['pickaxe', 'hatchet', 'greataxe'] as const
+const blades = ['knife', 'hatchet', 'sword', 'greataxe'] as const
 function lockOffers(
   g: Game,
   id: string,
@@ -316,16 +315,28 @@ function lockOffers(
       time: 20,
       rank: 1,
     })
-  else if (stout ? h.cls === 'robber' : pries(g))
-    out.push({
-      act: 'pry',
-      target: id,
-      text: `${name}をこじ開ける`,
-      p,
-      time: h.cls === 'robber' ? 90 : 210,
-      rank: 1,
-    })
-  else out.push({ act: 'none', target: id, text: `${name}を開ける`, p, why: '鍵が掛かっている' })
+  else if (h.cls === 'robber' || (!stout && toolOf(h, [...levers, 'mace']))) {
+    const robber = h.cls === 'robber'
+    if (robber || toolOf(h, levers))
+      out.push({
+        act: 'pry',
+        target: id,
+        text: `${name}をこじ開ける`,
+        p,
+        time: robber ? 90 : 210,
+        rank: 1,
+      })
+    // 早いが、音が遠くまで響く。静かに開けられる時は、そちらを先に出す。
+    if (!robber && has(h, 'mace'))
+      out.push({
+        act: 'bash',
+        target: id,
+        text: `${name}の錠を叩き壊す`,
+        p,
+        time: 60,
+        rank: 0.9,
+      })
+  } else out.push({ act: 'none', target: id, text: `${name}を開ける`, p, why: '鍵が掛かっている' })
 }
 // 大工仕事に足りない物。
 function lacks(h: Hero, planks: number) {
@@ -337,9 +348,10 @@ function lacks(h: Hero, planks: number) {
 }
 // 墓を掘り返す。音が響き、起き上がる者もいる。
 const graves = new Set(['graveMound', 'gravestoneA', 'gravestoneB'])
+const diggers = ['spade', 'pickaxe'] as const
 function graveOffers(g: Game, out: Offer[]) {
   const h = g.state.hero
-  if (!has(h, 'spade')) return
+  if (!toolOf(h, diggers)) return
   for (const it of g.site.itemsNear(h.layer, h.x - 2, h.y - 2, h.x + 2, h.y + 2, new Set())) {
     if (
       !graves.has(it.part) ||
@@ -362,15 +374,17 @@ function dig(g: Game, id: string) {
   const it = g.item(Number(id))
   if (!it || !g.once(`dug/${id}`)) return
   const r = g.random('grave'),
-    p = { layer: it.layer, x: it.x, y: it.y, z: it.z }
-  g.sound('dig', p, 20, { by: 'hero' })
+    p = { layer: it.layer, x: it.x, y: it.y, z: it.z },
+    tool = toolOf(g.state.hero, diggers)?.id ?? 'spade'
+  // つるはしは石に当たり、鋤より遠くまで響く。
+  g.sound('dig', p, tool === 'spade' ? 20 : 32, { by: 'hero' })
   // 半分ほどは、供えた物ごと眠っている。
   const roll = r()
   if (roll < 0.34) {
     const f = spawn(g, 'crawler', { ...p, turn: toward(p, g.state.hero) }, { risen: 1 })
     arise(g, f, { hp: 0.7 })
     g.active.push(f)
-    g.say('土の中の手が、鋤の刃を掴んだ')
+    g.say(`土の中の手が、${hand(tool)}の刃を掴んだ`)
     return
   }
   const [what, n] =
@@ -554,6 +568,8 @@ function bodyOffers(g: Game, f: Foe, out: Offer[]) {
       40,
     ],
   ]
+  if (h.cls === 'headsman')
+    ways.unshift(['sinew', '足の筋を断つ', toolOf(h, blades) ? undefined : '刃物がない', 120])
   for (const [act, text, why, time] of ways)
     out.push({ act, target: f.id, text, p: f, time, rank: -0.7, ...(why ? { why } : {}) })
 }
@@ -734,13 +750,6 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
           ...(p.data?.['tide'] && !g.flag('wellsUp') ? { why: '昼は、底まで引いている' } : {}),
         })
       break
-    case 'chop':
-      if (!used)
-        add('chop', `${p.name}を割る`, {
-          time: 170,
-          ...(['hatchet', 'greataxe', 'saw'].some((i) => has(h, i)) ? {} : { why: '斧か鋸がない' }),
-        })
-      break
     case 'stake':
       stakeOffers(g, p, out)
       break
@@ -876,10 +885,16 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       h.task = { act: 'peeking', target, name: '覗いている', t: 0, need: 9e8 }
       return
     case 'unlock':
+    case 'bash':
     case 'pry': {
       if (act === 'pry') {
         g.sound('splinter', h, h.cls === 'robber' ? 9 : 20, { by: 'hero', stuff: 'wood' })
-        if (h.right && h.cls !== 'robber') h.right.wear = Math.max(0.02, (h.right.wear ?? 1) - 0.06)
+        const tool = h.cls === 'robber' ? undefined : toolOf(h, levers)
+        if (tool) wornBy(tool, 0.06)
+      } else if (act === 'bash') {
+        g.sound('crash', h, 36, { by: 'hero', stuff: 'metal' })
+        const tool = toolOf(h, ['mace'])
+        if (tool) wornBy(tool, 0.03)
       } else g.sound('unlock', h, 4, { by: 'hero' })
       if (door) touchDoor(g, door).locked = false
       else g.set(`open/${target}`, 1)
@@ -1013,6 +1028,16 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
     case 'talk':
       g.news.push({ kind: 'panel', panel: 'talk', target })
       return
+    case 'sinew': {
+      const f = g.foe(target),
+        blade = toolOf(h, blades)
+      if (!f || !blade) return
+      f.still = 'cut'
+      wornBy(blade, 0.05)
+      mark(g, 'foe', f, 0.4)
+      g.sound('tendon', f, 7, { by: 'hero', stuff: 'flesh' })
+      return
+    }
     case 'nail': {
       const f = g.foe(target)
       if (!f || !take(h.bag, 'nails', 3)) return
@@ -1200,12 +1225,6 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       } else g.sound('cloth', h, 2, { by: 'hero' })
       return
     }
-    case 'chop':
-      give(h.bag, stackOf('wood', 3))
-      state.flags[`used/${p.id}`] = 1
-      g.sound('chop', h, 19, { by: 'hero', stuff: 'wood' })
-      if (typeof p.data?.['item'] === 'number') g.remove(p.data['item'])
-      return
     case 'deed':
       deed(g, p)
       return

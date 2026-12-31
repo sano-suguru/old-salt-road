@@ -52,13 +52,23 @@ const spot = (g: Game, f: Fall, u: number): Pos => {
     y = f.y + Math.sin(f.turn) * u
   return { layer: 0, x, y, z: g.space.ground(0, x, y) }
 }
+// 洞の中の、倒れる先の真下。
+const overhead = (g: Game, f: Fall): Pos => {
+  const { layer } = g.state.hero,
+    { x, y } = spot(g, f, f.hit.to)
+  return { layer, x, y, z: g.space.ground(layer, x, y) + 2 }
+}
 const away = (g: Game, f: Fall) => {
   const h = g.state.hero
   const p = closest(f, h)
   return h.layer ? 1e9 : Math.hypot(h.x - p.x, h.y - p.y)
 }
+// 真下の洞から崩した者が、まだ洞の中にいるか。
+const below = (g: Game, f: Fall) =>
+  g.state.hero.layer > 0 && !!f.under && g.flag(f.under.flag) > 0 ? f.under : undefined
 function due(g: Game, f: Fall) {
   const { state } = g
+  if (f.under && g.flag(f.under.flag)) return true
   if (f.fire !== undefined)
     for (const b of state.blazes)
       if (!b.layer && Math.hypot(b.x - f.x, b.y - f.y) < f.fire + b.r) return true
@@ -73,9 +83,11 @@ function due(g: Game, f: Fall) {
 function begin(g: Game, f: Fall) {
   g.set(begun(f), Math.max(1, g.tick))
   g.sound('creak', spot(g, f, 0), 30, { stuff: 'wood', far: 60 })
-  if (away(g, f) < 46) g.say(f.warned)
+  const under = below(g, f)
+  if (under || away(g, f) < 46) g.say((under ?? f).warned)
 }
 function creak(g: Game, f: Fall, t: number, warn: number) {
+  if (t % 13 === 0 && below(g, f)) g.sound('creak', overhead(g, f), 0, { stuff: 'wood', far: 30 })
   if (t % 13 === 0)
     g.sound(t % 26 ? 'crack' : 'creak', spot(g, f, 0), 26, {
       stuff: 'wood',
@@ -83,7 +95,7 @@ function creak(g: Game, f: Fall, t: number, warn: number) {
       vary: 0.4,
       who: f.id,
     })
-  if (t % 8 === 0 && away(g, f) < 46)
+  if (t % 8 === 0 && (below(g, f) || away(g, f) < 46))
     g.news.push({ kind: 'shake', force: 0.12 + (0.3 * t) / warn, long: 10 })
 }
 // 倒れた向きの左右へ、はじき出される。範囲の外なら undefined。
@@ -103,7 +115,8 @@ function strike(g: Game, f: Fall) {
   const { from, to } = f.hit
   g.sound('collapse', spot(g, f, (from + to) / 2), 46, { stuff: 'wood', far: 90, who: f.id })
   for (const u of [from, to]) g.sound('collapse', spot(g, f, u), 0, { stuff: 'rubble', far: 40 })
-  if (away(g, f) < 60) g.news.push({ kind: 'shake', force: 1.2, long: 34 })
+  if (below(g, f)) g.sound('collapse', overhead(g, f), 0, { stuff: 'rubble', far: 60 })
+  if (below(g, f) || away(g, f) < 60) g.news.push({ kind: 'shake', force: 1.2, long: 34 })
   for (const o of g.active) {
     if (o.dead !== undefined || o.aloft) continue
     const way = caught(f, o)
@@ -118,7 +131,8 @@ function strike(g: Game, f: Fall) {
 function settle(g: Game, f: Fall) {
   const { hero } = g.state
   g.set(done(f), 1)
-  if (away(g, f) < 60) g.say(f.told)
+  const under = below(g, f)
+  if (under || away(g, f) < 60) g.say((under ?? f).told)
   if (caught(f, hero) !== undefined) {
     // 足場ごと落ちた分は下敷きの傷に含める。落下の傷を重ねると、傷のない体でも死ぬ。
     hero.z = g.space.stand(0, hero.x, hero.y, g.space.ground(0, hero.x, hero.y) + 0.6)

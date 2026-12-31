@@ -35,6 +35,15 @@ export const count = (list: readonly Stack[], id: string) =>
 export const has = (h: Hero, id: string, n = 1) => count(h.bag, id) + (holds(h, id) ? 1 : 0) >= n
 export const holds = (h: Hero, id: string) =>
   h.right?.id === id || h.left?.id === id || h.back?.id === id
+// 並べた順に探し、最初に見つかった道具。
+export function toolOf(h: Hero, ids: readonly string[]): Stack | undefined {
+  const all = [h.right, h.left, h.back, ...h.bag]
+  for (const id of ids) {
+    const s = all.find((v) => v?.id === id)
+    if (s) return s
+  }
+  return undefined
+}
 // 古い物から使う。
 export function take(list: Stack[], id: string, n = 1): Stack | undefined {
   if (count(list, id) < n) return undefined

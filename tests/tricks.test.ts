@@ -51,6 +51,14 @@ const lay = () => {
   g.active.push(f)
   return { g, f, r }
 }
+const digLoud = (tool: string) => {
+  const g = arena({ lay: (s) => s.put('graveMound', mid.x + 0.6, mid.y) })
+  carry(g, tool)
+  const o = offers(g).find((v) => v.act === 'dig')
+  const { cues } = order(g, { do: 'use', act: 'dig', target: o!.target }, o!.time! + 5)
+  return cues.find((c) => c.name === 'dig' && c.loud > 10)!.loud
+}
+
 describe('神の血を塗った武器', () => {
   it('一瓶を使うと深く斬れ、当てるたびに薄れて乾く', () => {
     const plain = hit(false),
@@ -164,6 +172,9 @@ describe('道具の使い道', () => {
     perform(g, 'dig', o!.target)
     expect(g.state.drops.length + g.state.foes.length).toBe(1)
     expect(digs()).toEqual([])
+  })
+  it('つるはしでも墓を掘り返せるが、鋤より遠くまで響く', () => {
+    expect(digLoud('pickaxe')).toBeGreaterThan(digLoud('spade') * 1.3)
   })
   it('壊れた戸は、板と釘と金槌で直せる', () => {
     const g = arena({ lay: (s) => s.house('houseF', '家', mid.x, mid.y) }),

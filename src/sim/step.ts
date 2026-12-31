@@ -326,7 +326,7 @@ export function within(g: Game, id: string) {
 }
 const workSounds: Record<string, CueName> = {
   board: 'nail',
-  chop: 'chop',
+  bash: 'pound',
   pry: 'splinter',
   sow: 'dig',
   unboard: 'creak',
@@ -351,7 +351,7 @@ function task(g: Game, i: Input) {
   const loud =
     {
       board: 21,
-      chop: 19,
+      bash: 36,
       pry: h.cls === 'robber' ? 6 : 14,
       drive: 0,
       sow: 5,
@@ -362,7 +362,10 @@ function task(g: Game, i: Input) {
       build: 17,
     }[t.act] ?? 0
   if (loud && t.t % 24 === 12)
-    g.sound(workSounds[t.act] ?? 'cloth', h, loud, { by: 'hero', stuff: 'wood' })
+    g.sound(workSounds[t.act] ?? 'cloth', h, loud, {
+      by: 'hero',
+      stuff: t.act === 'bash' ? 'metal' : 'wood',
+    })
   if (t.t < t.need) return
   delete h.task
   if (t.act === 'treat') {

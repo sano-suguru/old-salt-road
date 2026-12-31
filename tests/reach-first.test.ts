@@ -33,7 +33,7 @@ it('遺体が足元にあっても、使えない行動は先頭に来ず、進�
     if (deed) deeds++
     if (
       ((vital || deed) && !kept) ||
-      ['nail', 'burnBody'].includes(now.act) ||
+      ['sinew', 'nail', 'burnBody'].includes(now.act) ||
       (barred(now) && list.some((o) => !barred(o)))
     )
       bad.push(`${p.id}: ${plain.text} → ${now.text}`)

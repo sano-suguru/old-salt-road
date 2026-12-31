@@ -740,6 +740,9 @@ input[type='range']:focus-visible {
   gap: calc(4 * var(--px));
   height: calc(252 * var(--px));
 }
+.grid > p {
+  grid-column: 1 / -1;
+}
 .load {
   color: var(--dim);
   margin-bottom: calc(6 * var(--px));

@@ -291,3 +291,32 @@ test('板が最後の一枚になると、同じ戸の操作で分かる', () =>
   batter(g, d, 45)
   expect(take()).toBeUndefined()
 })
+
+const blows = (id: string) => {
+  const { g, d } = shut()
+  g.state.hero.right = stackOf(id)
+  delete g.state.hero.left
+  let n = 0,
+    last = d.hard
+  run(
+    g,
+    600,
+    () => {
+      g.state.hero.breath = 100
+      return { attack: true, aimed: true, aim: 0 }
+    },
+    () => {
+      const { hp } = doorState(g, d)
+      if (hp < last) n++
+      last = hp
+      return hp <= 0
+    },
+  )
+  return n
+}
+test('木の戸は、手斧ならつるはしや剣より少ない回数で破れる', () => {
+  const axe = blows('hatchet')
+  expect(axe).toBeGreaterThan(1)
+  expect(axe).toBeLessThan(blows('pickaxe'))
+  expect(blows('pickaxe')).toBeLessThan(blows('sword'))
+})

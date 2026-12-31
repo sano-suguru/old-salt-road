@@ -11,6 +11,7 @@ import { barrier, batter } from './doors.ts'
 import { ahead, type Game } from './game.ts'
 import { broken } from './hurt.ts'
 import { bared, spots } from './foes/body.ts'
+import { tumble } from './foes/move.ts'
 import { behind } from './foes/sense.ts'
 import { inReach, smash } from './smash.ts'
 import { begunNight, rate, type Act, type Foe, type Hero, type Shot } from './state.ts'
@@ -457,13 +458,59 @@ export function ignite(g: Game, f: Foe, ticks: number) {
   if (!f.burning) g.sound('ignite', f, 9, { by: f.id })
   f.burning = Math.max(f.burning ?? 0, ticks)
 }
+// 騎士が倒せる死者。鎧の死者と道連れは重く、よろめくだけで倒れない。塀や戸の向こうへは届かない。
+const topples = (g: Game, h: Hero, f: Foe) => {
+  const d = foeOf(f.kind)
+  return (
+    d.size === 'human' &&
+    isDead(f.kind) &&
+    d.poise < 65 &&
+    !f.form['fallen'] &&
+    !f.form['up'] &&
+    g.space.ray(h.layer, { ...h, z: h.z + 1 }, { ...f, z: f.z + 1 }, 'fly') >= 1
+  )
+}
+// 騎士は、盾を持って走ると、向かってきた死者を押し倒して抜ける。一体ごとに息を大きく使う。
+const charging = { breath: 12, speed: 3 } as const
+// 走ってくるか、飛びかかるか、掴む手が届く所か。腕を伸ばし始めただけの死者の横は、息を使わずに走り抜けられる。
+const lunging = (f: Foe) => {
+  if (Math.hypot(f.vx, f.vy) > charging.speed) return true
+  const { act: a } = f
+  if (!a || a.t >= a.beat[0] + a.beat[1]) return false
+  const b = foeOf(f.kind).blows.find((o) => o.name === a.name)
+  return (b?.dash ?? 0) > 2 || (!!b?.grip && a.t >= a.beat[0] - 3)
+}
+export function charge(g: Game, h: Hero) {
+  if (h.cls !== 'knight' || !h.running || !h.left || !itemOf(h.left.id).shield) return
+  if (Math.hypot(h.vx, h.vy) < charging.speed) return
+  const way = Math.atan2(h.vy, h.vx)
+  for (const f of g.active) {
+    if (h.breath < charging.breath) return
+    if (f.dead !== undefined || f.hidden || f.layer !== h.layer || Math.abs(f.z - h.z) > 1) continue
+    if (dist(h, f) > foeOf(f.kind).r + 0.75 || Math.abs(wrap(toward(h, f) - way)) > 0.9) continue
+    if (!lunging(f) || !topples(g, h, f)) continue
+    // 進む先の左右へはじき、道を空ける。
+    const side = way + (wrap(toward(h, f) - way) < 0 ? -0.9 : 0.9)
+    f.vx += Math.cos(side) * 5
+    f.vy += Math.sin(side) * 5
+    f.poise = 0
+    f.aware = 1
+    tumble(g, f, 2 * rate)
+    h.breath -= charging.breath
+    h.vx *= 0.8
+    h.vy *= 0.8
+    g.sound('shove', f, 12, { by: 'hero', stuff: 'wood' })
+  }
+}
 // 押し返す。軽い相手はよろめき、段差や火へ落とせる。
 export function shove(g: Game, h: Hero, a: Act) {
   if (a.t !== a.beat[0]) return
   const shield = h.left && itemOf(h.left.id).shield
   const force = (shield ? 1.35 : 1) * (h.cls === 'knight' ? 1.25 : 1) * grip(h)
-  let met = false
-  for (const f of g.active) {
+  let met = false,
+    // 騎士に押された死者は倒れる。盾がなければ、いちばん近い一体だけ。
+    down = h.cls !== 'knight' ? 0 : shield ? Infinity : 1
+  for (const f of g.active.toSorted((p, q) => dist(h, p) - dist(h, q))) {
     if (
       f.dead !== undefined ||
       f.layer !== h.layer ||
@@ -485,6 +532,11 @@ export function shove(g: Game, h: Hero, a: Act) {
         f.stagger = Math.max(f.stagger, 20)
         f.poise = 0
         if (f.act && f.act.t < f.act.beat[0]) delete f.act
+        if (down > 0 && topples(g, h, f)) {
+          down--
+          tumble(g, f, 2 * rate)
+          h.breath = Math.max(0, h.breath - 6)
+        }
       }
     }
     f.aware = 1

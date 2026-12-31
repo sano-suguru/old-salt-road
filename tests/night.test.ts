@@ -179,6 +179,30 @@ describe('起き上がり', () => {
       expect(rises(g, f, 30), act).toBe(0)
     }
   })
+  it('処刑人だけは、刃物で足の筋を断って、起き上がらせない。刃は傷む', () => {
+    for (const cls of ['headsman', 'knight'] as const) {
+      const g = dusk(9),
+        f = corpse(g, 1),
+        { hero } = g.state
+      hero.cls = cls
+      delete hero.right
+      delete hero.back
+      hero.bag = []
+      const cut = () => offers(g).find((o) => o.act === 'sinew')
+      if (cls === 'knight') {
+        carry(g, 'knife')
+        expect(cut()).toBeUndefined()
+        continue
+      }
+      expect(cut()?.why).toBeDefined()
+      carry(g, 'knife')
+      expect(cut()?.why).toBeUndefined()
+      const before = hero.bag[0]!.wear!
+      use(g, 'sinew', f.id)
+      expect(hero.bag[0]!.wear).toBeLessThan(before)
+      expect(rises(g, f, 30)).toBe(0)
+    }
+  })
   it('遺体を焼く光に、夜の死者が寄ってくる', () => {
     expect(near(true)).toBeLessThan(near(false))
   })

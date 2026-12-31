@@ -53,8 +53,6 @@ export type Weapon = {
   }
   // 戸や板、木、岩に強い物。
   breaks?: number
-  chops?: number
-  digs?: number
 }
 type Food = {
   fill: number
@@ -144,7 +142,6 @@ const defs = {
       loud: 14,
       ward: 0.45,
       breaks: 2.2,
-      chops: 2,
     },
   },
   bow: {
@@ -215,8 +212,7 @@ const defs = {
       wear: 0.004,
       loud: 12,
       ward: 0.35,
-      breaks: 2.4,
-      digs: 3,
+      breaks: 1.5,
     },
   },
   mace: {
@@ -252,8 +248,7 @@ const defs = {
       wear: 0.005,
       loud: 9,
       ward: 0.3,
-      breaks: 1.5,
-      chops: 2.4,
+      breaks: 2.4,
     },
   },
   spear: {

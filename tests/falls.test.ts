@@ -170,6 +170,35 @@ describe('古戦場の攻城塔', () => {
     expect(g.state.hero.hp).toBe(100)
     expect(deed()).toBeUndefined()
   })
+  it('坑道の落ちた天井をつるはしで掘り崩すと、下にいても塔が倒れ、口が開く', () => {
+    const post = g.site.posts.find((p) => p.id.endsWith('field/sap/dig'))!,
+      sap = g.site.passages.find((p) => p.id.endsWith('field/sap'))!
+    stand({ ...post, y: post.y + 0.4 })
+    const deed = () => offers(g).find((o) => o.target === post.id)
+    expect(deed()?.why).toBeDefined()
+    carry(g, 'pickaxe')
+    expect(deed()?.why).toBeUndefined()
+    order(g, { do: 'use', act: 'deed', target: post.id })
+    const log = run(g, 12 * rate + ends(f), {}, () => !!g.flag(done(f)))
+    expect(g.flag(done(f))).toBe(1)
+    expect(log.said).toContain(f.under!.warned)
+    expect(log.said).toContain(f.under!.told)
+    expect(log.said).not.toContain(f.warned)
+    // 天井の下にいても、下敷きにはならない。
+    expect(g.state.hero.hp).toBe(100)
+    expect(g.site.shown(sap)).toBe(true)
+    expect(deed()).toBeUndefined()
+    expect(offers(g).some((o) => o.act === 'pass' && o.target === sap.id)).toBe(true)
+  })
+  it('番人のつるはしは、一度だけ取れる', () => {
+    const post = g.site.posts.find((p) => p.id.endsWith('field/pick'))!
+    stand({ ...post, x: post.x - 0.9 })
+    const deed = () => offers(g).find((o) => o.target === post.id)
+    expect(deed()).toBeDefined()
+    order(g, { do: 'use', act: 'deed', target: post.id }, 20)
+    expect(g.state.hero.bag.some((s) => s.id === 'pickaxe')).toBe(true)
+    expect(deed()).toBeUndefined()
+  })
   it('足元で油が燃えると崩れ、離れた火では崩れない', () => {
     stand(spot(g, f, 0, 9))
     blaze(g, spot(g, f, 0, 6), 1.5, 0.16)

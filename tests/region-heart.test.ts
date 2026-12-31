@@ -9,7 +9,7 @@ import { mouths, seat, valves } from '../src/world/regions/heart/index.ts'
 import { beside, core } from '../src/world/regions/heart/mains.ts'
 import { Order } from '../src/app/order.ts'
 import { unreached } from './world-walk.ts'
-import { forked, go, hunting, input, order, put, run, village } from './sim-arena.ts'
+import { carry, forked, go, hunting, input, order, put, run, village } from './sim-arena.ts'
 
 const land = () => {
   const g = village()
@@ -64,6 +64,29 @@ describe('心臓への道', () => {
     )
     expect(unreached(g.site, flags, 'city')).toEqual([])
     expect(unreached(g.site, flags, 'heart')).toEqual([])
+  })
+  it('初めて下りる前でも、墓の底をつるはしで砕けば墓地から下りられる', () => {
+    const { g } = land(),
+      post = g.site.posts.find((p) => p.id.endsWith('city/grave/dig'))!,
+      rifts = () =>
+        g.site.passages.filter((p) => p.id.includes('/city/graves') && g.site.shown(p)).length
+    for (const s of g.site.seats) g.state.spent[s.id] = 1
+    g.state.foes = []
+    const deed = () => offers(g).find((o) => o.target === post.id)
+    const stand = () => Object.assign(g.state.hero, { ...post, x: post.x + 1.7 })
+    stand()
+    expect(deed()).toBeUndefined()
+    g.set('heartOpen')
+    expect(deed()?.why).toBeDefined()
+    carry(g, 'pickaxe')
+    expect(deed()?.why).toBeUndefined()
+    expect(rifts()).toBe(0)
+    order(g, { do: 'use', act: 'deed', target: post.id }, 250)
+    expect(rifts()).toBe(1)
+    expect(unreached(g.site, ['heartOpen', 'graveDug', 'knellSits'], 'city')).toEqual([])
+    // 下りた後も、口は一つのまま残る。
+    g.set('been/heart')
+    expect(rifts()).toBe(1)
   })
   it('昼に下りても10秒以内に鼓動が届き、弁は鼓動のたびに開いて閉じる', () => {
     const { g } = land()
