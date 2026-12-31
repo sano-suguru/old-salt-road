@@ -32,7 +32,8 @@ import { usage } from './usage.ts'
 
 usage(`node tools/isle.ts
 public/packs へ isle.png（光る前の絵）と isleGlow.png を描く。
-isleGlow.png は、赤が胸の光、緑が窓の灯り。青は、255が空、127までが岩を走る血管。`)
+isleGlow.png の上半分は、赤が胸の光、緑が窓の灯り、青が空。下半分は岩を走る血管で、赤が濃さ、
+緑が根元から光が届くまでの時間。`)
 
 const { w: W, row, moon, focal } = isle
 const cr = Math.cos(0.62),
@@ -233,19 +234,24 @@ const spot = (v: V) => {
 }
 // 肋骨の根元から左右の岩へ、稲妻のように枝分かれして伸びる血管。画面の上で育て、岩に重なる所だけを残す。
 function growVeins() {
-  const field = new Float32Array(W * row)
+  const field = new Float32Array(W * row),
+    reach = new Float32Array(W * row)
   let seed = 0
   const roll = () => hash2(seed++, 17.3)
-  const dab = (x: number, y: number, k: number, wide: number) => {
+  const dab = (x: number, y: number, k: number, wide: number, when: number) => {
     for (let j = Math.floor(y) - 4; j <= y + 4; j++)
       for (let i = Math.floor(x) - 4; i <= x + 4; i++) {
         if (i < 0 || j < 0 || i >= W || j >= row) continue
         const d = Math.hypot(i + 0.5 - x, j + 0.5 - y),
           v = k * Math.max(smooth(wide + 0.5, wide - 0.3, d), 0.2 * smooth(4, 0.5, d))
-        field[j * W + i] = Math.max(field[j * W + i]!, v)
+        if (v <= field[j * W + i]!) continue
+        field[j * W + i] = v
+        reach[j * W + i] = when
       }
   }
-  const grow = (x: number, y: number, aim: number, long: number, k: number) => {
+  const grow = (x: number, y: number, aim: number, long: number, k: number, start: number) => {
+    // 枝ごとに、光の進む速さを少し変える。
+    const pace = 0.8 + 0.45 * hash2(seed, 5.1)
     let turn = aim,
       fork = 7 + roll() * 10
     for (let s = 0; s < long;) {
@@ -258,6 +264,7 @@ function growVeins() {
           y + Math.sin(turn) * q,
           k * mix(1, 0.45, (s + q) / long),
           mix(0.75, 0.3, (s + q) / long) * Math.min(1, k + 0.15),
+          start + (s + q) * pace,
         )
       x += Math.cos(turn) * step
       y += Math.sin(turn) * step
@@ -271,20 +278,22 @@ function growVeins() {
           aim + (roll() < 0.5 ? -1 : 1) * (0.5 + roll() * 0.6),
           (long - s) * (0.35 + 0.35 * roll()),
           k * 0.68,
+          start + s * pace,
         )
       }
     }
   }
-  for (const [x, y, tx, ty] of trunks)
-    grow(x, y, Math.atan2(ty - y, tx - x), Math.hypot(tx - x, ty - y) * 1.25, 1)
-  return field
+  for (const [x, y, tx, ty, start] of trunks)
+    grow(x, y, Math.atan2(ty - y, tx - x), Math.hypot(tx - x, ty - y) * 1.25, 1, start)
+  return { field, reach }
 }
+// 根元、伸びる先、根元に光が届くまでの道のり。
 const trunks = [
-  [250, 226, 30, 122],
-  [240, 230, 0, 196],
-  [170, 206, 92, 128],
-  [372, 228, 500, 132],
-  [360, 232, 540, 214],
+  [250, 226, 30, 122, 0],
+  [240, 230, 0, 196, 10],
+  [170, 206, 92, 128, 82],
+  [372, 228, 500, 132, 12],
+  [360, 232, 540, 214, 0],
 ] as const
 
 if (isMainThread) {
@@ -340,9 +349,27 @@ if (isMainThread) {
         }
       }
     }
-    const field = growVeins()
+    // 岩に隠れずに残った血管。左右それぞれ、見えている根元で光り始め、先まで同じ時間で届くようにそろえる。
+    const { field, reach } = growVeins(),
+      veins = new Float32Array(W * row * 3),
+      seen: [number[], number[]] = [[], []]
+    const side = (i: number) => (i % W < W / 2 ? 0 : 1)
+    for (let i = 0; i < field.length; i++) {
+      const rock = glow[i * 3 + 2]!
+      if (rock === 1) continue
+      glow[i * 3 + 2] = 0
+      veins[i * 3] = rock * field[i]! ** 0.7
+      if (veins[i * 3]! > 0.1) seen[side(i)].push(reach[i]!)
+    }
+    const spans = seen.map((v) => {
+      v.sort((a, b) => a - b)
+      return [v[Math.floor(v.length * 0.03)]!, v[Math.floor(v.length * 0.99)]!] as const
+    })
     for (let i = 0; i < field.length; i++)
-      if (glow[i * 3 + 2]! < 0.6) glow[i * 3 + 2] = glow[i * 3 + 2]! * field[i]!
+      if (veins[i * 3]!) {
+        const [from, to] = spans[side(i)]!
+        veins[i * 3 + 1] = clamp((reach[i]! - from) / (to - from))
+      }
     const out = path.resolve(import.meta.dirname, '../public/packs')
     fs.mkdirSync(out, { recursive: true })
     const save = (name: string, v: Float32Array) =>
@@ -350,12 +377,15 @@ if (isMainThread) {
         path.join(out, `${name}.png`),
         png(
           W,
-          row,
+          v.length / W / 3,
           Uint8Array.from(v, (c) => clamp(Math.round(c * 255), 0, 255)),
         ),
       )
     save('isle', base)
-    save('isleGlow', glow)
+    const both = new Float32Array(glow.length * 2)
+    both.set(glow)
+    both.set(veins, glow.length)
+    save('isleGlow', both)
     job.done()
   }
 } else if (workerData === 'isle')
@@ -365,7 +395,7 @@ if (isMainThread) {
     for (let x = 0; x < W; x++) {
       const v = pixel(x, y)
       base.set(develop(v.c, x, y), x * 3)
-      glow.set([Math.min(1, Math.sqrt(v.red) * 0.7), v.window, v.open || v.vein * 0.498], x * 3)
+      glow.set([Math.min(1, Math.sqrt(v.red) * 0.7), v.window, v.open || v.vein * 0.99], x * 3)
     }
     parentPort!.postMessage({ y, base, glow })
   })

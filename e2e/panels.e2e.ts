@@ -199,3 +199,31 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
     expect(v.still, v.id).toBe(0)
   }
 })
+test('タイトルの岩では、血管の光が根元から左右の先へ順に届く', async () => {
+  // 血管のある画素を20画素ごとの列に分け、光が届く時間の平均を根元から順に並べる。
+  const sides = await page.evaluate(async () => {
+    const { sights } = await import('../src/view/vista.ts'),
+      [, glow] = await sights('/'),
+      pen = new OffscreenCanvas(glow.width, glow.height).getContext('2d')!
+    pen.drawImage(glow, 0, 0)
+    const half = glow.height / 2,
+      { data } = pen.getImageData(0, half, glow.width, half)
+    return [-1, 1].map((way) => {
+      const bins: { sum: number; n: number }[] = []
+      for (let i = 0; i < data.length; i += 4) {
+        const out = (((i / 4) % glow.width) - 300) * way
+        if (out < 0 || data[i]! < 40) continue
+        const bin = (bins[Math.floor(out / 40)] ??= { sum: 0, n: 0 })
+        bin.sum += data[i + 1]! / 255
+        bin.n++
+      }
+      return bins.filter((b) => b && b.n > 60).map((b) => b.sum / b.n)
+    })
+  })
+  for (const times of sides) {
+    expect(times.length).toBeGreaterThan(3)
+    for (const [i, t] of times.slice(1).entries()) expect(t).toBeGreaterThan(times[i]!)
+    expect(times[0]!).toBeLessThan(0.35)
+    expect(times.at(-1)!).toBeGreaterThan(0.6)
+  }
+})

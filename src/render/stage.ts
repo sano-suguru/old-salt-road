@@ -13,7 +13,6 @@ import { blockers, depart, laid, poles, tighten, type Opened } from './cut.ts'
 import { Kit, supported, unit, type Program } from './gl.ts'
 import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
-import { isle } from './isle.ts'
 import { rush } from './sky.ts'
 import { Quarry } from './quarry.ts'
 import {
@@ -401,8 +400,9 @@ export class Stage {
     const { gl } = this.kit
     this.isle = pictures
     for (const [i, slot] of (['isle', 'isleGlow'] as const).entries()) {
-      this.kit.plane(slot, gl.RGBA8, isle.w, isle.row)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pictures[i]!)
+      const it = pictures[i]!
+      this.kit.plane(slot, gl.RGBA8, it.width, it.height)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, it)
     }
   }
   // この世界を描いているか。

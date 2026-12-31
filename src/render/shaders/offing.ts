@@ -36,14 +36,13 @@ vec3 coast(vec2 p){
  ivec2 at=ivec2(clamp(p,vec2(0.),vec2(${isle.w - 1}.,${isle.row - 1}.)));
  vec3 c=texelFetch(isle,at,0).rgb,g=texelFetch(isleGlow,at,0).rgb;
  // 雲は空だけをゆっくり流れる。
- c*=1.-.30*step(.75,g.b)*smoothstep(.46,.72,cloud(vec2(p.x*.008-seconds*.006,p.y*.03)));
+ c*=1.-.30*g.b*smoothstep(.46,.72,cloud(vec2(p.x*.008-seconds*.006,p.y*.03)));
  float red=g.r*g.r*3.1*alive*(.45+.55*beat);
  c=sqrt(c*c+red*vec3(1.,.17,.05)*.62);
- // 胸の奥から岩の割れ目を伝って、鼓動の光が外へ走る。先頭は少し不ぞろいにする。
- float vein=g.b>.75?0.:g.b*2.;
- if(vein>0.){
-  float far=length((p-vec2(296.,190.))*vec2(1.,1.2))+24.*cloud(p*.03);
-  float k=vein*alive*(.16+1.25*flow.y*surge(flow.x-far/300.,.5));
+ // 肋骨の根元から血管の道のりに沿って、鼓動の光が岩の先へ走る。先頭は鋭く、通った後はすぐ引く。
+ vec2 vein=texelFetch(isleGlow,at+ivec2(0,${isle.row}),0).rg;
+ if(vein.x>0.){
+  float k=vein.x*alive*(.1+1.3*flow.y*surge(flow.x-vein.y*1.2,.15));
   c+=k*vec3(.98,.10+.34*k,.10*k);
  }
  float flick=.82+.18*sin(seconds*(1.1+2.*speck(vec2(at)))+40.*speck(vec2(at)+3.));
