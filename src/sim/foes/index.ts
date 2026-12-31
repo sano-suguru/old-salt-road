@@ -159,7 +159,8 @@ function settleDown(g: Game, f: Foe) {
   if (!f.passing) goHome(f)
 }
 export function think(g: Game) {
-  const { state } = g
+  const { state } = g,
+    watching = vigil(g)
   g.router.spent = 0
   g.shown = exposure(g)
   // 途中で敵が増減するので、写しを回す。
@@ -215,11 +216,11 @@ export function think(g: Game) {
     else if (ceiling(g, f, d, v)) continue
     else if (lured(g, f, d, v)) delete f.goal
     else if (f.form['fixed'] && f.aware < 1 && f.mind !== 'chase') halt(f)
-    else if (!vigil(g) && f.rounds && (f.form['own'] || f.band === 'eve') && call(g, f, d, v)) {
+    else if (!watching && f.rounds && (f.form['own'] || f.band === 'eve') && call(g, f, d, v)) {
       // 夜の道を歩いていた者は、夜が明けても、そのまま村を出て行く。
     } else if (!f.form['fixed'] && drowsy(g, f) && linger(g, f, d, v)) {
       // 昼の死者の動きは linger が決める。
-    } else if (vigil(g) && call(g, f, d, v)) {
+    } else if (watching && call(g, f, d, v)) {
       // 夜の戸口での動きは call が決める。
     } else if (d.brain === 'boss') bossBrains[f.kind]?.(g, f, d, v)
     else brains[d.brain](g, f, d, v)

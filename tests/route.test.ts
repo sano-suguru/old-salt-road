@@ -107,6 +107,20 @@ describe('経路上の障害物', () => {
     expect(space.within(0, mid.x, mid.y, 1, [])).toEqual([next, first])
   })
 
+  it('戸に押されて同じ升の壁に届いたら、壁に沿って止まる', () => {
+    const site = plain(),
+      space = new Space(site),
+      door = wall(1.8, 1.8, 0.05, 0.05),
+      side = wall(2.38, 2, 0.05, 1),
+      p = { layer: 0, x: mid.x + 2, y: mid.y + 2, z: 0 }
+    site.wall(side)
+    space.set('door', { boxes: [door] })
+    expect(space.push(p, 0.3, 1.7)).toBe(true)
+    expect(space.touched).toEqual([door, side])
+    expect(p.x).toBeCloseTo(side.x - side.hw - 0.3, 5)
+    expect(p.y).toBeGreaterThan(mid.y + 2)
+  })
+
   it('境をまたぐとき、壊せる戸の先にある壁や動かせない物も調べる', () => {
     const site = plain(),
       space = new Space(site),

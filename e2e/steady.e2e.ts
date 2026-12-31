@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Camera } from '../src/render/screen.ts'
-import { start } from './play.ts'
+import { start, startUI } from './play.ts'
 
 const ready = (page: Page) =>
   page.waitForFunction(
@@ -92,7 +92,7 @@ test('ゆっくり動いても、地面と物の画素がちらつかない', as
 })
 
 test('壁の裏では家を透かし、家に付いた石段の横では透かさない', async ({ page }) => {
-  await start(page)
+  await startUI(page)
   const stand = (x: number, y: number) =>
     page.evaluate(
       (p) => {
@@ -116,7 +116,7 @@ test('壁の裏では家を透かし、家に付いた石段の横では透か�
 })
 
 test('後から届いた物の影は、同じコマで画面全体にそろう', async ({ page }) => {
-  await start(page)
+  await startUI(page)
   await ready(page)
   const busy = await page.evaluate(() => {
     const { app } = window,
@@ -139,7 +139,7 @@ test('後から届いた物の影は、同じコマで画面全体にそろう',
 })
 
 test('コマの間隔が長くても、日が動いた影は1コマで画面全体に塗り終わる', async ({ page }) => {
-  await start(page)
+  await startUI(page)
   await ready(page)
   const late = await page.evaluate(() => {
     const { app } = window,

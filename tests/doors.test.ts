@@ -138,6 +138,19 @@ test('大きな敵が一度に押す距離が小さな敵の半径を超えて�
   expect(front.x - mid.x).toBeCloseTo(5.03 + foeOf('hand').r, 5)
 })
 
+test('追跡中の二人だけが、普段の間隔より離れていても互いに道を空ける', () => {
+  const g = arena(),
+    a = put(g, 'walker', 5, 0, { mind: 'chase' }),
+    b = put(g, 'walker', 6.1)
+  spread(g)
+  expect(a.x).toBe(mid.x + 5)
+  expect(b.x).toBe(mid.x + 6.1)
+  b.mind = 'chase'
+  spread(g)
+  expect(a.x).toBeLessThan(mid.x + 5)
+  expect(b.x).toBeGreaterThan(mid.x + 6.1)
+})
+
 test('押し合っても、固定された敵や座っている敵、窓を越えている敵は動かさない', () => {
   const g = arena()
   const seated = put(g, 'walker', 5, 0, { form: { sits: 1 } })
