@@ -1128,8 +1128,11 @@ export class App {
           } else this.started = -0.05
         }
         if (this.started < 0 && this.wait > 1.5) this.measure(hero)
-      } else if (this.dark > 0) this.dark -= dt
-      else play.advance(dt)
+      } else {
+        // 明ける演出も実時間で終え、入力の再開をさらに1コマ待たせない。
+        if (this.dark > 0) this.dark -= elapsed
+        if (this.dark <= 0) play.advance(dt)
+      }
       this.due -= dt
       if (this.due < 0 && this.mode === 'play' && !play.paused) void this.save()
       const { hero } = play.game.state
