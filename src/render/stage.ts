@@ -14,6 +14,7 @@ import { Kit, supported, unit, type Program } from './gl.ts'
 import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
 import { isle } from './isle.ts'
+import { rush } from './sky.ts'
 import { Quarry } from './quarry.ts'
 import {
   around,
@@ -101,6 +102,16 @@ export type Leaks = {
 }
 // 鼓動でうねる床と壁。中心と、1 mごとの持ち上がり（画素）。
 export type Throb = { x: number; y: number; z: number; rings: Float32Array }
+// 地面の神の血を、心臓から外へ走る光。x と y は心臓の位置。clock は心臓で光が出る時計、
+// force は強さで、鼓動が止まった後は負にする。since は大きな鼓動からの秒数、gate はその現れ始めの強さ。
+export type Flow = {
+  x: number
+  y: number
+  clock: number
+  force: number
+  since: number
+  gate: number
+}
 // 世界に貼った、cells 升四方の図。metres ごとに同じ図を繰り返し、カメラの周りだけが正しい。
 export type Breeze = { data: Uint8Array; cells: number; metres: number; seconds: number }
 // 護送の舟から見る沖。ahead は島を向いているか、row は水平線の行、alive は灯りと鼓動の強さ、
@@ -110,6 +121,8 @@ type Offing = {
   row: number
   alive: number
   lantern: Triple
+  // 鼓動の光の強さ。
+  force: number
   rim: number
   // 話す人の画面の位置と、ここから離れた所を暗くする強さ。
   spot?: Triple | undefined
@@ -147,6 +160,7 @@ export type Shot = {
   offing?: Offing
   leaks?: Leaks | undefined
   throb?: Throb | undefined
+  flow?: Flow
   // 風と、踏み分けた草。
   breeze?: Breeze | undefined
   // 楔を打ち直して、地中の血が静まった所。東、南、半径。
@@ -167,6 +181,8 @@ export type Shot = {
   // 暗転していて見えない。部品と背景の準備だけを進める。
   hidden?: boolean
 }
+// 地面を見せない場面。
+const calm: Flow = { x: 0, y: 0, clock: 0, force: 1, since: 0, gate: 0 }
 export const fits = (gl: WebGL2RenderingContext) => supported(gl)
 
 // 部品の座標で見た位置。
@@ -1125,6 +1141,9 @@ export class Stage {
     gl.uniform1f(light.at('rainy'), s.sky.wet)
     gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
     gl.uniform3f(light.at('mist'), s.sky.mist, s.beat, s.seconds)
+    const { x: fx, y: fy, clock, force, since, gate } = s.flow ?? calm
+    gl.uniform4f(light.at('flow'), fx, fy, clock, force)
+    gl.uniform2f(light.at('gush'), since, gate)
     const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
     gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
     gl.uniform1f(light.at('rippling'), wide)
@@ -1184,6 +1203,7 @@ export class Stage {
       gl.uniform3f(p.at('lantern'), ...offing.lantern)
       gl.uniform1f(p.at('beat'), s.beat)
       gl.uniform1f(p.at('seconds'), s.seconds % 3600)
+      gl.uniform2f(p.at('flow'), s.seconds % rush.long, offing.force)
       this.full()
     }
     kit.bind('picture', this.pictures.lit)

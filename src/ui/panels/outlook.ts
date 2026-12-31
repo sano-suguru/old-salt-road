@@ -1,6 +1,6 @@
 import { keysOf, tableOf } from '../../core/keys.ts'
 import type { Game } from '../../sim/game.ts'
-import { daylight, heartbeat } from '../../render/sky.ts'
+import { daylight } from '../../render/sky.ts'
 import { hourOf } from '../../sim/state.ts'
 import { Outlook } from '../../view/vista.ts'
 import { outlookOf, outlooks } from '../../world/outlooks.ts'
@@ -47,8 +47,13 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
         }
       const paint = (t: number) => {
         picture.draw(
-          { day: daylight(hourOf(state)), driven: state.stakes, open },
-          heartbeat(t / 1000),
+          {
+            day: daylight(hourOf(state)),
+            driven: state.stakes,
+            open,
+            still: state.ending === 'stop',
+          },
+          t / 1000,
           flash,
         )
         if (frame.isConnected) requestAnimationFrame(paint)

@@ -159,3 +159,43 @@ test('住民に話しかけて話を聞き、物を交換し、立ち去れる',
   await pressIn(page, '立ち去る')
   await expect(talk).toHaveCount(0)
 })
+test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動が止まると消える', async () => {
+  const seen = await page.evaluate(async () => {
+    const { Outlook } = await import('../src/view/vista.ts'),
+      out: { id: string; near: number; far: number; still: number }[] = []
+    for (const id of ['village', 'field', 'flower'] as const) {
+      const view = new Outlook(id)
+      // oxlint-disable-next-line no-await-in-loop -- 眺めを1つずつ読む。
+      await view.load('/')
+      const { x, y } = view.marks.find((m) => m.id === 'city')!
+      // 血の筋だけが変わるように、楔をすべて打った後の赤い画素を比べる。
+      const shot = (seconds: number, still = false) => {
+        const far = { day: 0, driven: view.marks.map((m) => m.id), open: false, still }
+        view.draw(far, seconds, 1)
+        return view.canvas.getContext('2d')!.getImageData(0, 0, 640, 360).data
+      }
+      const none = shot(0, true)
+      const spread = (seconds: number) => {
+        const now = shot(seconds)
+        let sum = 0,
+          all = 0
+        for (let i = 0; i < now.length; i += 4) {
+          const v = Math.max(0, now[i]! - none[i]! - 60)
+          sum += v * Math.hypot(((i / 4) % 640) - x, Math.floor(i / 2560) - y)
+          all += v
+        }
+        return all ? sum / all : 0
+      }
+      const quiet = shot(0.9, true)
+      let still = 0
+      for (let i = 0; i < quiet.length; i++) still = Math.max(still, quiet[i]! - none[i]!)
+      out.push({ id, near: spread(1), far: spread(1.7), still })
+    }
+    return out
+  })
+  for (const v of seen) {
+    expect(v.near, v.id).toBeGreaterThan(0)
+    expect(v.far, v.id).toBeGreaterThan(v.near * 1.3)
+    expect(v.still, v.id).toBe(0)
+  }
+})

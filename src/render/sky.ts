@@ -33,6 +33,19 @@ const gap = (hour: number) => {
 // 二拍で打つ遅い鼓動。0〜1。
 export const heartbeat = (t: number) =>
   Math.min(1, Math.max(0, Math.sin(t * 2.1)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 2.1 - 0.7)) ** 6)
+// 鼓動に押されて、心臓から外へ走る光。long は鼓動の間隔、first は一拍目の始まり、gap は二拍目までの秒数。
+// speed は、地面を歩きながら見る時に1秒で進む距離。
+export const rush = { long: (2 * Math.PI) / 2.1, first: 0.6, gap: 0.333, rise: 0.05, speed: 34 }
+const flare = (s: number, tail: number) =>
+  s < 0 ? 0 : Math.min(1, s / rush.rise) * Math.exp(-s / tail)
+// 光が届いてからの強さ。先頭は鋭く、tail 秒ほどで引く。0〜1。t は、光が進む時間を引いた秒数。
+export const surge = (t: number, tail = 0.3) => {
+  const s = (((t - rush.first) % rush.long) + rush.long) % rush.long
+  return Math.max(flare(s, tail), 0.6 * flare(s - rush.gap, tail))
+}
+// 夕方と夜に響く大きな鼓動の、打ってから s 秒後の強さ。
+export const thud = (s: number) =>
+  s > 0 && s < 3.4 ? Math.max(0, Math.sin(s * 5)) * Math.exp(-s * 1.1) : 0
 
 export type Climate = {
   hour: number

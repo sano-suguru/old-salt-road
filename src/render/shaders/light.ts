@@ -5,9 +5,11 @@ import {
   mapScale,
   mapSide,
   rays,
+  surge,
   tallest,
   version,
 } from './common.ts'
+import { rush } from '../sky.ts'
 
 // 画素の位置と奥行きから、世界での位置を解く。
 export const locate = `
@@ -136,6 +138,9 @@ uniform vec2 shades[${leakLimit}];
 uniform float fog;
 uniform vec2 clouds;
 uniform vec3 mist;
+// 心臓の位置と、そこで光が出る時計、強さ。gush は大きな鼓動からの秒数と、現れ始めの強さ。
+uniform vec4 flow;
+uniform vec2 gush;
 uniform float rainy;
 uniform vec4 bodies[${bodyLimit}];
 uniform int bodyCount;
@@ -156,6 +161,13 @@ float swell(vec2 p,float t,float rough){
  float big=roll(vec2(q.x*.62-t*.42,q.y*.17+t*.03)),mid=roll(vec2(q.x*1.7-t*.66,q.y*.5-t*.08)+11.);
  float fine=roll(vec2(q.x*4.6-t*.9,q.y*1.5+t*.2)+23.);
  return mix(mid*.45+fine*.55,big*.5+mid*.32+fine*.18,rough);
+}
+// 神の血の明るさ。心臓から外へ、鼓動の光が順に通る。
+${surge}float coursing(vec2 q){
+ if(flow.w<0.)return -.5;
+ float lag=distance(q,flow.xy)/${rush.speed}.,s=gush.x-lag;
+ float thud=s>0.&&s<3.4?max(0.,sin(s*5.))*exp(-s*1.1):0.;
+ return min(1.,surge(flow.z-lag,.3)*flow.w+thud*gush.y);
 }
 float stilled(vec2 q){
  float still=0.;
@@ -181,7 +193,9 @@ void main(){
   if(b.a>.3&&b.a<.4){
    // 楔を打ち直した所の血は冷えて固まる。
    float still=stilled(p.xy);
-   tile.rgb*=mix(mix(.62,1.35,mist.y),.14,still);
+   // 夜の地上では、光が通り過ぎた後を暗く沈め、走る先頭を見せる。
+   float rest=cave==0?mix(.3,.62,day):.62;
+   tile.rgb*=mix(max(.25,mix(rest,1.35,coursing(p.xy))),.14,still);
    // 昼は乾いた血の色に留め、夜は内側から熾火のように光らせる。
    if(cave==0)tile.rgb*=mix(vec3(1.),vec3(2.1,2.7,1.8),(1.-day)*(1.-still));
   }
@@ -244,9 +258,9 @@ void main(){
    float thick=floor(smoothstep(taint.z,taint.z*.6,far)*5.+.5)/5.;
    tile.rgb=mix(tile.rgb,mix(vec3(.15,.016,.013),vec3(.05,.014,.013),taint.w)*(.65+.8*band),.94*thick);
    float seam=step(abs(roll(w*1.3+vec2(t*.03,3.))-.5),.022)*step(.55,roll(w*.8+7.))*thick;
-   spill=seam*(1.-taint.w)*vec3(.95,.24,.05)*mix(.5,1.1,mist.y);
+   spill=seam*(1.-taint.w)*vec3(.95,.24,.05)*mix(.5,1.1,coursing(p.xy));
   }
-  ichor=blood*mix(vec3(.2,.012,.012),vec3(1.05,.42,.08),clamp(band*band*.9+.5*crest+.25*foam,0.,1.))*mix(.75,1.35,mist.y);
+  ichor=blood*mix(vec3(.2,.012,.012),vec3(1.05,.42,.08),clamp(band*band*.9+.5*crest+.25*foam,0.,1.))*mix(.75,1.35,coursing(p.xy));
   if(blood>0.)ichor*=mix(1.,.2,stilled(p.xy));
   // 押された輪の背は、奥の光を透かす。
   ichor+=blood*max(lift,0.)*vec3(.5,.13,.02);

@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { marksOf, outlookOf, outlooks, pictureSize } from '../src/world/outlooks.ts'
+import { gleam } from '../src/view/vista.ts'
 import { villageSite } from './village.ts'
 
 // 高い所からの眺め。
 const site = villageSite(),
   posts = site.posts.filter((p) => p.use === 'view')
+// 都から far m離れた筋が、一番明るくなる時と明るさ。
+const peak = (far: number, flash = 1) => {
+  let best = 0,
+    when = 0
+  for (let t = 0; t < 3; t += 0.01)
+    if (gleam(far, t, flash) > best) {
+      best = gleam(far, t, flash)
+      when = t
+    }
+  return { best, when }
+}
 
 describe('眺め', () => {
   it('見渡せる場所ごとに、その場所から違う向きを見る絵がある', () => {
@@ -37,5 +49,10 @@ describe('眺め', () => {
   it('古戦場の丘では、足元の楔だけを大きく描く', () => {
     const near = marksOf(outlooks.field, () => 0).filter((m) => m.near)
     expect(near.map((m) => m.id)).toEqual(['field'])
+  })
+  it('血の筋の光は都から外へ伝わり、画面の点滅を抑えると弱まる', () => {
+    expect(peak(420).when - peak(0).when).toBeCloseTo(1, 1)
+    expect(peak(840).when - peak(420).when).toBeCloseTo(1, 1)
+    expect(peak(100, 0).best).toBeLessThan(peak(100).best)
   })
 })

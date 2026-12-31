@@ -1,6 +1,6 @@
 import { isle } from '../isle.ts'
 import { H, W } from '../screen.ts'
-import { version } from './common.ts'
+import { surge, version } from './common.ts'
 
 // 護送の舟から見る沖。焼いた遠景の光を脈打たせ、海を毎コマ描く。
 // ahead が1の時は、前に島がある。0の時は、出てきた陸を振り返っている。
@@ -11,12 +11,14 @@ uniform sampler2D isle,isleGlow;
 uniform float ahead,seconds,beat,alive,row;
 // 舳先の灯りの、画面の位置と明るさ。
 uniform vec3 lantern;
+// 鼓動の時計と、光の強さ。
+uniform vec2 flow;
 out vec4 outputColor;
 float speck(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float soft(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(speck(i),speck(i+vec2(1,0)),f.x),mix(speck(i+vec2(0,1)),speck(i+vec2(1,1)),f.x),f.y);}
 float cloud(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*soft(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.7;a*=.5;}return s;}
-const vec2 moon=vec2(${isle.moon.x}.,${isle.moon.y}.);
+${surge}const vec2 moon=vec2(${isle.moon.x}.,${isle.moon.y}.);
 // 出てきた陸の側。低い雲と、岸に残る数えるほどの灯り。
 vec3 behind(vec2 p){
  float up=(row-p.y)/row,n=cloud(vec2(p.x*.011+seconds*.012,up*3.1)),m=cloud(vec2(p.x*.026-seconds*.02,up*9.)+7.);
@@ -34,9 +36,16 @@ vec3 coast(vec2 p){
  ivec2 at=ivec2(clamp(p,vec2(0.),vec2(${isle.w - 1}.,${isle.row - 1}.)));
  vec3 c=texelFetch(isle,at,0).rgb,g=texelFetch(isleGlow,at,0).rgb;
  // 雲は空だけをゆっくり流れる。
- c*=1.-.30*g.b*smoothstep(.46,.72,cloud(vec2(p.x*.008-seconds*.006,p.y*.03)));
+ c*=1.-.30*step(.75,g.b)*smoothstep(.46,.72,cloud(vec2(p.x*.008-seconds*.006,p.y*.03)));
  float red=g.r*g.r*3.1*alive*(.45+.55*beat);
  c=sqrt(c*c+red*vec3(1.,.17,.05)*.62);
+ // 胸の奥から岩の割れ目を伝って、鼓動の光が外へ走る。先頭は少し不ぞろいにする。
+ float vein=g.b>.75?0.:g.b*2.;
+ if(vein>0.){
+  float far=length((p-vec2(296.,190.))*vec2(1.,1.2))+24.*cloud(p*.03);
+  float k=vein*alive*(.16+1.25*flow.y*surge(flow.x-far/300.,.5));
+  c+=k*vec3(.98,.10+.34*k,.10*k);
+ }
  float flick=.82+.18*sin(seconds*(1.1+2.*speck(vec2(at)))+40.*speck(vec2(at)+3.));
  c=max(c,g.g*alive*flick*vec3(1.,.74,.42));
  // 窓の灯りが霧ににじむ。

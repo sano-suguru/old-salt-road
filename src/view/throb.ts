@@ -1,12 +1,13 @@
 import { clamp } from '../core/math.ts'
 import { ringLimit } from '../render/shaders/common.ts'
-import type { Throb } from '../render/stage.ts'
+import { rush, surge, thud } from '../render/sky.ts'
+import type { Flow, Throb } from '../render/stage.ts'
 import type { Game } from '../sim/game.ts'
 import { rate } from '../sim/state.ts'
 import { core } from '../world/regions/heart/mains.ts'
 
 // 心臓の地域で、鼓動のたびに床と壁がうねる。見た目だけで、当たり判定は動かさない。
-const speed = 34,
+const { speed } = rush,
   most = 3
 const bump = (t: number, long: number) => (t > 0 && t < long ? Math.sin((t / long) * Math.PI) : 0)
 // 鼓動から since 秒後に、心臓から far mの所が持ち上がる量（0〜1）。
@@ -24,4 +25,31 @@ export function throb(g: Game, k: number, shake: number): Throb | undefined {
   if (!hero.layer || g.site.cave(hero.layer)?.plan.region !== 'heart') return undefined
   for (let i = 0; i < ringLimit; i++) rings[i] = swell(i, since) * most * shake
   return { x: core.x, y: core.y, z: hero.z, rings }
+}
+// 鼓動の光は、主人公の所へ、音と同じ時に届く。心臓の地域では、床のうねりとそろえて心臓から出す。
+export function flow(
+  g: Game,
+  k: number,
+  at: { x: number; y: number },
+  seconds: number,
+  flash: number,
+): Flow {
+  const { hero, beat, ending } = g.state,
+    since = beat.last < 0 ? -1 : (g.tick - beat.last + k) / rate,
+    inside = hero.layer > 0 && g.site.cave(hero.layer)?.plan.region === 'heart',
+    lag = inside ? 0 : Math.hypot(at.x - core.x, at.y - core.y) / speed
+  return {
+    x: core.x,
+    y: core.y,
+    clock: (seconds + lag) % rush.long,
+    force: ending === 'stop' ? -1 : 0.45 + 0.55 * flash,
+    since: since + lag,
+    gate: since < 0 ? 0 : Math.min(1, since / 0.1),
+  }
+}
+// 地面のある所での、光の強さ。
+export function coursing(f: Flow, x: number, y: number) {
+  if (f.force < 0) return -0.5
+  const lag = Math.hypot(x - f.x, y - f.y) / speed
+  return Math.min(1, surge(f.clock - lag) * f.force + thud(f.since - lag) * f.gate)
 }
