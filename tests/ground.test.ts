@@ -53,7 +53,10 @@ it('高さと水位をまとめて送り、区画を入れ替えても環の反�
       }
     expect(image).toEqual(want)
   }
+  expect(ground.progress(32, 32, 19)).toEqual({ left: 36, all: 36 })
+  expect(ground.progress(36, 36, 19)).toEqual({ left: 25, all: 25 })
   move(0, 0, 0)
+  expect(ground.progress(32, 32, 19)).toEqual({ left: 0, all: 36 })
   expect(count).toBeLessThanOrEqual(9 * (side / plot) ** 2)
   move(plot, -plot, 0)
   move(-plot, plot, 0)

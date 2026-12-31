@@ -1,5 +1,6 @@
 @font-face {
   font-family: 'Text';
+  font-display: swap;
   src: url('./fonts/body.woff2') format('woff2');
 }
 @font-face {
@@ -118,24 +119,93 @@ canvas.world {
 .veil.wake {
   background: #1b0806;
 }
+/* 読み込み中。題字の楔だけを最初から見せ、島影は開始時にだけ使う。 */
 .loading {
+  --unit: min(100vw / 640, 100vh / 360);
   position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-align: center;
+  image-rendering: pixelated;
+  font-family: 'Text', sans-serif;
+}
+.loading .spike,
+.loading .spike::after,
+.loading.island::before,
+.loading.island::after {
+  content: '';
+  position: absolute;
   left: 50%;
-  bottom: 12vh;
-  width: calc(160 * var(--px));
-  height: calc(2 * var(--px));
-  margin-left: calc(-80 * var(--px));
-  background: #221c1c;
+  transform: translateX(-50%);
+  background-size: 100% 100%;
+}
+.loading .spike {
+  top: calc(50% - 160 * var(--unit));
+  width: calc(16 * var(--unit));
+  height: calc(144 * var(--unit));
+  background-image: url('./spike.png');
+}
+.loading .spike::after {
+  top: calc(44 * var(--unit));
+  width: calc(96 * var(--unit));
+  height: calc(96 * var(--unit));
+  background-image: url('./glow.webp');
+  opacity: 0.65;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading:not(.quiet) .spike::after {
+    animation: pulse 2.3s ease-in-out infinite alternate;
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.28;
+  }
+  to {
+    opacity: 0.96;
+  }
+}
+.loading.island::before {
+  top: calc(50% - 116 * var(--unit));
+  width: calc(640 * var(--unit));
+  height: calc(180 * var(--unit));
+  background-image: url('./coast.webp');
+}
+.loading.island::after {
+  top: calc(50% - 38 * var(--unit));
+  width: calc(216 * var(--unit));
+  height: calc(80 * var(--unit));
+  background-image: url('./lamps.webp');
   opacity: 0;
   transition: opacity 0.4s;
 }
-.loading.on {
+.loading.island:has(.meter:not([hidden]))::after {
   opacity: 1;
 }
-.loading i {
+.loading span {
+  position: absolute;
+  bottom: 18%;
+  left: 0;
+  right: 0;
+  letter-spacing: 0.1em;
+  font-size: max(16 * var(--px), 16 * var(--dot, var(--unit)));
+  line-height: 1.2;
+}
+.loading:has(span:empty) .spike {
+  display: none;
+}
+.meter {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  width: min(60vw, calc(180 * var(--unit)));
+  height: max(2px, calc(2 * var(--unit)));
+  background: #352322;
+}
+.meter i {
   display: block;
   height: 100%;
-  width: 0;
   background: var(--blood);
 }
 

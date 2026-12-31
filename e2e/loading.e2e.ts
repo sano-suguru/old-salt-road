@@ -1,0 +1,57 @@
+import { expect, test, type Page } from '@playwright/test'
+import { leave, pickClass, playing, pressIn, resume, titleUI, watch } from './play.ts'
+
+test('本編が届く前から楔と読み込み中の文字を出す', async ({ page }) => {
+  await page.route('**/*.js', (route) => route.abort())
+  await page.goto('/')
+  const loading = page.getByRole('status')
+  await expect(loading).toHaveText('読み込み中')
+  await expect(loading.locator('.spike')).toBeVisible()
+  await expect(loading.locator('.meter')).toBeHidden()
+})
+
+// 短い表示も取りこぼさないよう、操作の前から画面の変化を記録する。
+function record(page: Page) {
+  return page.evaluateHandle(() => {
+    const root = document.querySelector<HTMLElement>('.loading')!
+    const seen = new Set<string>()
+    const observer = new MutationObserver(() => {
+      if (root.hidden || !root.textContent?.trim()) return
+      const image = getComputedStyle(root, '::before').backgroundImage
+      const bar = root.querySelector<HTMLElement>('.meter')!
+      seen.add(
+        [root.textContent.trim(), image === 'none' ? '楔' : '島', bar.hidden ? 'なし' : '帯'].join(
+          ' ',
+        ),
+      )
+    })
+    observer.observe(root, { attributes: true, childList: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      return [...seen]
+    }
+  })
+}
+
+test('開始と再開では島を映し、通路では楔だけで待ち、操作に戻ると消える', async ({ page }) => {
+  const bad = watch(page)
+  await titleUI(page)
+  const loading = page.locator('.loading')
+  await expect(loading).toBeHidden()
+  const log = await record(page)
+  await pressIn(page, 'はじめから')
+  await pickClass(page, 'knight')
+  await playing(page)
+  await expect(loading).toBeHidden()
+  await page.evaluate(() => window.app.play!.onnews({ kind: 'cut', long: 14 }))
+  await expect(loading).toBeHidden({ timeout: 60000 })
+  await leave(page)
+  await resume(page)
+  await expect(loading).toBeHidden()
+  const phases = await log.evaluate((read) => read())
+  expect(phases).toContain('島を生成中 島 なし')
+  expect(phases).toContain('周辺を読み込み中 島 帯')
+  expect(phases).toContain('移動中 楔 なし')
+  expect(phases).toContain('記録を復元中 島 なし')
+  expect(bad).toEqual([])
+})
