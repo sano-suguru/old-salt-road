@@ -1163,6 +1163,8 @@ export class Stage {
     gl.uniform1i(light.at('cave'), v.layer ? 1 : 0)
     gl.uniform1f(light.at('aided'), s.aided ? 1 : 0)
     gl.uniform2f(light.at('pressed'), this.crush, Math.max(this.crush, this.loom))
+    const mid = project(camera, s.hero.x, s.hero.y, s.hero.z + s.hero.tall / 2)
+    gl.uniform3f(light.at('subject'), W / 2 + mid.x, H / 2 - mid.y, camera.k)
     gl.uniform1f(light.at('fog'), s.sky.fog)
     gl.uniform2f(light.at('clouds'), ...s.sky.clouds)
     gl.uniform3f(light.at('mist'), s.sky.mist, s.beat, s.seconds)
@@ -1429,8 +1431,8 @@ function compile(kit: Kit) {
     shiftOne: make('shiftOne', screen, post.shiftOne),
     shiftDepth: make('shiftDepth', screen, post.shiftDepth),
     copy: make('copy', screen, post.copy),
-    light: make('light', screen, lighting.light(false)),
-    dry: make('dry', screen, lighting.light(true)),
+    light: make('light', lighting.blending, lighting.light(false)),
+    dry: make('dry', lighting.blending, lighting.light(true)),
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),
     trim: make('trim', screen, post.trim(false)),
