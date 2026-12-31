@@ -127,7 +127,7 @@ export function below(s: Site) {
       ['desk', 546.4, 779.1, 0],
       ['candles', 545.4, 782, 0, { lit: true }],
       ['chest', 549, 781.8, quarter],
-      ['pickaxe', 549.2, 780.7, 0.8],
+      ['pickaxe', 549.2, 780.7, 0.8, { when: '!sapPick' }],
       ['candles', 549, 779, 0, { lit: true }],
       // 楔の先。岩の天井を破って、広間の中央まで届いている。
       ['stakeRoot', 582, 800, 0.3, { up: 0.6, when: '!stake/field' }],
@@ -173,6 +173,24 @@ export function below(s: Site) {
       text: '柱が折れ、土が道を塞いでいる。真上で、重い物が軋んでいる。',
       reach: 2,
       when: '!fell/siege',
+    })
+    // 掘ると塔の足元が抜ける。
+    s.post('sap/dig', 'act', '落ちた天井', s.at(breach.x, breach.y + 3.5), {
+      reach: 2,
+      when: '!fall/siege&!sapDug',
+      data: {
+        verb: '土を掘り崩す',
+        tool: ['pickaxe'],
+        time: 240,
+        sound: 'dig',
+        loud: 32,
+        sets: { sapDug: 1 },
+      },
+    })
+    s.post('pick', 'act', 'つるはし', s.at(549.2, 780.7), {
+      reach: 1.7,
+      when: '!sapPick',
+      data: { verb: 'つるはしを取る', time: 12, gives: ['pickaxe'], sets: { sapPick: 1 } },
     })
     s.store('bier', '布を掛けた隊長', s.at(531.6, 771.6), {
       fixed: ['candle*2', 'coin*8'],

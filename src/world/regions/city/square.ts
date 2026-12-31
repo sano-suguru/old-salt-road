@@ -359,9 +359,30 @@ function grave(s: Site) {
     ['railing', 976.4, 326.6, 0.1],
     ['railing', 981.6, 326.9, 0],
   ])
+  const sunk = 'heartOpen&!been/heart&!graveDug'
   s.post('grave', 'sign', '掘りかけの墓', s.at(981, 317.8), {
     text: '墓標には名がなく、番号だけがある。百十二番の下に、もう一度、百十二番とある。',
     reach: 2,
+  })
+  // 心臓への道が開いた後は、底の石の割れ目から光が漏れる。
+  s.put('bloodVein', 981, 316.4, { turn: 0.2, size: 0.44, up: 0.03, lit: true, when: 'heartOpen' })
+  s.post('grave/glow', 'sign', '墓の底', s.at(981, 316.4), {
+    text: '底の石が割れ、下から赤い光が漏れている。割れ目に耳を寄せると、鼓動が聞こえる。',
+    reach: 2.2,
+    when: sunk,
+  })
+  s.post('grave/dig', 'act', '墓の底', s.at(981, 316.4), {
+    reach: 2.2,
+    when: sunk,
+    data: {
+      verb: '墓の底の石を砕く',
+      tool: ['pickaxe'],
+      time: 240,
+      sound: 'dig',
+      loud: 32,
+      sets: { graveDug: 1 },
+      say: '底の石が抜けた。割れ目が墓の外まで走り、熱い息のような風が上がってきた',
+    },
   })
   s.post('well', 'well', '回廊の井戸', s.at(1004.6, 341.4), { reach: 1.9 })
   s.store('sexton', '墓掘りの棺', s.at(1001, 326.6), { fixed: ['spade', 'nails*8'], reach: 1.8 })

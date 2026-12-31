@@ -9,7 +9,7 @@ const banded = (list: Offer[]) => list.toSorted((a, b) => band(a) - band(b))
 type Place = { layer: number; x: number; y: number; facing: number }
 // 敵が迫っている間は出さない、落ち着いてからする行動。
 const quiet = new Set(
-  'body nail burnBody store cargo dip fish nap make snare douse kindle mend fix camp build dig'.split(
+  'body sinew nail burnBody store cargo dip fish nap make snare douse kindle mend fix camp build dig'.split(
     ' ',
   ),
 )

@@ -193,9 +193,9 @@ export type Foe = Pos & {
   fell?: number
   // 起き上がる途中（0〜1）。
   rise?: number
-  // 起き上がった回数、焼いたか、釘を打ったか。
+  // 起き上がった回数と、もう起き上がらない理由。
   risen: number
-  still?: 'burnt' | 'nailed' | 'eaten' | 'burst'
+  still?: 'burnt' | 'nailed' | 'cut' | 'eaten' | 'burst'
   // 燃えている残り tick。
   burning?: number
   hidden?: boolean

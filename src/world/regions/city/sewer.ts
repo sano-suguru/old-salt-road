@@ -213,14 +213,18 @@ export function sewers(s: Site) {
     s.pass('shaft', '古い採取坑への縦穴', { ...under(s, 1010.6, 324), turn: half }, shaft)
   })
   // 一度地下へ下りた後は、裏の墓地からも下りられる。倒れて戻るたびに、正面の群れを抜けさせない。
-  s.during('been/heart', () => {
-    s.put('floorBreach', 981.4, 312.4, { z: s.at(981.4, 312.4).z + 0.08, turn: 0.2, lit: true })
-    s.pass(
-      'graves',
-      '墓地の裂け目',
-      { ...s.at(981.2, 314), turn: -quarter },
-      { ...mouths(s).gate, x: 999.4, y: 328 },
-      { reach: 4 },
-    )
-  })
+  // 掘りかけの墓の底を破れば、初めの一度から下りられる。
+  const cracked = (id: string, when: string) =>
+    s.during(when, () => {
+      s.put('floorBreach', 981.4, 312.4, { z: s.at(981.4, 312.4).z + 0.08, turn: 0.2, lit: true })
+      s.pass(
+        id,
+        '墓地の裂け目',
+        { ...s.at(981.2, 314), turn: -quarter },
+        { ...mouths(s).gate, x: 999.4, y: 328 },
+        { reach: 4 },
+      )
+    })
+  cracked('graves', 'been/heart')
+  cracked('graves/dug', 'graveDug&!been/heart')
 }

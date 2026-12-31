@@ -11,6 +11,7 @@ import { barrier, batter } from './doors.ts'
 import { ahead, type Game } from './game.ts'
 import { broken } from './hurt.ts'
 import { bared, spots } from './foes/body.ts'
+import { tumble } from './foes/move.ts'
 import { behind } from './foes/sense.ts'
 import { inReach, smash } from './smash.ts'
 import { begunNight, rate, type Act, type Foe, type Hero, type Shot } from './state.ts'
@@ -462,8 +463,10 @@ export function shove(g: Game, h: Hero, a: Act) {
   if (a.t !== a.beat[0]) return
   const shield = h.left && itemOf(h.left.id).shield
   const force = (shield ? 1.35 : 1) * (h.cls === 'knight' ? 1.25 : 1) * grip(h)
-  let met = false
-  for (const f of g.active) {
+  let met = false,
+    // 騎士に押された死者は倒れる。盾がなければ、いちばん近い一体だけ。
+    down = h.cls !== 'knight' ? 0 : shield ? Infinity : 1
+  for (const f of g.active.toSorted((p, q) => dist(h, p) - dist(h, q))) {
     if (
       f.dead !== undefined ||
       f.layer !== h.layer ||
@@ -485,6 +488,12 @@ export function shove(g: Game, h: Hero, a: Act) {
         f.stagger = Math.max(f.stagger, 20)
         f.poise = 0
         if (f.act && f.act.t < f.act.beat[0]) delete f.act
+        // 鎧の死者と道連れは重く、よろめくだけで倒れない。
+        if (down > 0 && d.size === 'human' && isDead(f.kind) && d.poise < 65 && !f.form['fallen']) {
+          down--
+          tumble(g, f, 2 * rate)
+          h.breath = Math.max(0, h.breath - 6)
+        }
       }
     }
     f.aware = 1
