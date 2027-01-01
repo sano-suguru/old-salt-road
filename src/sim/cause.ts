@@ -16,6 +16,7 @@ export function recentProgress(g: Game) {
   const { hero, time } = g.state,
     p = hero.progress
   if (p && hero.layer === p.layer && time - p.time < 1 && dist(p, hero) < 40) return p.text
+  return undefined
 }
 
 const verbs: Record<Blow['how'], string> = {

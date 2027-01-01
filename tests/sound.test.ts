@@ -48,6 +48,7 @@ const cue = (name: CueName, more: Partial<Cue> = {}): Cue => ({
   loud: 20,
   ...more,
 })
+const ring = (stuff: string) => cue('bell', { stuff })
 const clips = (c: Cue) => recipe(c).layers.map((l) => l.clip)
 const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0)
 const people = ['liese', 'till', 'jost', 'berta', 'mathis']
@@ -60,15 +61,13 @@ const regions =
 
 describe('音の組み立て', () => {
   it('塔の鐘が鳴り出す前の金具と綱は、音と字幕で区別がつく', () => {
-    const ring = (stuff: string) => cue('bell', { stuff })
     expect(caption(ring('tug'))).toContain('金具')
     expect(caption(ring('taut'))).toContain('綱')
     expect(caption(ring('tower'))).toContain('鳴り響く')
-    const clips = (s: string) => recipe(ring(s)).layers.map((l) => l.clip)
-    expect(clips('tug')).toContain('chain')
-    expect(clips('taut')).toContain('bow')
-    expect(clips('tower')).toEqual(['toll', 'toll'])
-    expect(clips('metal')).toEqual(['handbell'])
+    expect(clips(ring('tug'))).toContain('chain')
+    expect(clips(ring('taut'))).toContain('bow')
+    expect(clips(ring('tower'))).toEqual(['toll', 'toll'])
+    expect(clips(ring('metal'))).toEqual(['handbell'])
   })
   it('支えが切れる音を敵の腱と分け、崩れる音を両端で重ねない', () => {
     const snap = cue('tendon', { stuff: 'rope' })
