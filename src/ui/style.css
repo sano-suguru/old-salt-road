@@ -923,6 +923,9 @@ button.off .icon {
 .asks button {
   background: #1d171b;
 }
+.asks .row em {
+  display: inline-block;
+}
 .trade footer {
   display: flex;
   align-items: center;

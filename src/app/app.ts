@@ -715,8 +715,9 @@ export class App {
       back: () => this.screens.pop(),
       key: (e) => {
         const { keys } = this.settings
-        // 会話の次の選択肢を、押したままの Enter でブラウザに決定させない。
-        if (e.repeat) return name === 'talk' && e.key === 'Enter'
+        const choose = e.code === keys.use || e.key === 'Enter' || e.code === 'Space'
+        // 会話の次の選択肢を、押したままのキーで決定させない。
+        if (e.repeat) return name === 'talk' && choose
         if (e.target instanceof HTMLInputElement) return false
         // 開いた時と同じキーと、調べるキーで閉じられる。
         if (key && e.code === key) {
@@ -727,11 +728,16 @@ export class App {
           this.screens.pop()
           return true
         }
-        // 話しかけたキーで、そのまま選んで聞き進める。
         const now = document.activeElement
-        if (e.code === keys.use && name === 'talk' && now instanceof HTMLButtonElement) {
-          now.click()
-          return true
+        if (name === 'talk' && choose && now instanceof HTMLButtonElement) {
+          // 長い会話の先や画面を縮めた後で、見えない包みを選んでしまわないようにする。
+          const top = now.getBoundingClientRect().top
+          now.scrollIntoView({ block: 'nearest' })
+          if (now.getBoundingClientRect().top !== top) return true
+          if (e.code === keys.use) {
+            now.click()
+            return true
+          }
         }
         return false
       },

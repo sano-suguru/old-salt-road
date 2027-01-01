@@ -200,10 +200,15 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
   const size = page.viewportSize()!
   const ui = await page.evaluate(() => window.app.settings.ui)
   try {
-    await talk.getByRole('button', { name: /^大工/ }).focus()
+    const tools = talk.getByRole('button', { name: /^大工/ })
+    await tools.focus()
     await page.evaluate(() => (window.app.settings.ui = 2))
     await page.setViewportSize({ width: 800, height: 450 })
     await expect(talk.locator('.panel')).toBeInViewport({ ratio: 0.99 })
+    // 枠からはみ出した包みは、まず中身だけを見せる。
+    await page.keyboard.press('KeyE')
+    expect((await hero(page)).bag).toEqual(before)
+    await expect(tools).toBeInViewport({ ratio: 0.99 })
     await page.keyboard.press('ArrowDown')
     const later = talk.getByRole('button', { name: '今は見送る' })
     await expect(later).toBeFocused()
