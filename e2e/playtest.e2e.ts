@@ -22,19 +22,21 @@ const light = async (page: import('@playwright/test').Page, file: string, box: n
     { url: `data:image/png;base64,${readFileSync(file).toString('base64')}`, box },
   )
 
-test('試遊の環境で場所を移ると、移った先の景色が映り、行動が記録される', async ({ page }) => {
-  const name = `e2e-${process.pid}`,
-    out = `coverage/playtest/${name}`
+// 道具を起動し、命令を送る関数と記録を読む関数を渡す。
+async function session(
+  name: string,
+  args: string[],
+  use: (o: {
+    cwd: string
+    play: (...args: string[]) => Promise<string[]>
+    log: () => string
+  }) => Promise<void>,
+) {
+  const id = `e2e-${name}-${process.pid}`,
+    out = `coverage/playtest/${id}`
   const tool = spawn(
     'node',
-    [
-      'tools/playtest/main.ts',
-      '--scenes=e2e/playtest.json',
-      '--scene=tavern',
-      '--calm',
-      '--start=厨房にいます。',
-      `--name=${name}`,
-    ],
+    ['tools/playtest/main.ts', '--scenes=e2e/playtest.json', `--name=${id}`, ...args],
     { stdio: ['ignore', 'pipe', 'inherit'] },
   )
   try {
@@ -42,8 +44,22 @@ test('試遊の環境で場所を移ると、移った先の景色が映り、�
     tool.stdout.on('data', (d) => (said += String(d)))
     await expect.poll(() => said, { timeout: 90000 }).toContain('準備ができました')
     const cwd = /担当のフォルダー: (.+)/.exec(said)![1]!
-    const play = async (...args: string[]) =>
-      (await run('node', ['play.mjs', ...args], { cwd })).stdout.trim().split('\n')
+    await use({
+      cwd,
+      play: async (...sent) =>
+        (await run('node', ['play.mjs', ...sent], { cwd })).stdout.trim().split('\n'),
+      log: () => readFileSync(`${out}/log.md`, 'utf8'),
+    })
+  } finally {
+    tool.kill()
+    await new Promise((resolve) => tool.once('exit', resolve))
+    rmSync(out, { recursive: true, force: true })
+  }
+}
+
+test('試遊の環境で場所を移ると、移った先の景色が映り、行動が記録される', async ({ page }) => {
+  const args = ['--scene=tavern', '--calm', '--start=厨房にいます。']
+  await session('move', args, async ({ cwd, play, log }) => {
     expect(existsSync(`${cwd}/prompt.md`)).toBe(true)
     const kitchen = (await play('key Enter, wait 2', '続きから')).at(-2)!
     // 酒場の外の屋根と石畳。地下へ下りた後に残っていれば、前の場所の絵を見せている。
@@ -55,12 +71,14 @@ test('試遊の環境で場所を移ると、移った先の景色が映り、�
     expect(await light(page, sewer, outside)).toBeLessThan(8)
     expect(await light(page, sewer, feet)).toBeGreaterThan(40)
     expect((await play('fly'))[1]).toContain('失敗: fly')
-    const log = readFileSync(`${out}/log.md`, 'utf8')
-    expect(log).toMatch(/続きから.*地上/)
-    expect(log).toMatch(/梯子を下りる.*都の地下水路/)
-  } finally {
-    tool.kill()
-    await new Promise((resolve) => tool.once('exit', resolve))
-    rmSync(out, { recursive: true, force: true })
-  }
+    expect(log()).toMatch(/続きから.*地上/)
+    expect(log()).toMatch(/梯子を下りる.*都の地下水路/)
+  })
+})
+test('試遊中に掴まれると、残りの命令を行わずに返す', async () => {
+  await session('grab', ['--scene=grab', '--start=道にいます。'], async ({ play, log }) => {
+    const said = await play('key Enter, wait 9, wait 9, hold D 9', '立って待つ')
+    expect(said).toContain('途中で止めました')
+    expect(log()).toMatch(/0:00〜0:0\d.*立って待つ.*掴まれたので中断/)
+  })
 })
