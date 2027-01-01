@@ -1,4 +1,4 @@
-// 村の見張り台から見る夜と昼。島の地形と、置いてある家や木をそのまま写し、遠い層ほど色と形を減らす。
+// 村の見張り台から見る夜、朝、昼、夕方。島の地形と、置いてある家や木をそのまま写し、遠い層ほど色と形を減らす。
 import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
@@ -10,7 +10,7 @@ import { build } from '../src/world/build.ts'
 import { coast, places, roads, tracks, veins } from '../src/world/chart.ts'
 import { beside, curved, trail } from '../src/world/land.ts'
 import { classes } from '../src/sim/state.ts'
-import { spread, tower as view } from '../src/world/outlooks.ts'
+import { hours, tower as view } from '../src/world/outlooks.ts'
 import type { Item } from '../src/world/site.ts'
 import { shapes as limbs } from './lineup.ts'
 import { packed, packFiles } from './packed.ts'
@@ -21,8 +21,8 @@ import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
 usage(`node tools/tower.ts
-先に node tools/bake.ts を実行しておく。public/packs へ、奥から順に重ねる層 tower-Night.png・tower-Day.png、
-手すりとクラスごとの後ろ姿 towerFront-Night.png・towerFront-Day.png、流れる霧 towerFog.png、楔の立つ位置 tower.json、大地を走る神の血 tower.bin を描く。`)
+先に node tools/bake.ts を実行しておく。public/packs へ、奥から順に重ねる層 tower-時刻.png、
+手すりとクラスごとの後ろ姿 towerFront-時刻.png、流れる霧 towerFog.png、楔の立つ位置 tower.json、大地を走る神の血 tower.bin を描く。`)
 
 const job = stale(
   'tower',
@@ -37,7 +37,7 @@ const job = stale(
     ...packFiles,
   ],
   [
-    ...['Night', 'Day'].flatMap((n) => [`tower-${n}.png`, `towerFront-${n}.png`]),
+    ...hours.flatMap((n) => [`tower-${n}.png`, `towerFront-${n}.png`]),
     'towerFog.png',
     'tower.json',
     'tower.bin',
@@ -88,7 +88,9 @@ const depth = new Float32Array(W * H).fill(Infinity),
   sunk = new Float32Array(W * H),
   thing = new Uint8Array(W * H),
   // 置いた物の、部品が持つ色。
-  hue = new Float32Array(W * H * 3)
+  hue = new Float32Array(W * H * 3),
+  // 置いた物の、面が上を向く度合い。
+  rise = new Float32Array(W * H)
 const solid = (x: number, y: number) => {
   let c = false
   for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
@@ -107,12 +109,9 @@ const near = (list: readonly { t: ReturnType<typeof trail> }[], x: number, y: nu
   }
   return best
 }
-const ways = [...roads, ...tracks].map((r) => ({ t: trail(curved(r.path), 9), wide: r.wide })),
-  streams = veins.map((v) => ({ t: trail(curved(v), 12) }))
+const ways = [...roads, ...tracks].map((r) => ({ t: trail(curved(r.path), 9), wide: r.wide }))
 // 谷の霧の濃さ。低い土地ほど沈む。
 const valley = (h: number, d: number) => smooth(9.5, 3, h) * smooth(55, 120, d)
-// 大地を走る血の筋。画素の位置、都からの遠さ、明るさ。
-const glows: { at: number; far: number; k: number }[] = []
 {
   const top = new Int16Array(W).fill(H)
   for (let d = 7; d < 1500; d *= 1.004)
@@ -135,14 +134,6 @@ const glows: { at: number; far: number; k: number }[] = []
         kind = fall < -0.55 ? ground.lit : fall > 0.4 ? ground.shade : ground.plain
         for (const w of ways)
           if (near([w], x, y) < Math.max(w.wide / 2, d * 0.002)) kind = ground.road
-        const v = near(streams, x, y) + 9 * (cloud2(x / 24, y / 24) - 0.5),
-          reach = 0.3 + d * 0.0022
-        if (Math.abs(v) < reach && d > 78)
-          glows.push({
-            at: row * W + sx,
-            far: Math.hypot(x - places.city.x, y - places.city.y),
-            k: 0.5 + 0.5 * hash2(Math.floor(x / 4), Math.floor(y / 4)),
-          })
       }
       for (let yy = row; yy < top[sx]!; yy++) {
         const at = yy * W + sx
@@ -154,6 +145,95 @@ const glows: { at: number; far: number; k: number }[] = []
     }
 }
 
+// 大地を走る神の血。地図の血管を目から見た線にし、都から外へ向かって枝を分ける。
+const fromCity = (p: Spot) => Math.hypot(p.x - places.city.x, p.y - places.city.y)
+const glows = new Map<number, { far: number; k: number }>()
+{
+  const open = depth.slice()
+  const mark = (x: number, y: number, d: number, far: number, k: number) => {
+    const at = y * W + x
+    if (x < 0 || y < 0 || x >= W || y >= H || open[at]! < d * 0.94 - 2) return
+    const old = glows.get(at)
+    if (!old || old.k < k) glows.set(at, { far, k })
+  }
+  // 小刻みに折れながら進む線。thin は細り方。
+  const bolt = (course: readonly Spot[], far: (i: number) => number, k: (i: number) => number) => {
+    let last: { x: number; y: number } | undefined
+    for (const [i, p] of course.entries()) {
+      const { d, l } = place(p)
+      if (d < 9 || Math.abs(l / d) > 1.3) {
+        last = undefined
+        continue
+      }
+      const jag = Math.min(5, 260 / d + 1.4),
+        x = Math.round(W / 2 + (l / d) * focal + (hash2(i, course.length) - 0.5) * 2 * jag),
+        y = Math.round(
+          rowOf(land.height(p.x, p.y), d) +
+            (hash2(course.length, i) - 0.5) * jag * (d < 260 ? 1 : 0.35),
+        ),
+        wide = k(i) > 0.7 ? clamp(Math.round(190 / d), 1, 3) : 1
+      if (last) {
+        const n = Math.max(Math.abs(x - last.x), Math.abs(y - last.y), 1)
+        for (let j = 0; j <= n; j++)
+          for (let w = 0; w < wide; w++)
+            mark(
+              Math.round(mix(last.x, x, j / n)),
+              Math.round(mix(last.y, y, j / n)) + w,
+              d,
+              far(i),
+              k(i) * Math.exp(-d / 900) * (w && w === wide - 1 ? 0.6 : 1),
+            )
+      }
+      last = { x, y }
+    }
+  }
+  // 道のりを、遠いほど粗い間隔に取り直す。
+  const walk = (course: readonly Spot[]) => {
+    const list: Spot[] = [course[0]!]
+    for (let i = 0; i + 1 < course.length; i++) {
+      const a = course[i]!,
+        b = course[i + 1]!,
+        n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y))
+      for (let j = 1; j <= n; j++) {
+        const q = { x: mix(a.x, b.x, j / n), y: mix(a.y, b.y, j / n) },
+          e = list.at(-1)!
+        if (Math.hypot(q.x - e.x, q.y - e.y) > 3 + place(q).d * 0.028) list.push(q)
+      }
+    }
+    return list
+  }
+  for (const [v, vein] of veins.entries()) {
+    const course = walk(curved(vein))
+    bolt(
+      course,
+      (i) => fromCity(course[i]!),
+      () => 1,
+    )
+    for (let i = 2; i + 2 < course.length; i++) {
+      if (hash2(i * 3 + 1, v + 5) > 0.5) continue
+      const a = course[i - 1]!,
+        b = course[i + 1]!,
+        out = fromCity(b) > fromCity(a) ? 0 : Math.PI,
+        side = hash2(i, v + 9) > 0.5 ? 1 : -1,
+        n = 6 + Math.floor(hash2(i + 7, v) * 13),
+        stride = 3.2 + place(a).d * 0.03
+      let way = Math.atan2(b.y - a.y, b.x - a.x) + out + side * (0.45 + 0.6 * hash2(v, i))
+      const twig: Spot[] = [course[i]!]
+      for (let j = 0; j < n; j++) {
+        way += (hash2(j + i, v + 31) - 0.5) * 1.5
+        const e = twig.at(-1)!
+        twig.push({ x: e.x + Math.cos(way) * stride, y: e.y + Math.sin(way) * stride })
+      }
+      const start = fromCity(course[i]!)
+      bolt(
+        twig,
+        (j) => start + j * stride,
+        (j) => 0.66 * (1 - (0.7 * j) / n),
+      )
+    }
+  }
+}
+
 // 月明かりの来る向き。
 const beam = { way: turn + Math.atan((moon.x - W / 2) / focal), up: 0.42 },
   light: V = [
@@ -162,10 +242,19 @@ const beam = { way: turn + Math.atan((moon.x - W / 2) / focal), up: 0.42 },
     Math.sin(beam.up),
   ]
 // 部品を、目から見た向きと大きさの、3色の影絵にする。1画素を3×3点で読み、細い線のちらつきを除く。
-type Cutout = { w: number; h: number; cx: number; cy: number; ink: Uint8Array; hue: Float32Array }
+type Cutout = {
+  w: number
+  h: number
+  cx: number
+  cy: number
+  ink: Uint8Array
+  hue: Float32Array
+  rise: Float32Array
+}
 const fine = 3
 const stock = new Map<string, Shape[]>(),
   cutouts = new Map<string, Cutout>()
+const clay = [1.16, 0.9, 0.78]
 function cutout(part: string, k: number, angle: number, pitch: number, turned: number) {
   const key = [part, k.toFixed(3), angle.toFixed(2), pitch.toFixed(2)].join(),
     old = cutouts.get(key)
@@ -181,12 +270,14 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
   const q = trace(shapes, w * fine, h * fine, k * fine, angle, cx * fine, cy * fine, pitch),
     ink = new Uint8Array(w * h),
     own = new Float32Array(w * h * 3),
+    tops = new Float32Array(w * h),
     c = Math.cos(turned),
     s = Math.sin(turned)
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       let n = 0,
-        sum = 0
+        sum = 0,
+        flat = 0
       const rgb = [0, 0, 0]
       for (let i = 0; i < fine * fine; i++) {
         const at = (y * fine + Math.floor(i / fine)) * w * fine + x * fine + (i % fine)
@@ -195,17 +286,20 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
         for (let j = 0; j < 3; j++) rgb[j]! += q.color[at * 3 + j]!
         const [nx, ny, nz] = triple(q.normal, at * 3),
           facing = (nx * c - ny * s) * light[0] + (nx * s + ny * c) * light[1] + nz * light[2]
+        flat += nz
         sum += Math.max(0, facing) * 0.9 + 0.2 * Math.max(0, nz) + 0.1
       }
       if (n < fine * fine * 0.45) continue
       const v = sum / n
+      tops[y * w + x] = flat / n
       own.set(
         rgb.map((all) => all / n),
         (y * w + x) * 3,
       )
       ink[y * w + x] = v > 0.66 ? ground.lit : v > 0.36 ? ground.plain : ground.shade
     }
-  // 細かい模様は、部品全体の色へ寄せてならす。鮮やかな血は、暗い色へ沈める。
+  const roofed = /^(house|barn)/.test(part)
+  // 細かい模様は、部品全体の色へ寄せてならす。家は、野に紛れない赤茶に寄せる。鮮やかな血は、暗い色へ沈める。
   const mean = [0, 0, 0]
   let n = 0
   for (let i = 0; i < w * h; i++)
@@ -218,11 +312,17 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
     const [red, g, b] = triple(own, i * 3),
       blood = smooth(1.8, 3, red / (g + 12)) * smooth(50, 90, red)
     own.set(
-      [red, g, b].map((v, j) => mix(mix(v, mean[j]! / n, 0.6), [66, 30, 27][j]!, blood)),
+      [red, g, b].map((v, j) =>
+        mix(
+          mix(v, mean[j]! / n, roofed ? 0.86 : 0.72) * (roofed ? clay[j]! : 1),
+          [46, 22, 22][j]!,
+          blood,
+        ),
+      ),
       i * 3,
     )
   }
-  const made = { w, h, cx, cy, ink, hue: own }
+  const made = { w, h, cx, cy, ink, hue: own, rise: tops }
   cutouts.set(key, made)
   return made
 }
@@ -286,6 +386,7 @@ for (const { it, d, l } of seen) {
       tone[at] = ink
       thing[at] = 1
       hue.set(c.hue.subarray((y * c.w + x) * 3, (y * c.w + x) * 3 + 3), at * 3)
+      rise[at] = c.rise[y * c.w + x]!
       // 根元から梢へ向かって、霧から抜ける。
       sunk[at] = low * clamp(1.1 - (foot - Y) / (k * 8))
     }
@@ -311,46 +412,58 @@ const moonlit = (x: number, y: number): Rgb => {
     )
   return [c[0] * 255, c[1] * 255, c[2] * 255]
 }
-const dusts: readonly Rgb[] = [
-  [82, 88, 98],
-  [124, 129, 133],
-  [170, 169, 161],
-  [212, 204, 184],
-  [246, 238, 214],
-]
-const dusty = (v: number): Rgb => {
-  const u = clamp(v) * (dusts.length - 1),
-    i = Math.min(Math.floor(u), dusts.length - 2)
-  return blend(dusts[i]!, dusts[i + 1]!, u - i)
+const along = (ramp: readonly Rgb[], v: number): Rgb => {
+  const u = clamp(v) * (ramp.length - 1),
+    i = Math.min(Math.floor(u), ramp.length - 2)
+  return blend(ramp[i]!, ramp[i + 1]!, u - i)
 }
-// 昼の空は、夜と同じ形の雲の切れ間から、薄日が都へ差す。
-const overcast = (x: number, y: number): Rgb => {
-  const d = upward(x, y),
-    u = d[0] * 0.8,
-    v = Math.max(d[1] * 0.62, 0),
-    n = cloud2(u * 9, v * 9) * 1.3,
-    den = smooth(
-      0.38,
-      0.72,
-      cloud2(u * 7 + 2 + n, v * 20 + n) * 0.75 + cloud2(u * 16 + 4, v * 46 + 4) * 0.25,
-    ),
-    m = Math.hypot((x - moon.x) * 0.8, y - moon.y),
-    sunny = Math.exp(-m / 74),
-    low = smooth(0.36, 0, v)
-  // 雲の下へ伸びる光の筋。
-  const turned = Math.atan2(x - moon.x, y - moon.y + 46),
-    ray =
-      smooth(0.5, 0.68, cloud2(turned * 9 + 30, 4)) *
-      smooth(1.25, 0.5, Math.abs(turned)) *
-      smooth(6, 40, y - moon.y + 46) *
-      Math.exp(-m / 120)
-  // 明るさだけを決めて、冷たい灰から温かい白までの1本の色の並びに当てる。
-  const open = mix(mix(0.34, 0.66, low), 1, sunny),
-    bank = mix(mix(0.04, 0.4, low), 0.8, sunny * 0.9)
-  return dusty(terrace(mix(mix(open, bank, den * 0.92), 1, ray * 0.3), 16, x, y, 0.3))
+// 夜と同じ形の雲の濃さ。
+const clouds = (u: number, v: number) => {
+  const n = cloud2(u * 9, v * 9) * 1.3
+  return smooth(
+    0.38,
+    0.72,
+    cloud2(u * 7 + 2 + n, v * 20 + n) * 0.75 + cloud2(u * 16 + 4, v * 46 + 4) * 0.25,
+  )
 }
+// 昼の空は、雲の切れ間から薄日が都へ差す。明るさだけを決めて、青い灰から金色までの色の並びに当てる。
+const overcast =
+  (ramp: readonly Rgb[]) =>
+  (x: number, y: number): Rgb => {
+    const d = upward(x, y),
+      u = d[0] * 0.8,
+      v = Math.max(d[1] * 0.62, 0),
+      m = Math.hypot((x - moon.x) * 0.8, y - moon.y),
+      sunny = Math.exp(-m / 74),
+      low = smooth(0.36, 0, v)
+    // 雲の下へ伸びる光の筋。
+    const turned = Math.atan2(x - moon.x, y - moon.y + 46),
+      ray =
+        smooth(0.5, 0.68, cloud2(turned * 9 + 30, 4)) *
+        smooth(1.25, 0.5, Math.abs(turned)) *
+        smooth(6, 40, y - moon.y + 46) *
+        Math.exp(-m / 120)
+    const open = mix(mix(0.3, 0.6, low), 1, sunny),
+      bank = mix(mix(0, 0.34, low), 0.8, sunny * 0.9)
+    return along(
+      ramp,
+      terrace(mix(mix(open, bank, clouds(u, v) * 0.92), 1, ray * 0.3), 16, x, y, 0.3),
+    )
+  }
+// 朝夕の空には月も日もなく、地平の近くにだけ色が残る。
+const twilit =
+  (ramp: readonly Rgb[]) =>
+  (x: number, y: number): Rgb => {
+    const d = upward(x, y),
+      u = d[0] * 0.8,
+      v = Math.max(d[1] * 0.62, 0),
+      low = smooth(0.3, 0, v) ** 1.5,
+      side = Math.exp(-(((x - moon.x) / 210) ** 2)),
+      open = mix(0.2, 0.7, low) + 0.3 * side * low
+    return along(ramp, terrace(mix(open, open * 0.6, clouds(u, v) * 0.9), 16, x, y, 0.3))
+  }
 type Sky = {
-  name: 'Night' | 'Day'
+  name: (typeof hours)[number]
   of: (x: number, y: number) => Rgb
   // 霞の暗い所と明るい所。
   haze: readonly [Rgb, Rgb]
@@ -360,6 +473,8 @@ type Sky = {
   spire: Rgb
   // 土地の、陰、面、日向、道、水。
   inks: Record<number, Rgb>
+  // 部品の色に掛ける光。夜は色が見えないので、土地と同じ色で塗る。
+  sun?: Rgb
   gleam: Rgb
   rim: Rgb
   // 層ごとの色数。
@@ -372,12 +487,12 @@ const skies: readonly Sky[] = [
     name: 'Night',
     of: moonlit,
     haze: [
-      [68, 73, 91],
+      [66, 72, 93],
       [136, 141, 152],
     ],
-    bone: [47, 51, 66],
-    edge: [88, 92, 106],
-    spire: [50, 54, 70],
+    bone: [33, 36, 51],
+    edge: [88, 92, 108],
+    spire: [44, 48, 65],
     inks: {
       1: [8, 10, 16],
       2: [18, 22, 31],
@@ -391,29 +506,99 @@ const skies: readonly Sky[] = [
     front: { fill: [0.36, 0.42, 0.58], key: [0.62, 0.7, 0.9], body: 0.5, dull: 0, sink: 0.45 },
   },
   {
-    name: 'Day',
-    of: overcast,
+    name: 'Dawn',
+    of: twilit([
+      [52, 62, 86],
+      [84, 94, 118],
+      [126, 128, 148],
+      [180, 156, 164],
+      [222, 186, 176],
+    ]),
     haze: [
-      [158, 160, 156],
-      [222, 213, 192],
+      [106, 112, 132],
+      [194, 166, 166],
     ],
-    bone: [84, 85, 90],
-    edge: [146, 142, 132],
-    spire: [104, 104, 105],
+    bone: [48, 50, 68],
+    edge: [124, 112, 122],
+    spire: [66, 68, 86],
     inks: {
-      1: [48, 52, 42],
-      2: [70, 73, 54],
-      3: [100, 99, 72],
-      4: [138, 125, 101],
-      5: [116, 126, 130],
+      1: [22, 27, 32],
+      2: [42, 49, 47],
+      3: [74, 78, 74],
+      4: [100, 94, 96],
+      5: [92, 96, 114],
     },
-    gleam: [232, 226, 206],
-    rim: [170, 162, 136],
-    few: [26, 14, 16, 18],
-    front: { fill: [0.5, 0.5, 0.5], key: [1, 0.94, 0.78], body: 0.8, dull: 0.4, sink: 0.35 },
+    sun: [0.56, 0.56, 0.64],
+    gleam: [206, 176, 172],
+    rim: [122, 110, 118],
+    few: [24, 14, 16, 18],
+    front: { fill: [0.42, 0.44, 0.54], key: [0.84, 0.74, 0.78], body: 0.62, dull: 0.3, sink: 0.4 },
+  },
+  {
+    name: 'Day',
+    of: overcast([
+      [70, 88, 114],
+      [114, 131, 150],
+      [170, 174, 168],
+      [222, 204, 166],
+      [250, 236, 200],
+    ]),
+    haze: [
+      [140, 157, 170],
+      [234, 213, 168],
+    ],
+    bone: [62, 68, 84],
+    edge: [150, 142, 124],
+    spire: [92, 98, 110],
+    inks: {
+      1: [50, 55, 40],
+      2: [86, 84, 54],
+      3: [126, 115, 72],
+      4: [164, 136, 94],
+      5: [98, 126, 142],
+    },
+    sun: [1.04, 0.95, 0.82],
+    gleam: [244, 228, 184],
+    rim: [196, 178, 128],
+    few: [26, 16, 18, 22],
+    front: { fill: [0.48, 0.5, 0.54], key: [1.06, 0.94, 0.7], body: 0.8, dull: 0.5, sink: 0.35 },
+  },
+  {
+    name: 'Dusk',
+    of: twilit([
+      [48, 52, 76],
+      [82, 78, 98],
+      [130, 104, 108],
+      [178, 126, 98],
+      [214, 158, 104],
+    ]),
+    haze: [
+      [100, 94, 108],
+      [188, 138, 108],
+    ],
+    bone: [46, 42, 56],
+    edge: [132, 102, 90],
+    spire: [68, 62, 74],
+    inks: {
+      1: [24, 26, 28],
+      2: [48, 46, 38],
+      3: [82, 70, 54],
+      4: [108, 88, 74],
+      5: [94, 88, 98],
+    },
+    sun: [0.62, 0.53, 0.52],
+    gleam: [210, 156, 112],
+    rim: [136, 104, 82],
+    few: [24, 14, 16, 18],
+    front: { fill: [0.44, 0.42, 0.48], key: [0.92, 0.7, 0.52], body: 0.62, dull: 0.25, sink: 0.4 },
   },
 ]
-// 昼の、部品の色に掛ける明るさ。陰、面、日向。
+// 鈍い色を、少しだけ鮮やかにする。
+const vivid = ([r, g, b]: Rgb, k: number): Rgb => {
+  const grey = r * 0.3 + g * 0.55 + b * 0.15
+  return [mix(grey, r, k), mix(grey, g, k), mix(grey, b, k)]
+}
+// 部品の色に掛ける明るさ。陰、面、日向。
 const shine = [0, 0.5, 0.78, 1.12]
 const out = path.resolve(import.meta.dirname, '../public/packs')
 fs.mkdirSync(out, { recursive: true })
@@ -464,6 +649,58 @@ function settle(page: Float32Array, n: number, much: number) {
     page.set(pal[nearest(i, off)]!.map(Math.round), i)
   }
 }
+// 霧に浮かぶ骨のアーチと、間に立つ塔。fade は、後ろの空へ溶ける割合。
+const ribs: { at: number; kind: 'bone' | 'edge' | 'spire'; fade: number }[] = []
+{
+  const at = place(places.city),
+    low = rowOf(land.height(places.city.x, places.city.y), at.d),
+    size = rib.size,
+    ex = places.city.x - places.fortress.x,
+    ey = places.city.y - places.fortress.y,
+    el = Math.hypot(ex, ey)
+  const into = (x: number, y: number, z: number): V => [
+    (x * ex + y * ey) / el / size,
+    z / size,
+    (x * ey - y * ex) / el / size,
+  ]
+  const from = into(eye.x - places.city.x, eye.y - places.city.y, ((low - horizon) / focal) * at.d)
+  from[0] -= 1.2
+  const middle = W / 2 + (at.l / at.d) * focal,
+    wide = Math.ceil((3.9 * size * focal) / at.d)
+  const march = (sx: number, sy: number, map: (p: V) => number) => {
+    const l = (sx - W / 2) / focal,
+      d = unit(...into(ca - sa * l, sa + ca * l, (horizon - sy) / focal))
+    for (let k = at.d / size - 4, i = 0; i < 150 && k < at.d / size + 4.5; i++) {
+      const p: V = [from[0] + d[0] * k, from[1] + d[1] * k, from[2] + d[2] * k],
+        r = map(p)
+      if (r < 0.01) return p
+      k += r * 0.85
+    }
+    return undefined
+  }
+  for (let y = 30; y < low + 2; y++)
+    for (let x = Math.floor(middle - wide); x < middle + wide; x++) {
+      let bone = 0,
+        spire = 0,
+        edge = 0,
+        up = 0
+      for (let i = 0; i < 4; i++) {
+        const sx = x + 0.25 + (i & 1) * 0.5,
+          sy = y + 0.25 + (i >> 1) * 0.5,
+          p = march(sx, sy, (v) => arches(...v, 9))
+        if (p) {
+          bone++
+          up = p[1]
+          // 月の側の縁。
+          if (!march(sx + Math.sign(moon.x - x) * 1.4, sy - 1.4, (v) => arches(...v, 9))) edge++
+        } else if (march(sx, sy, (v) => Math.min(spires(...v), 0.4))) spire++
+      }
+      if (bone + spire < 2) continue
+      // 足元は霧に消え、上だけが浮かぶ。
+      const fade = terrace(smooth(1.05, 0.1, bone < 2 ? (low - y) / 24 : up) * 0.95, 5, x, y, 0.8)
+      ribs.push({ at: y * W + x, kind: bone < 2 ? 'spire' : edge > 1 ? 'edge' : 'bone', fade })
+    }
+}
 for (const sky of skies) {
   const haze = (x: number, y: number): Rgb =>
     blend(...sky.haze, terrace(glowAt(x, Math.max(y, horizon - 8)) * 1.25, 6, x, y))
@@ -479,62 +716,8 @@ for (const sky of skies) {
         blend(sky.of(x, Math.min(y, horizon)), haze(x, y), terrace(melt * 0.9, 5, x, y)),
       )
     }
-  {
-    const at = place(places.city),
-      low = rowOf(land.height(places.city.x, places.city.y), at.d),
-      size = rib.size,
-      ex = places.city.x - places.fortress.x,
-      ey = places.city.y - places.fortress.y,
-      el = Math.hypot(ex, ey)
-    const into = (x: number, y: number, z: number): V => [
-      (x * ex + y * ey) / el / size,
-      z / size,
-      (x * ey - y * ex) / el / size,
-    ]
-    const from = into(
-      eye.x - places.city.x,
-      eye.y - places.city.y,
-      ((low - horizon) / focal) * at.d,
-    )
-    from[0] -= 1.2
-    const middle = W / 2 + (at.l / at.d) * focal,
-      wide = Math.ceil((3.9 * size * focal) / at.d)
-    const march = (sx: number, sy: number, map: (p: V) => number) => {
-      const l = (sx - W / 2) / focal,
-        d = unit(...into(ca - sa * l, sa + ca * l, (horizon - sy) / focal))
-      for (let k = at.d / size - 4, i = 0; i < 150 && k < at.d / size + 4.5; i++) {
-        const p: V = [from[0] + d[0] * k, from[1] + d[1] * k, from[2] + d[2] * k],
-          r = map(p)
-        if (r < 0.01) return p
-        k += r * 0.85
-      }
-      return undefined
-    }
-    for (let y = 60; y < low + 2; y++)
-      for (let x = Math.floor(middle - wide); x < middle + wide; x++) {
-        let bone = 0,
-          spire = 0,
-          edge = 0,
-          up = 0
-        for (let i = 0; i < 4; i++) {
-          const sx = x + 0.25 + (i & 1) * 0.5,
-            sy = y + 0.25 + (i >> 1) * 0.5,
-            p = march(sx, sy, (v) => arches(...v, 9))
-          if (p) {
-            bone++
-            up = p[1]
-            // 月の側の縁。
-            if (!march(sx + Math.sign(moon.x - x) * 1.4, sy - 1.4, (v) => arches(...v, 9))) edge++
-          } else if (march(sx, sy, (v) => Math.min(spires(...v), 0.4))) spire++
-        }
-        if (bone + spire < 2) continue
-        const q = y * W + x,
-          own = bone < 2 ? sky.spire : edge > 1 ? sky.edge : sky.bone
-        // 足元は霧に消え、上だけが浮かぶ。
-        const fade = terrace(smooth(0.95, 0.1, bone < 2 ? (low - y) / 18 : up) * 0.95, 4, x, y, 0.8)
-        put(0, q, blend(own, triple(layers[0]!, q * 4), fade))
-      }
-  }
+  for (const { at, kind, fade } of ribs)
+    put(0, at, blend(sky[kind], triple(layers[0]!, at * 4), fade))
   // 陸。遠いほど霞へ寄せる。霞の境は、土地のうねりに沿って入り組ませる。
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -554,10 +737,20 @@ for (const sky of skies) {
         fog = terrace(k, 9, x, y, thing[at] ? 0 : d < view.cuts[0] ? 0.15 : 0.4),
         // 遠い物は、明暗を捨てて1色の影にする。
         flat = thing[at] && d > 330 ? ground.shade : thing[at] && d > 130 ? Math.min(own, 2) : own
-      const ink: Rgb =
-        sky.name === 'Day' && thing[at]
-          ? blend([0, 0, 0], triple(hue, at * 3), shine[flat]!)
-          : sky.inks[flat]!
+      let ink = sky.inks[flat]!
+      if (sky.sun && thing[at]) {
+        // 空を向いた屋根と梢だけが明るい。壁は暗いまま残す。
+        const raw = triple(hue, at * 3),
+          // 針葉樹の青緑は、枯れた野になじむ色へ寄せる。
+          own3 = vivid(
+            [Math.max(raw[0], raw[1] * 0.74), raw[1], raw[2] * (raw[1] > raw[0] ? 0.86 : 1)],
+            1.12,
+          ),
+          lit = shine[flat]! + 0.85 * smooth(0.42, 0.72, rise[at]!)
+        const [r, g, b] = sky.sun,
+          most = (v: number) => Math.min(235, v * lit)
+        ink = [most(own3[0] * r), most(own3[1] * g), most(own3[2] * b)]
+      }
       let c = blend(ink, haze(x, y), fog)
       if (own === ground.water) {
         const gleam =
@@ -574,7 +767,7 @@ for (const sky of skies) {
 
   layers.forEach((page, n) => settle(page, sky.few[n]!, n ? 0 : 4))
   // 炉に火のある家の、こちらを向いた窓と、東の門の焚き火だけに灯りをともす。
-  if (sky.name === 'Night') {
+  if (sky.name !== 'Day') {
     const warm: readonly Rgb[] = [
       [244, 176, 92],
       [176, 104, 52],
@@ -730,9 +923,9 @@ for (const sky of skies) {
     )
 }
 
-// 横につながる霧。3枚を奥から順に重ねる。夜の色の3枚の下に、昼の色の3枚を続ける。濃さは4段。
+// 横につながる霧。3枚を奥から順に重ねる。これを hours の順に、時刻ごとの色で縦に続ける。濃さは4段。
 {
-  const fog = new Uint8Array(W * H * 4 * 6)
+  const fog = new Uint8Array(W * H * 4 * 3 * hours.length)
   const loop = (x: number, y: number, n: number) => {
     const a = (x / W) * Math.PI * 2
     return cloud2(Math.cos(a) * n + 20, Math.sin(a) * n + 20 + y)
@@ -747,7 +940,7 @@ for (const sky of skies) {
         for (const [m, ink] of band.inks.entries())
           fog.set([...ink, Math.round(k * 255)], (((m * 3 + n) * H + y) * W + x) * 4)
       }
-  fs.writeFileSync(path.join(out, 'towerFog.png'), png(W, H * 6, fog, 4))
+  fs.writeFileSync(path.join(out, 'towerFog.png'), png(W, H * 3 * hours.length, fog, 4))
 }
 
 // 楔の位置。手前の木や丘に隠れる高さまでを、列ごとに記録する。
@@ -773,13 +966,13 @@ const marks = Object.entries(targets).map(([id, name]) => {
 })
 fs.writeFileSync(path.join(out, 'tower.json'), JSON.stringify(marks))
 {
-  // 1つ5バイトで、位置、都からの遠さ、明るさ。
-  const open = glows.filter(({ at }) => !thing[at]),
+  // 1つ5バイトで、位置、都からの遠さ、明るさ。遠くの木の間からは弱く漏れ、遠い筋は霞に薄れる。
+  const open = [...glows].filter(([at]) => !thing[at] || depth[at]! > view.cuts[0]),
     bin = Buffer.alloc(open.length * 5)
-  for (const [i, g] of open.entries()) {
-    bin.writeUIntLE(g.at, i * 5, 3)
-    bin[i * 5 + 3] = clamp(Math.round(g.far / spread), 0, 255)
-    bin[i * 5 + 4] = Math.round(g.k * 200)
+  for (const [i, [at, g]] of open.entries()) {
+    bin.writeUIntLE(at, i * 5, 3)
+    bin[i * 5 + 3] = clamp(Math.round(g.far / view.blood.step), 0, 255)
+    bin[i * 5 + 4] = Math.round(g.k * (thing[at] ? 0.3 : 1) * mix(1, 0.72, sunk[at]!) * 200)
   }
   fs.writeFileSync(path.join(out, 'tower.bin'), bin)
 }

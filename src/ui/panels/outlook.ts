@@ -60,6 +60,7 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
         picture.draw(
           {
             day,
+            dawn: hourOf(state) < 12,
             driven: state.stakes,
             open,
             still: state.ending === 'stop',

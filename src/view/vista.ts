@@ -34,6 +34,8 @@ const isMark = (v: unknown): v is Mark =>
 export type Far = {
   // 0が夜、1が昼。
   day: number
+  // 午前か。朝と夕方で、空の色が違う。
+  dawn: boolean
   // 打ち直した楔の地域。
   driven: readonly string[]
   // 都の地下が開いたか。
@@ -45,7 +47,7 @@ export type Far = {
 export const gleam = (far: number, seconds: number, flash: number) =>
   0.2 + (0.4 + 0.6 * flash) * surge(seconds - far / 420, 0.7)
 // 大地を走る神の血。鼓動のたびに、都から外へ光が伝わる。1つ5バイトで、位置、都からの遠さ、明るさ。
-export class Course {
+class Course {
   veins = new Uint8Array(0)
   private stream = new Picture()
   private light = new ImageData(W, H)
