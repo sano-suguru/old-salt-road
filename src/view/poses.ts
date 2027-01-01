@@ -3,6 +3,7 @@ import { clamp, mix, wrap } from '../core/math.ts'
 import type { Act, Held, Mind, Subject } from '../body/index.ts'
 import { bandArms, foeOf } from '../sim/data/foes.ts'
 import { itemOf } from '../sim/data/items.ts'
+import type { Passer } from '../sim/elsa.ts'
 import type { Game } from '../sim/game.ts'
 import { count } from '../sim/bag.ts'
 import { broken } from '../sim/hurt.ts'
@@ -287,4 +288,21 @@ export function folkSubject(
   if (f.act) s.act = actOf(f.act, k)
   if (d < 5) s.look = { x: h.x, y: h.y, z: h.z + 1.5 }
   return s
+}
+export function elsaSubject(g: Game, e: Passer, p: Place, fade: number): Subject {
+  const { hero: h } = g.state
+  return {
+    id: 'elsa',
+    kind: 'elsa',
+    seed: 3,
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    facing: p.facing,
+    mind: e.gone ? 'wander' : 'idle',
+    fade,
+    form: e.dark ? { dark: 1 } : {},
+    // 気づくと顔を上げ、歩き出すまで見ている。
+    ...(e.left !== undefined && !e.gone && { look: { x: h.x, y: h.y, z: h.z + 1.5 } }),
+  }
 }

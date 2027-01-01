@@ -9,6 +9,7 @@ import { stalk } from './bosses/wolfram.ts'
 import { itemOf } from './data/items.ts'
 import { hang, swing } from './doors.ts'
 import { drift } from './drift.ts'
+import { elsa } from './elsa.ts'
 import { runEvents } from './events.ts'
 import './scenes/index.ts'
 import * as foes from './foes/index.ts'
@@ -138,6 +139,7 @@ export function step(g: Game, i: Input) {
   forebode(g)
   omens(g)
   shade(g)
+  elsa(g)
   closing(g)
   runEvents(g)
   slow(g, hours)

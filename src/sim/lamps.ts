@@ -115,6 +115,19 @@ export function gather(g: Game) {
         by: `drop${d.id}`,
       })
   }
+  const { elsa } = g.state
+  if (elsa && !elsa.dark && elsa.layer === hero.layer)
+    out.push({
+      layer: elsa.layer,
+      x: elsa.x - Math.cos(elsa.facing) * 0.3,
+      y: elsa.y - Math.sin(elsa.facing) * 0.3,
+      z: elsa.z + 0.8,
+      kind: 'lantern',
+      power: 1.1,
+      reach: 5.5,
+      flame: 0,
+      by: 'elsa',
+    })
   for (const b of g.state.blazes)
     if (b.layer === hero.layer)
       out.push({

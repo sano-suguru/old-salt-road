@@ -43,7 +43,7 @@ export const bodies: Record<string, Body> = {
       { draw: resident, models: () => [{}, { form: { risen: 1 } }] },
     ]),
   ),
-  elsa: { draw: elsa, models: () => [{}, { guard: true }] },
+  elsa: { draw: elsa, models: () => [{}, { guard: true }, { form: { dark: 1 } }] },
   walker: { draw: walker },
   runner: { draw: runner },
   crawler: { draw: crawler },

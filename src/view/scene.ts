@@ -9,6 +9,7 @@ import { type Camera } from '../render/screen.ts'
 import { daylight, heartbeat, skyOf, thud } from '../render/sky.ts'
 import { Scuffs } from '../render/scuffs.ts'
 import { type Shot, type Stage, type Thing } from '../render/stage.ts'
+import { presence } from '../sim/elsa.ts'
 import { lasts, where } from '../sim/shade.ts'
 import { beam, rays } from '../sim/bosses/eye.ts'
 import { nape, tied } from '../sim/tendon.ts'
@@ -33,7 +34,7 @@ import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
 import { hush, pulses, taint, wells } from './welling.ts'
 import { airs, evening } from './airs.ts'
-import { between, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
+import { between, elsaSubject, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
 import { moths } from './moths.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
@@ -182,6 +183,11 @@ export class Scene {
     put('hero', state.hero)
     for (const f of g.active) put(f.id, f)
     for (const f of Object.values(state.folk)) if (f.alive) put(`folk/${f.id}`, f)
+    if (state.elsa) {
+      put('elsa', state.elsa)
+      // 画面に入ってから彫り始めると、人影が灯りより遅れて現れる。
+      this.carver.ready(elsaSubject(g, state.elsa, this.place('elsa', state.elsa, 1), 1))
+    }
     this.effects.react(g, g.cues)
     this.extra.push(...this.figments.step(g, (x, y) => this.sight.sees({ ...state.hero, x, y })))
     for (const n of g.news) if (n.kind === 'shake') this.eye.shake(n.force, n.long)
@@ -621,6 +627,16 @@ export class Scene {
         seconds,
       )
 
+    const passer = state.elsa
+    if (passer) {
+      const p = this.place('elsa', passer, k),
+        fade = this.sight.fade(this.idOf('elsa'), this.sight.sees(p), seconds) * presence(passer)
+      if (fade > 0.02) {
+        this.person(elsaSubject(g, passer, p, fade), seconds)
+        figures.push({ x: p.x, y: p.y, z: p.z, tall: 1.7 })
+      }
+    }
+
     for (const s of boat?.riders ?? []) this.person(s, seconds)
 
     // 物と粒。
@@ -633,6 +649,7 @@ export class Scene {
     cracks(g, this.scuffs)
     if (this.ghost) builtThings(this.ghost, this.things)
     this.effects.fires(g, dt, sees)
+    this.effects.wick(g, dt)
     this.effects.burrows(g, dt, sees)
     this.effects.reek(g, dt)
     const local = airs[state.region] ?? airs['road']!
