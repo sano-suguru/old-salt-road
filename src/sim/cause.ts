@@ -4,19 +4,33 @@ import { dist, toward } from '../core/math.ts'
 import { foeOf, foes } from './data/foes.ts'
 import type { Game } from './game.ts'
 import type { Blow } from './hurt.ts'
+import type { ProgressKind } from './state.ts'
 
 // 倒れるまでに本人が見届けた変化だけを残す。起き上がれば次の命へは持ち越さない。
-export function recordProgress(g: Game, text: string) {
+export function recordProgress(g: Game, text: string, kind: ProgressKind = 'way') {
   const { hero, time } = g.state
   if (hero.dead !== undefined || hero.asleep) return
+  // 楔の一打で塔が倒れても、あと何打かを優先する。
+  if (kind !== 'stake' && hero.progress?.kind === 'stake' && recentProgress(g)) return
   const { x, y, layer } = hero
-  hero.progress = { x, y, layer, time, text }
+  hero.progress = { x, y, layer, time, text, kind }
 }
 export function recentProgress(g: Game) {
   const { hero, time } = g.state,
     p = hero.progress
-  if (p && hero.layer === p.layer && time - p.time < 1 && dist(p, hero) < 40) return p.text
-  return undefined
+  if (!p || time - p.time >= 1 || dist(p, hero) >= 40) return undefined
+  if (p.kind === 'hatch') {
+    // 上げ戸をくぐった直後は、床下で倒れても開けたことを伝える。
+    const hatch = g.site.passages.find((o) => o.id === 'pass/village/inn')
+    if (
+      hatch &&
+      g.site.shown(hatch) &&
+      (hero.layer === hatch.a.layer || hero.layer === hatch.b.layer)
+    )
+      return p.text
+    return undefined
+  }
+  return hero.layer === p.layer ? p.text : undefined
 }
 
 const verbs: Record<Blow['how'], string> = {

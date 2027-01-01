@@ -2,6 +2,11 @@ import { ground, type Op } from '../../land.ts'
 
 // 古戦場の地形。野営地、二重の塹壕、白い岩の丘が、北から南へ並ぶ。
 export const stake = { x: 585.5, y: 800 }
+export const digger = { x: 543, y: 689.6, turn: 0.4 }
+export const soil = {
+  x: digger.x + 0.76 * Math.cos(digger.turn),
+  y: digger.y + 0.76 * Math.sin(digger.turn),
+}
 // 巻き上げ機を掛けて休ませる杭。丘へ上る道の途中にある。
 // turn は倒れる向き。地面の傾きが少ない側へ倒す。
 export const mast = { x: 561, y: 765, turn: 1.95 } as const

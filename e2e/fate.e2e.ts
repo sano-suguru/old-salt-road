@@ -124,9 +124,12 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
     h.hp = 0.01
   })
   const lines = page.locator('.veil p')
-  await expect(lines).toHaveText(['傷の血が止まらず、倒れた', '楔は、あと一打で沈む'], {
-    timeout: 60000,
-  })
+  await expect(lines).toHaveText(
+    ['傷の血が止まらず、倒れた', '打ち込んだ楔は戻っていない。あと一打だ'],
+    {
+      timeout: 60000,
+    },
+  )
   expect(
     await lines.evaluateAll(
       ([a, b]) => a!.getBoundingClientRect().bottom < b!.getBoundingClientRect().top,

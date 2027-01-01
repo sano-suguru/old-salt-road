@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { heroSubject } from '../src/view/poses.ts'
 import { dist } from '../src/core/math.ts'
 import type { Game } from '../src/sim/game.ts'
 import { classes, rate, type ClassId, type Foe } from '../src/sim/state.ts'
@@ -29,6 +30,19 @@ const mash = (g: Game) =>
 const nearest = (g: Game, foes: readonly Foe[]) =>
   Math.min(...foes.filter((f) => f.dead === undefined).map((f) => dist(f, g.state.hero)))
 describe('振りほどく', () => {
+  it('時間だけでは腕が伸びず、抵抗して押し離すと一度だけ息を吸う', () => {
+    const { g, h } = caught('hunter', ['walker'])
+    const freed = () => heroSubject(g, { ...h, aloft: 0 }, 1, 0).act?.power
+    expect(freed()).toBe(0)
+    run(g, 5)
+    expect(freed()).toBe(0)
+    run(g, 1, { shove: true })
+    expect(freed()).toBeGreaterThan(0)
+    expect(freed()).toBeLessThan(1)
+    const { cues } = mash(g)
+    expect(h.held).toBeUndefined()
+    expect(cues.filter((c) => c.name === 'gasp' && c.who === 'hunter')).toHaveLength(1)
+  })
   for (const cls of classes)
     it(`${cls} は、息が切れて2体に掴まれても、連打で抜け出して走って離れられる`, () => {
       const { g, h, foes } = caught(cls, ['walker', 'walker'])

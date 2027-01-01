@@ -9,7 +9,7 @@ import { recordProgress } from './cause.ts'
 import { calmed } from './foes/spawn.ts'
 import { nextDawn } from './rise.ts'
 import { call } from './bosses/wolfram.ts'
-import { topics, wares } from './data/talk.ts'
+import { packs, topics, wares } from './data/talk.ts'
 import { vigil } from './data/elsa-talk.ts'
 import { foeOf } from './data/foes.ts'
 import { itemOf } from './data/items.ts'
@@ -79,11 +79,10 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
     if (f.dead === undefined && f.layer === p.layer && dist(f, p) < jolt && light(f.kind))
       f.stagger = Math.max(f.stagger, 50)
   if (n >= strokes) drivenDown(g, id)
-  else
-    recordProgress(
-      g,
-      strokes - n === 1 ? '楔は、あと一打で沈む' : `楔は、あと${strokes - n}回で沈む`,
-    )
+  else {
+    const left = strokes - n === 1 ? '一打' : `${strokes - n}打`
+    recordProgress(g, `打ち込んだ楔は戻っていない。あと${left}だ`, 'stake')
+  }
   return true
 }
 // 何回目まで沈んだ姿を見せるか。
@@ -120,7 +119,7 @@ function drivenDown(g: Game, id: string) {
   g.set(`stroke/${id}`, 0)
   sink(g, id, 0)
   const n = state.stakes.length
-  recordProgress(g, n < 4 ? `楔を打ち込んだ。残り${4 - n}本` : '最後の楔が沈んだ')
+  recordProgress(g, n < 4 ? `楔を打ち込んだ。残り${4 - n}本` : '最後の楔が沈んだ', 'stake')
   g.sound('quake', state.hero, 60, { by: '' })
   g.news.push({ kind: 'shake', force: 1, long: 90 })
   g.say(
@@ -396,7 +395,16 @@ function hello(g: Game, who: Resident): string {
     ],
     mathis: ['川の音が、低くなった。', '今朝は、207だった。', '網に、髪ばかり掛かる。'],
   }
-  if (!state.flags[`cls/${who}/${h.cls}`]) return cls[h.cls][who]
+  const first = !state.flags[`cls/${who}/${h.cls}`] ? cls[h.cls][who] : undefined
+  if (
+    who === 'liese' &&
+    !g.flag('offeredPack') &&
+    topicsFor(g, who).some((t) => packs.includes(t))
+  ) {
+    g.set('offeredPack')
+    return (first ?? '……まだ外へ行くの？') + '　旅支度なら、そこに包みがあるわ。'
+  }
+  if (first) return first
   // 日がたつほど、前とは違う言葉が混ざる。
   const days = dayOf(state),
     list = [...idle[who], ...worn[who].slice(0, Math.max(0, Math.floor((days - 2) / 2)))].filter(

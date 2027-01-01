@@ -194,7 +194,7 @@ export class Hud {
     // 行動。
     const most = calm ? rows : pressed ? 1 : fewer
     const key = caught
-      ? 'held'
+      ? `held/${choked}/${this.settings.keys.shove}`
       : cling
         ? 'cling'
         : doing
@@ -209,7 +209,11 @@ export class Hud {
               'p',
               caught ? 'on mash' : 'on',
               el('kbd', '', keyName(this.settings.keys.shove)),
-              choked ? '首を絞める手を振りほどく' : caught ? '振りほどく' : '血吸い虫を払い落とす',
+              choked
+                ? '連打で首を絞める手を振りほどく'
+                : caught
+                  ? '連打で振りほどく'
+                  : '血吸い虫を払い落とす',
             )
           : '',
         doing ? el('p', '', doing.name) : '',
@@ -280,6 +284,14 @@ export class Hud {
       for (const v of this.list.splice(0)) v.e.remove()
       this.hint = undefined
       this.hintBox.classList.remove('on')
+    } else if (caught) {
+      // 操作できない間は、表示途中の案内を読んだことにしない。
+      if (this.hint) {
+        if (!this.hint.h.when) this.ask(g, this.hint.h.id)
+        this.hint = undefined
+        this.hintBox.classList.remove('on')
+      }
+      this.check = now + 0.5
     } else if (now >= this.check) {
       this.check = now + 0.5
       this.guide(g, now, calm)

@@ -17,6 +17,7 @@ import { layerOf, type Pulse } from '../world/pulse.ts'
 import { collapses, wreckOf } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
 import { pulses } from '../world/regions/pulses.ts'
+import { chip } from '../world/regions/marsh/land.ts'
 import { wheel } from '../world/regions/village/mill.ts'
 import type { Door, Pos } from '../world/site.ts'
 import type { Space } from '../world/space.ts'
@@ -85,6 +86,25 @@ function pump(g: Game, out: Thing[], tick: number, beat: number) {
       ...(drifts(p) && { sways: true }),
     })
   }
+}
+// 杭に引っ掛かった板切れが揺れ、最後の8コマで水面まで落ちる。
+function flake(g: Game, out: Thing[], k: number) {
+  if (g.flag('marshWalk')) return
+  const age = g.flag('scene/marshChip')
+  if (age < 0) return
+  const t = Math.max(0, age - 1 + k),
+    fall = clamp(1 + (t - chip.fall * rate) / 8),
+    sway = Math.sin(t * 0.46) * 0.21 * (1 - fall)
+  out.push({
+    part: 'plank',
+    x: chip.x + (chip.splash.x - chip.x) * fall,
+    y: chip.y + (chip.splash.y - chip.y) * fall,
+    z: chip.z + (chip.splash.z - chip.z) * fall ** 2,
+    turn: 0.38 + 0.55 * fall,
+    roll: Math.PI / 2 + sway + 1.6 * fall,
+    tilt: -0.44 + sway + 1.2 * fall,
+    size: 0.47,
+  })
 }
 // 崩れて倒れる途中の部品。
 function topple(g: Game, out: Thing[], k: number) {
@@ -255,7 +275,21 @@ export function objects(
       site.room({ ...h, z: h.z + 0.3 })?.house !== d.house
     ) {
       const m = middle(d)
-      out.push({ part: 'windowPane', x: m.x, y: m.y, z: d.z, turn: d.turn, size: d.h, lit: true })
+      // 薬師が実際に窓のそばを通る時だけ、同じ階の窓に影が差す。
+      const f = state.folk.liese
+      let part = 'windowPane'
+      if (
+        d.house.item.part === 'physic' &&
+        f.alive &&
+        !f.layer &&
+        Math.abs(f.z + 1 - d.z) < 0.6 &&
+        Math.hypot(f.x - m.x, f.y - m.y) < 3 &&
+        site.room({ ...f, z: f.z + 0.2 })?.house === d.house
+      ) {
+        const offset = ((f.x - m.x) * Math.cos(d.turn) + (f.y - m.y) * Math.sin(d.turn)) / d.w
+        if (Math.abs(offset) < 1) part = `windowShade${Math.round((offset + 1) * 3)}`
+      }
+      out.push({ part, x: m.x, y: m.y, z: d.z, turn: d.turn, size: d.h, lit: true })
       continue
     }
     const stage = wear(d, s.hp),
@@ -335,6 +369,7 @@ export function objects(
       tilt: (g.tick + k) * (g.flag('millBlood') ? 0.045 : 0.022),
     })
   pump(g, out, g.tick + k, beat)
+  if (close(chip)) flake(g, out, k)
   topple(g, out, k)
   crumble(g, out, sees, k)
   for (const v of state.vehicles)

@@ -1,3 +1,4 @@
+import { looseStakes } from '../art/parts/relics.ts'
 import { clamp, dist, ease, mix } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { stride } from '../body/core/volume.ts'
@@ -33,7 +34,7 @@ import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
-import { hush, pulses, taint, wells } from './welling.ts'
+import { hush, pulses, taint, wedges, wells } from './welling.ts'
 import { airs, evening } from './airs.ts'
 import { between, elsaSubject, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
@@ -216,6 +217,10 @@ export class Scene {
       this.stage.prepare(p.x, p.y, p.layer)
       return
     }
+    // 徒歩で来たときも、一打で楔の形が切り替わる前に次の形を用意する。
+    for (const w of wedges(g))
+      if (w.layer === hero.layer && dist(w, hero) < 12 && !g.flag(`stake/${w.id}`))
+        this.stage.preparePart(looseStakes[g.flag(`stroke/${w.id}`) + 1] ?? 'stakeDriven')
     // 舟は行き先が多く、着くまでに暗い間があるので、選ばれてから頼む。
     for (const { a, b, hours } of g.site.passages)
       for (const [from, to] of hours
@@ -417,9 +422,14 @@ export class Scene {
             ? 0.12
             : 0.34 + 0.3 * coursing(stream, l.x, l.y) + (l.power > 1 ? 0.35 : 0)
           : 1 - 0.09 * o.flash * (0.5 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3))
+      // あと一打の楔では、脈の途中で時々灯りが弱まる。周囲の血や主人公の見つかりやすさは変えない。
+      const flicker =
+        l.item !== undefined && site.items[l.item]?.part === looseStakes.at(-1)
+          ? 1 - o.flash * 0.45 * clamp(Math.sin(seconds * 3.1 + Math.sin(seconds * 2.2)) * 2 - 1)
+          : 1
       const open = !l.item || !site.room(l)
       const power =
-        l.power * wave * (l.kind === 'blood' || under ? 1 : 1 - (open ? 0.5 : 0.3) * day)
+        l.power * wave * flicker * (l.kind === 'blood' || under ? 1 : 1 - (open ? 0.5 : 0.3) * day)
       const at = l.by === 'hero' && flameAt?.flame && kept(g, h, flameAt.flame)
       const r = site.room(l)
       lamps.push({

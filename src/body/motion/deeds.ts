@@ -509,8 +509,8 @@ const peek: Deed = (p, { act, lamp }) => {
 }
 const waistDrop = (by: number) => 0.908 - by
 // 掴まれて振りほどく。肩を固められたまま体を左右へよじり、最後に肘を張って押し離す。
-const caught: Deed = (p, { act, u, m }) => {
-  const free = clamp((u - 0.8) / 0.2)
+const caught: Deed = (p, { act, m }) => {
+  const free = act.power ?? 0
   const heave = wave(act.t, 8.5, m.seed) * (1 - free),
     jerk = wave(act.t, 13.7, m.seed * 2) * (1 - free)
   p.hips = [-0.1 + heave * 0.02 + free * 0.14, heave * 0.05, waistDrop(0.13)]

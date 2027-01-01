@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { looseStakes } from '../src/art/parts/relics.ts'
 import { Scuffs } from '../src/render/scuffs.ts'
 import type { Game } from '../src/sim/game.ts'
 import { rate } from '../src/sim/state.ts'
@@ -18,15 +19,22 @@ const start = (id: string) => {
   // 眼ににらまれると手が止まるので、閉じておく。
   g.set('fortressShut')
   // 打つ音で寄って来た者に止められないよう、敵を除いてから、打ち直しが済むまで続ける。
-  const hit = () => {
-    const last = g.flag(welling(id))
-    for (let i = 0; i < 4 && g.flag(welling(id)) === last; i++) {
-      for (const f of g.state.foes) f.dead = 0
-      Object.assign(g.state.hero, { layer: p.layer, x: p.x, y: p.y, z: p.z, hp: 100, stagger: 0 })
-      calm(g)
-      use(g, 'drive', p.id)
+  const hit = (game = g) => {
+    const last = game.flag(welling(id))
+    for (let i = 0; i < 4 && game.flag(welling(id)) === last; i++) {
+      for (const f of game.state.foes) f.dead = 0
+      Object.assign(game.state.hero, {
+        layer: p.layer,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        hp: 100,
+        stagger: 0,
+      })
+      calm(game)
+      use(game, 'drive', p.id)
     }
-    expect(g.flag(welling(id)), id).toBeGreaterThan(last)
+    expect(game.flag(welling(id)), id).toBeGreaterThan(last)
   }
   Object.assign(g.state.hero, { layer: p.layer, x: p.x, y: p.y, z: p.z })
   return { g, hit }
@@ -37,7 +45,32 @@ const drawn = (g: Game, k = 0, gore = 1) => {
   wells(g, out, k, 0.5, gore)
   return out.count
 }
-describe('楔の根元の血', () => {
+describe('楔の打痕と根元の血', () => {
+  it.each(stakeOrder)('%s の楔は打痕と沈んだ深さが一打ずつ変わり、読み直しても残る', (id) => {
+    const { g, hit } = start(id),
+      point = wedges(g).find((w) => w.id === id)!,
+      stages = g.site.items.filter(
+        (i) =>
+          i.part.startsWith('stake') &&
+          i.x === point.x &&
+          i.y === point.y &&
+          i.layer === point.layer,
+      ),
+      shown = (game: Game) => stages.filter((i) => game.site.shown(i))
+    const first = shown(g)[0]!
+    expect(first.part).toBe(looseStakes[0])
+    for (let n = 1; n < strokes; n++) {
+      hit()
+      expect(shown(g)).toHaveLength(1)
+      expect(shown(g)[0]!.part).toBe(looseStakes[n])
+      expect(shown(g)[0]!.z).toBeCloseTo(first.z - n * 0.9)
+    }
+    const before = shown(g),
+      loaded = reload(g)
+    expect(shown(loaded)).toEqual(before)
+    hit(loaded)
+    expect(shown(loaded).map((i) => i.part)).toEqual(['stakeDriven'])
+  })
   it('4本とも、浸かった所は波と濁りで、乾いた所は筋で見せる', () => {
     const { g } = start('field')
     expect(new Set(wedges(g).map((w) => w.id))).toEqual(new Set(stakeOrder))

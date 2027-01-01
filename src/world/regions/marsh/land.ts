@@ -48,6 +48,16 @@ export const channel = pts(
   819.5,
   619,
 )
+// 板道の西端。折れた板が落ちる時刻は、音と見た目で共通にする。
+export const gap = { layer: 0, x: 760.6, y: 611.55, z: 5 }
+export const chip = {
+  layer: 0,
+  x: gap.x - 1.43,
+  y: gap.y + 0.72,
+  z: gap.z + 0.29,
+  fall: 1.1,
+  splash: { layer: 0, x: gap.x - 0.96, y: gap.y + 0.87, z: 4.95 },
+}
 export const trail = pts(
   734,
   594,

@@ -73,6 +73,7 @@ type Task = {
   need: number
   data?: string
 }
+export type ProgressKind = 'stake' | 'way' | 'hatch'
 export type Hero = Pos & {
   cls: ClassId
   // 倒れた時に手を離れた物の番号。
@@ -130,7 +131,14 @@ export type Hero = Pos & {
   // 倒れた向きと理由。
   fell?: number
   cause?: string
-  progress?: { x: number; y: number; layer: number; time: number; text: string }
+  progress?: {
+    x: number
+    y: number
+    layer: number
+    time: number
+    text: string
+    kind: ProgressKind
+  }
   bag: Stack[]
   right?: Stack
   left?: Stack

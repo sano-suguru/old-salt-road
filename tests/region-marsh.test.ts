@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { Order } from '../src/app/order.ts'
 import { toward, turns } from '../src/core/math.ts'
+import type { Thing } from '../src/render/stage.ts'
 import { fallen } from '../src/sim/bosses/congregation.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { start } from '../src/sim/foes/blow.ts'
@@ -8,8 +9,10 @@ import { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { newState, rate } from '../src/sim/state.ts'
 import { apply, begin } from '../src/sim/step.ts'
+import { describe as caption } from '../src/sound/captions.ts'
+import { objects } from '../src/view/objects.ts'
 import { build } from '../src/world/build.ts'
-import { drain, flood } from '../src/world/regions/marsh/land.ts'
+import { chip, drain, flood } from '../src/world/regions/marsh/land.ts'
 import { bagAt, carry, forked, hunting, order, put, reload, run, use } from './sim-arena.ts'
 import { fixedSite, unreached } from './world-walk.ts'
 
@@ -499,12 +502,58 @@ describe('高床の家の床下', () => {
   })
 })
 
+const brokenEnd = (g: Game) => {
+  const out: Thing[] = []
+  objects(g, out, () => true, 0)
+  return out.find((p) => p.part === 'plank' && Math.abs(p.x - chip.x) < 1)
+}
 describe('葦の原の板道', () => {
   const west = { x: 758.6, y: 611.55, z: 5 },
     east = { ...west, x: 762.6 },
     fix = { do: 'use', act: 'deed', target: 'act/marsh/boardwalk' } as const,
     offer = (g: Game) => offers(g).find((o) => o.target === fix.target),
     ready = ['hammer', 'plank*4', 'nails*8']
+  test('夜に板切れが一度だけ落ち、近くの鬼火が主人公ではなく着水点へ向かう', () => {
+    const g = marsh(west)
+    expect(run(g, 60).cues.some((c) => c.name === 'splash')).toBe(false)
+    expect(brokenEnd(g)).toMatchObject({ x: chip.x, y: chip.y, z: chip.z })
+    g.state.time = 46
+    const near = put(g, 'wisp', -7, -1),
+      far = put(g, 'wisp', 18, 0)
+    expect(run(g, 24).cues.some((c) => c.name === 'creak')).toBe(true)
+    expect(near.goal).toBeUndefined()
+    const loaded = reload(g)
+    run(g, 7)
+    expect(brokenEnd(g)!.z).toBeLessThan(chip.z)
+    const log = run(g, 4)
+    expect(log.cues).toContainEqual(
+      expect.objectContaining({
+        name: 'splash',
+        x: chip.splash.x,
+        y: chip.splash.y,
+        z: expect.closeTo(g.space.water(0, chip.splash.x, chip.splash.y), 5),
+      }),
+    )
+    expect(caption(log.cues.find((c) => c.name === 'splash')!)).toBe('水しぶきの音')
+    expect(run(loaded, 11).cues.filter((c) => c.name === 'splash')).toEqual(
+      log.cues.filter((c) => c.name === 'splash'),
+    )
+    expect(near.goal).toBeUndefined()
+    run(g, 4)
+    expect(brokenEnd(g)).toBeUndefined()
+    expect(near.goal).toMatchObject(chip.splash)
+    expect(near.form['yours']).toBeUndefined()
+    expect(far.goal).toBeUndefined()
+    expect(run(reload(g), 90).cues.some((c) => c.name === 'splash')).toBe(false)
+  })
+  test('昼に直した板道では、夜になっても板切れが落ちない', () => {
+    const g = marsh(east)
+    carry(g, ...ready)
+    use(g, fix.act, fix.target)
+    g.state.time = 46
+    expect(brokenEnd(g)).toBeUndefined()
+    expect(run(g, 90).cues.some((c) => c.name === 'splash' || c.name === 'creak')).toBe(false)
+  })
   test('道具と材料がそろうまで、両端で足りない物を知らせる', () => {
     for (const end of [west, east]) {
       const g = marsh(end)
@@ -543,6 +592,7 @@ describe('葦の原の板道', () => {
       carry(g, ...ready)
       const log = order(g, fix, 181)
       expect(g.flag('marshWalk')).toBe(1)
+      expect(g.state.hero.progress?.text).toBe('沼の板道は、つながったままだ')
       const hits = log.cues.filter((c) => c.name === 'nail')
       expect(hits).toHaveLength(8)
       for (const hit of hits) expect(hit).toMatchObject({ ...end, loud: 17, stuff: 'wood' })
@@ -562,6 +612,7 @@ describe('葦の原の板道', () => {
     run(g, 1, { mx: -1 })
     expect(g.state.hero.task).toBeUndefined()
     expect(g.state.hero.bag).toEqual(bag)
+    expect(g.state.hero.progress).toBeUndefined()
     expect(g.flag('marshWalk')).toBe(0)
   })
   test.each([

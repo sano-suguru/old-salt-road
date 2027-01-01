@@ -1,6 +1,6 @@
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
-import { trenches } from './land.ts'
+import { digger, soil, trenches } from './land.ts'
 import { crossing, siege } from './siege.ts'
 
 const quarter = Math.PI / 2
@@ -200,14 +200,10 @@ function dead(s: Site) {
   s.seat('hand3', 'hand', s.at(500.6, 703))
   s.seat('hand4', 'hand', s.at(554, 694.6))
   s.seat('hand5', 'hand', s.at(562, 722.6))
-  const digger = s.seat('digger', 'walker', { ...s.at(543, 689.6), turn: 0.4 }, { routine: 'hoe' })
-  const soil = s.at(
-    digger.x + 0.76 * Math.cos(digger.turn),
-    digger.y + 0.76 * Math.sin(digger.turn),
-  )
+  s.seat('digger', 'walker', { ...s.at(digger.x, digger.y), turn: digger.turn }, { routine: 'dig' })
   s.during('!soilDug', () => {
     s.put('dugSoil', soil.x, soil.y, { turn: digger.turn })
-    s.post('buried', 'act', '掻き返された土', soil, {
+    s.post('buried', 'act', '掻き返された土', s.at(soil.x, soil.y), {
       reach: 1.1,
       data: {
         verb: '土から布の端を引き出す',

@@ -266,16 +266,18 @@ export const birdStone: Part = {
 // 焼け跡の一枚だけ、切り口も釘も新しい。片端がわずかに浮いている。
 export const looseBoard: Part = {
   lo: [-0.86, -0.39, -0.06],
-  hi: [0.86, 0.39, 0.24],
+  hi: [0.96, 0.39, 0.34],
   form: wrap((x, y, z) => {
-    const u = z - 0.085 - x * 0.067,
+    const u = z - 0.13 - x * 0.125,
       fibre = grain(x * 1.8, y * 16, 3),
       split = Math.abs(y - 0.05 + 0.045 * x) < 0.012 && x > 0.43
+    // 持ち上がった木口の奥に、煤で黒い床下が覗く。
+    put(box(x - 0.34, y, z - 0.015, 0.56, 0.2, 0.03), stuff.tint, tone.timber, 0.045, 1)
     put(
       box(x, y, u, 0.77, 0.19, 0.05) + (split ? 0.055 : 0),
       stuff.tint,
       tone.hay,
-      0.75 + 0.18 * fibre,
+      (x > 0.7 ? 0.87 : 0.73) + 0.18 * fibre,
       1,
     )
     for (const side of [-1, 1]) {

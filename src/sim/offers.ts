@@ -4,7 +4,7 @@ import { summit } from './climb.ts'
 import { isTexts, oneOf } from '../core/keys.ts'
 import { dist, least, toward, wrap } from '../core/math.ts'
 import { dry } from '../world/land.ts'
-import { wayTo } from './cause.ts'
+import { recordProgress, wayTo } from './cause.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
 import { count, drop, give, has, stackOf, take, toolOf, twoHands, wornBy } from './bag.ts'
@@ -905,7 +905,11 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
         if (tool) wornBy(tool, 0.03)
       } else g.sound('unlock', h, 4, { by: 'hero' })
       if (door) touchDoor(g, door).locked = false
-      else g.set(`open/${target}`, 1)
+      else {
+        g.set(`open/${target}`, 1)
+        if (target === 'pass/village/inn')
+          recordProgress(g, '二階家の床下への抜け道は、もう鍵がいらない', 'hatch')
+      }
       return
     }
     case 'unbar':
@@ -1270,6 +1274,7 @@ export function deed(g: Game, p: Post) {
   }
   if (d.sound) g.sound(d.sound, p, d.loud ?? 8, { by: 'hero' })
   if (d.say) g.say(d.say)
+  if (d.sets?.['marshWalk']) recordProgress(g, '沼の板道は、つながったままだ')
 }
 // 層か高さを移る。追っている者は、遅れて一人ずつ来る。先に進むか、待ち構えるかを選べる間を置く。
 export function through(g: Game, id: string, side: 'a' | 'b') {

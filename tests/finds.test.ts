@@ -1,9 +1,14 @@
 import { expect, it } from 'vitest'
+import { hit } from '../src/art/bake.ts'
+import { looseBoard } from '../src/art/forms/village-tap.ts'
+import { Cast, Volumes } from '../src/body/index.ts'
 import { dist, toward } from '../src/core/math.ts'
 import { count } from '../src/sim/bag.ts'
+import { settleSeat } from '../src/sim/foes/spawn.ts'
 import { die } from '../src/sim/hurt.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rise } from '../src/sim/rise.ts'
+import { foeSubject } from '../src/view/poses.ts'
 import { carry, order, reload, run, use, village } from './sim-arena.ts'
 
 it.each([
@@ -66,9 +71,52 @@ it('古戦場の死者は土を掘る方を向き、去った後も土に包み�
   const g = village()
   const f = g.site.seats.find((s) => s.id === 'foe/field/digger')!
   const p = g.site.posts.find((o) => o.id === 'act/field/buried')!
-  expect(f.routine).toBe('hoe')
+  expect(f.routine).toBe('dig')
   expect(toward(f, p)).toBeCloseTo(f.turn)
   expect(dist(f, p)).toBeLessThan(1)
   g.state.spent[f.id] = 1
   expect(g.site.shown(p)).toBe(true)
+})
+
+const boardAt = (z: number) => {
+  looseBoard.form(0.72, -0.06, z)
+  return { ...hit }
+}
+it('浮いた木口と暗い床下の間に、隙間が開く', () => {
+  const below = boardAt(0.02),
+    edge = boardAt(0.22)
+  expect(below.d).toBeLessThan(0)
+  expect(boardAt(0.1).d).toBeGreaterThan(0)
+  expect(edge.d).toBeLessThan(0)
+  expect(edge.shade).toBeGreaterThan(below.shade)
+})
+
+it('古戦場で布を掴んだ手が土から上がる。気づいて手を止めると布が離れ、回収後も引き上げない', () => {
+  const g = village(),
+    f = settleSeat(
+      g,
+      g.site.seats.find((s) => s.id === 'foe/field/digger')!,
+    ),
+    look = () => foeSubject(g, f, { ...f, aloft: 0 }, 1, 0, 1)
+  f.mind = 'work'
+  const digging = look()
+  expect(digging.ties).toHaveLength(1)
+  f.mind = 'watch'
+  expect(look().ties).toBeUndefined()
+  f.mind = 'work'
+  g.set('soilDug')
+  const bare = look()
+  expect(bare.ties).toBeUndefined()
+  const first = new Cast(),
+    second = new Cast(),
+    heights: number[] = []
+  for (let i = 0; i < 150; i++) {
+    const cloth = new Volumes(),
+      empty = new Volumes()
+    const hand = first.draw(cloth, digging, i / 30).hands[1]
+    second.draw(empty, bare, i / 30)
+    if (cloth.count > empty.count) heights.push(hand[2] - f.z)
+  }
+  expect(Math.max(...heights)).toBeGreaterThan(0.6)
+  expect(Math.min(...heights)).toBeLessThan(0.4)
 })

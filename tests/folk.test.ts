@@ -190,6 +190,13 @@ const morning = () => {
   return g
 }
 describe('リーゼとの旅支度', () => {
+  it('朝の挨拶では一度だけ包みを勧め、見送っても選び直せる', () => {
+    const g = morning()
+    expect(words(g, 'liese', 'greet').join()).toContain('旅支度')
+    talk(g, 'liese', 'greet')
+    expect(words(g, 'liese', 'greet').join()).not.toContain('旅支度')
+    expect(choices(g)).toHaveLength(3)
+  })
   it('最初の夜が明けるまでは選べず、見送っても楔の話を聞ける', () => {
     const g = visit('liese')
     talk(g, 'liese', 'first')

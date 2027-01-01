@@ -1,6 +1,7 @@
 import { cloud } from '../grain.ts'
 import type { Part } from '../part.ts'
-import { course, egg, masonry, put, stuff } from '../shapes.ts'
+import { tone } from '../tones.ts'
+import { box, course, dye, egg, masonry, put, rod, stuff } from '../shapes.ts'
 import { bars } from './relics.ts'
 import { bank, flags, near, poles, rubble, shed, spill, stead, steppers } from './village-kit.ts'
 
@@ -183,6 +184,17 @@ export const smithy: Part = stead(
         { a: [-1.02, 4.4, 1.6], b: [-0.4, 4.4, 2.14], w: 0.05, h: 0.05 },
         { a: [-1.02, 4.4, 1.6], b: [-1.64, 4.4, 2.14], w: 0.05, h: 0.05 },
       ]),
+      // 正面の梁から短い鎖で吊った、金床の形の鉄看板。通り道を避け、右の柱に寄せる。
+      near([-0.05, 4.3, 1.18], [1.79, 4.72, 2.3], (x, y, z) => {
+        const local = x - 0.94
+        for (const u of [-0.34, 0.31])
+          put(rod(local, y, z, [u, 4.42, 2.22], [u, 4.59, 1.8], 0.035), stuff.iron)
+        const v = y - 4.59
+        dye(box(local - 0.12, v, z - 1.72, 0.57, 0.075, 0.11), tone.iron, 0.92)
+        dye(rod(local, v, z, [-0.43, 0, 1.72], [-0.88, 0, 1.79], 0.106, 0.025), tone.iron, 0.87)
+        dye(box(local - 0.12, v, z - 1.48, 0.19, 0.064, 0.15), tone.iron, 0.52)
+        dye(box(local - 0.12, v, z - 1.28, 0.42, 0.07, 0.09), tone.iron, 0.8)
+      }),
       // 太い煙突。裏壁の外から立ち上げ、中には火床の受けを張り出させる。
       rubble(-1.5, -2.85, 2.9, 0.72, 0.5, 3.4, 12),
       rubble(-1.5, -2.85, 6.35, 0.6, 0.45, 0.35, 13),

@@ -1,5 +1,5 @@
 import { trait } from '../../core/rng.ts'
-import type { Placed } from '../core/figure.ts'
+import { palm, type Placed } from '../core/figure.ts'
 import type { Puppet } from '../core/puppet.ts'
 import type { Dress, Volumes } from '../core/volume.ts'
 import type { Drawn } from '../motion/human.ts'
@@ -11,7 +11,16 @@ import { shapes, type Frame, type Shape } from './shapes.ts'
 import { trades, type Trade } from './trades.ts'
 import { sway, type Garb } from './garb.ts'
 import { keys } from './relics.ts'
-import { chain, frame as spot } from '../core/rig.ts'
+import { bone, chain, frame as spot, type Vec } from '../core/rig.ts'
+import { strip } from './strips.ts'
+import { tint } from './rot.ts'
+
+const linen = strip('buried', 31, {
+  from: [0, 0, 0],
+  to: [0, 0, -0.59],
+  wide: 0.13,
+  ink: (_, y) => tint(Math.abs(y - 0.05) < 0.02 ? 0x913720 : 0xe8d9b9, 1),
+})
 
 // 歩く死者と走る死者。体つき、仕事、色、歩き方を個体の番号で決める。
 // 場所に合わせたいときは form.trade（仕事の番号）と form.way（歩き方の番号）で指定する。
@@ -97,6 +106,18 @@ export function walker(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
       ...(shape.lost && { lost: shape.lost }),
       ...(grip && { grip }),
       extra: (o, p, dress, who, own) => {
+        const tie = who.ties?.[0]
+        if (tie && who.routine === 'dig' && !who.lost?.includes('armR') && who.dead === undefined) {
+          const hand = palm(p.hands[1]),
+            soil: Vec = [tie.x, tie.y, tie.z],
+            length = Math.hypot(hand[0] - tie.x, hand[1] - tie.y, hand[2] - tie.z)
+          if (hand[2] > tie.z && length < 0.8)
+            o.put(
+              linen.model(),
+              bone(hand, soil, [Math.cos(who.facing), Math.sin(who.facing), 0], length / 0.5),
+              dress,
+            )
+        }
         if (!who.form?.['keys']) return
         const [model, to] = sway(
           keys(),

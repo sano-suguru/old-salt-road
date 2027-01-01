@@ -438,6 +438,30 @@ export function dryingRack(x: number, y: number, z: number) {
     }
   }
 }
+// 薬屋の戸の脇。明かりの側を空け、束の下へ長さの違う葉と小花を垂らす。
+export function herbRack(x: number, y: number, z: number) {
+  put(rod(Math.abs(x), Math.abs(y), z, [0.78, 0.25, 0], [0.78, 0, 2], 0.046), stuff.bark, z, x)
+  put(rod(x, y, z, [-0.94, 0, 1.94], [0.94, 0, 1.99], 0.053), stuff.wood, x, y, 0.6)
+  put(rod(x, y, z, [-0.68, 0, 1.94], [-0.68, 0.21, 1.85], 0.032), stuff.iron)
+  for (const [i, u] of [-0.31, 0.07, 0.46].entries()) {
+    const t = 1.96 - z,
+      v = x - u + t * (i - 1) * 0.07
+    if (Math.abs(v) > 0.37) continue
+    put(rod(v, y, t, [0, 0, 0], [0, 0, 0.35], 0.038), stuff.rope, t)
+    dye(egg(v, y, t - 0.27, 0.085, 0.07, 0.06), tone.hay, 0.94)
+    for (let j = -2; j <= 2; j++) {
+      const length = 0.95 + Math.cos(i * 4 + j * 1.4) * 0.14 - Math.abs(j) * 0.075,
+        tip = j * 0.095,
+        depth = 0.11 * Math.sin(i + j * 3.8)
+      dye(
+        rod(v, y, t, [0, 0, 0.31], [tip, depth, length], 0.04, 0.077),
+        j % 2 ? tone.moss : tone.ivy,
+        0.86 + 0.1 * Math.sin(t * 21 + j),
+      )
+      if (j % 2) dye(egg(v - tip, y - depth, t - length, 0.07, 0.08, 0.13), tone.hay, 0.95)
+    }
+  }
+}
 export function herbShelf(x: number, y: number, z: number) {
   // 小引き出しの台に薬瓶を並べ、奥の柱から草を吊る。屋根がなく、本棚とは輪郭が違う。
   put(box(x, y, z - 0.38, 0.55, 0.2, 0.38), stuff.wood, z, x, 0.1)

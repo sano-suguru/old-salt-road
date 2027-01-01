@@ -1,3 +1,4 @@
+import { looseStakes } from '../../art/parts/relics.ts'
 import { cloud } from '../../art/grain.ts'
 import { TAU, turns, type Spot } from '../../core/math.ts'
 import { rng } from '../../core/rng.ts'
@@ -22,9 +23,9 @@ export const strokes = 5
 // 打つたびに少しずつ沈み、最後の一打で真っすぐに立つ楔。
 export function spike(s: Site, id: string, x: number, y: number, o: Lay = {}) {
   const z = o.z ?? s.at(x, y, o.up).z
-  s.put('stakeLoose', x, y, { ...o, z, when: `!stroke/${id}&!stake/${id}` })
+  s.put(looseStakes[0], x, y, { ...o, z, when: `!stroke/${id}&!stake/${id}` })
   for (let n = 1; n < strokes; n++)
-    s.put('stakeLoose', x, y, { ...o, z: z - n * 0.9, when: `sunk/${id}/${n}` })
+    s.put(looseStakes[n]!, x, y, { ...o, z: z - n * 0.9, when: `sunk/${id}/${n}` })
   s.put('stakeDriven', x, y, { ...o, z, when: `stake/${id}` })
   // 根元から押し出された岩は、楔が沈んでも残る。
   for (let k = 0; k < 6; k++) {

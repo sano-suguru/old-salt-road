@@ -477,6 +477,9 @@ export class Stage {
     const ground = this.ground.progress(x, y, 19)
     return { left: left + ground.left, all: all + ground.all }
   }
+  preparePart(name: string) {
+    this.atlas.want(name)
+  }
   // 別の場所へ移る前に、行き先の地面と部品を頼んでおく。
   prepare(x: number, y: number, layer: number, urgent = false) {
     this.ground.foresee(layer, x, y, 19, urgent)

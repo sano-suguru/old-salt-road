@@ -10,6 +10,7 @@ import { broken } from '../sim/hurt.ts'
 import { quellLeft } from '../sim/quell.ts'
 import { pulse } from '../sim/foes/move.ts'
 import { dry } from '../world/land.ts'
+import { soil } from '../world/regions/field/land.ts'
 import { rate, stageOf, type Act as Doing, type Foe, type Folk, type Stack } from '../sim/state.ts'
 
 // 確定した状態を、体を描く側の約束（Subject）へ直す。前の tick との間は、直線で補う。
@@ -122,7 +123,7 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
     return s
   }
   const { act, task } = h
-  if (h.held) s.act = loop('caught', now)
+  if (h.held) s.act = { ...loop('caught', now), power: 1 - h.held.pull / h.held.full }
   else if (h.climbing) s.act = loop('climb', now)
   else if (h.asleep) s.act = loop('sleep', now)
   else if (h.boat) s.act = loop('row', now)
@@ -201,6 +202,8 @@ export function foeSubject(
     s.back = held(own.back)
   }
   if (f.routine && (f.mind === 'work' || f.mind === 'watch')) s.routine = f.routine
+  if (s.routine === 'dig' && f.mind === 'work' && !left && !g.flag('soilDug'))
+    s.ties = [{ ...soil, z: g.space.ground(0, soil.x, soil.y) + 0.2 }]
   if (d.size === 'air' || f.aloft) s.aloft = p.aloft
   else if (d.size === 'human') s.pitch = pitchOf(g, p, f)
   if (f.act) {
