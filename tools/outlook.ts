@@ -14,7 +14,6 @@ import { beside, curved, trail } from '../src/world/land.ts'
 import { classes } from '../src/sim/state.ts'
 import { hours, outlooks, targets } from '../src/world/outlooks.ts'
 import type { Item } from '../src/world/site.ts'
-import { soil } from '../src/world/soil.ts'
 import { bump, cells, plot, sunk as floor, turf } from '../src/world/turf.ts'
 import { shapes as limbs } from './lineup.ts'
 import { packed, packFiles } from './packed.ts'
@@ -103,7 +102,6 @@ const ground = {
   road: 4,
   water: 5,
   earth: 6,
-  stone: 7,
 }
 const depth = new Float32Array(W * H).fill(Infinity),
   tone = new Uint8Array(W * H),
@@ -121,8 +119,7 @@ const depth = new Float32Array(W * H).fill(Infinity),
   offing = new Float32Array(W * H).fill(-1),
   // 水に映る物の、暗さ。
   echo = new Float32Array(W * H)
-// ここまでは、ゲーム中と同じ地面の模様と部品の色で描く（m）。
-const close = name === 'flower' ? view.cuts[0] : 0
+const close = view.near
 const solid = (x: number, y: number) => {
   let c = false
   for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
@@ -164,26 +161,6 @@ const valley = (h: number, d: number) => smooth(9.5, 3, h) * smooth(55, 120, d)
         // 月の側へ下る面だけが、光を拾う。
         const fall = land.height(x + 4, y + 1.2) - bed
         kind = fall < -0.55 ? ground.lit : fall > 0.4 ? ground.shade : ground.plain
-        // 足元の丘は、踏まれた土と岩と草を塗り分ける。
-        if (name === 'field' && d < view.cuts[0]) {
-          const on = land.soil(x, y)
-          if (on === soil.rock || on === soil.cobble || on === soil.bone) {
-            // 割れ目と、窪みに溜まった土。
-            const v = cloud2(x / 3.6, y / 3.6)
-            kind =
-              d < 27 && Math.abs(v - 0.5) < 0.006
-                ? ground.shade
-                : v > 0.6
-                  ? ground.earth
-                  : ground.stone
-          } else if (
-            on !== soil.grass &&
-            on !== soil.wild &&
-            on !== soil.heath &&
-            on !== soil.leaves
-          )
-            kind = ground.earth
-        }
         for (const w of ways)
           if (near([w], x, y) < Math.max(w.wide / 2, d * 0.002)) kind = ground.road
       }
@@ -369,15 +346,19 @@ function portrait(
         const at = (y * fine + Math.floor(i / fine)) * w * fine + x * fine + (i % fine)
         if (!q.lit[at]) continue
         n++
-        const [nx, ny, nz] = triple(q.normal, at * 3),
+        // 鮮やかな血は、楔より目立たない暗い色へ沈める。
+        const [red, green] = triple(q.color, at * 3),
+          blood = smooth(1.8, 3, red / (green + 12)) * smooth(50, 90, red),
+          [nx, ny, nz] = triple(q.normal, at * 3),
           sun = Math.max(
             0,
             // 光を背にした面にも、回り込む分を残す。
             ((nx * c - ny * s) * noon[0] + (nx * s + ny * c) * noon[1] + nz * noon[2] + 0.4) / 1.4,
           )
         for (let j = 0; j < 3; j++) {
-          made.calm[to * 3 + j]! += q.color[at * 3 + j]! * (0.66 + 0.34 * nz)
-          made.sunny[to * 3 + j]! += q.color[at * 3 + j]! * sun
+          const own = mix(q.color[at * 3 + j]!, dried[j]!, blood)
+          made.calm[to * 3 + j]! += own * (0.66 + 0.34 * nz)
+          made.sunny[to * 3 + j]! += own * sun
         }
       }
       if (n < fine * fine * 0.45) continue
@@ -392,8 +373,7 @@ function portrait(
 }
 const stock = new Map<string, Shape[]>(),
   cutouts = new Map<string, Cutout>()
-const clay = [1.16, 0.9, 0.78],
-  rust = [1.5, 0.84, 0.76]
+const clay = [1.16, 0.9, 0.78]
 function cutout(part: string, k: number, angle: number, pitch: number, turned: number) {
   const key = [part, k.toFixed(3), angle.toFixed(2), pitch.toFixed(2)].join(),
     old = cutouts.get(key)
@@ -432,9 +412,8 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
       )
       ink[y * w + x] = v > 0.66 ? ground.lit : v > 0.36 ? ground.plain : ground.shade
     }
-  const roofed = /^(house|barn)/.test(part),
-    cloth = name === 'field' && part.startsWith('banner')
-  // 細かい模様は、部品全体の色へ寄せてならす。家は、野に紛れない赤茶に、旗は錆びた赤に寄せる。鮮やかな血は、暗い色へ沈める。
+  const roofed = /^(house|barn)/.test(part)
+  // 細かい模様は、部品全体の色へ寄せてならす。家は、野に紛れない赤茶に寄せる。鮮やかな血は、暗い色へ沈める。
   const mean = [0, 0, 0]
   let n = 0
   for (let i = 0; i < w * h; i++)
@@ -445,12 +424,11 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
   for (let i = 0; i < w * h; i++) {
     if (!ink[i]) continue
     const [red, g, b] = triple(own, i * 3)
-    const blood = cloth ? 0 : smooth(1.8, 3, red / (g + 12)) * smooth(50, 90, red)
+    const blood = smooth(1.8, 3, red / (g + 12)) * smooth(50, 90, red)
     own.set(
       [red, g, b].map((v, j) =>
         mix(
-          mix(v, mean[j]! / n, roofed ? 0.86 : 0.72) *
-            (roofed ? clay : cloth && cy - Math.floor(i / w) > 1.1 * k ? rust : [1, 1, 1])[j]!,
+          mix(v, mean[j]! / n, roofed ? 0.86 : 0.72) * (roofed ? clay[j]! : 1),
           [46, 22, 22][j]!,
           blood,
         ),
@@ -490,10 +468,20 @@ const seen = site.items
     )
   })
   .toSorted((a, b) => b.d - a.d)
+// 神の血の光る色。眺めでは、鼓動の光が届いた時だけ光らせる。
+const molten = new Set<number>([
+    special.ember,
+    special.vein,
+    special.blaze,
+    special.flare,
+    special.fire,
+    special.spark,
+  ]),
+  dried = [46, 20, 20] as const
 // 水際からの距離を測る幅（m）。
 const shoal = 2.5
 // 手前の地面。ゲーム中の地面と同じ升を読み、置いた物の影を落とす。
-if (close) {
+{
   const span = 0.25,
     reach = close + 12,
     side = Math.ceil((2 * reach) / span),
@@ -607,6 +595,7 @@ if (close) {
     h = H * fine,
     paint = new Float32Array(w * h * 6),
     done = new Uint8Array(w * h),
+    hot = new Uint8Array(w * h),
     way = [Math.cos(beam.way), Math.sin(beam.way)] as const
   for (let sx = 0; sx < w; sx++) {
     const lean = ((sx + 0.5) / fine - W / 2) / focal
@@ -656,12 +645,18 @@ if (close) {
           (1 - dark * (0.75 + 0.5 * (cloud2(x * 1.7, y * 1.7) - 0.5)))
       for (let sy = row; sy < top; sy++) {
         const to = sy * w + sx
+        hot[to] = molten.has(ink) ? 1 : 0
         if (!wet) done[to] = 1
         else if (sy % fine === 1 && sx % fine === 1)
           offing[Math.floor(sy / fine) * W + Math.floor(sx / fine)] = shore
         for (let j = 0; j < 3; j++) {
           // 水溜まりは、曇った空を映す。
-          const own = ink === special.water ? [92, 98, 108][j]! : inks[from + j]!
+          const own =
+            ink === special.water
+              ? [92, 98, 108][j]!
+              : molten.has(ink)
+                ? dried[j]!
+                : inks[from + j]!
           paint[to * 6 + j] = own * sky
           paint[to * 6 + 3 + j] = own * sun
         }
@@ -672,17 +667,27 @@ if (close) {
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const to = y * W + x
-      let n = 0
+      let n = 0,
+        lit = 0
       for (let i = 0; i < fine * fine; i++) {
         const q = (y * fine + Math.floor(i / fine)) * w + x * fine + (i % fine)
         if (!done[q]) continue
         n++
+        lit += hot[q]!
         for (let j = 0; j < 3; j++) {
           calm[to * 3 + j]! += paint[q * 6 + j]!
           struck[to * 3 + j]! += paint[q * 6 + 3 + j]!
         }
       }
       if (!n) continue
+      if (lit > 1) {
+        const l = ((x + 0.5 - W / 2) / focal) * depth[to]!,
+          d = depth[to]!
+        glows.set(to, {
+          far: fromCity({ x: eye.x + ca * d - sa * l, y: eye.y + sa * d + ca * l }),
+          k: Math.min(1, lit / 4),
+        })
+      }
       rich[to] = n > 4 && depth[to]! < close * 1.03 && tone[to] !== ground.water ? 1 : 0
       for (let j = 0; j < 3; j++) {
         calm[to * 3 + j]! /= n
@@ -691,8 +696,7 @@ if (close) {
     }
 }
 for (const { it, d, l } of seen) {
-  const here = d < view.cuts[0],
-    tree = wooded.test(it.part),
+  const tree = wooded.test(it.part),
     tall = index[it.part]!.hi[2] * it.size,
     k = (focal / d) * it.size * swell(d),
     // 遠い物は、向きと大きさの近い影絵を使い回す。
@@ -738,15 +742,13 @@ for (const { it, d, l } of seen) {
       }
     continue
   }
-  const c = here
-    ? cutout(it.part, k, angle, pitch, it.turn)
-    : cutout(
-        it.part,
-        Math.exp(step(Math.log(k), 6)),
-        tree ? step(angle, 1 / 2.1) : step(angle, 4),
-        step(pitch, 8),
-        tree ? 0 : it.turn,
-      )
+  const c = cutout(
+    it.part,
+    Math.exp(step(Math.log(k), 6)),
+    tree ? step(angle, 1 / 2.1) : step(angle, 4),
+    step(pitch, 8),
+    tree ? 0 : it.turn,
+  )
   const x0 = x - c.cx,
     y0 = foot - c.cy
   for (let y = 0; y < c.h; y++)
@@ -851,8 +853,8 @@ type Sky = {
   sun?: Rgb
   gleam: Rgb
   rim: Rgb
-  // ゲーム中の色で描く所の、空からの明かりと日の色。
-  near: { fill: Rgb; key: Rgb }
+  // ゲーム中の色で描く所の、空からの明かりと日の色、残す鮮やかさ。
+  near: { fill: Rgb; key: Rgb; hue: number }
   // 層ごとの色数。
   few: readonly number[]
   // 手前の、空からの明かりと光の色、体の明るさ、色のくすみ、下の端の暗さ。
@@ -876,12 +878,11 @@ const skies: readonly Sky[] = [
       4: [66, 71, 84],
       5: [44, 50, 66],
       6: [26, 27, 35],
-      7: [46, 50, 62],
     },
     gleam: [150, 154, 162],
     rim: [72, 79, 98],
-    near: { fill: [0.44, 0.45, 0.58], key: [0.74, 0.74, 0.9] },
-    few: [26, 12, 12, 10],
+    near: { fill: [0.44, 0.45, 0.58], key: [0.74, 0.74, 0.9], hue: 0.5 },
+    few: [26, 12, 32, 64],
     front: { fill: [0.36, 0.42, 0.58], key: [0.62, 0.7, 0.9], body: 0.5, dull: 0, sink: 0.45 },
   },
   {
@@ -907,13 +908,12 @@ const skies: readonly Sky[] = [
       4: [100, 94, 96],
       5: [92, 96, 114],
       6: [58, 54, 52],
-      7: [92, 90, 94],
     },
     sun: [0.56, 0.56, 0.64],
     gleam: [206, 176, 172],
     rim: [122, 110, 118],
-    near: { fill: [0.76, 0.74, 0.84], key: [0.66, 0.56, 0.56] },
-    few: [24, 14, 16, 18],
+    near: { fill: [0.76, 0.74, 0.84], key: [0.66, 0.56, 0.56], hue: 0.68 },
+    few: [24, 14, 32, 64],
     front: { fill: [0.42, 0.44, 0.54], key: [0.84, 0.74, 0.78], body: 0.62, dull: 0.3, sink: 0.4 },
   },
   {
@@ -939,13 +939,12 @@ const skies: readonly Sky[] = [
       4: [164, 136, 94],
       5: [98, 126, 142],
       6: [104, 88, 62],
-      7: [150, 142, 122],
     },
     sun: [1.04, 0.95, 0.82],
     gleam: [244, 228, 184],
     rim: [196, 178, 128],
-    near: { fill: [1.2, 1.2, 1.2], key: [1.42, 1.2, 1.04] },
-    few: [26, 16, 18, 22],
+    near: { fill: [1.2, 1.2, 1.2], key: [1.42, 1.2, 1.04], hue: 0.72 },
+    few: [26, 16, 32, 64],
     front: { fill: [0.48, 0.5, 0.54], key: [1.06, 0.94, 0.7], body: 0.8, dull: 0.5, sink: 0.35 },
   },
   {
@@ -971,13 +970,12 @@ const skies: readonly Sky[] = [
       4: [108, 88, 74],
       5: [94, 88, 98],
       6: [62, 50, 42],
-      7: [100, 86, 78],
     },
     sun: [0.62, 0.53, 0.52],
     gleam: [210, 156, 112],
     rim: [136, 104, 82],
-    near: { fill: [0.74, 0.65, 0.7], key: [1, 0.68, 0.46] },
-    few: [24, 14, 16, 18],
+    near: { fill: [0.74, 0.65, 0.7], key: [1, 0.68, 0.46], hue: 0.72 },
+    few: [24, 14, 32, 64],
     front: { fill: [0.44, 0.42, 0.48], key: [0.92, 0.7, 0.52], body: 0.62, dull: 0.25, sink: 0.4 },
   },
 ]
@@ -1143,7 +1141,7 @@ for (const sky of skies) {
               (thing[at] ? 1 : 0.55 + 0.9 * smooth(0.36, 0.62, cloud2(x / 46 + 4, y / 7))),
         ),
         fog = terrace(
-          k + (rich[at] ? 0.26 * smooth(30, close, d) : 0),
+          k + (rich[at] ? 0.2 * smooth(30, 84, d) * (1 - far) : 0),
           9,
           x,
           y,
@@ -1171,25 +1169,22 @@ for (const sky of skies) {
           own3: Rgb = [shown(0), shown(1), shown(2)],
           // 明るい花も白く飛ばさず、色を残す。
           most = Math.min(1, 232 / Math.max(...own3))
-        const worn = vivid([own3[0] * most, own3[1] * most, own3[2] * most], 0.72)
+        const worn = vivid([own3[0] * most, own3[1] * most, own3[2] * most], sky.near.hue)
         // 奥の描き方へは、起伏に沿ってゆっくり移る。
         ink = thing[at]
           ? worn
-          : blend(worn, ink, smooth(close * 0.72, close, d + 22 * (cloud2(x / 40, y / 6) - 0.5)))
+          : blend(
+              worn,
+              ink,
+              smooth(close * 0.6, close, d + 0.3 * close * (cloud2(x / 40, y / 6) - 0.5)),
+            )
       }
       let c = blend(ink, haze(x, y), fog)
       if (own === ground.water) {
         const gleam =
           Math.exp(-(((x - moon.x) / 46) ** 2)) * smooth(0.5, 0.66, cloud2(x / 7, y * 1.3))
         c = blend(c, sky.gleam, terrace(gleam * 0.8, 3, x, y))
-        // すぐ近くの池は、曇った空の色に沈み、明るい所だけが細く映る。
         if (offing[at]! >= 0) c = pool(sky, x, y)
-        else if ('hero' in view && d < view.cuts[0])
-          c = blend(
-            blend(c, sky.inks[ground.stone]!, 0.35),
-            sky.haze[1],
-            cloud2(x / 26, y / 1.7) > 0.6 ? 0.25 : 0,
-          )
       }
       // 手前の屋根と梢は、月の側の縁だけが光る。
       if (thing[at] && d < view.cuts[0] && y > 0 && x > 0) {
@@ -1199,7 +1194,7 @@ for (const sky of skies) {
       put(d < view.cuts[0] ? 3 : d < view.cuts[1] ? 2 : 1, at, c)
     }
 
-  layers.forEach((page, n) => settle(page, close && n === 3 ? 64 : sky.few[n]!, n ? 0 : 4))
+  layers.forEach((page, n) => settle(page, sky.few[n]!, n ? 0 : 4))
   // 炉に火のある家の、こちらを向いた窓と、東の門の焚き火だけに灯りをともす。
   if (sky.name !== 'Day') {
     const warm: readonly Rgb[] = [
@@ -1482,11 +1477,15 @@ if ('hero' in view) {
       book.put(
         m,
         n,
-        relief(q, close ? { ...sky, front: shone(sky) } : sky, {
-          ...lay,
-          side: 1,
-          dark: () => true,
-        }),
+        relief(
+          q,
+          { ...sky, front: shone(sky) },
+          {
+            ...lay,
+            side: 1,
+            dark: () => true,
+          },
+        ),
       )
   }
   book.save()

@@ -18,6 +18,8 @@ const village = {
   blood: { speed: 800, step: 4.8, stride: 3 },
   // 手前の村と、その先の野を分ける距離（m）。間に霧が流れる。
   cuts: [72, 330],
+  // ここまでは、ゲーム中と同じ地面の模様と部品の色で描く（m）。
+  near: 130,
   // 鉱山の竪穴の口。楔は地下にあり、ここから光だけが漏れる。
   adit: { x: 1022, y: 495.2 },
   // 名札や楔が重なって読めない所だけ、わずかに寄せる横と縦の画素。
@@ -85,6 +87,7 @@ const field = {
   stake: 30,
   blood: { speed: 800, step: 4.8, stride: 0.8 },
   cuts: [52, 330],
+  near: 130,
   adit: village.adit,
   nudge: { city: [-14, 0], fortress: [11, 0] },
   // 主人公の立つ所。足元の楔と、立てた旗の間。
@@ -103,6 +106,7 @@ const flower = {
   stake: 30,
   blood: { speed: 800, step: 4.8, stride: 2 },
   cuts: [84, 330],
+  near: 84,
   adit: village.adit,
   nudge: { city: [0, -4], fortress: [0, 0] },
   // 主人公の立つ所。花の間を通る道の上。
