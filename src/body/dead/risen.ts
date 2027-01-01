@@ -200,7 +200,7 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     const diff = wrap(want - m.heading)
     // 体は止めたまま首だけを回し、溜めに入ってから体の向きを合わせる。
     const swing = clamp((near - 0.62) / 0.2)
-    m.angle = m.heading + diff * swing
+    if (s.quell === undefined) m.angle = m.heading + diff * swing
     return ease(m, rouse(d, near, clamp(diff * (1 - swing), -2, 2) * clamp((near - 0.1) / 0.08)))
   }
   const deed = act && look.acts?.[act.name]

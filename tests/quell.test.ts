@@ -147,3 +147,45 @@ it.each(keysOf(foes).filter(isDead))('%s は足を止め、解ける間際だけ
   run(g, 4)
   expect(draw().head).not.toEqual(warning.head)
 })
+it('背を向けた死者が鼓動へ振り向く間、足の位置も攻撃の判定と同じ角度だけ回る', () => {
+  const g = arena(),
+    f = put(g, 'walker', 4, 0, { facing: 0, form: { fixed: 1 } }),
+    cast = new Cast()
+  const foot = () => {
+    const s = foeSubject(g, f, { ...f, aloft: 0 }, 1, 0, 1)
+    const [x, y] = cast.draw(new Volumes(), s, g.tick / rate).feet[0]
+    return Math.atan2(y - f.y, x - f.x) - f.facing
+  }
+  foot()
+  beat(g)
+  const start = foot()
+  run(g, 78)
+  expect(Math.cos(f.facing)).toBeLessThan(-0.9)
+  expect(Math.cos(foot() - start)).toBeCloseTo(1, 5)
+})
+it('昼に動き出す死者が同時にこちらを見つけても、息が重ならない', () => {
+  const g = arena(),
+    a = put(g, 'walker', 4, 0, { facing: 0, mind: 'work' }),
+    b = put(g, 'walker', 5, 1, { facing: 0, mind: 'work' })
+  beat(g)
+  run(g, a.form['quelled']! - g.tick - 1)
+  const { cues } = run(g, 1)
+  expect([a.mind, b.mind]).toEqual(['watch', 'watch'])
+  expect(cues.filter((c) => c.name === 'breath').map((c) => c.source)).toEqual([a.id])
+})
+it('夕方の最初の鼓動と重なるときは、両方が解けるまで息を止める', () => {
+  const g = arena(),
+    f = put(g, 'walker', 4, 0, hunting(g))
+  beat(g)
+  run(g, 60)
+  g.state.beat.first = g.tick
+  const stop = run(g, 95)
+  expect(stop.cues.some((c) => c.name === 'breath')).toBe(false)
+  expect(foeSubject(g, f, { ...f, aloft: 0 }, 1, 0, 1).quell).toBeCloseTo(35 / rate)
+  run(g, 34)
+  expect(
+    run(g, 1)
+      .cues.filter((c) => c.name === 'breath')
+      .map((c) => c.source),
+  ).toEqual([f.id])
+})

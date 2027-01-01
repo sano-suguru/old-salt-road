@@ -9,7 +9,7 @@ import type { Seat } from '../../world/site.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
 import { follow } from '../tracks.ts'
-import { quellLeft } from '../quell.ts'
+import { dusk, quellLeft } from '../quell.ts'
 import { lay } from '../lay.ts'
 import { fell, hurtFoe, ignite } from '../strike.ts'
 import { ceiling } from './ceiling.ts'
@@ -190,13 +190,8 @@ export function think(g: Game) {
     f.poise = Math.max(0, f.poise - (d.poise * 0.22) / rate)
     if (f.form['pain']) f.form['pain'] *= 0.9
     const v = sense(g, f, d)
-    // 一斉に動き出すときは、最も近い一人の息だけを聞かせる。
-    if (
-      f.form['quelled'] === g.tick &&
-      quellLeft(f, g.tick - 1) &&
-      (!nearest || dist(f, state.hero) < dist(nearest, state.hero))
-    )
-      nearest = f
+    const released = quellLeft(g, f, g.tick - 1) === 1
+    const before = g.cues.length
     delete f.form['heed']
     // 天井でよろめいた者は、手を離して落ちる。
     if (f.stagger > 0 && !f.form['up']) {
@@ -204,7 +199,11 @@ export function think(g: Game) {
       f.vx *= 0.86
       f.vy *= 0.86
       f.running = false
-    } else if (isDead(f.kind) && g.tick - state.beat.first < 130 && g.tick - state.beat.first > 8) {
+    } else if (
+      isDead(f.kind) &&
+      g.tick - state.beat.first < dusk.end &&
+      g.tick - state.beat.first >= dusk.start
+    ) {
       // 夕方の最初の鼓動で、死者は手を止めて胸の方角を向く。
       halt(f)
       delete f.act
@@ -244,10 +243,18 @@ export function think(g: Game) {
         bang(g, f, d)
     }
     if (f.kind === 'bowel') giants.writhe(g, f)
-    if (d.size === 'human' && isDead(f.kind) && !quellLeft(f, g.tick)) tread(g, f)
+    if (d.size === 'human' && isDead(f.kind) && !quellLeft(g, f)) tread(g, f)
     follow(g, f)
+    if (released && !f.form['heed'] && f.layer === state.hero.layer) {
+      // こちらに気づいて息をつく者も含め、同時に動き出すうち最も近い一人だけを聞かせる。
+      for (let i = g.cues.length - 1; i >= before; i--) {
+        const c = g.cues[i]!
+        if (c.name === 'breath' && c.source === f.id) g.cues.splice(i, 1)
+      }
+      if (!nearest || dist(f, state.hero) < dist(nearest, state.hero)) nearest = f
+    }
   }
-  if (nearest && !nearest.form['heed'])
+  if (nearest)
     g.sound('breath', nearest, 0, { who: nearest.kind, far: 10, vary: trait(nearest.seed, 3) })
   part(g)
   runBand(g)

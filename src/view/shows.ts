@@ -69,7 +69,7 @@ export function pressure(g: Game, seen: ReadonlyMap<string, boolean>) {
   let chased = 0,
     count = 0
   for (const f of g.active) {
-    if (quellLeft(f, g.tick)) {
+    if (quellLeft(g, f)) {
       quelled ??= new Set()
       quelled.add(f.id)
       continue

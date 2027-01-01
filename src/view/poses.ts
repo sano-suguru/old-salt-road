@@ -187,7 +187,7 @@ export function foeSubject(
     fade,
     size: 1,
   }
-  const left = quellLeft(f, g.tick)
+  const left = quellLeft(g, f)
   if (left) {
     s.quell = (left + 1 - k) / rate
     s.beat = 1
