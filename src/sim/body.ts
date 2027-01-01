@@ -326,6 +326,8 @@ export function treat(g: Game, i: number, at: number): boolean {
   }
   return true
 }
+// これより少ない血は、手で押さえても変わらない。
+export const pressed = 0.1
 // 包帯がなくても、手で押さえれば流れる血を減らせる。膿むのは防げない。
 export function press(g: Game): boolean {
   const h = g.state.hero
@@ -333,7 +335,6 @@ export function press(g: Game): boolean {
   h.task = { act: 'press', target: '', name: '傷を押さえる', t: 0, need: 110 }
   return true
 }
-const pressed = 0.1
 export function stanch(g: Game) {
   const h = g.state.hero
   for (const w of h.wounds)
@@ -358,9 +359,11 @@ export function treated(g: Game, at: number, id: string) {
       ? '傷の熱が引いていく'
       : how === 'splint'
         ? '折れた所を固定した'
-        : bleeding(h) > 0.05
-          ? '血が止まった。ほかの傷からは、まだ流れている'
-          : '血が止まった',
+        : bleeding(h) > pressed && !has(h, 'bandage')
+          ? '血が止まった。ほかの傷は、手で押さえるしかない'
+          : bleeding(h) > 0.05
+            ? '血が止まった。ほかの傷からは、まだ流れている'
+            : '血が止まった',
   )
 }
 export const refuse = (g: Game, why: string) => {
