@@ -41,7 +41,17 @@ import { shade } from './shade.ts'
 import { travel } from './journey.ts'
 import { dawn, guardMost, omens, waves } from './night.ts'
 import { forebode } from './omen.ts'
-import { danger, follow, offers, perform, postOf, tilled, unrest, woken } from './offers.ts'
+import {
+  checkDeed,
+  danger,
+  follow,
+  offers,
+  perform,
+  postOf,
+  tilled,
+  unrest,
+  woken,
+} from './offers.ts'
 import { fly } from './shots.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import { isNight, lasting, rate } from './state.ts'
@@ -102,6 +112,7 @@ export function step(g: Game, i: Input) {
   ashore(g)
   moveHero(g, i)
   runWorks(g, i, hours)
+  checkDeed(g)
   task(g, i)
   grasp(g)
   tend(g, hours)
@@ -153,6 +164,7 @@ export function apply(g: Game, c: Command) {
   g.cues = []
   g.news = []
   command(g, c, still(), true)
+  checkDeed(g)
 }
 // 武器を振り終えるか、よろめきが収まるまで待たせる。押したのに何も起きない、と思わせない。
 function wait(g: Game, c: Command, paused: boolean) {

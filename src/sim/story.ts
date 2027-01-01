@@ -212,6 +212,8 @@ export function holds(g: Game, who: SpeakerId, list: readonly string[] | undefin
     if (c[0] === '!') return !holds(g, who, [c.slice(1)])
     if (c === 'hurt') return h.hp < most(h) - 4 || h.wounds.length > 0
     if (c === 'night') return isNight(state)
+    // 治療で時計が進んでも、夜明けの処理は会話を閉じるまで動かない。
+    if (c === 'dawn') return state.time >= 24 + 5.6
     if (c.startsWith('note:')) return state.notes.includes(c.slice(5))
     if (c.startsWith('cls:')) return h.cls === c.slice(4)
     const m = /^(\w+)(>=|<)(\d+)$/.exec(c)
@@ -447,6 +449,11 @@ export function tell(g: Game, who: SpeakerId, id: string) {
   for (const [item, n] of t.needs ?? []) take(h.bag, item, n)
   apply(g, who, t)
 }
+export const gifts = (t: Topic, time: number) =>
+  (t.gives ?? []).map((s) => {
+    const [id, n] = s.split('*')
+    return stackOf(id!, Number(n ?? 1), time)
+  })
 function apply(g: Game, who: SpeakerId, t: Topic) {
   const { state } = g,
     f = state.folk[who],
@@ -456,10 +463,7 @@ function apply(g: Game, who: SpeakerId, t: Topic) {
     f.trust += t.trust ?? 0
   }
   for (const s of t.sets ?? []) g.set(s, 1)
-  for (const s of t.gives ?? []) {
-    const [id, n] = s.split('*')
-    give(h.bag, stackOf(id!, Number(n ?? 1), state.time))
-  }
+  for (const s of gifts(t, state.time)) give(h.bag, s)
   if (t.follow) f.follow = true
   if (t.heal) heal(g)
 }

@@ -3,6 +3,33 @@ import { elsaTopics } from './elsa-talk.ts'
 import { roadTopics } from './road-talk.ts'
 import { t, type Topic } from './topic.ts'
 
+const pack = (id: string, ask: string, gives: string[], line: string) =>
+  t('liese', id, ask, [line], {
+    if: ['dawn', '!packed', '!closing', '!saved/liese'],
+    sets: ['packed'],
+    gives,
+  })
+export const packs: readonly Topic[] = [
+  pack(
+    'hunt',
+    '狩りの道具',
+    ['lure*2', 'snare', 'arrow*4'],
+    '匂い袋は、通りたい道の反対へ投げて。鼻の利くのが寄ってくるから。',
+  ),
+  pack(
+    'carpentry',
+    '大工道具',
+    ['hammer', 'plank*2', 'nails*4'],
+    'これで壊れた戸を一つ直せるわ。……爪の跡があるでしょう。うちの戸も、内側にあるの。',
+  ),
+  pack(
+    'aid',
+    '手当ての道具',
+    ['bandage*2', 'splint', 'salve'],
+    '血を止めるのは包帯。傷が熱を持ったら、こっちの軟膏を塗って。',
+  ),
+]
+
 export const topics: readonly Topic[] = [
   // リーゼ
   t(
@@ -59,6 +86,7 @@ export const topics: readonly Topic[] = [
     ],
     { if: ['dawn'], sets: ['stakesKnown'], trust: 1 },
   ),
+  ...packs,
   t(
     'liese',
     'who',

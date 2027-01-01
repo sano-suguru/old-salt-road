@@ -910,6 +910,7 @@ button.off .icon {
   width: min(94vw, calc(760 * var(--px)));
 }
 .lines {
+  flex-shrink: 0;
   min-height: calc(110 * var(--px));
 }
 .lines p {
@@ -925,6 +926,9 @@ button.off .icon {
 }
 .asks button {
   background: #1d171b;
+}
+.asks .row em {
+  display: inline-block;
 }
 .trade footer {
   display: flex;

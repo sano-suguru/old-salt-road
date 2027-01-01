@@ -18,6 +18,13 @@ export class Screens {
   constructor(layer: HTMLElement) {
     this.layer = layer
     addEventListener('keydown', (e) => this.key(e))
+    // 画面の大きさが変わったら、書き直す前の位置に留めた枠も収め直す。
+    addEventListener('resize', () => {
+      for (const { root } of this.stack) {
+        root.style.alignSelf = ''
+        root.style.marginTop = ''
+      }
+    })
     // 直前に使った入力の側だけを光らせ、キーで選んだ所とマウスの下を取り違えさせない。
     const by = (way: 'keys' | 'mouse') => (layer.dataset['by'] = way)
     by('keys')

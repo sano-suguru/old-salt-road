@@ -98,6 +98,18 @@ const rim = (g: Game, p: Post, r: number): Post => {
     y = p.y + Math.sin(a) * r
   return { ...p, x, y, z: g.space.ground(p.layer, x, y) }
 }
+function within(h: Hero, p: Pos, r: number, up: number) {
+  return p.layer === h.layer && Math.abs(p.z - h.z) < up && dist(p, h) < r
+}
+function nearPost(g: Game, post: Post, slope: boolean) {
+  const h = g.state.hero,
+    { arc } = post
+  if (arc && Math.abs(wrap(toward(post, h) - arc[0])) > arc[1]) return undefined
+  const p = post.girth && post.layer === h.layer ? rim(g, post, post.girth) : post
+  if (!within(h, p, p.reach ?? 1.9, slope ? 0.9 : 1.8)) return undefined
+  if (p.when && !g.space.on(p.when)) return undefined
+  return g.space.touch(h, p) ? p : undefined
+}
 export function offers(g: Game): Offer[] {
   const { state } = g,
     h = state.hero,
@@ -113,8 +125,7 @@ export function offers(g: Game): Offer[] {
     return [{ act: 'emerge', target: nook.id, text: `${nook.name}から出る`, p: nook, time: 8 }]
   // 階段の途中では、上と下の階の物を一緒に並べない。
   const slope = steep(g)
-  const close = (p: Pos, r = reachMost, up = 1.5) =>
-    p.layer === h.layer && Math.abs(p.z - h.z) < (slope ? 0.9 : up) && dist(p, h) < r
+  const close = (p: Pos, r = reachMost, up = 1.5) => within(h, p, r, slope ? 0.9 : up)
   for (const d of doorsNear(g, h, 1.7)) if (!g.space.beneath(h, d)) doorOffers(g, d, out)
   for (const d of state.drops)
     if (close(d, 1.35) && g.space.touch(h, d))
@@ -141,13 +152,8 @@ export function offers(g: Game): Offer[] {
       out.push({ act: 'store', target: s.id, text: `${s.name}を調べる`, p: s, time: seen ? 0 : 24 })
   }
   for (const post of g.site.posts) {
-    const { arc } = post
-    if (arc && Math.abs(wrap(toward(post, h) - arc[0])) > arc[1]) continue
-    const p = post.girth && post.layer === h.layer ? rim(g, post, post.girth) : post
-    if (!close(p, p.reach ?? 1.9, 1.8)) continue
-    if (p.when && !g.space.on(p.when)) continue
-    if (!g.space.touch(h, p)) continue
-    postOffers(g, p, out)
+    const p = nearPost(g, post, slope)
+    if (p) postOffers(g, p, out)
   }
   for (const p of g.site.passages) {
     const r = p.reach ?? 2.3
@@ -1235,6 +1241,15 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       if (p.text) g.say(p.text)
       return
   }
+}
+export function checkDeed(g: Game) {
+  const h = g.state.hero
+  if (h.task?.act !== 'deed') return
+  const p = postOf(g, h.task.target),
+    d = p && deedOf(p),
+    why = d && (blocked(g, d) ?? (nearPost(g, p, steep(g)) ? undefined : 'もう手が届かない'))
+  if (why) g.say(why)
+  if (!d || why) delete h.task
 }
 export function deed(g: Game, p: Post) {
   const d = deedOf(p),

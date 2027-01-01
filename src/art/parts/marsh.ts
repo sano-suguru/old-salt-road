@@ -16,6 +16,8 @@ import {
 } from '../forms/marsh-sunken.ts'
 import {
   boardwalk,
+  boardwalkEnd,
+  boardwalkPatch,
   pier,
   pierBroken,
   pierCorner,
@@ -49,6 +51,8 @@ export const marsh: Parts = {
   pierStair: pierStair(),
   pierLamp,
   boardwalk: boardwalk(),
+  boardwalkEnd: boardwalkEnd(),
+  boardwalkPatch: boardwalkPatch(),
   dyke: dyke(),
   dykeStep: dykeStep(),
   sluice: sluice(),
