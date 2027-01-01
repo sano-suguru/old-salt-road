@@ -62,13 +62,28 @@ test('開始と再開では島を映し、通路では楔だけで待ち、操�
     const play = window.app.play!
     const { game } = play
     const start = game.tick
+    const { stage } = window.app
+    const prepare = stage.prepare.bind(stage)
+    let requested = false
+    stage.prepare = (x, y, destination, urgent) => {
+      if (destination === 0 && urgent) requested = true
+      prepare(x, y, destination, urgent)
+    }
     play.use()
+    stage.prepare = prepare
     play.advance(1)
     const first = game.tick - start
     const task = game.state.hero.task
     play.advance(1)
-    return { first, need: task?.need, total: game.tick - start, layer: game.state.hero.layer }
+    return {
+      requested,
+      first,
+      need: task?.need,
+      total: game.tick - start,
+      layer: game.state.hero.layer,
+    }
   })
+  expect(ticks.requested).toBe(true)
   expect(ticks.first).toBe(3)
   expect(ticks.total).toBe(ticks.need)
   expect(ticks.layer).toBe(0)

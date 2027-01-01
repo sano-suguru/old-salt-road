@@ -149,13 +149,16 @@ export class Play {
     // 作業の間にもう一度押すと、手を止める。すぐ終わる行動は、続けて押しても止めない。
     if (task && (task.act !== 'peeking' || o?.act === 'peek')) {
       if (task.need > 30) this.controls.send({ do: 'stop' })
-    } else if (o)
+    } else if (o) {
+      // 次の描画まで時間がかかっても、その間に行き先の地面を用意する。
+      if (o.act === 'pass' && !o.why) this.scene.preparePass(this.game, o.target, o.data, true)
       this.controls.send({
         do: 'use',
         act: o.act,
         target: o.target,
         ...(o.data === undefined ? {} : { data: o.data }),
       })
+    }
   }
   private chose = -9
   private picked = false
