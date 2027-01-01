@@ -1,7 +1,7 @@
 import { createServer } from 'vite'
-import { artSource, prepareArt } from './art.ts'
+import { prepareArt } from '../art.ts'
 
-prepareArt(artSource())
+prepareArt()
 const server = await createServer({ mode: 'e2e', server: { host: '127.0.0.1', port: 5176 } })
 await server.listen()
 console.log(

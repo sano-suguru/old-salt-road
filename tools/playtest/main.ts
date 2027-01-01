@@ -13,6 +13,7 @@ import { parseArgs } from 'node:util'
 import { has, isTexts, keysOf } from '../../src/core/keys.ts'
 import { unpack } from '../../src/save/shelf.ts'
 import { Game } from '../../src/sim/game.ts'
+import { prepareArt } from '../art.ts'
 import { start } from '../director/play.ts'
 import { readPhotos, select } from '../director/photos.ts'
 import { brief, types } from './brief.ts'
@@ -71,6 +72,8 @@ function prepared() {
   }
   return game.state
 }
+const initial = prepared()
+prepareArt()
 const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '')
 const out = resolve('coverage/playtest', values.name ?? `${stamp}-${type}`),
   log = join(out, 'log.md')
@@ -79,7 +82,7 @@ mkdirSync(out, { recursive: true })
 const desk = mkdtempSync(join(tmpdir(), 'play-'))
 mkdirSync(join(desk, 'shots'))
 
-const { page, faults, close } = await open(prepared())
+const { page, faults, close } = await open(initial)
 const quit = () => void close().finally(() => process.exit())
 process.on('SIGINT', quit)
 process.on('SIGTERM', quit)

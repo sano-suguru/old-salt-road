@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { artSource, prepareArt } from './art.ts'
+import { artSource, prepareArt } from '../art.ts'
 import { open } from './browser.ts'
 import { files, fingerprint, keyFor } from './cache.ts'
 import { frames, readPhotos, select, type Photo } from './photos.ts'
