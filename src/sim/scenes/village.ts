@@ -1,14 +1,63 @@
 import { dist } from '../../core/math.ts'
 import { hoist, wheel } from '../../world/regions/village/mill.ts'
+import type { Door, Pos } from '../../world/site.ts'
+import { doorState, middle, outward } from '../doors.ts'
 import { runner } from '../events.ts'
 import type { Game } from '../game.ts'
+import { nightOf } from '../state.ts'
 import { park } from '../works.ts'
 
 // 村の仕掛け。
 runner((g) => {
   mill(g)
   haul(g)
+  haven(g)
 })
+// 追われてリーゼの家へ逃げ込んだ人に、本人が声を掛ける。家は時間を稼げるだけで、安全な所ではない。
+function haven(g: Game) {
+  if (g.tick % 6) return
+  const { hero, folk, flags } = g.state,
+    { liese } = folk
+  if (!liese.alive || hero.dead !== undefined || hero.layer || liese.layer) return
+  const roomAt = (p: Pos) => g.site.room({ ...p, z: p.z + 0.2 }),
+    house = roomAt(hero)?.house
+  if (!house || roomAt(liese)?.house !== house) return
+  const beside = (d: Door, side: number) => {
+    const m = middle(d),
+      a = outward(d)
+    return roomAt({ ...d, x: m.x + Math.cos(a) * side, y: m.y + Math.sin(a) * side })
+  }
+  const outer = house.doors.filter(
+      (d) => d.kind === 'door' && !(beside(d, 0.6) && beside(d, -0.6)),
+    ),
+    back = outer.find((d) => (beside(d, 0.6) ?? beside(d, -0.6))?.name === '店')
+  if (!back) return
+  const after = g.active.filter(
+    (f) =>
+      f.dead === undefined &&
+      f.mind === 'chase' &&
+      f.target === 'hero' &&
+      !f.layer &&
+      dist(f, hero) < 14,
+  )
+  if (!after.length) return
+  const once = (id: string, text: string) => {
+    // 最初の夜の番号が、未設定のフラグの0と重ならないようにする。
+    const night = nightOf(g.state) + 2
+    if (flags[`haven/${id}`] === night) return
+    flags[`haven/${id}`] = night
+    g.say(`${liese.met ? 'リーゼ' : '薬師'}「${text}」`)
+  }
+  const inside = after.some((f) => roomAt(f)?.house === house),
+    pounded = after.some(
+      (f) => f.act?.struck[0] === '#door' && outer.some((d) => dist(middle(d), f) < 2),
+    )
+  if (inside || pounded) {
+    // 裏口にも来ている時は、そこへ行かせない。
+    if (!after.some((f) => dist(middle(back), f) < 2.5))
+      once('out', `${inside ? '入ってきた' : 'もたないわ'}。奥の裏口から出て`)
+  } else if (outer.some((d) => doorState(g, d).open)) once('shut', '戸を閉めて。早く')
+}
 // 神の血で回せる時間。
 export const bloodHours = 24
 // 水車を回し続ける。村が閉じると、輪も音も止まる。
