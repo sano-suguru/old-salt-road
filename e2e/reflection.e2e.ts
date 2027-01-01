@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { H, sinB, W } from '../src/render/screen.ts'
 import { screen } from '../src/render/shaders/common.ts'
-import { nearest as nearestDepth, rows as blockRows, trim } from '../src/render/shaders/post.ts'
+import { highest as heightPass, rows as blockRows, trim } from '../src/render/shaders/post.ts'
 
 test('水面には手前の像を映し、探索の端と画面の外には映さない', async ({ page }) => {
   await page.route('**/__water', (route) =>
@@ -9,14 +9,14 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
   )
   await page.goto('/__water')
   const result = await page.evaluate(
-    async ({ file, vertex, fragment, w, h, sin, nearest, rows }) => {
+    async ({ file, vertex, fragment, w, h, sin, highest, rows }) => {
       const { Kit }: typeof import('../src/render/gl.ts') = await import(file)
       const canvas = document.createElement('canvas')
       canvas.width = w
       canvas.height = h
       const gl = canvas.getContext('webgl2', { antialias: false })!,
         kit = new Kit(gl),
-        range = kit.program('奥行き', vertex, nearest),
+        range = kit.program('像の高さ', vertex, highest),
         p = kit.program('反射', vertex, fragment),
         colour = new Uint8Array(w * h * 4),
         surface = new Uint8Array(w * h * 4),
@@ -52,6 +52,13 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
       const edge = water(8, 0)
       edge(15, -0.15)
       edge(16, -0.32, true)
+      // 探索を始める2行目で、反射線からのずれが1.6画素の内側と外側にある。
+      water(9, 3)(2, -0.1, true)
+      water(10, rows - 1)(2, -0.104)
+      // 同じ区間で最も手前の点より、奥の高い点が水に映る。
+      const far = water(11, 0)
+      far(32, -0.57)
+      far(45, -0.68, true)
       gl.disable(gl.DITHER)
       kit.plane('depth', gl.R32F, w, h)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.FLOAT, depth)
@@ -71,8 +78,9 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
           )
       }
       const blocks = Math.ceil(h / rows)
-      kit.target([kit.plane('nearest', gl.R32UI, w, blocks)])
+      kit.target([kit.plane('highest', gl.R32UI, w, blocks)])
       gl.useProgram(range.p)
+      gl.uniform4f(range.at('projection'), 1, 0, 24, 24 * sin)
       gl.viewport(0, 0, w, blocks)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -91,7 +99,12 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
         read(7, h - 2),
         read(8, 0),
       ]
-      return { rgb, error: gl.getError() }
+      return {
+        rgb,
+        boundary: [read(9, 3), read(10, rows - 1)],
+        high: read(11, 0),
+        error: gl.getError(),
+      }
     },
     {
       file: '/src/render/gl.ts',
@@ -100,7 +113,7 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
       w: W,
       h: H,
       sin: sinB,
-      nearest: nearestDepth,
+      highest: heightPass,
       rows: blockRows,
     },
   )
@@ -109,4 +122,6 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
     black = [0, 0, 0]
   expect(result.error).toBe(0)
   expect(result.rgb).toEqual([blue, red, blue, red, black, black, red, black, blue])
+  expect(result.boundary).toEqual([blue, black])
+  expect(result.high).toEqual(blue)
 })
