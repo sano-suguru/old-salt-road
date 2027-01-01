@@ -39,7 +39,7 @@ const job = stale(
     'tools/sculpt.ts',
     'src/world',
     'src/body',
-    'src/art/tones.ts',
+    'src/art',
     'src/sim/state.ts',
     'src/sim/data/items.ts',
     'src/sim/data/people.ts',

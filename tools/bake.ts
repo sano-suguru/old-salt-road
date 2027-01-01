@@ -10,6 +10,8 @@ import type { Part, Parts } from '../src/art/part.ts'
 import { isRecord } from '../src/core/keys.ts'
 import { packs } from '../src/art/parts/index.ts'
 import { special, steps, tone } from '../src/art/tones.ts'
+import { packFiles } from './packed.ts'
+import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
 if (isMainThread)
@@ -80,6 +82,8 @@ if (isMainThread) {
   const args = process.argv.slice(2),
     force = args.includes('--force'),
     only = args.filter((a) => !a.startsWith('--'))
+  const batch = !only.length && stale('parts', ['tools/bake.ts', 'src/art'], packFiles)
+  if (batch && batch.same && !force && fs.existsSync(list)) process.exit()
   fs.mkdirSync(cache, { recursive: true })
   fs.mkdirSync(out, { recursive: true })
   const jobs = Object.entries(packs).flatMap(([pack, parts]) =>
@@ -167,6 +171,7 @@ if (isMainThread) {
     if (!fs.existsSync(file) || !fs.readFileSync(file).equals(all)) fs.writeFileSync(file, all)
     packed += all.length
   }
+  if (batch) batch.done()
   console.log(
     `焼き直し ${made} 件、計 ${(raw / 1e6).toFixed(1)} MB → ${(packed / 1e6).toFixed(1)} MB`,
   )

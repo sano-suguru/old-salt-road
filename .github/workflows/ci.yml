@@ -54,6 +54,7 @@ jobs:
           path: node_modules/.cache/parts
           key: parts-${{ hashFiles('src/art/**') }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
         with:
           name: packs
           path: |

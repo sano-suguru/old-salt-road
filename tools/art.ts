@@ -1,8 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { files, fingerprint } from './director/cache.ts'
-import { packFiles } from './packed.ts'
-import { generated, stale } from './stale.ts'
+import { generated } from './stale.ts'
 
 export function artSource() {
   return fingerprint([
@@ -23,11 +22,7 @@ export function prepareArt(source = artSource()) {
   const art = generated('packs.stamp/all', source, ['public/packs'])
   if (art.same) return
 
-  const parts = stale('parts', ['tools/bake.ts', 'src/art'], packFiles)
-  if (!parts.same) {
-    run('bake')
-    parts.done()
-  }
+  run('bake')
   run('icons')
   run('isle')
   run('endings')
