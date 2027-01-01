@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { files, fingerprint } from './director/cache.ts'
-import { generated } from './stale.ts'
+import { packFiles } from './packed.ts'
+import { generated, stale } from './stale.ts'
 
 export function artSource() {
   return fingerprint([
@@ -19,10 +20,14 @@ function run(tool: string, ...args: string[]) {
 
 export function prepareArt(source = artSource()) {
   // node_modules はほかの作業ツリーでも使う。配布する public の外で、ツリーごとに照合する。
-  const art = generated('packs.stamp', source, ['public/packs'])
+  const art = generated('packs.stamp/all', source, ['public/packs'])
   if (art.same) return
 
-  run('bake')
+  const parts = stale('parts', ['tools/bake.ts', 'src/art'], packFiles)
+  if (!parts.same) {
+    run('bake')
+    parts.done()
+  }
   run('icons')
   run('isle')
   run('endings')

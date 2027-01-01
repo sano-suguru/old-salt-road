@@ -15,7 +15,14 @@ usage(`node tools/icons.ts
 
 const job = stale(
   'icons',
-  ['tools/icons.ts', 'tools/preview.ts', 'src/art', 'src/sim/data/items.ts', 'src/ui/icons.ts'],
+  [
+    'tools/icons.ts',
+    'tools/preview.ts',
+    'src/art',
+    'src/sim/data/items.ts',
+    'src/ui/icons.ts',
+    'src/ui/dom.ts',
+  ],
   ['public/packs/icons.png'],
 )
 if (job.same) process.exit()

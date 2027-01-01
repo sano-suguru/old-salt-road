@@ -22,8 +22,8 @@ export function generated(stamp: string, source: string, outputs: readonly strin
 export function stale(name: string, sources: readonly string[], outputs: readonly string[]) {
   const at = (f: string) => join(root, f)
   return generated(
-    join(root, 'node_modules/.cache', name),
-    fingerprint(sources.map(at).flatMap(expand)),
+    join(root, 'packs.stamp', name),
+    fingerprint([...sources, 'src/core', 'tools/png.ts'].map(at).flatMap(expand)),
     outputs.map(at),
   )
 }
