@@ -3,6 +3,7 @@ import { stackOf } from '../src/sim/bag.ts'
 import { batter, board, doorState, inDoorway, touchDoor } from '../src/sim/doors.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { part as spread, pound } from '../src/sim/foes/move.ts'
+import { jolt } from '../src/sim/foes/doorstep.ts'
 import { stroll } from '../src/sim/foes/dead.ts'
 import { offers } from '../src/sim/offers.ts'
 import type { Input } from '../src/sim/input.ts'
@@ -68,6 +69,19 @@ test('道を歩く死者は升の境をまたいで、1.5 m 未満の閉じた�
   f.form['shift'] = 1
   expect(walk()).toEqual([false, false, true, true, true])
 })
+test('押す音と叩く音は戸を揺らした敵のものだが、割れた板の音は鼓動で止まらない', () => {
+  const { g, d } = shut()
+  const f = put(g, 'walker', 2, 0)
+  jolt(g, d, f.id)
+  touchDoor(g, d).boards = 1
+  g.set(`board/${d.id}`, 1)
+  pound(g, f, foeOf(f.kind), d)
+  expect(
+    g.cues.filter((c) => c.name === 'creak' || c.name === 'pound').map((c) => c.source),
+  ).toEqual([f.id, f.id])
+  expect(g.cues.filter((c) => c.name === 'splinter').map((c) => c.source)).toEqual([undefined])
+})
+
 test('閉じた戸は蹴っても破れ、破れるまでの傷みが順に見える', () => {
   const { g, d } = shut()
   const looks = new Set<string>()

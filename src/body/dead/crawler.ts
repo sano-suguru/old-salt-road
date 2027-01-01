@@ -7,6 +7,7 @@ import type { Volumes } from '../core/volume.ts'
 import { drawn, type Drawn } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 import { fleshed } from './flesh.ts'
+import { stir } from './gait.ts'
 import { crawl, crawling } from './prone.ts'
 import { hunting, jolt, lunging, worn } from './risen.ts'
 import { shapes, type Frame, type Shape } from './shapes.ts'
@@ -55,6 +56,7 @@ export function crawler(out: Volumes, s: Subject, seconds: number, m: Puppet): D
     change(m, s.act?.name ?? 'live', 0.15)
     pose = ease(m, pose)
   }
+  if (s.quell !== undefined) pose = stir(pose, s.quell, s.seed)
   const dress = worn(garb.hues[variant]!, s)
   // 天井に張り付く間は上下が逆で、落ちる間に体を返す。
   const up = dead ? 0 : (s.aloft ?? 0),

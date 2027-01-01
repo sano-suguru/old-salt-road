@@ -48,6 +48,7 @@ const cue = (name: CueName, more: Partial<Cue> = {}): Cue => ({
   loud: 20,
   ...more,
 })
+const ring = (stuff: string) => cue('bell', { stuff })
 const clips = (c: Cue) => recipe(c).layers.map((l) => l.clip)
 const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0)
 const people = ['liese', 'till', 'jost', 'berta', 'mathis']
@@ -59,6 +60,15 @@ const regions =
   )
 
 describe('音の組み立て', () => {
+  it('塔の鐘が鳴り出す前の金具と綱は、音と字幕で区別がつく', () => {
+    expect(caption(ring('tug'))).toContain('金具')
+    expect(caption(ring('taut'))).toContain('綱')
+    expect(caption(ring('tower'))).toContain('鳴り響く')
+    expect(clips(ring('tug'))).toContain('chain')
+    expect(clips(ring('taut'))).toContain('bow')
+    expect(clips(ring('tower'))).toEqual(['toll', 'toll'])
+    expect(clips(ring('metal'))).toEqual(['handbell'])
+  })
   it('支えが切れる音を敵の腱と分け、崩れる音を両端で重ねない', () => {
     const snap = cue('tendon', { stuff: 'rope' })
     expect(busOf(snap, recipe(snap))).toBe('danger')
@@ -379,6 +389,31 @@ function desk() {
 }
 
 describe('鳴らす仕組み', () => {
+  it('鼓動で止まった個体の声と足音を途中で切り、同じ種類の隣の声と火の音は残す', () => {
+    const { sound, run } = desk(),
+      stopped = { ...here, quelled: new Set(['one']) },
+      one = { who: 'walker', source: 'one' },
+      two = { who: 'walker', source: 'two' }
+    run(1 / 30, () => [
+      cue('step', one),
+      cue('moan', { ...one, id: 'voice' }),
+      cue('moan', two),
+      cue('fire', { id: 'hearth' }),
+    ])
+    expect(sound.playing).toBe(4)
+    const lines = () => sound.captions().map((l) => l.text)
+    expect(lines()).toContain('引きずる足音')
+    expect(lines().filter((l) => l === 'うめき声')).toHaveLength(1)
+    run(1 / 30, () => [cue('growl', one)], stopped)
+    expect(sound.playing).toBe(2)
+    expect(lines()).not.toContain('引きずる足音')
+    expect(lines()).not.toContain('喉の奥の唸り声')
+    expect(lines()).toContain('うめき声')
+    expect(lines()).toContain('火の燃える音')
+    run(1 / 30, () => [cue('step', one)])
+    expect(sound.playing).toBe(3)
+    expect(lines()).toContain('引きずる足音')
+  })
   it('同時に鳴る数を抑え、混み合っても危険な音を残す', () => {
     const { sound, run } = desk()
     const kinds = Object.keys(creatures)

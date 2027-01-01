@@ -32,8 +32,14 @@ export type Fall = {
   // 崩れ始めた時と、終わった時の言葉。
   warned: string
   told: string
+  opened: string
   // 真下の洞から崩す時の印と、下にいる者に出す言葉。印が立つと、離れていても崩れ始める。
-  under?: { readonly flag: string; readonly warned: string; readonly told: string }
+  under?: {
+    readonly flag: string
+    readonly warned: string
+    readonly told: string
+    readonly opened: string
+  }
 }
 export type Piece = {
   part: string

@@ -68,10 +68,10 @@ function stir(g: Game, f: Foe, v: View, house: House) {
   return f.form['stir']
 }
 // 押された戸が、わずかに揺れる。
-export function jolt(g: Game, d: Door, by: string, how = 0.1) {
+export function jolt(g: Game, d: Door, source: string, how = 0.1) {
   const s = touchDoor(g, d)
   if (!s.open && s.hp > 0) s.swing = Math.max(s.swing ?? 0, how)
-  g.sound('creak', middle(d), 0, { by, far: 15, stuff: 'wood', vary: 0.2 })
+  g.sound('creak', middle(d), 0, { source, far: 15, stuff: 'wood', vary: 0.2 })
 }
 // 眠っている間に、灯りか血の匂いの漏れる戸。
 export function leak(g: Game) {
@@ -250,7 +250,7 @@ function lodge(g: Game, f: Foe, d: FoeDef, v: View): boolean {
         const swing = (n: number) => ((n / rate) * 0.45 + trait(f.seed, 31)) % 1
         for (const beat of [1, 5, 9])
           if (swing(g.tick - 1) < (beat / 12) * 0.42 && swing(g.tick) >= (beat / 12) * 0.42) {
-            g.sound('pound', middle(front), 0, { far: 36, stuff: 'wood', vary: 0.05 })
+            g.sound('pound', middle(front), 0, { source: f.id, far: 36, stuff: 'wood', vary: 0.05 })
             const s = touchDoor(g, front)
             s.swing = Math.max(s.swing ?? 0, 0.04)
           }

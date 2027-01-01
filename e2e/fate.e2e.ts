@@ -103,6 +103,40 @@ test('倒れると、同じ人が土地の入口で起き上がり、袋を取�
   await expect.poll(async () => (await hero(page)).bag).toEqual(old.bag)
   expect(bad).toEqual([])
 })
+test('楔をあと一打まで沈めて倒れると、死因の下に進み具合が出る', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page)
+  await page.evaluate(() => {
+    const { game } = window.app.play!
+    for (const s of game.site.seats) game.state.spent[s.id] = 1
+    game.state.foes = []
+    game.active = []
+    Object.assign(game.state.hero, { x: 583, y: 802.6, z: game.space.ground(0, 583, 802.6) })
+    game.set('stroke/field', 3)
+    game.set('sunk/field/3')
+  })
+  await expect(page.locator('.prompt')).toContainText('あと2回', { timeout: 30000 })
+  await page.keyboard.press('KeyE')
+  await page.waitForFunction(() => window.app.play!.game.flag('stroke/field') === 4)
+  await page.evaluate(() => {
+    const h = window.app.play!.game.state.hero
+    h.wounds.push({ kind: 'cut', part: 'body', grade: 1.5, since: 0, rot: 0 })
+    h.hp = 0.01
+  })
+  const lines = page.locator('.veil p')
+  await expect(lines).toHaveText(['傷の血が止まらず、倒れた', '楔は、あと一打で沈む'], {
+    timeout: 60000,
+  })
+  expect(
+    await lines.evaluateAll(
+      ([a, b]) => a!.getBoundingClientRect().bottom < b!.getBoundingClientRect().top,
+    ),
+  ).toBe(true)
+  await playing(page)
+  await expect(lines).toHaveCount(0)
+  expect(await page.evaluate(() => window.app.play!.game.flag('stroke/field'))).toBe(4)
+  expect(bad).toEqual([])
+})
 test('心臓を止めた後は同じ世界を歩け、選ぶ前のセーブからもやり直せる', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)

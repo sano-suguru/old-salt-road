@@ -9,7 +9,7 @@ import { drawn, type Drawn } from '../motion/human.ts'
 import { stride } from '../motion/step.ts'
 import type { Subject } from '../subject.ts'
 import { fleshed } from './flesh.ts'
-import { laid } from './gait.ts'
+import { laid, stir } from './gait.ts'
 import { hunting, lunging, worn } from './risen.ts'
 import { gore, grain, hot, pit, warm } from './rot.ts'
 import { shapes } from './shapes.ts'
@@ -171,6 +171,10 @@ export function paired(out: Volumes, s: Subject, seconds: number, m: Puppet): Dr
     const eased = ease(m, one)
     two.hands[1] = add(two.hands[1], [0, 0, (eased.hands[0][2] - one.hands[0][2]) * 0.5])
     one = eased
+  }
+  if (s.quell !== undefined) {
+    one = stir(one, s.quell, s.seed)
+    two = stir(two, s.quell, s.seed + 1)
   }
   const mine = worn(hers, s),
     other = worn(his, s)

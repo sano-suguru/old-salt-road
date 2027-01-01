@@ -87,16 +87,20 @@ float clear(int row,vec2 d,float blur,float lo,float hi){
  return free/7.;
 }
 // 近くの足元は背後でも分かる。高い屋根は手前の壁に隠れない。
-float seen(vec3 p,float blur){
+float seen(vec3 p,float blur,float least){
  vec2 d=p.xy-eye.xy;
  float r=max(length(d),.001),axis;
+ // 壁や葦は視界を狭める。距離だけで下限に届かなければ、遮りの表を読む必要はない。
+ float limit=smoothstep(gaze.w,gaze.w*gaze.z,r);
+ if(least>=limit)return least;
  float open=max(clear(${lampLimit},d,blur,.24,.42),smoothstep(.95,.6,r));
  if(p.z>eye.z+2.35)open=max(open,eye.w);
  // 葦の向こうは、目より低い所だけがぼんやり沈む。
  float grass=wall(${lampLimit + 1},d,axis);
  open*=1.-.62*smoothstep(-.4,2.6,axis-grass)*smoothstep(eye.z+3.,eye.z+1.6,p.z);
- return open*smoothstep(gaze.w,gaze.w*gaze.z,r);
+ return max(least,open*limit);
 }
+float seen(vec3 p,float blur){return seen(p,blur,0.);}
 // 火は、視界の倍の先でも見える。壁の向こうの火は見えない。
 float shines(vec3 p){
  vec2 d=p.xy-eye.xy;
@@ -109,13 +113,14 @@ float known(vec3 p,float open){
  return max(m.r,m.g*open*smoothstep(1.9,2.3,p.z-eye.z));
 }
 `
-export const lamping = `
+const sources = (pointsOnly: boolean) => `
 uniform vec4 lamps[${lampLimit}];
 uniform vec4 hues[${lampLimit}];
 // 光の届く下と上の高さと、遮る物の表の行。
 uniform vec3 storeys[${lampLimit}];
 uniform vec4 cones[${lampLimit}];
 uniform int lampCount;
+bool directed(int i){return ${pointsOnly ? 'false' : 'cones[i].w>0.'};}
 // 一方だけを照らす光。遠くまで弱まらず、縁と上の端だけがぼける。
 float shaft(int i,vec2 d,float z){
  float r=hues[i].w,far=length(d);
@@ -126,29 +131,36 @@ float shaft(int i,vec2 d,float z){
  return smoothstep(cones[i].z,cones[i].z+soft,edge)*smoothstep(storeys[i].y,storeys[i].y-1.4,z)*smoothstep(r,r*.8,far)*mix(1.,.6,far/r)*smoothstep(.12,.02,axis-stop);
 }
 float beam(int i,vec3 d,float z,float blur){
- if(cones[i].w>0.)return lamps[i].w*shaft(i,d.xy,z);
+ if(directed(i))return lamps[i].w*shaft(i,d.xy,z);
  float r=hues[i].w;
  float fall=1.-dot(d,d)/(r*r);
  if(fall<=0.||z<storeys[i].x||z>storeys[i].y)return 0.;
  return fall*fall*lamps[i].w*clear(int(storeys[i].z),d.xy,blur,.02,.12);
 }
 `
-// 濡れや波紋がない間だけ強さを定数にし、使わない処理をコンパイル時に省く。
-export function dry({
-  sky,
-  ripple,
-  heave,
-  taint,
-}: Pick<Shot, 'sky' | 'ripple' | 'heave' | 'taint'>) {
-  return sky.wet === 0 && sky.blood === 0 && !ripple && !heave && !taint
+export const lamping = sources(false)
+
+// 乾いた地上と地下でシェーダーを共用し、通路を抜けた直後に初回の準備で待たせない。
+export function modeFor(
+  s: Pick<Shot, 'sky' | 'ripple' | 'heave' | 'taint' | 'layer' | 'leaks' | 'sight'>,
+) {
+  if (s.sky.blood || s.ripple || s.heave || s.taint) return 'light'
+  const general = s.sky.wet ? 'light' : 'dry'
+  if (s.leaks || (s.sky.wet && (s.layer || s.sky.mist))) return general
+  const { count, cones, lamps } = s.sight
+  for (let i = 3; i < count * 4; i += 4) if (lamps[i]! > 0 && cones[i]) return general
+  return s.sky.wet ? 'rain' : 'points'
 }
 
-export const light = (dryGround: boolean) =>
-  version +
-  locate +
-  seeing +
-  lamping +
-  `
+// 使わない効果の強さを定数にし、その計算をコンパイル時に省く。
+export function light(mode: ReturnType<typeof modeFor>) {
+  const pointsOnly = mode === 'points' || mode === 'rain'
+  return (
+    version +
+    locate +
+    seeing +
+    sources(pointsOnly) +
+    `
 uniform sampler2D albedo,bearing,depth,moving;
 // 囲む者を抑える度合いと、主人公の輪郭を引く度合い。
 uniform vec2 pressed;
@@ -163,16 +175,17 @@ uniform float day;
 uniform vec3 fogColor;
 uniform vec4 night;
 uniform vec3 dim;
-uniform int cave;
+${mode === 'rain' ? 'const int cave=0;' : 'uniform int cave;'}
+${pointsOnly ? 'const ivec2 leaking=ivec2(0);' : 'uniform ivec2 leaking;'}
+${mode === 'rain' || mode === 'light' ? 'uniform float rainy;' : 'const float rainy=0.;'}
 ${
-  dryGround
-    ? `const float rainy=0.,blood=0.,rippling=0.;
+  mode !== 'light'
+    ? `const float blood=0.,rippling=0.;
 const vec4 ripple=vec4(0.),heave=vec4(0.),taint=vec4(0.);`
-    : `uniform float rainy,blood,rippling;
+    : `uniform float blood,rippling;
 uniform vec4 ripple,heave,taint;`
 }
 uniform vec3 quelled[4];
-uniform ivec2 leaking;
 uniform vec4 boards;
 uniform vec2 boardsAt;
 uniform vec4 leaks[${leakLimit}];
@@ -257,7 +270,13 @@ void main(){
   float t=mist.z,deep=b.x*4.;
   rough=smoothstep(.3,.05,abs(p.z));
   vec2 w=floor(p.xy*24.)/24.;
-  float h=swell(w,t,rough),u=h-swell(w+vec2(.12,0.),t,rough),v=h-swell(w+vec2(0.,.12),t,rough);
+  // 波の式が3か所に展開されないよう、中心と傾きを調べる2点を順に計算する。
+  vec3 wave=vec3(0.);
+  for(int i=0;i<3;i++){
+   vec2 q=i==0?w:i==1?w+vec2(.12,0.):w+vec2(0.,.12);
+   wave=vec3(wave.yz,swell(q,t,rough));
+  }
+  float h=wave.x,u=h-wave.y,v=h-wave.z;
   float lift=0.;
   vec3 spill=vec3(0.);
   if(heave.w>0.){
@@ -272,7 +291,8 @@ void main(){
   n=normalize(vec3(u*1.5,v*1.5,1.));
   // うねりの高さを数段の色に分け、いちばん高い所だけに細い波頭を引く。
   float band=floor(h*6.+(dust(w*24.)-.5)*.3)/6.;
-  crest=step(.42,roll(w*2.7+t*.15)*.6+roll(w*7.)*.4)*step(.0,h-mix(.75,.71,rough))*step(.012,abs(u)+abs(v))*rough;
+  if(rough>0.&&h>=mix(.75,.71,rough)&&abs(u)+abs(v)>=.012)
+   crest=step(.42,roll(w*2.7+t*.15)*.6+roll(w*7.)*.4)*rough;
   tile.rgb*=.62+band*.95;
   // 空の青をそのまま映すと、水が人物より鮮やかになる。
   tile.rgb+=mix(vec3(dot(skyColor,vec3(.35,.5,.15))),skyColor,.45)*(.05+.13*band*band);
@@ -290,12 +310,12 @@ void main(){
   }
   // 岸へ寄せて砕ける波。
   float foam=0.;
-  if(deep<1.5){
+  if(deep<1.5&&rough>0.){
    float tide=deep*2.6+t*.16+1.3*roll(w*.7)+.5*roll(w*2.6);
    float reachIn=rough*smoothstep(1.5,.0,deep);
    foam=reachIn*smoothstep(.2*reachIn,.0,fract(tide))*step(.34,roll(w*5.+t*.1));
-   foam=max(foam,smoothstep(.09,.0,deep)*mix(.35,.8,rough)*step(.3,roll(w*7.+t*.25)));
   }
+  if(deep<.09)foam=max(foam,smoothstep(.09,.0,deep)*mix(.35,.8,rough)*step(.3,roll(w*7.+t*.25)));
   tile.rgb=mix(tile.rgb,vec3(.62,.66,.64),clamp(foam+crest*.3,0.,.9)*(1.-blood));
   // 神の血は、沈んだ所ほど暗く赤く、盛り上がった所が金色に光る。
   if(taint.z>0.&&blood<.5){
@@ -337,9 +357,8 @@ void main(){
  }
  // 床と地面の影だけをぼかす。
  float blur=n.z>.6?.075:-.045;
- float view=seen(p,max(blur,0.));
  // 屋外の水面は地形を隠さないので、家の陰でも色を変えない。明るい扇形が水の上に出るのを防ぐ。
- if(water)view=max(view,.92*eye.w*(1.-cover));
+ float view=seen(p,max(blur,0.),water?.92*eye.w*(1.-cover):0.);
  // 低く切った手前の壁は、戸口や窓の筋を付けず、一様に沈める。
  if(cutting==1){
   float before=min(dot(nearA.xy,p.xy)-nearA.z,dot(nearB.xy,p.xy)-nearB.z);
@@ -365,7 +384,8 @@ void main(){
  float outer=mix(night.w,1.,open*open);
  vec3 lit=sunColor*direct+skyColor*outer*(.62+.38*n.z)*(1.-.35*walk)*(1.-.32*veil);
  float shine=dot(n,normalize(sunDir+toEye));
- vec3 spark=water?sunColor*direct*(crest*.22+.5*step(.985,shine)*step(.55,dust(floor(p.xy*24.)+floor(mist.z*3.)))):sunColor*direct*b.a*.5*step(.93,shine);
+ float glintSun=water&&shine>=.985?step(.55,dust(floor(p.xy*24.)+floor(mist.z*3.))):0.;
+ vec3 spark=water?sunColor*direct*(crest*.22+.5*glintSun):sunColor*direct*b.a*.5*step(.93,shine);
  // 水たまりは空の明るさを映す。
  if(pool>0.){
   // ゆっくり流れる雲と、縁に集まる光。
@@ -417,6 +437,7 @@ void main(){
  }
  // 遮りの表と同じ順で、届いた灯りから色を加える。
  float fire=0.,search=0.;
+ float haze=${mode === 'rain' ? '0.' : 'mist.x'};
  vec3 tint=fogColor*2.1+night.rgb*.12;
  if(lampCount>0)for(int i=0;i<lampCount;i++){
   if(distance(p.xy,lamps[i].xy)>=hues[i].w)continue;
@@ -424,8 +445,8 @@ void main(){
   if(power<=0.)continue;
   vec3 d=lamps[i].xyz-p;
   // 霧は人物の影を掛ける前の灯りで染める。
-  if(mist.x>0.)tint+=hues[i].rgb*power*.16;
-  if(cones[i].w>0.)search+=power;
+  if(haze>0.)tint+=hues[i].rgb*power*.16;
+  if(directed(i))search+=power;
   else fire+=power;
   // 人物は灯りを遮り、その向こうへ長い影を落とす。
   for(int j=0;j<bodyCount;j++){
@@ -443,7 +464,7 @@ void main(){
   // 炎に近い所は黄色く、遠ざかるほど赤く沈む。
   float warm=clamp(length(d)/hues[i].w,0.,1.);
   vec3 glowing=hues[i].rgb*mix(vec3(1.04,1.34,1.3),vec3(1.1,.95,.66),smoothstep(.12,.75,warm));
-  if(cones[i].w>0.){
+  if(directed(i)){
    // 床すれすれを進む光なので、床にも斜めに当たるものとして扱う。
    dir=normalize(vec3(d.xy/max(length(d.xy),.01),.7));
    glowing=hues[i].rgb;
@@ -465,7 +486,7 @@ void main(){
   power*=mix(1.,.8,step(tall,.2)*step(.4,n.z));
   // 水は灯りを散らさず、映すだけにする。
   lit+=hue*power*(.22+.95*max(0.,dot(n,dir)))*(water?mix(.22,.6,rough):1.);
-  if((damp>0.||water)&&n.z>.7&&cones[i].w==0.){
+  if((damp>0.||water)&&n.z>.7&&!directed(i)){
    // 灯りは、濡れた地面に手前へ伸びる筋として映る。
    float rise=max(d.z,.05)/toEye.z;
    vec2 miss=d.xy+toEye.xy*rise,away=normalize(toEye.xy);
@@ -537,11 +558,11 @@ void main(){
   else c*=1.-line*.75*border;
  }
  c+=edge*mix(.22,1.,slick)*(tile.rgb*.55+.1)*mix(vec3(.6,.85,1.35),vec3(.42,.45,.5),day);
- if(mist.x>0.){
+ if(haze>0.){
   // 足元を這う霧。灯りのそばでは、その色に染まる。
   vec2 w=p.xy*.17+vec2(mist.z*.05,-mist.z*.03);
   float bank=sin(w.x*1.3+sin(w.y*1.7+mist.z*.04))+sin(w.y*2.1+1.7*sin(w.x*.9))+.5*sin(w.x*3.7+w.y*2.9+mist.z*.09);
-  float veil=mist.x*smoothstep(-.4,2.1,bank)*exp(-max(tall,0.)*.75)*smoothstep(2.5,9.,r);
+  float veil=haze*smoothstep(-.4,2.1,bank)*exp(-max(tall,0.)*.75)*smoothstep(2.5,9.,r);
   c=mix(c,tint,min(veil,.9));
  }
  float air=1.-exp(-r*fog);
@@ -581,6 +602,8 @@ void main(){
  outputColor=vec4(mix(mix(past,c,view),beyond,eye.w*smoothstep(22.,31.,far)),1.);
 }
 `
+  )
+}
 // 不動の面の日影を、日差しが動いた時や背景がずれた時に求め直す。
 export const shade = (shading: string) =>
   version +

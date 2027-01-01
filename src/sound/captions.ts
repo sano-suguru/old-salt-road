@@ -350,8 +350,11 @@ const own = new Set<CueName>([
   'chew',
 ])
 
-// 戸を打つ相手の材で、言い方だけを変える。
+// 同じ種類の音でも、鳴った場所や物で言い分ける。
 const struck: Record<string, Partial<Record<CueName, string>>> = {
+  tug: { bell: '金具が擦れ、鐘が小さく鳴る音' },
+  taut: { bell: '綱が張り、鐘が低く唸る音' },
+  tower: { bell: '塔の鐘が鳴り響く音' },
   glass: { pound: '窓を叩く音', crash: '窓の破れる音' },
   metal: { pound: '鉄の戸を叩く音' },
   plank: { pound: '板を叩く音' },
@@ -389,7 +392,7 @@ export type Line = {
   // 近さ（0〜1）
   near: number
 }
-type Entry = Line & { danger: number; left: number }
+type Entry = Line & { danger: number; left: number; source: string | undefined }
 const sector = (turn: number) => ((Math.round((turn / Math.PI) * 4) % 8) + 8) % 8
 
 // 音声を開いていなくても動く、直前に聞こえた音の控え。
@@ -402,25 +405,33 @@ export class Log {
     // 危険のない遠い音は、文字にすると危険な音を埋もれさせる。
     if (risk < 0.2 && at.gain < 0.16) return
     const left = risk >= 0.6 ? 2.6 : 1.8
-    const held = this.#lines.find((l) => l.text === text && sector(l.turn) === sector(at.turn))
+    const { source } = cue
+    const held = this.#lines.find(
+      (l) => l.source === source && l.text === text && sector(l.turn) === sector(at.turn),
+    )
     if (held) {
       Object.assign(held, { turn: at.turn, near: Math.max(at.near, held.near * 0.9), left })
       return
     }
-    this.#lines.push({ text, turn: at.turn, near: at.near, danger: risk, left })
+    this.#lines.push({ text, turn: at.turn, near: at.near, danger: risk, left, source })
   }
-  tick(dt: number) {
+  tick(dt: number, quelled?: ReadonlySet<string>) {
     for (const l of this.#lines) l.left -= dt
-    this.#lines = this.#lines.filter((l) => l.left > 0)
+    this.#lines = this.#lines.filter((l) => l.left > 0 && !(l.source && quelled?.has(l.source)))
   }
   clear() {
     this.#lines = []
   }
   // 危険な音、近い音の順に、読み切れる数だけ返す。
   read(most = 5): Line[] {
-    return this.#lines
-      .toSorted((a, b) => b.danger - a.danger || b.near - a.near)
-      .slice(0, most)
-      .map(({ text, turn, near }) => ({ text, turn, near }))
+    const lines: Line[] = []
+    // 同じ方角の同じ声も、一人だけ鼓動で止まることがある。表示するときにまとめる。
+    const ordered = this.#lines.toSorted((a, b) => b.danger - a.danger || b.near - a.near)
+    for (const { text, turn, near } of ordered) {
+      if (lines.length >= most) break
+      if (!lines.some((l) => l.text === text && sector(l.turn) === sector(turn)))
+        lines.push({ text, turn, near })
+    }
+    return lines
   }
 }

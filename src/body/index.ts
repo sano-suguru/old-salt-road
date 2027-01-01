@@ -1,3 +1,4 @@
+import { wrap } from '../core/math.ts'
 import { harvest, stock, type Goods } from './core/carvings.ts'
 import { birth, type Puppet } from './core/puppet.ts'
 import { Volumes } from './core/volume.ts'
@@ -76,7 +77,9 @@ export class Cast {
     }
     const body = bodies[s.kind]
     if (!body) throw new Error(`体の種類 ${s.kind} がない`)
-    return body.draw(out, s, seconds, m)
+    // 歩みや仕事の手を止めても、体は鼓動に向く。背後からの攻撃の判定と向きを合わせる。
+    if (s.quell !== undefined && Math.abs(wrap(s.facing - m.angle)) > 1e-6) m.angle = s.facing
+    return body.draw(out, s, s.quell === undefined ? seconds : m.time, m)
   }
   // いなくなった者の記憶を捨てる。
   forget(id: string) {

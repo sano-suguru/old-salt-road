@@ -203,9 +203,10 @@ it('透かして見せる地面は、その範囲に届く変化だけで捨て�
 })
 
 it('主人公だけを透かす範囲に余白を残し、同じ位置でも広く透かす時は描き直す', () => {
-  const { b, gl, fill } = setup()
+  const { b, gl, fill, draw } = setup()
   gl.disable.mockClear()
-  Object.assign(b, { shadeBare: vi.fn() })
+  const shadeBare = vi.fn()
+  Object.assign(b, { shadeBare })
   const plane = [0, 1, 0] as const
   const uncover = (x: number, wide: boolean) =>
     b.uncover(
@@ -228,6 +229,15 @@ it('主人公だけを透かす範囲に余白を残し、同じ位置でも広�
     )
   uncover(0, false)
   expect(gl.scissor).toHaveBeenLastCalledWith(78, 78, 164, 164)
+  gl.scissor.mockClear()
+  b.stale = true
+  draw(1.3)
+  expect(shadeBare).toHaveBeenCalledTimes(2)
+  expect(gl.scissor).toHaveBeenLastCalledWith(78, 78, 164, 164)
+  expect(gl.disable.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+    shadeBare.mock.invocationCallOrder.at(-1)!,
+  )
+  gl.disable.mockClear()
   uncover(13, false)
   expect(fill).toHaveBeenCalledTimes(1)
   uncover(14, false)
@@ -235,5 +245,5 @@ it('主人公だけを透かす範囲に余白を残し、同じ位置でも広�
   uncover(14, true)
   expect(fill).toHaveBeenCalledTimes(3)
   expect(gl.scissor).toHaveBeenLastCalledWith(0, 0, 320, 320)
-  expect(gl.disable).toHaveBeenCalledTimes(3)
+  expect(gl.disable).toHaveBeenCalledTimes(2)
 })
