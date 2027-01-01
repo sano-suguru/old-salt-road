@@ -11,7 +11,8 @@ test('初夜の塔は三本目で綱が張り、もう一本汲むと鐘が鳴�
     game.active = []
     game.state.time = 19.2
     game.set('tapDrawn', 2)
-    Object.assign(game.state.hero, { x: 458.95, y: 229.45, z: 11, facing: -Math.PI / 2 })
+    // 左手の石柱には届かず、汲み口だけに手が届く位置で待つ。
+    Object.assign(game.state.hero, { x: 459.7, y: 229.6, z: 11, facing: -2 })
   })
   const pump = page.locator('.prompt .on')
   await expect(pump).toContainText('血を瓶に汲む', { timeout: 30000 })
