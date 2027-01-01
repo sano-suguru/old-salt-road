@@ -190,7 +190,8 @@ export function think(g: Game) {
     f.poise = Math.max(0, f.poise - (d.poise * 0.22) / rate)
     if (f.form['pain']) f.form['pain'] *= 0.9
     const v = sense(g, f, d)
-    const released = quellLeft(g, f, g.tick - 1) === 1
+    const released = f.layer === state.hero.layer && quellLeft(g, f, g.tick - 1) === 1
+    if (released && (!nearest || dist(f, state.hero) < dist(nearest, state.hero))) nearest = f
     const before = g.cues.length
     delete f.form['heed']
     // 天井でよろめいた者は、手を離して落ちる。
@@ -245,17 +246,19 @@ export function think(g: Game) {
     if (f.kind === 'bowel') giants.writhe(g, f)
     if (d.size === 'human' && isDead(f.kind) && !quellLeft(g, f)) tread(g, f)
     follow(g, f)
-    if (released && !f.form['heed'] && f.layer === state.hero.layer) {
-      // こちらに気づいて息をつく者も含め、同時に動き出すうち最も近い一人だけを聞かせる。
+    if (released) {
+      // 昼の死者が同時にこちらに気づいても、動き出す合図と息が重ならないようにする。
       for (let i = g.cues.length - 1; i >= before; i--) {
         const c = g.cues[i]!
         if (c.name === 'breath' && c.source === f.id) g.cues.splice(i, 1)
       }
-      if (!nearest || dist(f, state.hero) < dist(nearest, state.hero)) nearest = f
     }
   }
-  if (nearest)
-    g.sound('breath', nearest, 0, { who: nearest.kind, far: 10, vary: trait(nearest.seed, 3) })
+  // 真上で息を止めているなら、落ちる前の静けさを優先する。
+  if (nearest && !nearest.form['still']) {
+    const p = nearest.aloft ? { ...nearest, z: nearest.z + nearest.aloft } : nearest
+    g.sound('breath', p, 0, { who: nearest.kind, far: 10, vary: trait(nearest.seed, 3) })
+  }
   part(g)
   runBand(g)
 }

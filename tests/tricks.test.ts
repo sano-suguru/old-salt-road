@@ -121,6 +121,25 @@ describe('餌', () => {
   })
 })
 describe('天井に張り付いた死者', () => {
+  it('鼓動が解けたら、遠くの歩く死者より近い天井の死者から息が聞こえる', () => {
+    const { g, f } = lay()
+    const other = put(g, 'walker', 4, 0, hunting(g))
+    order(g, { do: 'quell' }, 23)
+    const end = f.form['quelled']!
+    expect(other.form['quelled']).toBe(end)
+    const { cues } = run(g, end - g.tick, { crouch: true })
+    expect(f.form['up']).toBe(1)
+    expect(cues.filter((c) => c.name === 'breath')).toEqual([
+      expect.objectContaining({ source: f.id, z: f.z + f.aloft! }),
+    ])
+  })
+  it('鼓動が解けた時に真上で息を止める死者は、落ちる前の合図だけを出す', () => {
+    const { g, f } = lay()
+    order(g, { do: 'quell' }, 23)
+    Object.assign(g.state.hero, { x: f.x, y: f.y })
+    const { cues } = run(g, f.form['quelled']! - g.tick)
+    expect(cues.filter((c) => c.source === f.id).map((c) => c.name)).toEqual(['hush'])
+  })
   it('歩く者の真上まで這い、息を止めてから落ちて襲う', () => {
     const { g, f, r } = lay()
     expect(f.aloft).toBeGreaterThan(1.8)
