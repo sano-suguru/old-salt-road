@@ -25,6 +25,7 @@ const all: Readonly<Record<string, Brittle>> = {
   workbench: { hard: 80, left: ['brokenLegs', 1.1], plank: 1 },
   loom: { hard: 45, left: ['brokenLegs', 1.1], plank: 0.4 },
   spinningWheel: { hard: 20, left: ['brokenLegs', 0.7] },
+  herbRack: { hard: 30, left: ['brokenLegs', 1] },
   dryingRack: { hard: 30, left: ['brokenLegs', 1] },
   weaponRack: { hard: 45, left: ['brokenLegs', 1], plank: 0.4 },
   shelf: { hard: 45, left: ['brokenSlats', 1.1], plank: 0.7 },

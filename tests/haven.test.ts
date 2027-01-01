@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { aimWord } from '../src/ui/words.ts'
 import { doorState, middle, setDoor } from '../src/sim/doors.ts'
+import { gather } from '../src/sim/lamps.ts'
+import { breakable, smash } from '../src/sim/smash.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, rate, type ClassId } from '../src/sim/state.ts'
 import { hunting, order, put, run, village } from './sim-arena.ts'
@@ -29,6 +31,17 @@ function flee(cls: ClassId = 'robber', time = night) {
   return { g, h, front, back, chase }
 }
 describe('リーゼの家へ逃げ込む', () => {
+  it('薬草の干し台も壊せて、壊すと灯りが消える', () => {
+    const { g } = flee()
+    const rack = g.site.items.find((item) => item.part === 'herbRack')!
+    expect(breakable(g, rack)).toBe(true)
+    const lit = () => g.lamps.some((l) => l.item === rack.id)
+    gather(g)
+    expect(lit()).toBe(true)
+    expect(smash(g, rack, 30)).toBe(true)
+    gather(g)
+    expect(lit()).toBe(false)
+  })
   it('窓と薬草を目印に案内し、薬師がいなくなると小瓶の音もやむ', () => {
     const { g, h, front } = flee()
     g.set('been/village')

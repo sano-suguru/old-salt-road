@@ -34,7 +34,7 @@ import { leaks } from './below.ts'
 import { Figments } from './figments.ts'
 import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
-import { hush, pulses, taint, wells } from './welling.ts'
+import { hush, pulses, taint, wedges, wells } from './welling.ts'
 import { airs, evening } from './airs.ts'
 import { between, elsaSubject, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
@@ -217,6 +217,10 @@ export class Scene {
       this.stage.prepare(p.x, p.y, p.layer)
       return
     }
+    // 徒歩で来たときも、一打で楔の形が切り替わる前に次の形を用意する。
+    for (const w of wedges(g))
+      if (w.layer === hero.layer && dist(w, hero) < 12 && !g.flag(`stake/${w.id}`))
+        this.stage.preparePart(looseStakes[g.flag(`stroke/${w.id}`) + 1] ?? 'stakeDriven')
     // 舟は行き先が多く、着くまでに暗い間があるので、選ばれてから頼む。
     for (const { a, b, hours } of g.site.passages)
       for (const [from, to] of hours
