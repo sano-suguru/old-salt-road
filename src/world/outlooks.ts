@@ -12,15 +12,6 @@ export type View = {
   moon: { x: number; y: number }
 }
 export const outlooks = {
-  // 村の見張り台。古戦場から城塞まで、東をひと目に見る。
-  village: {
-    eye: { x: 436, y: 210, z: 58 },
-    turn: 0.67,
-    focal: 262,
-    horizon: 150,
-    first: 22,
-    moon: { x: 470, y: 34 },
-  },
   // 古戦場の丘。すぐ脇に楔が立ち、北東の低い土地を見渡す。
   field: {
     eye: { x: 576.4, y: 813.6, z: 50 },
@@ -40,7 +31,78 @@ export const outlooks = {
     moon: { x: 150, y: 96 },
   },
 } as const satisfies Record<string, View>
-export type OutlookId = keyof typeof outlooks
+// 村の見張り台の絵を塗り分ける時刻。朝夕は、夜と昼の間に挟む。
+export const hours = ['Night', 'Dawn', 'Day', 'Dusk'] as const
+// 村の見張り台からの眺め。村の屋根が入る低さから、古戦場から城塞まで東をひと目に見る。どの時刻も同じ構図。
+export const tower = {
+  eye: { x: 436, y: 210, z: 32 },
+  turn: 0.67,
+  focal: 262,
+  horizon: 142,
+  // 都のアーチの後ろに懸かる月。昼は、ここに雲越しの日がある。r は半径（画素）。
+  moon: { x: 224, y: 97, r: 33 },
+  // 骨のアーチの、形の1が当たる長さ（m）。
+  rib: { size: 58 },
+  // 楔の高さ（画素）。
+  stake: 32,
+  // 神の血の光が都から走る速さ（m/秒）と、記録する時の1段あたりの距離（m）。
+  blood: { speed: 800, step: 4.8 },
+  // 手前の村と、その先の野を分ける距離（m）。間に霧が流れる。
+  cuts: [72, 330],
+  // 鉱山の竪穴の口。楔は地下にあり、ここから光だけが漏れる。
+  adit: { x: 1022, y: 495.2 },
+  // 手前の手すりと主人公。k は1 mの画素数、rail は手すりの行、hero は主人公の列、gaze は首の向き。
+  front: { k: 112, tilt: 0.2, rail: 298, hero: 418, gaze: -0.5 },
+  // 奥から順に、霧の中心の行、上下の幅、横のちぎれ方、濃さ、時刻ごとの色、1秒に流れる画素。
+  fogs: [
+    {
+      row: 143,
+      up: 18,
+      down: 16,
+      thin: 15,
+      lump: 1.5,
+      thick: 0.9,
+      inks: [
+        [112, 117, 131],
+        [176, 156, 160],
+        [206, 200, 184],
+        [168, 134, 118],
+      ],
+      drift: 1.1,
+    },
+    {
+      row: 165,
+      up: 20,
+      down: 22,
+      thin: 13,
+      lump: 1.9,
+      thick: 0.85,
+      inks: [
+        [88, 93, 110],
+        [138, 130, 142],
+        [176, 179, 172],
+        [126, 110, 110],
+      ],
+      drift: 1.9,
+    },
+    {
+      row: 205,
+      up: 26,
+      down: 32,
+      thin: 17,
+      lump: 1.6,
+      thick: 0.7,
+      inks: [
+        [60, 65, 82],
+        [100, 100, 114],
+        [150, 155, 144],
+        [92, 86, 92],
+      ],
+      drift: 3.1,
+    },
+  ],
+} as const
+export type OutlookId = 'village' | keyof typeof outlooks
 export const outlookOf = (post: string): OutlookId => {
   const id = post.split('/')[1] ?? ''
   return id === 'field' || id === 'flower' ? id : 'village'

@@ -8,7 +8,7 @@
     "studio": "node tools/director/studio.ts",
     "trailer": "node tools/director/main.ts",
     "playtest": "node tools/playtest/main.ts",
-    "art": "node tools/bake.ts && node tools/icons.ts && node tools/isle.ts && node tools/vista.ts && node tools/wake.ts",
+    "art": "node tools/bake.ts && node tools/icons.ts && node tools/isle.ts && node tools/vista.ts && node tools/tower.ts && node tools/wake.ts",
     "build": "pnpm art && vite build",
     "fonts": "node scripts/glyphs.ts",
     "typecheck": "tsc --noEmit",

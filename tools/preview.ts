@@ -41,130 +41,137 @@ function invert(m: readonly number[]) {
   ]
 }
 export type Light = { night?: boolean; ground?: boolean; back?: number }
-// 1枚の絵。中央の足元が (cx, cy) に来る。
-export function render(
+type Axis = readonly [number, number, number]
+// 視線を断面の座標へ移し、升を順に進む。
+function cast(
+  shapes: readonly Shape[],
+  dir: Axis,
+  right: Axis,
+  down: Axis,
+  W: number,
+  H: number,
+  ox: number,
+  oy: number,
+  scale: number,
+  write: (at: number, t: number, s: Shape, i: number, face: number) => void,
+) {
+  const pixel = new Float32Array(7)
+  for (const s of shapes) {
+    const n = invert(s.m)
+    let x0 = 1e9,
+      x1 = -1e9,
+      y0 = 1e9,
+      y1 = -1e9
+    for (let q = 0; q < 8; q++) {
+      const a = q & 1 ? s.w : 0,
+        b = q & 2 ? s.d : 0,
+        c = q & 4 ? s.h : 0
+      const p = three((j) => s.m[j]! * a + s.m[j + 3]! * b + s.m[j + 6]! * c + s.m[j + 9]!)
+      const u = (p[0] * right[0] + p[1] * right[1] + p[2] * right[2]) * scale + ox,
+        v = (p[0] * down[0] + p[1] * down[1] + p[2] * down[2]) * scale + oy
+      x0 = Math.min(x0, u)
+      x1 = Math.max(x1, u)
+      y0 = Math.min(y0, v)
+      y1 = Math.max(y1, v)
+    }
+    // invert は行と列が入れ替わった並びで返すので、読み方を合わせる。
+    const L = (v: readonly number[]) => {
+      const r = [
+        n[0]! * v[0]! + n[3]! * v[1]! + n[6]! * v[2]!,
+        n[1]! * v[0]! + n[4]! * v[1]! + n[7]! * v[2]!,
+        n[2]! * v[0]! + n[5]! * v[1]! + n[8]! * v[2]!,
+      ]
+      return r
+    }
+    const D = L(dir)
+    for (let j = 0; j < 3; j++) if (Math.abs(D[j]!) < 1e-7) D[j] = 1e-7
+    for (let py = Math.max(0, Math.floor(y0)); py < Math.min(H, Math.ceil(y1)); py++)
+      for (let px = Math.max(0, Math.floor(x0)); px < Math.min(W, Math.ceil(x1)); px++) {
+        const u = (px + 0.5 - ox) / scale,
+          v = (py + 0.5 - oy) / scale
+        const world = [0, 1, 2].map(
+          (j) => right[j]! * u + down[j]! * v - dir[j]! * 60 - s.m[j + 9]!,
+        )
+        const O = L(world)
+        let t0 = -1e9,
+          t1 = 1e9,
+          face = 0
+        const size = [s.w, s.d, s.h]
+        for (let j = 0; j < 3; j++) {
+          const a = -O[j]! / D[j]!,
+            b = (size[j]! - O[j]!) / D[j]!
+          const lo = Math.min(a, b)
+          if (lo > t0) {
+            t0 = lo
+            face = j
+          }
+          t1 = Math.min(t1, Math.max(a, b))
+        }
+        if (t0 >= t1) continue
+        const c = three((j) =>
+          Math.max(0, Math.min(size[j]! - 1, Math.floor(O[j]! + D[j]! * (t0 + 1e-5)))),
+        )
+        let [i, jj, kk] = c,
+          t = t0
+        const go = D.map(Math.sign)
+        const next = [0, 1, 2].map((j) => (c[j]! + (go[j]! > 0 ? 1 : 0) - O[j]!) / D[j]!),
+          leap = D.map((q) => Math.abs(1 / q))
+        for (;;) {
+          const at = i + (jj + kk * s.d) * s.w
+          if (s.read(at, pixel)) {
+            write(px + py * W, t, s, at, face)
+            break
+          }
+          if (next[0]! < next[1]! && next[0]! < next[2]!) {
+            t = next[0]!
+            next[0]! += leap[0]!
+            i += go[0]!
+            face = 0
+            if (i < 0 || i >= s.w) break
+          } else if (next[1]! < next[2]!) {
+            t = next[1]!
+            next[1]! += leap[1]!
+            jj += go[1]!
+            face = 1
+            if (jj < 0 || jj >= s.d) break
+          } else {
+            t = next[2]!
+            next[2]! += leap[2]!
+            kk += go[2]!
+            face = 2
+            if (kk < 0 || kk >= s.h) break
+          }
+        }
+      }
+  }
+}
+// 1枚の絵の画素ごとの、手前の面までの奥行き、色、向き、光るかどうか。中央の足元が (cx, cy) に来る。
+// pitch は見下ろす角度。省くと、ゲームと同じ35°。
+export function trace(
   shapes: readonly Shape[],
   w: number,
   h: number,
   k: number,
   angle: number,
-  { night = false, ground = true, back = night ? 0x14151f : 0x55564f }: Light = {},
-  cx = w / 2,
-  cy = h * 0.75,
+  cx: number,
+  cy: number,
+  pitch = (35 * Math.PI) / 180,
 ) {
   const cosA = Math.cos(angle),
-    sinA = Math.sin(angle)
+    sinA = Math.sin(angle),
+    sinP = Math.sin(pitch),
+    cosP = Math.cos(pitch)
   const depth = new Float32Array(w * h).fill(-1e9),
     color = new Float32Array(w * h * 3),
     normal = new Float32Array(w * h * 3),
+    // 0は空、1は面、2は自ら光る面。
     lit = new Uint8Array(w * h)
   const pixel = new Float32Array(7)
-  // 視線を断面の座標へ移し、升を順に進む。
-  const cast = (
-    dir: readonly [number, number, number],
-    right: readonly [number, number, number],
-    down: readonly [number, number, number],
-    W: number,
-    H: number,
-    ox: number,
-    oy: number,
-    scale: number,
-    write: (at: number, t: number, s: Shape, i: number, face: number) => void,
-  ) => {
-    for (const s of shapes) {
-      const n = invert(s.m)
-      let x0 = 1e9,
-        x1 = -1e9,
-        y0 = 1e9,
-        y1 = -1e9
-      for (let q = 0; q < 8; q++) {
-        const a = q & 1 ? s.w : 0,
-          b = q & 2 ? s.d : 0,
-          c = q & 4 ? s.h : 0
-        const p = three((j) => s.m[j]! * a + s.m[j + 3]! * b + s.m[j + 6]! * c + s.m[j + 9]!)
-        const u = (p[0] * right[0] + p[1] * right[1] + p[2] * right[2]) * scale + ox,
-          v = (p[0] * down[0] + p[1] * down[1] + p[2] * down[2]) * scale + oy
-        x0 = Math.min(x0, u)
-        x1 = Math.max(x1, u)
-        y0 = Math.min(y0, v)
-        y1 = Math.max(y1, v)
-      }
-      // invert は行と列が入れ替わった並びで返すので、読み方を合わせる。
-      const L = (v: readonly number[]) => {
-        const r = [
-          n[0]! * v[0]! + n[3]! * v[1]! + n[6]! * v[2]!,
-          n[1]! * v[0]! + n[4]! * v[1]! + n[7]! * v[2]!,
-          n[2]! * v[0]! + n[5]! * v[1]! + n[8]! * v[2]!,
-        ]
-        return r
-      }
-      const D = L(dir)
-      for (let j = 0; j < 3; j++) if (Math.abs(D[j]!) < 1e-7) D[j] = 1e-7
-      for (let py = Math.max(0, Math.floor(y0)); py < Math.min(H, Math.ceil(y1)); py++)
-        for (let px = Math.max(0, Math.floor(x0)); px < Math.min(W, Math.ceil(x1)); px++) {
-          const u = (px + 0.5 - ox) / scale,
-            v = (py + 0.5 - oy) / scale
-          const world = [0, 1, 2].map(
-            (j) => right[j]! * u + down[j]! * v - dir[j]! * 60 - s.m[j + 9]!,
-          )
-          const O = L(world)
-          let t0 = -1e9,
-            t1 = 1e9,
-            face = 0
-          const size = [s.w, s.d, s.h]
-          for (let j = 0; j < 3; j++) {
-            const a = -O[j]! / D[j]!,
-              b = (size[j]! - O[j]!) / D[j]!
-            const lo = Math.min(a, b)
-            if (lo > t0) {
-              t0 = lo
-              face = j
-            }
-            t1 = Math.min(t1, Math.max(a, b))
-          }
-          if (t0 >= t1) continue
-          const c = three((j) =>
-            Math.max(0, Math.min(size[j]! - 1, Math.floor(O[j]! + D[j]! * (t0 + 1e-5)))),
-          )
-          let [i, jj, kk] = c,
-            t = t0
-          const go = D.map(Math.sign)
-          const next = [0, 1, 2].map((j) => (c[j]! + (go[j]! > 0 ? 1 : 0) - O[j]!) / D[j]!),
-            leap = D.map((q) => Math.abs(1 / q))
-          for (;;) {
-            const at = i + (jj + kk * s.d) * s.w
-            if (s.read(at, pixel)) {
-              write(px + py * W, t, s, at, face)
-              break
-            }
-            if (next[0]! < next[1]! && next[0]! < next[2]!) {
-              t = next[0]!
-              next[0]! += leap[0]!
-              i += go[0]!
-              face = 0
-              if (i < 0 || i >= s.w) break
-            } else if (next[1]! < next[2]!) {
-              t = next[1]!
-              next[1]! += leap[1]!
-              jj += go[1]!
-              face = 1
-              if (jj < 0 || jj >= s.d) break
-            } else {
-              t = next[2]!
-              next[2]! += leap[2]!
-              kk += go[2]!
-              face = 2
-              if (kk < 0 || kk >= s.h) break
-            }
-          }
-        }
-    }
-  }
   // 奥へ向かう視線、画面の右、画面の下。
-  const dir = [-sinA * cosB, -cosA * cosB, -sinB] as const,
+  const dir = [-sinA * cosP, -cosA * cosP, -sinP] as const,
     right = [cosA, -sinA, 0] as const,
-    down = [sinA * sinB, cosA * sinB, -cosB] as const
-  cast(dir, right, down, w, h, cx, cy, k, (at, t, s, i, face) => {
+    down = [sinA * sinP, cosA * sinP, -cosP] as const
+  cast(shapes, dir, right, down, w, h, cx, cy, k, (at, t, s, i, face) => {
     if (-t <= depth[at]!) return
     depth[at] = -t
     s.read(i, pixel)
@@ -188,6 +195,19 @@ export function render(
     normal.set([x / q, y / q, z / q], at * 3)
     lit[at] = pixel[6]! ? 2 : 1
   })
+  return { depth, color, normal, lit, dir, right, down }
+}
+export function render(
+  shapes: readonly Shape[],
+  w: number,
+  h: number,
+  k: number,
+  angle: number,
+  { night = false, ground = true, back = night ? 0x14151f : 0x55564f }: Light = {},
+  cx = w / 2,
+  cy = h * 0.75,
+) {
+  const { depth, color, normal, lit, dir, right, down } = trace(shapes, w, h, k, angle, cx, cy)
   if (ground)
     for (let py = 0; py < h; py++)
       for (let px = 0; px < w; px++) {
@@ -217,7 +237,7 @@ export function render(
   const M = 900,
     ms = Math.min(40, k)
   const shade = new Float32Array(M * M).fill(1e9)
-  cast([-S[0], -S[1], -S[2]], sr, sd, M, M, M / 2, M / 2, ms, (at, t) => {
+  cast(shapes, [-S[0], -S[1], -S[2]], sr, sd, M, M, M / 2, M / 2, ms, (at, t) => {
     if (t < shade[at]!) shade[at] = t
   })
   const out = new Uint8Array(w * h * 3)
@@ -291,9 +311,15 @@ export function sheet(
   save(file, W, H, out)
 }
 const inks = tones()
-// 部品を焼いた断面を描く形へ直す。cut より上は切り落とす。
-export function shapeOf(p: Part, row = 0, cut = Infinity, turn = 0, x = 0, y = 0): Shape[] {
-  const { bricks, origin } = bake(p.lo, p.hi, p.form, p.growth, p.slack, p.detail)
+// 部品をその場で刻み、描く形へ直す。
+export const shapeOf = (p: Part, ...rest: Rest) =>
+  shaped(bake(p.lo, p.hi, p.form, p.growth, p.slack, p.detail), ...rest)
+type Rest = [row?: number, cut?: number, turn?: number, x?: number, y?: number]
+// 刻んだ断面を描く形へ直す。cut より上は切り落とす。
+export function shaped(
+  { bricks, origin }: ReturnType<typeof bake>,
+  ...[row = 0, cut = Infinity, turn = 0, x = 0, y = 0]: Rest
+): Shape[] {
   const c = Math.cos(turn) * cell,
     s = Math.sin(turn) * cell
   return bricks.flatMap((b) => {

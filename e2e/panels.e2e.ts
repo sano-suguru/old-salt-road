@@ -252,25 +252,30 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
 test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動が止まると消える', async () => {
   const seen = await page.evaluate(async () => {
     const { Outlook } = await import('../src/view/vista.ts'),
+      { Tower } = await import('../src/view/tower.ts'),
+      views = { village: new Tower(), field: new Outlook('field'), flower: new Outlook('flower') },
       out: { id: string; near: number; far: number; still: number }[] = []
-    for (const id of ['village', 'field', 'flower'] as const) {
-      const view = new Outlook(id)
+    for (const [id, view] of Object.entries(views)) {
       // oxlint-disable-next-line no-await-in-loop -- 眺めを1つずつ読む。
       await view.load('/')
-      const { x, y } = view.marks.find((m) => m.id === 'city')!
+      const { x, y } = view.places().find((m) => m.id === 'city')!
       // 血の筋だけが変わるように、楔をすべて打った後の赤い画素を比べる。
       const shot = (seconds: number, still = false) => {
-        const far = { day: 0, driven: view.marks.map((m) => m.id), open: false, still }
-        view.draw(far, seconds, 1)
+        const driven = view.places().map((m) => m.id),
+          far = { day: 0, dawn: false, driven, open: false, still }
+        view.draw(far, seconds, 1, 'knight')
         return view.canvas.getContext('2d')!.getImageData(0, 0, 640, 360).data
       }
       const none = shot(0, true)
+      // 霧や鳥は止まらないので、明るさではなく赤みを比べる。
+      const redder = (d: Uint8ClampedArray, i: number) =>
+        d[i]! - d[i + 2]! - none[i]! + none[i + 2]! - 30
       const spread = (seconds: number) => {
         const now = shot(seconds)
         let sum = 0,
           all = 0
         for (let i = 0; i < now.length; i += 4) {
-          const v = Math.max(0, now[i]! - none[i]! - 60)
+          const v = Math.max(0, redder(now, i))
           sum += v * Math.hypot(((i / 4) % 640) - x, Math.floor(i / 2560) - y)
           all += v
         }
@@ -278,7 +283,7 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
       }
       const quiet = shot(0.9, true)
       let still = 0
-      for (let i = 0; i < quiet.length; i++) still = Math.max(still, quiet[i]! - none[i]!)
+      for (let i = 0; i < quiet.length; i += 4) still = Math.max(still, redder(quiet, i))
       out.push({ id, near: spread(1), far: spread(1.7), still })
     }
     return out
@@ -288,6 +293,138 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
     expect(v.far, v.id).toBeGreaterThan(v.near * 1.3)
     expect(v.still, v.id).toBe(0)
   }
+})
+test('村の眺めでは、昼も夜も打つ前の楔と坑口だけが赤く、後ろ姿はクラスで変わる', async () => {
+  const seen = await page.evaluate(async () => {
+    const { Tower } = await import('../src/view/tower.ts'),
+      { classes } = await import('../src/sim/state.ts'),
+      view = new Tower()
+    await view.load('/')
+    const places = view.places(),
+      ids = places.map((m) => m.id).filter((id) => id !== 'city')
+    const shot = (
+      day: number,
+      driven: readonly string[],
+      flash = 1,
+      seconds = 0.9,
+      cls = classes[0]!,
+      still = false,
+    ) => {
+      view.draw({ day, dawn: false, driven, open: false, still }, seconds, flash, cls)
+      return view.canvas.getContext('2d')!.getImageData(0, 0, 640, 360).data
+    }
+    // その場所の周りで、赤みの強い画素の数と、赤みの合計。
+    const red = (d: Uint8ClampedArray, id: string) => {
+      const { x, y } = places.find((m) => m.id === id)!
+      let n = 0,
+        sum = 0
+      for (let j = y - 24; j <= y; j++)
+        for (let i = x - 8; i <= x + 8; i++) {
+          const q = (j * 640 + i) * 4,
+            v = d[q]! - d[q + 1]!
+          if (v > 50) n++
+          sum += Math.max(0, v)
+        }
+      return { n, sum }
+    }
+    return [0, 1].map((day) => {
+      const before = shot(day, []),
+        after = shot(day, ids),
+        // 大地の筋も止めて、楔と坑口に残る赤みだけを見る。
+        quiet = shot(day, ids, 1, 0.9, classes[0], true),
+        // 鼓動の強い時と弱い時の、赤みの差。
+        swing = (flash: number) =>
+          Math.abs(
+            red(shot(day, [], flash, 0.9), 'mine').sum - red(shot(day, [], flash, 2), 'mine').sum,
+          )
+      const backs = classes.map((cls) =>
+        shot(day, ids, 1, 0.9, cls)
+          .slice(200 * 2560, 290 * 2560)
+          .join(),
+      )
+      return {
+        ids,
+        lost: ids.map((id) => red(before, id).n - red(after, id).n),
+        quiet: ids.map((id) => red(quiet, id).n),
+        swing: [swing(1), swing(0)] as const,
+        backs: new Set(backs).size,
+        classes: classes.length,
+      }
+    })
+  })
+  for (const [day, v] of seen.entries()) {
+    expect(v.ids.toSorted()).toEqual(['field', 'fortress', 'marsh', 'mine'])
+    for (const [i, id] of v.ids.entries()) {
+      expect(v.lost[i], `${day} ${id}`).toBeGreaterThan(5)
+      expect(v.quiet[i], `${day} ${id}`).toBe(0)
+    }
+    expect(v.swing[1]).toBeLessThan(v.swing[0] * 0.5)
+    expect(v.backs).toBe(v.classes)
+  }
+})
+test('村の眺めでは、昼も夜も、鼓動の光が都から手前の道まで届く', async () => {
+  const seen = await page.evaluate(async () => {
+    const { Tower } = await import('../src/view/tower.ts'),
+      view = new Tower()
+    await view.load('/')
+    const ids = view.places().map((m) => m.id)
+    // 手前の丘と、都に近い野の、それぞれの赤み。
+    const red = (day: number, seconds: number, rows: readonly [number, number], flash = 1) => {
+      view.draw(
+        { day, dawn: false, driven: ids, open: false, still: false },
+        seconds,
+        flash,
+        'knight',
+      )
+      const d = view.canvas.getContext('2d')!.getImageData(0, rows[0], 300, rows[1] - rows[0]).data
+      let sum = 0
+      for (let i = 0; i < d.length; i += 4) sum += Math.max(0, d[i]! - d[i + 1]! - 40)
+      return sum
+    }
+    const field = [146, 170] as const,
+      hill = [205, 280] as const
+    return [0, 1].map((day) => ({
+      early: { field: red(day, 0.85, field), hill: red(day, 0.85, hill) },
+      late: { hill: red(day, 1.35, hill) },
+      calm: red(day, 1.35, hill, 0),
+    }))
+  })
+  for (const [day, v] of seen.entries()) {
+    expect(v.early.field, `${day}`).toBeGreaterThan(0)
+    expect(v.late.hill, `${day}`).toBeGreaterThan(v.early.hill * 1.5)
+    expect(v.calm, `${day}`).toBeLessThan(v.late.hill * 0.8)
+  }
+})
+const light = (c: readonly number[]) => c.reduce((a, v) => a + v, 0) / 3
+const warm = ([r, , b]: readonly number[]) => r! - b!
+test('村の眺めは、朝夕に少しずつ明るさが変わり、朝と夕方で空の色が違う', async () => {
+  const seen = await page.evaluate(async () => {
+    const { Tower } = await import('../src/view/tower.ts'),
+      view = new Tower()
+    await view.load('/')
+    const shot = (day: number, dawn: boolean) => {
+      view.draw({ day, dawn, driven: [], open: false, still: true }, 0.9, 1, 'knight')
+      const pen = view.canvas.getContext('2d')!,
+        mean = (x: number, y: number, w: number, h: number) => {
+          const d = pen.getImageData(x, y, w, h).data,
+            sum = [0, 0, 0]
+          for (let i = 0; i < d.length; i++) if (i % 4 < 3) sum[i % 4]! += d[i]!
+          return sum.map((v) => v / (w * h))
+        }
+      // 絵の全体、地平の近くの空、月の頂。
+      return { all: mean(0, 0, 640, 360), low: mean(420, 110, 80, 20), moon: mean(216, 68, 16, 4) }
+    }
+    return [true, false].map((dawn) => [0, 0.25, 0.5, 0.75, 1].map((day) => shot(day, dawn)))
+  })
+  for (const steps of seen) {
+    for (const [i, v] of steps.slice(1).entries())
+      expect(light(v.all) - light(steps[i]!.all), `${i}`).toBeGreaterThan(4)
+    // 月は、夜が明けきる前に消える。
+    expect(light(steps[2]!.moon)).toBeLessThan(light(steps[0]!.moon) - 60)
+  }
+  const [dawn, dusk] = seen.map((steps) => steps[2]!.low)
+  expect(warm(dawn!)).toBeGreaterThan(warm(seen[0]![0]!.low) + 10)
+  expect(warm(dusk!)).toBeGreaterThan(warm(dawn!) + 15)
 })
 test('タイトルの岩では、血管の光が根元から左右の先へ順に届く', async () => {
   // 血管のある画素を20画素ごとの列に分け、光が届く時間の平均を根元から順に並べる。
