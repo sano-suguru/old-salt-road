@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import type { Program } from '../src/render/gl.ts'
 import { cosB, sinB } from '../src/render/screen.ts'
 import {
   lampLimit,
@@ -10,7 +11,7 @@ import {
   shading,
   version,
 } from '../src/render/shaders/common.ts'
-import { light } from '../src/render/shaders/light.ts'
+import { light, seeing } from '../src/render/shaders/light.ts'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/__light', (route) =>
@@ -19,11 +20,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/__light')
 })
 
-test('点光源だけの地上でも、水面の動きと雨に濡れた地面の色が通常の照明と一致する', async ({
+test('点光源だけで描いた水面の動き、雨に濡れた地面、地下の霧が通常の照明と一致する', async ({
   page,
 }) => {
   const result = await page.evaluate(
-    async ({ file, vertex, field, dry, rain, general, rows, columns, sin, cos }) => {
+    async ({ file, vertex, points, dry, rain, general, rows, columns, sin, cos }) => {
       const { Kit }: typeof import('../src/render/gl.ts') = await import(file)
       const w = 64,
         h = 32,
@@ -74,11 +75,18 @@ test('点光源だけの地上でも、水面の動きと雨に濡れた地面�
       )
       for (const key of ['memory', 'cluttered', 'moving'] as const) kit.plane(key, gl.RGBA8, 1, 1)
       gl.disable(gl.DITHER)
-      const draw = (fragment: string, wet: number) => {
-        const p = kit.program('照明', vertex, fragment)
+      const point = kit.program('点光源', vertex, points),
+        usual = kit.program('通常', vertex, dry),
+        wetPoint = kit.program('雨の点光源', vertex, rain),
+        all = kit.program('すべての効果', vertex, general)
+      const draw = (p: Program, wet: number, cave = 0, mist = 0) => {
+        gl.useProgram(p.p)
         gl.uniform4f(p.at('projection'), 1, 0, 24, 24 * sin)
         gl.uniform2f(p.at('extent'), w, h)
-        gl.uniform4f(p.at('eye'), 0, 0, 0, 1)
+        // 霧が見える距離に置き、地下では天井の暗さが出る高さまで見上げる。
+        gl.uniform4f(p.at('eye'), -5, 0, -7 * cave, 1 - cave)
+        gl.uniform1i(p.at('cave'), cave)
+        gl.uniform3f(p.at('fogColor'), 0.19, 0.2, 0.24)
         gl.uniform4f(p.at('gaze'), 1, 0, 0.6, 18)
         gl.uniform4f(p.at('chart'), -32, -32, 64, 0)
         gl.uniform3f(p.at('moveAt'), 999, 999, 1)
@@ -92,24 +100,31 @@ test('点光源だけの地上でも、水面の動きと雨に濡れた地面�
         gl.uniform3f(p.at('storeys'), -3, 3, 0)
         return [2, 3, 2].map((seconds, i) => {
           if (i === 2) gl.uniform1i(p.at('lampCount'), 0)
-          gl.uniform3f(p.at('mist'), 0, 0, seconds)
+          gl.uniform3f(p.at('mist'), mist, 0, seconds)
           gl.drawArrays(gl.TRIANGLES, 0, 3)
           const pixels = new Uint8Array(w * h * 4)
           gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
           return new Uint32Array(pixels.buffer)
         })
       }
-      const actual = draw(field, 0),
-        soaked = draw(rain, 1),
+      const actual = draw(point, 0),
+        soaked = draw(wetPoint, 1),
+        fog = draw(point, 0, 0, 0.5),
+        under = draw(point, 0, 1, 0.15),
         land = (w * h) / 4
-      const same = (frames: Uint32Array[], reference: string, wet: number) => {
-        const expected = draw(reference, wet)
+      const same = (frames: Uint32Array[], reference: Program, wet: number, cave = 0, mist = 0) => {
+        const expected = draw(reference, wet, cave, mist)
         return frames.every((pixels, i) => pixels.every((v, j) => v === expected[i]![j]))
       }
       const changed = (index: number, sea: boolean) =>
         actual[0]!.some((v, i) => i >= land && i % w < w / 2 === sea && v !== actual[index]![i])
       return {
-        same: same(actual, dry, 0) && same(soaked, general, 1),
+        same:
+          same(actual, usual, 0) &&
+          same(soaked, all, 1) &&
+          same(fog, usual, 0, 0, 0.5) &&
+          same(under, usual, 0, 1, 0.15),
+        mist: fog[0]!.some((v, i) => v !== actual[0]![i]),
         wet: soaked[0]!.some((v, i) => i < land && v !== actual[0]![i]),
         moved: [changed(1, true), changed(1, false)],
         lit: [changed(2, true), changed(2, false)],
@@ -119,7 +134,7 @@ test('点光源だけの地上でも、水面の動きと雨に濡れた地面�
     {
       file: '/src/render/gl.ts',
       vertex: screen,
-      field: light('field'),
+      points: light('points'),
       dry: light('dry'),
       rain: light('rain'),
       general: light('light'),
@@ -131,11 +146,71 @@ test('点光源だけの地上でも、水面の動きと雨に濡れた地面�
   )
   expect(result).toEqual({
     same: true,
+    mist: true,
     wet: true,
     moved: [true, true],
     lit: [true, true],
     error: 0,
   })
+})
+
+test('屋根の下や壁の奥でも、水面の見え方は遮りを調べてから下限を適用した時と一致する', async ({
+  page,
+}) => {
+  const compare =
+    version +
+    seeing +
+    `
+out vec4 color;
+void main(){
+ // 横に進むと遠くなり、縦に進むと屋根の覆う割合と壁の向きが変わる。
+ int row=int(gl_FragCoord.y);
+ float x=gl_FragCoord.x*.125,cover=float(row&15)/15.;
+ vec3 p=(row<16)?vec3(x,0.,0.):row<32?vec3(0.,x,0.):vec3(-x,0.,0.);
+ float least=.92*eye.w*(1.-cover);
+ float uncut=seen(p,.075),actual=seen(p,.075,least);
+ color=vec4(actual==max(least,uncut)?0.:1.,step(least,uncut),0.,1.);
+}`
+  const result = await page.evaluate(
+    async ({ file, vertex, fragment, columns, rows }) => {
+      const { Kit }: typeof import('../src/render/gl.ts') = await import(file)
+      const w = 160,
+        h = 48,
+        canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const gl = canvas.getContext('webgl2', { antialias: false })!,
+        kit = new Kit(gl)
+      const reach = new Float32Array(columns * rows).fill(99)
+      // 正面は開けた水面。左右は壁と葦にそれぞれ遮られる。
+      reach.fill(4, (rows - 2) * columns + columns / 2, (rows - 2) * columns + (3 * columns) / 4)
+      reach.fill(6, (rows - 1) * columns + columns / 4, (rows - 1) * columns + columns / 2)
+      kit.plane('reach', gl.R32F, columns, rows)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, columns, rows, gl.RED, gl.FLOAT, reach)
+      const p = kit.program('水面の視界', vertex, fragment)
+      gl.uniform4f(p.at('eye'), 0, 0, 0, 1)
+      gl.uniform4f(p.at('gaze'), 1, 0, 0.6, 18)
+      gl.disable(gl.DITHER)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      const pixels = new Uint8Array(w * h * 4)
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      let differences = 0,
+        visible = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i]) differences++
+        if (pixels[i + 1]) visible++
+      }
+      return { differences, both: visible > 0 && visible < w * h, error: gl.getError() }
+    },
+    {
+      file: '/src/render/gl.ts',
+      vertex: screen,
+      fragment: compare,
+      rows: lampLimit + 2,
+      columns: rays * 4,
+    },
+  )
+  expect(result).toEqual({ differences: 0, both: true, error: 0 })
 })
 
 test('日影と天井の境目でも、周囲8点を順に調べた時と同じ画素を拾う', async ({ page }) => {

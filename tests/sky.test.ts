@@ -14,13 +14,21 @@ const count = (wide: number, pose: number) => {
   return n
 }
 describe('空の光', () => {
-  it('地上で点光源だけを使う時も、霧、床の光漏れ、雨があれば対応する照明を使う', () => {
+  it('点光源だけなら地下でも地上の照明を使い、床の隙間から光が漏れる時は切り替える', () => {
     const sky = at(12),
       sight = new Sight(),
       shot = { sky, sight, layer: 0 }
-    expect(modeFor(shot)).toBe('field')
-    expect(modeFor({ ...shot, layer: 1 })).toBe('dry')
-    expect(modeFor({ ...shot, sky: { ...sky, mist: 0.001 } })).toBe('dry')
+    expect(modeFor(shot)).toBe('points')
+    const cave = skyOf({
+      hour: 12,
+      weather: 'clear',
+      strength: 1,
+      layer: 1,
+      seconds: 0,
+      cast: { mist: 0.15 },
+    })
+    expect(modeFor({ ...shot, sky: cave, layer: 1 })).toBe('points')
+    expect(modeFor({ ...shot, sky: { ...sky, mist: 0.001 } })).toBe('points')
     expect(
       modeFor({
         ...shot,
@@ -40,12 +48,12 @@ describe('空の光', () => {
     const last = sight.lamps.length - 1
     sight.lamps[3] = 1
     sight.lamps[last] = 0.01
-    expect(modeFor(shot)).toBe('field')
+    expect(modeFor(shot)).toBe('points')
     sight.cones[last] = 1
     expect(modeFor(shot)).toBe('dry')
     expect(modeFor({ ...shot, sky: { ...shot.sky, wet: 1 } })).toBe('light')
     sight.lamps[last] = 0
-    expect(modeFor(shot)).toBe('field')
+    expect(modeFor(shot)).toBe('points')
   })
   it('晴れても濡れても血や波紋が少しでもあればその照明を残す', () => {
     for (const sky of [at(12), { ...at(23), wet: 1 }]) {

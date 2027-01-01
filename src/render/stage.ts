@@ -1471,7 +1471,7 @@ function compile(kit: Kit) {
     clutter: make('clutter', screen, lighting.clutter),
     light: make('light', screen, lighting.light('light')),
     dry: make('dry', screen, lighting.light('dry')),
-    field: make('field', screen, lighting.light('field')),
+    points: make('points', screen, lighting.light('points')),
     rain: make('rain', screen, lighting.light('rain')),
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),

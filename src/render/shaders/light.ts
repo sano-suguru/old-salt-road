@@ -87,16 +87,20 @@ float clear(int row,vec2 d,float blur,float lo,float hi){
  return free/7.;
 }
 // 近くの足元は背後でも分かる。高い屋根は手前の壁に隠れない。
-float seen(vec3 p,float blur){
+float seen(vec3 p,float blur,float least){
  vec2 d=p.xy-eye.xy;
  float r=max(length(d),.001),axis;
+ // 壁や葦は視界を狭める。距離だけで下限に届かなければ、遮りの表を読む必要はない。
+ float limit=smoothstep(gaze.w,gaze.w*gaze.z,r);
+ if(least>=limit)return least;
  float open=max(clear(${lampLimit},d,blur,.24,.42),smoothstep(.95,.6,r));
  if(p.z>eye.z+2.35)open=max(open,eye.w);
  // 葦の向こうは、目より低い所だけがぼんやり沈む。
  float grass=wall(${lampLimit + 1},d,axis);
  open*=1.-.62*smoothstep(-.4,2.6,axis-grass)*smoothstep(eye.z+3.,eye.z+1.6,p.z);
- return open*smoothstep(gaze.w,gaze.w*gaze.z,r);
+ return max(least,open*limit);
 }
+float seen(vec3 p,float blur){return seen(p,blur,0.);}
 // 火は、視界の倍の先でも見える。壁の向こうの火は見えない。
 float shines(vec3 p){
  vec2 d=p.xy-eye.xy;
@@ -136,21 +140,21 @@ float beam(int i,vec3 d,float z,float blur){
 `
 export const lamping = sources(false)
 
-// 霧も床板の光漏れもない地上では、点光源だけで済むかを描画の前に一度調べる。
+// 乾いた地上と地下でシェーダーを共用し、通路を抜けた直後に初回の準備で待たせない。
 export function modeFor(
   s: Pick<Shot, 'sky' | 'ripple' | 'heave' | 'taint' | 'layer' | 'leaks' | 'sight'>,
 ) {
   if (s.sky.blood || s.ripple || s.heave || s.taint) return 'light'
   const general = s.sky.wet ? 'light' : 'dry'
-  if (s.layer || s.sky.mist || s.leaks) return general
+  if (s.leaks || (s.sky.wet && (s.layer || s.sky.mist))) return general
   const { count, cones, lamps } = s.sight
   for (let i = 3; i < count * 4; i += 4) if (lamps[i]! > 0 && cones[i]) return general
-  return s.sky.wet ? 'rain' : 'field'
+  return s.sky.wet ? 'rain' : 'points'
 }
 
 // 使わない効果の強さを定数にし、その計算をコンパイル時に省く。
 export function light(mode: ReturnType<typeof modeFor>) {
-  const pointsOnly = mode === 'field' || mode === 'rain'
+  const pointsOnly = mode === 'points' || mode === 'rain'
   return (
     version +
     locate +
@@ -171,13 +175,8 @@ uniform float day;
 uniform vec3 fogColor;
 uniform vec4 night;
 uniform vec3 dim;
-${
-  pointsOnly
-    ? `const int cave=0;
-const ivec2 leaking=ivec2(0);`
-    : `uniform int cave;
-uniform ivec2 leaking;`
-}
+${mode === 'rain' ? 'const int cave=0;' : 'uniform int cave;'}
+${pointsOnly ? 'const ivec2 leaking=ivec2(0);' : 'uniform ivec2 leaking;'}
 ${mode === 'rain' || mode === 'light' ? 'uniform float rainy;' : 'const float rainy=0.;'}
 ${
   mode !== 'light'
@@ -271,11 +270,11 @@ void main(){
   float t=mist.z,deep=b.x*4.;
   rough=smoothstep(.3,.05,abs(p.z));
   vec2 w=floor(p.xy*24.)/24.;
-  // 波の式が3か所に展開されないよう、中心と傾きを調べる2点を同じループで回る。
-  vec3 wave;
+  // 波の式が3か所に展開されないよう、中心と傾きを調べる2点を順に計算する。
+  vec3 wave=vec3(0.);
   for(int i=0;i<3;i++){
    vec2 q=i==0?w:i==1?w+vec2(.12,0.):w+vec2(0.,.12);
-   wave[i]=swell(q,t,rough);
+   wave=vec3(wave.yz,swell(q,t,rough));
   }
   float h=wave.x,u=h-wave.y,v=h-wave.z;
   float lift=0.;
@@ -358,9 +357,8 @@ void main(){
  }
  // 床と地面の影だけをぼかす。
  float blur=n.z>.6?.075:-.045;
- float view=seen(p,max(blur,0.));
  // 屋外の水面は地形を隠さないので、家の陰でも色を変えない。明るい扇形が水の上に出るのを防ぐ。
- if(water)view=max(view,.92*eye.w*(1.-cover));
+ float view=seen(p,max(blur,0.),water?.92*eye.w*(1.-cover):0.);
  // 低く切った手前の壁は、戸口や窓の筋を付けず、一様に沈める。
  if(cutting==1){
   float before=min(dot(nearA.xy,p.xy)-nearA.z,dot(nearB.xy,p.xy)-nearB.z);
@@ -439,7 +437,7 @@ void main(){
  }
  // 遮りの表と同じ順で、届いた灯りから色を加える。
  float fire=0.,search=0.;
- float haze=${pointsOnly ? '0.' : 'mist.x'};
+ float haze=${mode === 'rain' ? '0.' : 'mist.x'};
  vec3 tint=fogColor*2.1+night.rgb*.12;
  if(lampCount>0)for(int i=0;i<lampCount;i++){
   if(distance(p.xy,lamps[i].xy)>=hues[i].w)continue;
