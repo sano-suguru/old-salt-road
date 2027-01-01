@@ -177,6 +177,7 @@ export class Play {
       controls.take(0, { angle: 0, far: 1, height: 0 }, false)
       return
     }
+    const previous = this.list[this.pick]
     // 通路を使い始めた後は、移動が終わるまでの分だけ描画の遅れを取り戻す。
     const { task } = game.state.hero
     const pass = !this.freeze && task?.act === 'pass' ? task : undefined
@@ -231,6 +232,10 @@ export class Play {
       }
       if (this.paused) break
     }
+    // 通路の案内が出たら、周囲の建物の転送が並ぶ前に行き先の部品を頼む。
+    const offer = this.list[this.pick]
+    if (offer?.act === 'pass' && !offer.why && offer.target !== previous?.target && !pass)
+      this.scene.preparePass(game, offer.target, offer.data)
   }
   draw(dt: number, now: number, hidden = false) {
     this.seconds = now
