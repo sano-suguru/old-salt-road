@@ -523,6 +523,20 @@ describe('葦の原の板道', () => {
       expect(offer(g)?.why).toBeUndefined()
     }
   })
+  test('踏み出した勢いで板道から離れたら、作業と釘の音はその場で止まる', () => {
+    const g = marsh({ ...west, x: 757.83 })
+    carry(g, ...ready)
+    g.state.hero.vx = -2.35
+    expect(offer(g)?.why).toBeUndefined()
+    expect(offer(g)?.text).toContain('板道を直す')
+    const log = order(g, fix, 28)
+    expect(offer(g)).toBeUndefined()
+    expect(g.state.hero.task).toBeUndefined()
+    expect(log.said.join('')).toContain('手が届かない')
+    expect(log.cues.some((c) => c.name === 'nail')).toBe(false)
+    expect(g.flag('marshWalk')).toBe(0)
+    expect(g.state.hero.bag.map((s) => s.n)).toEqual([1, 4, 8])
+  })
   test('釘を打つ音に鬼火が寄る。作業を中断しても板と釘は手元に残る', () => {
     const g = marsh({ ...west, time: 46 }),
       fire = put(g, 'wisp', 11, -2)
