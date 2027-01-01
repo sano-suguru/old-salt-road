@@ -590,6 +590,7 @@ export class Backdrop {
   }
   bareAt: { x: number; y: number; key: string } | undefined
   private dug = scoop()
+  private bareHalf = 0
   constructor(kit: Kit, paint: Paint) {
     this.kit = kit
     this.paint = paint
@@ -915,21 +916,32 @@ export class Backdrop {
     return swapped
   }
   // 主人公を隠す物を除いた画像。体の周りの狭い範囲だけを描く。
-  uncover(x: number, y: number, cut: Cut, key: string, skip: (it: Item) => boolean) {
+  uncover(x: number, y: number, cut: Cut, key: string, skip: (it: Item) => boolean, wide: boolean) {
     const { gl } = this.kit,
       v = this.view!
     const old = this.bareAt
-    if (old && old.key === key + v.key && Math.max(Math.abs(old.x - x), Math.abs(old.y - y)) < 14)
+    // 1人なら半径2 m。網点と縦の伸びを含む1.4倍に、画像を使い回す移動幅を足す。
+    const h = bareSide / 2
+    const half = wide ? h : Math.min(h, Math.ceil(2 * v.k * 1.4) + 14)
+    if (
+      old &&
+      this.bareHalf >= half &&
+      old.key === key + v.key &&
+      Math.max(Math.abs(old.x - x), Math.abs(old.y - y)) < 14
+    )
       return
     this.bareAt = { x, y, key: key + v.key }
+    this.bareHalf = half
+    gl.enable(gl.SCISSOR_TEST)
+    gl.scissor(h - half, h - half, 2 * half, 2 * half)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bare.frame)
     gl.viewport(bareSide / 2 - span, bareSide / 2 - span, 2 * span, 2 * span)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    const h = bareSide / 2
     this.paint.surfaces(v, -x, -y, { x0: x - h, y0: y - h, x1: x + h, y1: y + h }, cut, skip)
     this.dug = scoop(cut)
     this.shadeBare({ x, y })
+    gl.disable(gl.SCISSOR_TEST)
   }
   // 抜いた所にも、周りと同じ日向と日陰を付ける。
   private shadeBare({ x, y }: { x: number; y: number }) {

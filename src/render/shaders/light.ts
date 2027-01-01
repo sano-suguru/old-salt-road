@@ -278,19 +278,24 @@ void main(){
   tile.rgb+=mix(vec3(dot(skyColor,vec3(.35,.5,.15))),skyColor,.45)*(.05+.13*band*band);
   tile.rgb=mix(vec3(dot(tile.rgb,vec3(.35,.5,.15))),tile.rgb,.7);
   // 静かな水には、画面と平行な短い照り返しだけを、まばらに走らせる。
-  vec2 s=vec2(dot(p.xy,projection.xy),dot(p.xy,vec2(-projection.y,projection.x)));
-  float calm=1.-rough,row=floor(s.y*4.);
-  float way=s.x*1.5+dust(vec2(row,3.))*40.+t*.1;
-  float dash=smoothstep(.74,.9,roll(vec2(way,row*7.3)))*step(.62,roll(w*.3+9.))*step(abs(fract(s.y*4.)-.5),.13)*step(.3,dust(floor(vec2(way*9.,row))));
-  tile.rgb+=calm*dash*vec3(dot(skyColor,vec3(.35,.5,.15)))*.2;
-  // 岸の近くと、浮いた滓の帯。広い面が一色の霧に見えないようにする。
-  float scum=step(.6,roll(p.xy*.55+vec2(4.,t*.02))*.6+roll(p.xy*2.3)*.4);
-  tile.rgb*=1.-calm*(.16*scum+.1*step(.55,roll(p.xy*4.+t*.05))*scum);
+  if(rough<1.){
+   vec2 s=vec2(dot(p.xy,projection.xy),dot(p.xy,vec2(-projection.y,projection.x)));
+   float calm=1.-rough,row=floor(s.y*4.);
+   float way=s.x*1.5+dust(vec2(row,3.))*40.+t*.1;
+   float dash=smoothstep(.74,.9,roll(vec2(way,row*7.3)))*step(.62,roll(w*.3+9.))*step(abs(fract(s.y*4.)-.5),.13)*step(.3,dust(floor(vec2(way*9.,row))));
+   tile.rgb+=calm*dash*vec3(dot(skyColor,vec3(.35,.5,.15)))*.2;
+   // 岸の近くと、浮いた滓の帯。広い面が一色の霧に見えないようにする。
+   float scum=step(.6,roll(p.xy*.55+vec2(4.,t*.02))*.6+roll(p.xy*2.3)*.4);
+   tile.rgb*=1.-calm*(.16*scum+.1*step(.55,roll(p.xy*4.+t*.05))*scum);
+  }
   // 岸へ寄せて砕ける波。
-  float tide=deep*2.6+t*.16+1.3*roll(w*.7)+.5*roll(w*2.6);
-  float reachIn=rough*smoothstep(1.5,.0,deep);
-  float foam=reachIn*smoothstep(.2*reachIn,.0,fract(tide))*step(.34,roll(w*5.+t*.1));
-  foam=max(foam,smoothstep(.09,.0,deep)*mix(.35,.8,rough)*step(.3,roll(w*7.+t*.25)));
+  float foam=0.;
+  if(deep<1.5){
+   float tide=deep*2.6+t*.16+1.3*roll(w*.7)+.5*roll(w*2.6);
+   float reachIn=rough*smoothstep(1.5,.0,deep);
+   foam=reachIn*smoothstep(.2*reachIn,.0,fract(tide))*step(.34,roll(w*5.+t*.1));
+   foam=max(foam,smoothstep(.09,.0,deep)*mix(.35,.8,rough)*step(.3,roll(w*7.+t*.25)));
+  }
   tile.rgb=mix(tile.rgb,vec3(.62,.66,.64),clamp(foam+crest*.3,0.,.9)*(1.-blood));
   // 神の血は、沈んだ所ほど暗く赤く、盛り上がった所が金色に光る。
   if(taint.z>0.&&blood<.5){
