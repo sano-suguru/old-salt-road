@@ -82,3 +82,24 @@ test('試遊中に掴まれると、残りの命令を行わずに返す', async
     expect(log()).toMatch(/0:00〜0:0\d.*立って待つ.*掴まれたので中断/)
   })
 })
+test('試遊中に倒れると、暗い画面に出る文も画像に残る', async ({ page }) => {
+  await session('fall', ['--scene=fall', '--start=道にいます。'], async ({ play, log }) => {
+    const shots: string[] = []
+    await play('key Enter, wait 1')
+    // 掴まれるたびに命令が止まるので、起き上がるまで待ち直す。
+    await expect(async () => {
+      const said = await play('wait 9')
+      shots.push(...said.filter((l) => l.endsWith('.png')))
+      expect(log()).toMatch(/体力\d{1,2}\D[\s\S]*体力100/)
+    }).toPass({ timeout: 120000, intervals: [0] })
+    // 文の出る中央だけが明るく、四隅は暗い画像。
+    const word = await Promise.all(
+      shots.map(
+        async (f) =>
+          (await light(page, f, [480, 340, 320, 40])) > 8 &&
+          (await light(page, f, [0, 0, 400, 200])) < 7,
+      ),
+    )
+    expect(word.filter(Boolean)).toHaveLength(1)
+  })
+})

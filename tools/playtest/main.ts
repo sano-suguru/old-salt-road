@@ -99,6 +99,7 @@ async function play(script: string, title: string) {
   const from = count + 1,
     began = seconds,
     lines: string[] = []
+  const word = async () => void lines.push(await shot())
   let bad = '',
     cut = false
   if (!over)
@@ -107,16 +108,21 @@ async function play(script: string, title: string) {
       for (const step of parse(script)) {
         if (over || cut) break
         // oxlint-disable-next-line no-await-in-loop -- 命令は書かれた順に行う。
-        await act(page, step, async (s, last) => {
-          seconds += s
-          if (!last) lines.push(await shot())
-          const now = await spot(page, values.until)
-          if (now?.done || seconds >= minutes * 60) over = '終了'
-          // 人なら掴まれた時点で操作を変える。送ってある命令を続けると、もがかずに傷だけが増える。
-          if (now?.held && !held) cut = true
-          held = now?.held ?? false
-          return !!over || cut
-        })
+        await act(
+          page,
+          step,
+          async (s, last) => {
+            seconds += s
+            if (!last) lines.push(await shot())
+            const now = await spot(page, values.until)
+            if (now?.done || seconds >= minutes * 60) over = '終了'
+            // 人なら掴まれた時点で操作を変える。送ってある命令を続けると、もがかずに傷だけが増える。
+            if (now?.held && !held) cut = true
+            held = now?.held ?? false
+            return !!over || cut
+          },
+          word,
+        )
       }
     } catch (e) {
       bad = `失敗: ${e instanceof Error ? e.message : String(e)}`
