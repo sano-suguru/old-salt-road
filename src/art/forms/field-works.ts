@@ -476,3 +476,29 @@ export const winchPostFallen: Part = {
   slack: 0.12,
   solids: [{ x: 2.9, y: 0.02, w: 5.6, d: 0.4, z0: 0, z1: 0.55, stuff: 'wood', look: false }],
 }
+
+// 兵が繰り返し手を入れる土。掻いた溝の奥に包みの端が覗く。
+export const dugSoil: Part = {
+  lo: [-0.68, -0.6, -0.18],
+  hi: [0.68, 0.6, 0.47],
+  form: wrap((x, y, z) => {
+    const dirt = cloud(x * 9, y * 9, z * 9),
+      groove = Math.abs(Math.sin(y * 19 + x * 2)) * 0.05
+    put(
+      egg(x, y, z + 0.02, 0.6, 0.5, 0.28) + 0.08 * dirt + groove,
+      stuff.tint,
+      tone.earth,
+      0.45 + 0.29 * dirt - 3 * groove,
+      1,
+    )
+    put(
+      box(x - 0.08, y, z - 0.23 - 0.28 * x, 0.13, 0.14, 0.045),
+      stuff.tint,
+      tone.linen,
+      0.81 - 0.12 * dirt,
+      1,
+    )
+    put(box(x - 0.08, y, z - 0.23 - 0.28 * x, 0.025, 0.15, 0.06), stuff.tint, tone.russet, 0.82, 1)
+  }),
+  slack: 0.05,
+}

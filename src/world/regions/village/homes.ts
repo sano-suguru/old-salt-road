@@ -180,7 +180,7 @@ export function homes(s: Site) {
   furnish(s, 'barred', barred, {
     土間: [
       ['table', { middle: true, called: '', top: ['pots', 'candle'] }],
-      ['chest', { fixed: ['coin*9', 'ring'] }],
+      ['chest', { fixed: ['coin*9'] }],
       'stool',
     ],
     台所: ['hearth', ['cupboard', { table: 'larder' }], 'barrel'],
@@ -321,6 +321,27 @@ export function homes(s: Site) {
   furnish(s, 'burnt', burnt, {
     土間: ['chairBroken', ['chest', { fixed: ['scrap*3'] }]],
     寝間: [['bones', { called: '' }]],
+  })
+  const board = { ...s.at(463.38, 254.75), z: burnt.rooms[0]!.z }
+  s.during('!boardLifted', () => {
+    s.put('looseBoard', board.x, board.y, { z: board.z, turn: 2.9 })
+    s.post('board', 'act', '焼けていない床板', board, {
+      reach: 1.05,
+      data: {
+        verb: '浮いた床板を剥がす',
+        time: 38,
+        sound: 'creak',
+        loud: 7,
+        sets: { boardLifted: 1 },
+        gives: ['ring'],
+        say: '床下に指輪があった。内側の名が一つ、削られている',
+      },
+    })
+  })
+  s.put('looseBoard', board.x + 0.36, board.y - 0.45, {
+    z: board.z,
+    turn: 2.2,
+    when: 'boardLifted',
   })
   const ruin = s.house('houseRuin', '崩れた家', 419.5, 207.5, { turn: 0.1 })
   furnish(s, 'ruin', ruin, {

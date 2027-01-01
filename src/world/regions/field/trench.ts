@@ -200,7 +200,26 @@ function dead(s: Site) {
   s.seat('hand3', 'hand', s.at(500.6, 703))
   s.seat('hand4', 'hand', s.at(554, 694.6))
   s.seat('hand5', 'hand', s.at(562, 722.6))
-  s.seat('digger', 'walker', { ...s.at(543, 689.6), turn: 0.4 }, { routine: 'hoe' })
+  const digger = s.seat('digger', 'walker', { ...s.at(543, 689.6), turn: 0.4 }, { routine: 'hoe' })
+  const soil = s.at(
+    digger.x + 0.76 * Math.cos(digger.turn),
+    digger.y + 0.76 * Math.sin(digger.turn),
+  )
+  s.during('!soilDug', () => {
+    s.put('dugSoil', soil.x, soil.y, { turn: digger.turn })
+    s.post('buried', 'act', '掻き返された土', soil, {
+      reach: 1.1,
+      data: {
+        verb: '土から布の端を引き出す',
+        time: 45,
+        sound: 'dig',
+        loud: 6,
+        sets: { soilDug: 1 },
+        gives: ['tonic'],
+        say: '布の中は血抜きの薬だ。瓶には歯形がついている',
+      },
+    })
+  })
   s.seat('scribe', 'walker', { ...s.at(467.4, 696.6), turn: quarter }, { routine: 'sit' })
   // 遺体の山から山へ、血を吸って回る。
   s.seat(

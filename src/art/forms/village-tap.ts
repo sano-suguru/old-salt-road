@@ -262,3 +262,32 @@ export const birdStone: Part = {
   }),
   slack: 0.05,
 }
+
+// 焼け跡の一枚だけ、切り口も釘も新しい。片端がわずかに浮いている。
+export const looseBoard: Part = {
+  lo: [-0.86, -0.39, -0.06],
+  hi: [0.86, 0.39, 0.24],
+  form: wrap((x, y, z) => {
+    const u = z - 0.085 - x * 0.067,
+      fibre = grain(x * 1.8, y * 16, 3),
+      split = Math.abs(y - 0.05 + 0.045 * x) < 0.012 && x > 0.43
+    put(
+      box(x, y, u, 0.77, 0.19, 0.05) + (split ? 0.055 : 0),
+      stuff.tint,
+      tone.hay,
+      0.75 + 0.18 * fibre,
+      1,
+    )
+    for (const side of [-1, 1]) {
+      put(
+        box(x, y + 0.28 * side, z - 0.024, 0.8, 0.076, 0.034),
+        stuff.tint,
+        tone.timber,
+        0.2 + 0.11 * fibre,
+        1,
+      )
+      put(box(x + 0.6, y + 0.11 * side, u - 0.046, 0.034, 0.034, 0.024), stuff.iron, 0, 0, 0.8)
+    }
+  }),
+  slack: 0.04,
+}
