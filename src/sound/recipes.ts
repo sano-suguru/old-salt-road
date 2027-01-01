@@ -406,7 +406,10 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
   cart: [use('wagon', 0.55, { attack: 0.06 }), use('wheelSqueak', 0.16, { at: 0.5, rate: 0.75 })],
   bell: (c) => {
     if (c.stuff === 'tug')
-      return [use('chain', 0.36, { length: 0.46 }), use('handbell', 0.32, { rate: 0.73, at: 0.16 })]
+      return [
+        use('chain', 0.44, { length: 0.46, at: 0.22 }),
+        use('handbell', 0.35, { rate: 0.73, at: 0.54 }),
+      ]
     if (c.stuff === 'taut')
       return [
         use('bow', 0.66, { rate: 0.58, bend: 1.8 }),

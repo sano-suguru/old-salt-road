@@ -13,18 +13,26 @@ it('塔の血は、最後の一瓶を汲む前だけ、汲み口から噴き出�
     g.set('tapDrawn', n)
     g.set('tapOpen', open)
     effects.clear()
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
       g.state.tick++
       effects.react(g, [])
+      effects.step(1 / 30, 0)
     }
-    const before = air.count
-    effects.draw(air, () => true)
-    return air.count - before
+    air.clear()
+    const offsets: number[] = []
+    effects.draw(air, (x) => {
+      offsets.push(x - tap.x)
+      return true
+    })
+    return offsets
   }
-  expect(drops(2, 1)).toBe(0)
-  expect(drops(3, 1)).toBeGreaterThan(2)
-  expect(drops(3, 0)).toBe(0)
-  expect(drops(4, 0)).toBe(0)
+  expect(drops(2, 1)).toEqual([])
+  const spray = drops(3, 1)
+  // 鉢の前に立った主人公の体の左右まで飛ぶ。
+  expect(Math.min(...spray)).toBeLessThan(-1.4)
+  expect(Math.max(...spray)).toBeGreaterThan(1.4)
+  expect(drops(3, 0)).toEqual([])
+  expect(drops(4, 0)).toEqual([])
 })
 // 斬りつけた一撃から出た粒の数。
 const grains = (kind: string, guard: boolean) => {

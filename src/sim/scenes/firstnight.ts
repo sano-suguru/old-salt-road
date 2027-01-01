@@ -231,7 +231,8 @@ function pump(g: Game, on: boolean) {
   const taut = drawn === most - 1
   if (taut) g.say('管から血が噴き、鐘の綱がぴんと張った')
   g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 0, {
-    far: 14 + n * 8,
+    // 鐘は頭上12 mにある。汲み口で聞く金具も遠くの物音に紛れないようにする。
+    far: taut ? 36 : 27,
     stuff: taut ? 'taut' : 'tug',
   })
 }

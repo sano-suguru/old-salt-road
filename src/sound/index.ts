@@ -131,7 +131,7 @@ export class Sound {
   }
 
   frame(h: Hearing, cues: readonly Cue[], dt: number) {
-    if (!h.paused) this.#log.tick(dt)
+    if (!h.paused) this.#log.tick(dt, h.quelled)
     if (h.day > 0.55) this.#rested = true
     const { quelled } = h
     if (quelled) {

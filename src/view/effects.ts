@@ -519,16 +519,16 @@ export class Effects {
       if (!push && t % 4) continue
       this.add(
         'drop',
-        { ...tap, x: tap.x + side * 0.19, y: tap.y + 0.22, z: tap.z + 1.44 },
+        { ...tap, x: tap.x + side * 0.13, y: tap.y + 0.34, z: tap.z + 1.12 },
         {
-          vx: side * (0.65 + push * 1.2),
-          vy: 0.3 + this.spread(0.18),
-          vz: 0.45 + push * 1.8 + this.spread(0.16),
+          vx: side * (1.1 + push * 2.2),
+          vy: 0.68 + this.spread(0.2),
+          vz: 0.45 + push * 1.65 + this.spread(0.16),
           fall: 9.8,
           floor: tap.z,
           life: 0.83,
           pace: 0.01,
-          tint: [1.12, 0.28, 0.055],
+          tint: [1.04, 0.1, 0.04],
           glow: 1,
         },
       )
