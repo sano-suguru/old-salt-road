@@ -329,12 +329,35 @@ const mirror = `
   else if(open(q+ivec2(-1,0)))own+=vec3(.12,.13,.15)*offing.y;
  }
 `
+// 同じ列の水面から最長112行を調べるため、各区間のいちばん手前の奥行きを共有する。
+export const rows = 16
+export const nearest =
+  version +
+  `
+uniform sampler2D depth;
+layout(location=0) out highp uint outputDepth;
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy)*ivec2(1,${rows});
+ float d=1.;
+ for(int i=0;i<${rows};i++)d=min(d,texelFetch(depth,ivec2(at.x,min(at.y+i,${H - 1})),0).r);
+ outputDepth=floatBitsToUint(d);
+}
+`
 const reflection = `
  vec4 face=texelFetch(bearing,q,0);
  if(abs(face.a*255.-150.)<2.){
   // 水面から測った高さの2倍だけ上にある画素を探し、上下を返した像にする。重なれば手前の物を映す。
   float z=deep(q),near=-1e6,was=0.,past=z;
   int offsetY=0,limit=min(112,${H}-q.y);
+  // 反射線からのずれは、同じ奥行きなら行番号の一次式。両端でも像に届かない末尾を省く。
+  // 境で符号が変わる場合に備え、候補の直後の1行も残す。
+  for(int j=(q.y+limit-1)/${rows};j>q.y/${rows};j--){
+   float front=(.5-uintBitsToFloat(texelFetch(nearest,ivec2(q.x,j),0).r))*16384.;
+   vec2 ends=vec2(j*${rows}-q.y,(j+1)*${rows}-1-q.y);
+   vec2 miss=ends-((front-z)*sinB*projection.z+ends*cosB)*2.*cosB;
+   if(min(miss.x,miss.y)<1.61)break;
+   limit=j*${rows}-q.y+1;
+  }
   for(int i=2;i<limit;i+=4){
    vec4 front=vec4(deep(q+ivec2(0,i)),deep(q+ivec2(0,i+1)),deep(q+ivec2(0,i+2)),deep(q+ivec2(0,i+3)));
    vec4 offset=float(i)+vec4(0.,1.,2.,3.);
@@ -373,7 +396,7 @@ float deep(ivec2 at){return (.5-texelFetch(depth,clamp(at,ivec2(0),ivec2(${W - 1
 vec3 pick(ivec2 at){return texelFetch(picture,clamp(at,ivec2(0),ivec2(${W - 1},${H - 1})),0).rgb;}
 float luma(vec3 c){return sqrt(dot(c,vec3(.3,.55,.15)));}
 float at(ivec2 q){return luma(pick(q));}
-${sea ? water : ''}void draw(){
+${sea ? water : 'uniform highp usampler2D nearest;'}void draw(){
  ivec2 q=ivec2(gl_FragCoord.xy);
  vec3 own=pick(q);
  ${sea ? mirror : reflection}

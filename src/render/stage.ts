@@ -217,6 +217,7 @@ export class Stage {
     cluttered: WebGLFramebuffer
     lit: WebGLFramebuffer
     floating: WebGLFramebuffer
+    nearest: WebGLFramebuffer
     trimmed: WebGLFramebuffer
     far: WebGLFramebuffer
     aura: WebGLFramebuffer
@@ -371,6 +372,7 @@ export class Stage {
       cluttered: kit.target([kit.plane('cluttered', gl.RGBA8, 1, 1)]),
       lit: kit.target([lit]),
       floating: kit.target([lit]),
+      nearest: kit.target([kit.plane('nearest', gl.R32UI, W, Math.ceil(H / post.rows))]),
       trimmed: kit.target([trimmed]),
       aura: kit.target([veil[0]]),
       spare: kit.target([veil[1]]),
@@ -437,7 +439,7 @@ export class Stage {
   // 画面に入る物が揃ったか。読み込み中と暗転の終わりを決める。
   // 画面の隅は、中央から18 mほど離れている。
   ready(x: number, y: number) {
-    if (this.lost) return false
+    if (this.lost || this.backdrop.view?.layer !== this.layer) return false
     const missing = this.ground.progress(x, y, 19).left
     let parts = 0
     for (const it of this.paint.items())
@@ -963,7 +965,9 @@ export class Stage {
     }
     // 最初の背景は地面を揃えてから描き、区画が届くたびに影まで描き直すのを避ける。
     const pending =
-      s.hidden && !backdrop.view && this.ground.progress(s.camera.x, s.camera.y, 19).left > 0
+      s.hidden &&
+      backdrop.view?.layer !== s.layer &&
+      this.ground.progress(s.camera.x, s.camera.y, 19).left > 0
     const swapped = !pending && backdrop.update(want, s.camera, s.sky.slant, s.seconds)
     // 暗い間は画面を描かない。残っているのは移る前の場所の絵なので、明けた時に重ねない。
     this.lacking = s.hidden ? s.things.filter((t) => this.lacks(t.part)).length : 0
@@ -1054,6 +1058,8 @@ export class Stage {
         },
         `${this.dig?.toFixed(2) ?? ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}/${omit?.key}/${above}`,
         (it) => it.z > above || !!omit?.skip(it),
+        // 鼓動で画素をずらす時と、敵まで透かす時は裏の絵を全体まで使う。
+        !!s.throb || !!rival || w.r > 2,
       )
     }
 
@@ -1253,6 +1259,12 @@ export class Stage {
       gl.uniform1f(p.at('seconds'), s.seconds % 3600)
       gl.uniform2f(p.at('flow'), s.seconds % rush.long, offing.force)
       this.full()
+    } else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.nearest)
+      gl.viewport(0, 0, W, Math.ceil(H / post.rows))
+      gl.useProgram(programs.nearest.p)
+      this.full()
+      gl.viewport(0, 0, W, H)
     }
     kit.bind('picture', this.pictures.lit)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.trimmed)
@@ -1461,6 +1473,7 @@ function compile(kit: Kit) {
     dry: make('dry', screen, lighting.light(true)),
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),
+    nearest: make('nearest', screen, post.nearest),
     trim: make('trim', screen, post.trim(false)),
     trimSea: make('trimSea', screen, post.trim(true)),
     offing: make('offing', screen, coast.offing),

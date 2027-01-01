@@ -47,7 +47,7 @@ function setup() {
   draw(1)
   fill.mockClear()
   shade.mockClear()
-  return { b, fill, shade, draw, item, shadows }
+  return { b, fill, shade, draw, item, shadows, gl }
 }
 it('日影が変わるコマは離れた二か所の形を直してから影を一度だけ描く', () => {
   const { b, fill, shade, draw, item } = setup()
@@ -200,4 +200,40 @@ it('透かして見せる地面は、その範囲に届く変化だけで捨て�
   expect(b.bareAt).toBe(old)
   b.relay(12, 0, 1, 0, 1)
   expect(b.bareAt).toBeUndefined()
+})
+
+it('主人公だけを透かす範囲に余白を残し、同じ位置でも広く透かす時は描き直す', () => {
+  const { b, gl, fill } = setup()
+  gl.disable.mockClear()
+  Object.assign(b, { shadeBare: vi.fn() })
+  const plane = [0, 1, 0] as const
+  const uncover = (x: number, wide: boolean) =>
+    b.uncover(
+      x,
+      0,
+      {
+        mode: 2,
+        nearA: plane,
+        nearB: plane,
+        farA: plane,
+        farB: plane,
+        faceA: plane,
+        faceB: plane,
+        low: 0,
+        ceil: 1,
+      },
+      'wall',
+      () => false,
+      wide,
+    )
+  uncover(0, false)
+  expect(gl.scissor).toHaveBeenLastCalledWith(78, 78, 164, 164)
+  uncover(13, false)
+  expect(fill).toHaveBeenCalledTimes(1)
+  uncover(14, false)
+  expect(fill).toHaveBeenCalledTimes(2)
+  uncover(14, true)
+  expect(fill).toHaveBeenCalledTimes(3)
+  expect(gl.scissor).toHaveBeenLastCalledWith(0, 0, 320, 320)
+  expect(gl.disable).toHaveBeenCalledTimes(3)
 })

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { H, sinB, W } from '../src/render/screen.ts'
 import { screen } from '../src/render/shaders/common.ts'
-import { trim } from '../src/render/shaders/post.ts'
+import { nearest as nearestDepth, rows as blockRows, trim } from '../src/render/shaders/post.ts'
 
 test('水面には手前の像を映し、探索の端と画面の外には映さない', async ({ page }) => {
   await page.route('**/__water', (route) =>
@@ -9,13 +9,14 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
   )
   await page.goto('/__water')
   const result = await page.evaluate(
-    async ({ file, vertex, fragment, w, h, sin }) => {
+    async ({ file, vertex, fragment, w, h, sin, nearest, rows }) => {
       const { Kit }: typeof import('../src/render/gl.ts') = await import(file)
       const canvas = document.createElement('canvas')
       canvas.width = w
       canvas.height = h
       const gl = canvas.getContext('webgl2', { antialias: false })!,
         kit = new Kit(gl),
+        range = kit.program('奥行き', vertex, nearest),
         p = kit.program('反射', vertex, fragment),
         colour = new Uint8Array(w * h * 4),
         surface = new Uint8Array(w * h * 4),
@@ -47,6 +48,10 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
       water(5, 0)(1, 0)
       water(6, h - 8)(7, -0.1)
       water(7, h - 2)(1, 0)
+      // 区間をまたいで反射線を横切る。次の区間の先頭にだけ青い像が映る。
+      const edge = water(8, 0)
+      edge(15, -0.15)
+      edge(16, -0.32, true)
       gl.disable(gl.DITHER)
       kit.plane('depth', gl.R32F, w, h)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.FLOAT, depth)
@@ -65,6 +70,14 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
             key === 'picture' ? colour : surface,
           )
       }
+      const blocks = Math.ceil(h / rows)
+      kit.target([kit.plane('nearest', gl.R32UI, w, blocks)])
+      gl.useProgram(range.p)
+      gl.viewport(0, 0, w, blocks)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.viewport(0, 0, w, h)
+      gl.useProgram(p.p)
       gl.uniform4f(p.at('projection'), 1, 0, 24, 24 * sin)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       const pixels = new Uint8Array(4)
@@ -76,14 +89,24 @@ test('水面には手前の像を映し、探索の端と画面の外には映�
         ...Array.from({ length: 6 }, (_, x) => read(x, 0)),
         read(6, h - 8),
         read(7, h - 2),
+        read(8, 0),
       ]
       return { rgb, error: gl.getError() }
     },
-    { file: '/src/render/gl.ts', vertex: screen, fragment: trim(false), w: W, h: H, sin: sinB },
+    {
+      file: '/src/render/gl.ts',
+      vertex: screen,
+      fragment: trim(false),
+      w: W,
+      h: H,
+      sin: sinB,
+      nearest: nearestDepth,
+      rows: blockRows,
+    },
   )
   const red = [147, 0, 0],
     blue = [0, 0, 184],
     black = [0, 0, 0]
   expect(result.error).toBe(0)
-  expect(result.rgb).toEqual([blue, red, blue, red, black, black, red, black])
+  expect(result.rgb).toEqual([blue, red, blue, red, black, black, red, black, blue])
 })
