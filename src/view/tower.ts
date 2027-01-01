@@ -76,19 +76,32 @@ export class Tower {
     layer(2)
     // 手前に隠れる分は cover で切ってあるので、木の層の後に描ける。
     const mine = mark('mine')
-    if (mine && !far.driven.includes('mine')) {
-      const y = Math.min(mine.y, mine.cover[20]!)
-      this.ember(pen, mine.x, y, 9, 12, 0.5 + 0.5 * beat)
-      pen.fillStyle = `rgb(${206 + 40 * beat} ${74 + 62 * beat} ${38 + 20 * beat})`
-      pen.fillRect(mine.x - 2, y - 2, 5, 2)
-      pen.fillRect(mine.x - 1, y - 3, 3, 1)
-    }
+    if (mine) this.pit(pen, mine, far.driven.includes('mine'), beat)
     for (const m of this.marks)
       if (habits[m.id]) this.stake(pen, m, far.driven.includes(m.id), beat)
     course()
     fog(2)
     layer(3)
     pen.drawImage(sheets.front, 0, classes.indexOf(hero) * H, W, H, 0, 0, W, H)
+  }
+  // 竪穴の上の櫓。都の手前に立つ別の場所だと分かるように、影を濃くする。
+  private pit(pen: CanvasRenderingContext2D, m: Mark, done: boolean, beat: number) {
+    const y = Math.min(m.y, m.cover[20]!) + 3
+    if (!done) this.ember(pen, m.x, y, 10, 13, 0.5 + 0.5 * beat)
+    pen.fillStyle = 'rgb(36 39 52)'
+    // 開いた2本の脚、横木、頂の滑車。
+    for (let j = 0; j < 13; j++) {
+      const open = Math.round(5 - j * 0.3)
+      pen.fillRect(m.x - open, y - j, 1, 1)
+      pen.fillRect(m.x + open, y - j, 1, 1)
+      if (j === 6) pen.fillRect(m.x - open, y - j, open * 2 + 1, 1)
+    }
+    pen.fillRect(m.x - 3, y - 13, 7, 1)
+    pen.fillRect(m.x - 1, y - 15, 3, 2)
+    if (done) return
+    pen.fillStyle = `rgb(${206 + 40 * beat} ${74 + 62 * beat} ${38 + 20 * beat})`
+    pen.fillRect(m.x - 2, y - 1, 5, 2)
+    pen.fillRect(m.x - 1, y - 2, 3, 1)
   }
   // 抜けかけた楔は傾いて、割れ目の奥だけが赤い。打ち直すと半分まで沈み、まっすぐ暗く立つ。
   private stake(pen: CanvasRenderingContext2D, m: Mark, done: boolean, beat: number) {
