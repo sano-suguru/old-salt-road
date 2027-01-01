@@ -136,33 +136,27 @@ float beam(int i,vec3 d,float z,float blur){
 `
 export const lamping = sources(false)
 
-// 濡れや波紋がない間だけ強さを定数にし、使わない処理をコンパイル時に省く。
-export function dry({
-  sky,
-  ripple,
-  heave,
-  taint,
-}: Pick<Shot, 'sky' | 'ripple' | 'heave' | 'taint'>) {
-  return sky.wet === 0 && sky.blood === 0 && !ripple && !heave && !taint
-}
-
 // 霧も床板の光漏れもない地上では、点光源だけで済むかを描画の前に一度調べる。
 export function modeFor(
   s: Pick<Shot, 'sky' | 'ripple' | 'heave' | 'taint' | 'layer' | 'leaks' | 'sight'>,
 ) {
-  if (!dry(s)) return 'light'
-  if (s.layer || s.sky.mist || s.leaks) return 'dry'
+  if (s.sky.blood || s.ripple || s.heave || s.taint) return 'light'
+  const general = s.sky.wet ? 'light' : 'dry'
+  if (s.layer || s.sky.mist || s.leaks) return general
   const { count, cones, lamps } = s.sight
-  for (let i = 3; i < count * 4; i += 4) if (lamps[i]! > 0 && cones[i]) return 'dry'
-  return 'field'
+  for (let i = 3; i < count * 4; i += 4) if (lamps[i]! > 0 && cones[i]) return general
+  return s.sky.wet ? 'rain' : 'field'
 }
 
-export const light = (mode: ReturnType<typeof modeFor>) =>
-  version +
-  locate +
-  seeing +
-  sources(mode === 'field') +
-  `
+// 使わない効果の強さを定数にし、その計算をコンパイル時に省く。
+export function light(mode: ReturnType<typeof modeFor>) {
+  const pointsOnly = mode === 'field' || mode === 'rain'
+  return (
+    version +
+    locate +
+    seeing +
+    sources(pointsOnly) +
+    `
 uniform sampler2D albedo,bearing,depth,moving;
 // 囲む者を抑える度合いと、主人公の輪郭を引く度合い。
 uniform vec2 pressed;
@@ -178,17 +172,18 @@ uniform vec3 fogColor;
 uniform vec4 night;
 uniform vec3 dim;
 ${
-  mode === 'field'
+  pointsOnly
     ? `const int cave=0;
 const ivec2 leaking=ivec2(0);`
     : `uniform int cave;
 uniform ivec2 leaking;`
 }
+${mode === 'rain' || mode === 'light' ? 'uniform float rainy;' : 'const float rainy=0.;'}
 ${
   mode !== 'light'
-    ? `const float rainy=0.,blood=0.,rippling=0.;
+    ? `const float blood=0.,rippling=0.;
 const vec4 ripple=vec4(0.),heave=vec4(0.),taint=vec4(0.);`
-    : `uniform float rainy,blood,rippling;
+    : `uniform float blood,rippling;
 uniform vec4 ripple,heave,taint;`
 }
 uniform vec3 quelled[4];
@@ -276,7 +271,13 @@ void main(){
   float t=mist.z,deep=b.x*4.;
   rough=smoothstep(.3,.05,abs(p.z));
   vec2 w=floor(p.xy*24.)/24.;
-  float h=swell(w,t,rough),u=h-swell(w+vec2(.12,0.),t,rough),v=h-swell(w+vec2(0.,.12),t,rough);
+  // 波の式が3か所に展開されないよう、中心と傾きを調べる2点を同じループで回る。
+  vec3 wave;
+  for(int i=0;i<3;i++){
+   vec2 q=i==0?w:i==1?w+vec2(.12,0.):w+vec2(0.,.12);
+   wave[i]=swell(q,t,rough);
+  }
+  float h=wave.x,u=h-wave.y,v=h-wave.z;
   float lift=0.;
   vec3 spill=vec3(0.);
   if(heave.w>0.){
@@ -438,7 +439,7 @@ void main(){
  }
  // 遮りの表と同じ順で、届いた灯りから色を加える。
  float fire=0.,search=0.;
- float haze=${mode === 'field' ? '0.' : 'mist.x'};
+ float haze=${pointsOnly ? '0.' : 'mist.x'};
  vec3 tint=fogColor*2.1+night.rgb*.12;
  if(lampCount>0)for(int i=0;i<lampCount;i++){
   if(distance(p.xy,lamps[i].xy)>=hues[i].w)continue;
@@ -603,6 +604,8 @@ void main(){
  outputColor=vec4(mix(mix(past,c,view),beyond,eye.w*smoothstep(22.,31.,far)),1.);
 }
 `
+  )
+}
 // 不動の面の日影を、日差しが動いた時や背景がずれた時に求め直す。
 export const shade = (shading: string) =>
   version +

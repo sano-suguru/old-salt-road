@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fireAt, fireCell, fireFrames, fireSizes } from '../src/render/fire.ts'
-import { dry, modeFor } from '../src/render/shaders/light.ts'
+import { modeFor } from '../src/render/shaders/light.ts'
 import { Sight } from '../src/render/sight.ts'
 import { skyOf } from '../src/render/sky.ts'
 
@@ -27,7 +27,10 @@ describe('空の光', () => {
         leaks: { floor: [0, 0, 0, 1], z: 3, lamps: [[2, 1, 1, 4]], shades: [] },
       }),
     ).toBe('dry')
-    expect(modeFor({ ...shot, sky: { ...sky, wet: 0.001 } })).toBe('light')
+    const damp = { ...sky, wet: 0.001 }
+    expect(modeFor({ ...shot, sky: damp })).toBe('rain')
+    expect(modeFor({ ...shot, sky: damp, layer: 1 })).toBe('light')
+    expect(modeFor({ ...shot, sky: { ...damp, mist: 0.001 } })).toBe('light')
     expect(modeFor({ ...shot, layer: 1, sky: { ...sky, blood: 1 } })).toBe('light')
   })
   it('途中に消えた灯りがあっても最後の光の向きを調べ、消灯後は残った向きを無視する', () => {
@@ -40,17 +43,17 @@ describe('空の光', () => {
     expect(modeFor(shot)).toBe('field')
     sight.cones[last] = 1
     expect(modeFor(shot)).toBe('dry')
+    expect(modeFor({ ...shot, sky: { ...shot.sky, wet: 1 } })).toBe('light')
     sight.lamps[last] = 0
     expect(modeFor(shot)).toBe('field')
   })
-  it('乾いた昼夜でも、濡れや血や波紋が少しでもあればその照明を残す', () => {
-    for (const sky of [at(12), at(23)]) {
-      expect(dry({ sky })).toBe(true)
-      expect(dry({ sky: { ...sky, wet: 0.001 } })).toBe(false)
-      expect(dry({ sky: { ...sky, blood: 0.5 } })).toBe(false)
-      expect(dry({ sky, ripple: [1, 2, 3, 4, 0.01] })).toBe(false)
-      expect(dry({ sky, heave: [1, 2, 3, 0.02] })).toBe(false)
-      expect(dry({ sky, taint: [1, 2, 3, 1] })).toBe(false)
+  it('晴れても濡れても血や波紋が少しでもあればその照明を残す', () => {
+    for (const sky of [at(12), { ...at(23), wet: 1 }]) {
+      const shot = { sky, sight: new Sight(), layer: 0 }
+      expect(modeFor({ ...shot, sky: { ...sky, blood: 0.5 } })).toBe('light')
+      expect(modeFor({ ...shot, ripple: [1, 2, 3, 4, 0.01] })).toBe('light')
+      expect(modeFor({ ...shot, heave: [1, 2, 3, 0.02] })).toBe('light')
+      expect(modeFor({ ...shot, taint: [1, 2, 3, 1] })).toBe('light')
     }
   })
   it('影は朝と夕方に長く、反対の向きへ伸びる', () => {
