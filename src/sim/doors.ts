@@ -148,12 +148,17 @@ export const shutUp = (g: Game, d: Door) => {
 }
 export const isIron = (d: Door) => d.part === 'doorIron' || d.part === 'doorCell'
 // 叩く、斬る、体当たりする。板から先に割れる。
-export function batter(g: Game, d: Door, force: number, by = '') {
+export function batter(g: Game, d: Door, force: number, by = '', source?: string) {
   const s = touchDoor(g, d),
     p = middle(d)
   const iron = isIron(d)
   const hit = iron ? force * 0.2 : force
-  g.sound('pound', p, 16, { by, door: d.id, stuff: s.boards ? 'plank' : iron ? 'metal' : 'wood' })
+  g.sound('pound', p, 16, {
+    by,
+    ...(source && { source }),
+    door: d.id,
+    stuff: s.boards ? 'plank' : iron ? 'metal' : 'wood',
+  })
   if (s.boards > 0) {
     s.hp -= hit * 0.15
     const left = (g.state.flags[`board/${d.id}`] ?? boardHard) - hit

@@ -191,7 +191,13 @@ export function think(g: Game) {
     if (f.form['pain']) f.form['pain'] *= 0.9
     const v = sense(g, f, d)
     const released = f.layer === state.hero.layer && quellLeft(g, f, g.tick - 1) === 1
-    if (released && (!nearest || dist(f, state.hero) < dist(nearest, state.hero))) nearest = f
+    // 水底に潜んでいるうちは、いつもの泡だけが手がかりになる。
+    if (
+      released &&
+      !f.form['hidden'] &&
+      (!nearest || dist(f, state.hero) < dist(nearest, state.hero))
+    )
+      nearest = f
     const before = g.cues.length
     delete f.form['heed']
     // 天井でよろめいた者は、手を離して落ちる。

@@ -166,6 +166,7 @@ describe('帰って来る家の持ち主', () => {
     const g = night(20.65)
     expect(knock(g)).toBe(true)
     expect(until(g, 20, () => g.cues.some((c) => c.name === 'pound'))).toBe(true)
+    expect(g.cues.find((c) => c.name === 'pound')?.source).toBe(own(g)!.id)
     expect(until(g, 90, () => own(g)!.form['step'] === step.away)).toBe(true)
     g.state.time = 27.05
     g.set(

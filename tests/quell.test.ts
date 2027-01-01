@@ -7,7 +7,7 @@ import { keysOf } from '../src/core/keys.ts'
 import { quell } from '../src/sim/quell.ts'
 import { rate } from '../src/sim/state.ts'
 import { hurtFoe } from '../src/sim/strike.ts'
-import { arena, hunting, put, run } from './sim-arena.ts'
+import { arena, hunting, mid, put, run } from './sim-arena.ts'
 
 const wind = 18
 const beat = (g: ReturnType<typeof arena>, ticks = wind + 1) => {
@@ -76,6 +76,13 @@ it('ボスと生きている者は止まらない', () => {
     if ((bosses as readonly string[]).includes(kind) || !isDead(kind))
       expect(f.form['quelled'], kind).toBeUndefined()
   }
+})
+it('敵自身が出す物音と、主人公が同じ位置で立てた音を区別する', () => {
+  const g = arena()
+  const f = put(g, 'walker', 2, 0)
+  g.sound('slip', f, 6, { by: f.id })
+  g.sound('shove', f, 7, { by: 'hero', stuff: 'cloth' })
+  expect(g.cues.slice(-2).map((c) => c.source)).toEqual([f.id, undefined])
 })
 it('心臓を止めた後は、何も返ってこない', () => {
   const g = arena(),
@@ -162,6 +169,18 @@ it('背を向けた死者が鼓動へ振り向く間、足の位置も攻撃の�
   run(g, 78)
   expect(Math.cos(f.facing)).toBeLessThan(-0.9)
   expect(Math.cos(foot() - start)).toBeCloseTo(1, 5)
+})
+it('水底に潜んだままの溺死者が近くにいても、岸の死者の息が戻る', () => {
+  const g = arena({ time: 23, water: (x) => (x > mid.x + 1 ? 1.3 : undefined) }),
+    wet = put(g, 'drowned', 4, 0, { facing: 0 }),
+    dry = put(g, 'walker', -6, 0, hunting(g))
+  beat(g)
+  const end = wet.form['quelled']!
+  expect(end).toBe(dry.form['quelled'])
+  run(g, end - g.tick - 1)
+  const { cues } = run(g, 1)
+  expect(wet.form['hidden']).toBe(1)
+  expect(cues.filter((c) => c.name === 'breath').map((c) => c.source)).toEqual([dry.id])
 })
 it('昼に動き出す死者が同時にこちらを見つけても、息が重ならない', () => {
   const g = arena(),
