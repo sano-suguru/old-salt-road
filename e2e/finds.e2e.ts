@@ -23,7 +23,7 @@ test('焼けた家と古戦場で、手がかりを最後まで調べると初�
     await expect
       .poll(async () => (await hero(page)).bag, { timeout: 30000 })
       .toEqual([...before, item + '*1'])
-    await expect(prompt).not.toContainText(action)
+    await expect(page.locator('.prompt p').filter({ hasText: action })).toHaveCount(0)
   }
   await search({ x: 463.38, y: 255.32, z: 11.08 }, '浮いた床板を剥がす', 'ring')
   await search({ x: 543.41, y: 690.26, z: 2.43 }, '土から布の端を引き出す', 'tonic')
