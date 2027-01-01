@@ -638,6 +638,27 @@ describe('葦の原の板道', () => {
     expect(h.x).toBeGreaterThanOrEqual(east.x)
     expect(h.wet).toBe(0)
   })
+  test.each([
+    ['夜に浅瀬を走ると、水音に鬼火が寄る', false],
+    ['昼に直した板道を夜にしゃがんで渡ると、鬼火に聞きつけられない', true],
+  ] as const)('%s', (_, repaired) => {
+    const g = marsh(west)
+    if (repaired) {
+      carry(g, ...ready)
+      use(g, fix.act, fix.target)
+    }
+    g.state.time = 46
+    const fire = put(g, 'wisp', 14, -1.75)
+    const log = run(
+      g,
+      180,
+      { mx: 1, run: !repaired, crouch: repaired },
+      () => g.state.hero.x >= east.x,
+    )
+    expect(g.state.hero.x).toBeGreaterThanOrEqual(east.x)
+    expect(log.cues.some((c) => c.name === 'splash' && c.who === g.state.hero.cls)).toBe(!repaired)
+    expect(!!fire.form['yours']).toBe(!repaired)
+  })
   test('修復した板の両端が元の板道につながる', () => {
     const g = marsh({ x: 756.2, y: 610.6, z: 5.07 }),
       h = g.state.hero
