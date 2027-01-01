@@ -56,9 +56,9 @@ const ribbed: Ink = (x, y, z) =>
 // 人より脚が長く、頭の小さい骨組み。腕も脚に合わせて少し伸ばす。
 const lanky: Bones = {
   ...bones,
-  hip: bones.hip + 0.145,
-  thigh: bones.thigh * 1.16,
-  shin: bones.shin * 1.16,
+  hip: bones.hip + 0.19,
+  thigh: bones.thigh * 1.19,
+  shin: bones.shin * 1.23,
   upper: bones.upper * 1.05,
   neck: [0, 0, 0.44],
   head: 0.91,
@@ -294,14 +294,16 @@ const bracer = (arm: Field, _side: number, hand: Field): Layer[] => [
   { field: swell(hand, 0.005), ink: (x, y, z) => iron(mottle(x, y, z, 30, 5) > 0.5 ? 1.15 : 0.75) },
 ]
 
+// 腿の帯の高さ。膝に近づけて、腿を長く見せる。
+const bandAt = 0.89
 function thigh(b: Form): Volume {
   const n = lanky.thigh
   const limbs = join(
     0.04,
     limb(0, 0, 0, 0.004, 0, -n, 0.088 * (0.5 + 0.5 * b.hip), 0.045),
-    ball(0.008, 0, -0.13, 0.094, 0.092, 0.18),
+    ball(0.008, 0, -0.14, 0.094, 0.092, 0.2),
   )
-  const band = -n * 0.84
+  const band = -n * bandAt
   return sculpt(
     grain,
     [-0.13, -0.15, -n - 0.06],
@@ -340,10 +342,10 @@ const wing = (side: number) =>
       ],
     ),
   )
-// すね当ては膝の下から斜めに始まり、脇に縦の窓を開ける。
-const top = (x: number) => -0.05 + x * 0.5
-const window = (y: number, z: number) =>
-  Math.max(0.012 - Math.abs(y), Math.abs(z + 0.2 + y * 0.3) - 0.055)
+// すね当ては前だけを覆い、ふくらはぎは肌を見せる。後ろまで覆うと、脚が膝で切れて短く見える。
+const top = (x: number) => -0.055 + x * 0.5
+// すね当ての後ろの縁。脇の中ほどを前へえぐる。
+const rear = (z: number) => -0.02 + 0.03 * Math.max(0, 1 - ((z + 0.2) / 0.085) ** 2)
 function shin(b: Form): Volume {
   const n = lanky.shin
   const calf = join(
@@ -358,14 +360,20 @@ function shin(b: Form): Volume {
     [
       { field: calf, ink: flesh },
       {
-        field: within(swell(calf, 0.019), (x, y, z) =>
-          Math.max(z - top(x), -n + 0.055 - z, -window(y, z)),
+        field: within(
+          swell(calf, 0.009),
+          (_x, _y, z) => Math.min(Math.abs(z + 0.115), Math.abs(z + n * 0.72)) - 0.012,
+        ),
+        ink: black(1.3),
+      },
+      {
+        field: within(swell(calf, 0.016), (x, _y, z) =>
+          Math.max(z - top(x), -n + 0.045 - z, rear(z) - x),
         ),
         ink: (x, y, z) => {
-          if (z > top(x) - 0.022) return iron(1.45)
-          if (Math.abs(z + 0.25) < 0.011) return iron(0.5)
-          if (x < -0.03) return black(1.3)
-          return iron((Math.abs(y) < 0.012 ? 1.4 : 1) * (0.92 + mottle(x, y, z, 9, 5) * 0.16))
+          if (z > top(x) - 0.02) return iron(1.25)
+          if (Math.abs(z + n * 0.58) < 0.011) return iron(0.65)
+          return iron((Math.abs(y) < 0.012 ? 1.3 : 1) * (0.92 + mottle(x, y, z, 9, 5) * 0.16))
         },
       },
     ],
@@ -447,7 +455,7 @@ function crown(skull: Field): Layer[] {
 const outfit: Outfit = {
   key: 'elsa',
   form: { shoulder: 0.84, depth: 0.86, waist: 0.88, hip: 1.07, limb: 0.86 },
-  size: 0.955,
+  size: 0.94,
   torso,
   skirt: hips,
   upperArm,
@@ -492,7 +500,7 @@ function extra(out: Volumes, p: Placed, dress: Look['dress'], s: Subject, m: Pup
     const side = i ? 1 : -1
     const hip = at(p.hips, [0, bones.apart * side, 0])
     const leg = bone(hip, p.legs[i][0], along(p.root, [1, 0, 0]), p.size)
-    out.put(wing(side), chain(leg, frame(0.015, 0.068 * side, -lanky.thigh * 0.84)), dress)
+    out.put(wing(side), chain(leg, frame(0.015, 0.068 * side, -lanky.thigh * bandAt)), dress)
   }
   // 手提げ灯は腰の後ろに下げる。
   if (!s.left)
