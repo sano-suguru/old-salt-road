@@ -259,6 +259,9 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
         flower: new Meadow(),
       },
       out: { id: string; near: number; far: number; still: number }[] = []
+    // 霧や鳥は止まらないので、明るさではなく赤みを比べる。
+    const redder = (d: Uint8ClampedArray, from: Uint8ClampedArray, i: number) =>
+      d[i]! - d[i + 2]! - from[i]! + from[i + 2]! - 30
     for (const [id, view] of Object.entries(views)) {
       // oxlint-disable-next-line no-await-in-loop -- 眺めを1つずつ読む。
       await view.load('/')
@@ -270,16 +273,15 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
         view.draw(far, seconds, 1, 'knight')
         return view.canvas.getContext('2d')!.getImageData(0, 0, 640, 360).data
       }
-      const none = shot(0, true)
-      // 霧や鳥は止まらないので、明るさではなく赤みを比べる。
-      const redder = (d: Uint8ClampedArray, i: number) =>
-        d[i]! - d[i + 2]! - none[i]! + none[i + 2]! - 30
+      const none = shot(0, true),
+        // 鼓動の合間。細い筋だけが見えている。
+        lull = shot(0.6)
       const spread = (seconds: number) => {
         const now = shot(seconds)
         let sum = 0,
           all = 0
         for (let i = 0; i < now.length; i += 4) {
-          const v = Math.max(0, redder(now, i))
+          const v = Math.max(0, redder(now, lull, i))
           sum += v * Math.hypot(((i / 4) % 640) - x, Math.floor(i / 2560) - y)
           all += v
         }
@@ -287,7 +289,7 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
       }
       const quiet = shot(0.9, true)
       let still = 0
-      for (let i = 0; i < quiet.length; i += 4) still = Math.max(still, redder(quiet, i))
+      for (let i = 0; i < quiet.length; i += 4) still = Math.max(still, redder(quiet, none, i))
       // 光が野に出た時と、手前に届いた時を比べる。
       out.push({ id, near: spread(0.9), far: spread(1.4), still })
     }
