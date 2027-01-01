@@ -121,8 +121,8 @@ function hips(b: Form): Volume {
     join(
       0.06,
       ring(b, -0.004),
-      ball(-0.058, 0.062, -0.078, 0.1, 0.085, 0.1),
-      ball(-0.058, -0.062, -0.078, 0.1, 0.085, 0.1),
+      ball(-0.05, 0.058, -0.078, 0.092, 0.08, 0.095),
+      ball(-0.05, -0.058, -0.078, 0.092, 0.08, 0.095),
       ball(0.03, 0, -0.085, 0.088, 0.085, 0.1),
     ),
     (_x, _y, z) => Math.max(-0.19 - z, z - 0.12),
@@ -460,7 +460,7 @@ function crown(skull: Field): Layer[] {
 
 const outfit: Outfit = {
   key: 'elsa',
-  form: { shoulder: 0.84, depth: 0.86, waist: 0.88, hip: 1.07, limb: 0.86 },
+  form: { shoulder: 0.84, depth: 0.86, waist: 0.88, hip: 1.03, limb: 0.86 },
   size: 0.95,
   torso,
   skirt: hips,
