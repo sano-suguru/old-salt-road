@@ -217,7 +217,7 @@ export class Stage {
     cluttered: WebGLFramebuffer
     lit: WebGLFramebuffer
     floating: WebGLFramebuffer
-    nearest: WebGLFramebuffer
+    highest: WebGLFramebuffer
     trimmed: WebGLFramebuffer
     far: WebGLFramebuffer
     aura: WebGLFramebuffer
@@ -372,7 +372,7 @@ export class Stage {
       cluttered: kit.target([kit.plane('cluttered', gl.RGBA8, 1, 1)]),
       lit: kit.target([lit]),
       floating: kit.target([lit]),
-      nearest: kit.target([kit.plane('nearest', gl.R32UI, W, Math.ceil(H / post.rows))]),
+      highest: kit.target([kit.plane('highest', gl.R32UI, W, Math.ceil(H / post.rows))]),
       trimmed: kit.target([trimmed]),
       aura: kit.target([veil[0]]),
       spare: kit.target([veil[1]]),
@@ -1260,9 +1260,9 @@ export class Stage {
       gl.uniform2f(p.at('flow'), s.seconds % rush.long, offing.force)
       this.full()
     } else {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.nearest)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.highest)
       gl.viewport(0, 0, W, Math.ceil(H / post.rows))
-      gl.useProgram(programs.nearest.p)
+      paint.aim(programs.highest, v, ox, oy)
       this.full()
       gl.viewport(0, 0, W, H)
     }
@@ -1475,7 +1475,7 @@ function compile(kit: Kit) {
     rain: make('rain', screen, lighting.light('rain')),
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),
-    nearest: make('nearest', screen, post.nearest),
+    highest: make('highest', screen, post.highest),
     trim: make('trim', screen, post.trim(false)),
     trimSea: make('trimSea', screen, post.trim(true)),
     offing: make('offing', screen, coast.offing),
