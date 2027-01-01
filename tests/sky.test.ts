@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fireAt, fireCell, fireFrames, fireSizes } from '../src/render/fire.ts'
-import { dry } from '../src/render/shaders/light.ts'
+import { dry, modeFor } from '../src/render/shaders/light.ts'
+import { Sight } from '../src/render/sight.ts'
 import { skyOf } from '../src/render/sky.ts'
 
 const at = (hour: number) => skyOf({ hour, weather: 'clear', strength: 1, layer: 0, seconds: 0 })
@@ -13,6 +14,35 @@ const count = (wide: number, pose: number) => {
   return n
 }
 describe('空の光', () => {
+  it('地上で点光源だけを使う時も、霧、床の光漏れ、雨があれば対応する照明を使う', () => {
+    const sky = at(12),
+      sight = new Sight(),
+      shot = { sky, sight, layer: 0 }
+    expect(modeFor(shot)).toBe('field')
+    expect(modeFor({ ...shot, layer: 1 })).toBe('dry')
+    expect(modeFor({ ...shot, sky: { ...sky, mist: 0.001 } })).toBe('dry')
+    expect(
+      modeFor({
+        ...shot,
+        leaks: { floor: [0, 0, 0, 1], z: 3, lamps: [[2, 1, 1, 4]], shades: [] },
+      }),
+    ).toBe('dry')
+    expect(modeFor({ ...shot, sky: { ...sky, wet: 0.001 } })).toBe('light')
+    expect(modeFor({ ...shot, layer: 1, sky: { ...sky, blood: 1 } })).toBe('light')
+  })
+  it('途中に消えた灯りがあっても最後の光の向きを調べ、消灯後は残った向きを無視する', () => {
+    const sight = new Sight(),
+      shot = { sky: at(23), sight, layer: 0 }
+    sight.count = sight.lamps.length / 4
+    const last = sight.lamps.length - 1
+    sight.lamps[3] = 1
+    sight.lamps[last] = 0.01
+    expect(modeFor(shot)).toBe('field')
+    sight.cones[last] = 1
+    expect(modeFor(shot)).toBe('dry')
+    sight.lamps[last] = 0
+    expect(modeFor(shot)).toBe('field')
+  })
   it('乾いた昼夜でも、濡れや血や波紋が少しでもあればその照明を残す', () => {
     for (const sky of [at(12), at(23)]) {
       expect(dry({ sky })).toBe(true)

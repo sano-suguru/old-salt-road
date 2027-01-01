@@ -1179,7 +1179,7 @@ export class Stage {
     gl.disable(gl.BLEND)
     gl.viewport(0, 0, W, H)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.lit)
-    const light = lighting.dry(s) ? programs.dry : programs.light
+    const light = programs[lighting.modeFor(s)]
     paint.aim(light, v, ox, oy)
     paint.cut(light, v.cut)
     gl.uniform2f(light.at('extent'), W, H)
@@ -1421,7 +1421,7 @@ export class Stage {
     )
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
     // 面を照らす時だけ、区画に合わせて patches で灯りを渡す。
-    if (p === this.programs.light || p === this.programs.dry) return
+    if (p === this.programs.light || p === this.programs.dry || p === this.programs.field) return
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
     gl.uniform3fv(p.at('storeys'), sight.storeys)
@@ -1469,8 +1469,9 @@ function compile(kit: Kit) {
     shiftDepth: make('shiftDepth', screen, post.shiftDepth),
     copy: make('copy', screen, post.copy),
     clutter: make('clutter', screen, lighting.clutter),
-    light: make('light', screen, lighting.light(false)),
-    dry: make('dry', screen, lighting.light(true)),
+    light: make('light', screen, lighting.light('light')),
+    dry: make('dry', screen, lighting.light('dry')),
+    field: make('field', screen, lighting.light('field')),
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),
     nearest: make('nearest', screen, post.nearest),
