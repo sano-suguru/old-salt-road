@@ -7,7 +7,7 @@ import type { Game } from '../game.ts'
 import { nightOf } from '../state.ts'
 import { park } from '../works.ts'
 
-const sign = { layer: 0, x: 438.6, y: 229, z: 12.6 }
+const sign = { layer: 0, x: 439.5, y: 229, z: 12.6 }
 
 // 村の仕掛け。
 runner((g) => {

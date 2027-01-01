@@ -18,16 +18,18 @@ export type TalkView = {
   at: number
   // 前に聞いた話の一覧を開いているか。
   past?: boolean
-  packing?: boolean
+  packing?: true | string
   trade?: { give: Map<number, number>; get: Map<string, number> }
 }
+const contents = (items: ReturnType<typeof gifts>) =>
+  items.map(({ id, n }) => itemOf(id).name + (n > 1 ? ` ×${n}` : '')).join('・')
 // key は、押し続けて先へ進めるキーの名。
 export function talkPanel(
   g: Game,
   v: TalkView,
   key: string,
   send: Send,
-  redraw: () => void,
+  redraw: (focus?: 'first') => void,
   close: () => void,
 ) {
   const { who } = v,
@@ -48,8 +50,8 @@ export function talkPanel(
     return root
   }
   const topics = topicsFor(g, who)
-  const ask = (id: string) => {
-    v.lines = [...words(g, who, id)]
+  const ask = (id: string, received?: string) => {
+    v.lines = received ? [received] : [...words(g, who, id)]
     send({ do: 'talk', who, topic: id })
     v.at = 0
     delete v.packing
@@ -58,9 +60,21 @@ export function talkPanel(
   const choices = topics.filter((t) => packs.includes(t))
   if (v.packing) {
     const list = el('div', 'asks')
+    const pack = choices.find((t) => t.id === v.packing)
+    if (pack) {
+      const names = contents(gifts(pack, g.state.time))
+      root.append(el('div', 'lines', el('p', 'new', pack.ask), el('p', 'new', ...pack.lines)), list)
+      list.append(
+        button('ほかの包みを見る', () => {
+          v.packing = true
+          redraw()
+        }),
+        button('この包みを受け取る', () => ask(pack.id, names + 'を受け取った。'), 'main'),
+      )
+      return root
+    }
     for (const t of choices) {
       const items = gifts(t, g.state.time),
-        names = items.map(({ id, n }) => itemOf(id).name + (n > 1 ? ` ×${n}` : '')),
         weight = weightWord(weigh(items))
       list.append(
         button(
@@ -73,10 +87,13 @@ export function talkPanel(
               '',
               t.ask,
               weight && el('em', '', `　${weight}`),
-              el('small', '', names.join('・')),
+              el('small', '', contents(items)),
             ),
           ),
-          () => ask(t.id),
+          () => {
+            v.packing = t.id
+            redraw('first')
+          },
         ),
       )
     }

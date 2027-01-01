@@ -248,8 +248,17 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
   }
   expect((await hero(page)).bag).toEqual(before)
   await pressIn(page, '旅支度を選ぶ（一包み）')
+  // 会話の続きと同じキーを続けて押しても、最初の包みに決めてしまわない。
+  await page.keyboard.press('KeyE')
+  await expect(talk.locator('.lines')).toContainText('匂い袋')
+  expect((await hero(page)).bag).toEqual(before)
+  await page.keyboard.press('KeyE')
   await talk.getByRole('button', { name: /^大工/ }).click()
   await expect(talk.locator('.lines')).toContainText('壊れた戸')
+  expect((await hero(page)).bag).toEqual(before)
+  await expect(talk.getByRole('button', { name: 'ほかの包みを見る' })).toBeFocused()
+  await pressIn(page, 'この包みを受け取る')
+  await expect(talk.locator('.lines')).toContainText('金槌')
   await expect(talk.getByText('旅支度を選ぶ（一包み）')).toHaveCount(0)
   await pressIn(page, '立ち去る')
   expect((await hero(page)).bag).toEqual([...before, 'hammer*1', 'plank*2', 'nails*4'])

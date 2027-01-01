@@ -706,9 +706,13 @@ export class App {
     else if (panel === 'choose') this.decide()
   }
   // 閉じるキーと書き直しを備えた画面を開く。
-  private panel(name: string, draw: (redraw: () => void) => HTMLElement, key?: string) {
+  private panel(
+    name: string,
+    draw: (redraw: (focus?: 'first') => void) => HTMLElement,
+    key?: string,
+  ) {
     if (this.screens.has(name)) return undefined
-    const redraw = () => this.screens.swap(name, draw(redraw))
+    const redraw = (focus?: 'first') => this.screens.swap(name, draw(redraw), focus === 'first')
     this.screens.push({
       name,
       root: draw(redraw),
