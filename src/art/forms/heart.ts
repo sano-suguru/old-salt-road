@@ -233,25 +233,27 @@ export function sextonSeat(): Part {
   m.glows.push({ x: 0, y: 0.2, z: 1.2, kind: 'blood', power: 0.7, reach: 5, flame: 0 })
   return m.part({ moss: 0 })
 }
-// エルゼが最後にいた跡。寝床、消えた手提げ灯、書き置き、使わなかった大槌。亡骸はない。
+// エルゼが最後にいた跡。ケープを敷いた寝床、消えた手提げ灯、書き置き。大槌は森にあり、大剣と亡骸はない。
 export function camp(): Part {
   const m = new Mason(241)
   m.add([-1.5, -1.2, -0.05], [1.5, 1.2, 0.75], (x, y, z) => {
-    // 敷いた外套。端が折れ、人の寝ていた所だけへこむ。
+    // 敷いた赤いケープ。裾に金の縁が通り、人の寝ていた所だけへこむ。
     const p = x * 0.96 + y * 0.28 + 0.35,
       q = y * 0.96 - x * 0.28 - 0.25,
       wave = 0.035 * Math.sin(p * 5 + q * 3) + 0.03 * Math.sin(q * 9)
     const dent = 0.05 * step(0.45, 0.1, Math.hypot(p * 0.55, q))
+    // 襟のある頭の側が狭く、裾へ向けて広がる。
+    const half = 0.3 + 0.16 * clamp((p + 0.95) / 1.7),
+      hem = 0.93 + 0.04 * Math.sin(q * 11),
+      trim = p > hem - 0.16 && p < hem - 0.08
     lay(
-      Math.max(
-        slab(p, q, z - 0.07 - wave + dent, 0.95 + 0.04 * Math.sin(q * 11), 0.44, 0.055, 0.04),
-      ),
+      slab(p, q, z - 0.07 - wave + dent, hem, half, 0.055, 0.04),
       stuff.dye,
-      tone.slate,
-      0.55 + wave * 3,
+      trim ? tone.hay : tone.cloth,
+      0.85 + wave * 4,
       0.2,
     )
-    lay(slab(p + 0.75, q + 0.02, z - 0.2, 0.17, 0.32, 0.09, 0.08), stuff.dye, tone.linen, 0.6, 0.2)
+    lay(slab(p + 0.75, q + 0.02, z - 0.2, 0.17, 0.3, 0.09, 0.08), stuff.dye, tone.linen, 0.6, 0.2)
     // 畳まれずに残った毛布。
     lay(
       slab(p - 0.62, q - 0.12, z - 0.17 + 0.05 * Math.sin(p * 13), 0.3, 0.36, 0.07, 0.06),
@@ -317,19 +319,6 @@ export function camp(): Part {
       lay(tube(x - cx, y - cy, z - 0.02, 0.075, 0.02), stuff.wax)
       lay(tube(x - cx, y - cy, z - h * 2 - 0.02, 0.012, 0.03), stuff.dark)
     }
-    // 大槌。柄に赤い布を巻いてある。
-    const a: P = [-1.05, 0.95, 0.1],
-      b: P = [0.35, 1.02, 0.12]
-    lay(rod(x, y, z, a, b, 0.036), stuff.wood, x, y, 0.7)
-    lay(
-      rod(x, y, z, [-0.5, 0.977, 0.105], [-0.2, 0.99, 0.11], 0.05) +
-        (fract(x / 0.07) < 0.25 ? 0.015 : 0),
-      stuff.dye,
-      tone.cloth,
-      0.6,
-      0.2,
-    )
-    lay(slab(x - 0.42, y - 1.02, z - 0.13, 0.12, 0.2, 0.12, 0.03), stuff.iron, 0, 0, 0.8)
     // 革の鞄。
     lay(slab(x - 1.05, y - 0.05, z - 0.17, 0.2, 0.15, 0.17, 0.07), stuff.dye, tone.timber, 0.5, 0.2)
     lay(

@@ -9,6 +9,7 @@ import { calmed } from './foes/spawn.ts'
 import { nextDawn } from './rise.ts'
 import { call } from './bosses/wolfram.ts'
 import { topics, wares } from './data/talk.ts'
+import { vigil } from './data/elsa-talk.ts'
 import { foeOf } from './data/foes.ts'
 import { itemOf } from './data/items.ts'
 import type { Game } from './game.ts'
@@ -27,6 +28,7 @@ import {
   type ClassId,
   type Foe,
   type FolkId,
+  type SpeakerId,
   type Stack,
 } from './state.ts'
 
@@ -196,7 +198,7 @@ export function save(g: Game, id: FolkId) {
 }
 
 // 条件の読み取り。旗の名のほかに、数の比較と品物を扱う。
-export function holds(g: Game, who: FolkId, list: readonly string[] | undefined): boolean {
+export function holds(g: Game, who: SpeakerId, list: readonly string[] | undefined): boolean {
   const { state } = g,
     h = state.hero
   return (list ?? []).every((c) => {
@@ -221,7 +223,7 @@ export function holds(g: Game, who: FolkId, list: readonly string[] | undefined)
     return !!state.flags[c]
   })
 }
-export function topicsFor(g: Game, who: FolkId): Topic[] {
+export function topicsFor(g: Game, who: SpeakerId): Topic[] {
   const f = g.state.folk[who]
   return topics.filter(
     (t) =>
@@ -235,7 +237,7 @@ export function topicsFor(g: Game, who: FolkId): Topic[] {
   )
 }
 // 前に聞いた話。言葉だけを聞き直せる。
-export const toldBy = (g: Game, who: FolkId) =>
+export const toldBy = (g: Game, who: SpeakerId) =>
   topics.filter(
     (t) =>
       t.who === who &&
@@ -244,8 +246,10 @@ export const toldBy = (g: Game, who: FolkId) =>
       t.ask !== '' &&
       g.state.folk[who].heard.includes(t.id),
   )
-export const greeting = (g: Game, who: FolkId): readonly string[] => {
-  const f = g.state.folk[who]
+export const greeting = (g: Game, who: SpeakerId): readonly string[] => {
+  const f = g.state.folk[who],
+    first = topics.find((t) => t.who === who && t.first)!
+  if (who === 'elsa') return f.met ? [vigil] : first.lines
   if (g.state.after) {
     const { name, stop } = afterwards[who]
     return f.met ? [stop] : [name, stop]
@@ -253,7 +257,7 @@ export const greeting = (g: Game, who: FolkId): readonly string[] => {
   const { deaths } = g.state.used,
     told = g.flag(`back/${who}`)
   g.state.flags[`back/${who}`] = deaths
-  if (!f.met) return topics.find((t) => t.who === who && t.first)!.lines
+  if (!f.met) return first.lines
   if (deaths > told) return [returned[who][told ? 1 : 0]]
   if (oneOf(residents, who)) return [hello(g, who)]
   const said = arrivals[who][f.leg] ?? []
@@ -402,7 +406,7 @@ const past: readonly (readonly [text: string, flag: string, when: boolean])[] = 
 const stale = (g: Game, s: string) =>
   past.some(([text, flag, when]) => text === s && g.flag(flag) > 0 === when)
 // 話す言葉。まだ何も変えない。
-export function words(g: Game, who: FolkId, id: string): readonly string[] {
+export function words(g: Game, who: SpeakerId, id: string): readonly string[] {
   const { state } = g
   if (id === 'greet') return greeting(g, who)
   if (id === 'first') {
@@ -413,7 +417,7 @@ export function words(g: Game, who: FolkId, id: string): readonly string[] {
   return [...topicsFor(g, who), ...toldBy(g, who)].find((o) => o.id === id)?.lines ?? []
 }
 // 話した事で変わる物を、確定させる。
-export function tell(g: Game, who: FolkId, id: string) {
+export function tell(g: Game, who: SpeakerId, id: string) {
   const { state } = g,
     f = state.folk[who],
     h = state.hero
@@ -436,7 +440,7 @@ export function tell(g: Game, who: FolkId, id: string) {
   for (const [item, n] of t.needs ?? []) take(h.bag, item, n)
   apply(g, who, t)
 }
-function apply(g: Game, who: FolkId, t: Topic) {
+function apply(g: Game, who: SpeakerId, t: Topic) {
   const { state } = g,
     f = state.folk[who],
     h = state.hero

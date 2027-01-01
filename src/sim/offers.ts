@@ -34,7 +34,7 @@ import { behind } from './foes/sense.ts'
 import { arise, spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
 import { burns } from './lamps.ts'
-import { crops, folkIds, isNight, rate, type ClassId, type Foe, type Hero } from './state.ts'
+import { crops, isNight, rate, speakerIds, type ClassId, type Foe, type Hero } from './state.ts'
 import { shoulder } from './sack.ts'
 import { storeOf } from './stores.ts'
 import { stakeOffers, stakeUse } from './story.ts'
@@ -204,7 +204,7 @@ export function offers(g: Game): Offer[] {
     )
     .toSorted((a, b) => dist(a, h) - dist(b, h))[0]
   const hunted = !!hunter
-  for (const id of folkIds) {
+  for (const id of speakerIds) {
     const f = state.folk[id]
     if (f.alive && f.place !== 'away' && close(f, 2.3) && g.space.touch(h, f))
       out.push({
@@ -632,7 +632,7 @@ function waterOffers(g: Game, out: Offer[]) {
   if (h.speed > 0.4 && g.space.depth(h) > 0.1) return
   // 人のそばでは、話しかけるつもりのキーで水を汲まない。
   if (
-    folkIds.some((id) => {
+    speakerIds.some((id) => {
       const f = g.state.folk[id]
       return f.alive && f.place !== 'away' && f.layer === h.layer && dist(f, h) < 4
     })

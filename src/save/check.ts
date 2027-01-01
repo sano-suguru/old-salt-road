@@ -4,7 +4,7 @@ import { foes } from '../sim/data/foes.ts'
 import { size } from '../world/chart.ts'
 import { soils } from '../world/soil.ts'
 import { isFoot, most as mostPrints } from '../sim/tracks.ts'
-import { classes, edition, folkIds, newState, type State } from '../sim/state.ts'
+import { classes, edition, speakerIds, newState, type State } from '../sim/state.ts'
 
 // 読み込む前に、版、座標、番号、持ち主、数を確かめる。壊れた保存で世界を始めない。
 export class Broken extends Error {}
@@ -143,7 +143,7 @@ function verify(v: unknown): asserts v is State {
     for (const k of ['turn', 'size', 't']) num(o[k], -1e7, 1e7, '足跡')
   }
   const folk = obj(s['folk'], '住民')
-  for (const id of folkIds) like(place(folk[id], '住民'), model.folk[id], '住民')
+  for (const id of speakerIds) like(place(folk[id], '住民'), model.folk[id], '住民')
   for (const k of [
     'shots',
     'blazes',

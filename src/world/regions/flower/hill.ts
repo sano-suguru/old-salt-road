@@ -10,6 +10,7 @@ export function hill(s: Site) {
   unbuilt(s)
   hut(s)
   blooms(s)
+  watch(s)
   herd(s)
 }
 // 閉じたままの岩の拳と、その隙間に作った祈りの場。
@@ -70,6 +71,18 @@ function fist(s: Site) {
   s.post('drag', 'sign', '消えた焚き火', s.at(gap.x - 1.2, gap.y + 5.4), {
     text: '灰のそばから、重い物を引きずった跡が、北の森の方へ続いている。大槌の頭と同じ幅だ。',
     reach: 2.2,
+  })
+}
+// エルゼが一晩だけ立つ所。way は、夜明け前に丘を下りていく向き。
+function watch(s: Site) {
+  const p = s.at(1127.4, 822.6)
+  s.post('watch', 'vigil', '', p, { turn: 0.9, data: { way: 2.3 } })
+  s.during('elsaWent', () => {
+    s.put('candles', p.x, p.y, { lit: true })
+    s.post('went', 'sign', '新しい蝋燭', p, {
+      text: '蝋燭が一本だけ、灯したまま置いてある。そばの土に、刃の先を突いた深い跡がある。花を踏んだ跡はない。',
+      reach: 2,
+    })
   })
 }
 // 塔を建てに来た者が、組みかけでやめた足場。

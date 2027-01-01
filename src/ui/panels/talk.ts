@@ -2,7 +2,7 @@ import { count } from '../../sim/bag.ts'
 import { itemOf } from '../../sim/data/items.ts'
 import { people } from '../../sim/data/people.ts'
 import type { Game } from '../../sim/game.ts'
-import type { FolkId } from '../../sim/state.ts'
+import { isFolk, type FolkId, type SpeakerId } from '../../sim/state.ts'
 import { stock, toldBy, topicsFor, words, worth } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 import { icon } from '../icons.ts'
@@ -11,7 +11,7 @@ import type { Send } from './bag.ts'
 
 // 会話。聞いた言葉を上に残し、下で次に話すことを選ぶ。
 export type TalkView = {
-  who: FolkId
+  who: SpeakerId
   lines: string[]
   at: number
   // 前に聞いた話の一覧を開いているか。
@@ -40,8 +40,8 @@ export function talkPanel(
       button('立ち去る', close, 'plain'),
     ),
   )
-  if (v.trade) {
-    root.append(tradeView(g, v, send, redraw))
+  if (v.trade && isFolk(who)) {
+    root.append(tradeView(g, who, v, send, redraw))
     return root
   }
   root.append(
@@ -103,7 +103,7 @@ export function talkPanel(
           redraw()
         }),
       )
-    if (f.met)
+    if (f.met && isFolk(who))
       asks.append(
         button('物を交換する', () => {
           v.trade = { give: new Map(), get: new Map() }
@@ -138,8 +138,8 @@ const row = (id: string, text: string, chosen: number, most: number, set: (n: nu
   })
   return b
 }
-function tradeView(g: Game, v: TalkView, send: Send, redraw: () => void) {
-  const { who, trade } = v,
+function tradeView(g: Game, who: FolkId, v: TalkView, send: Send, redraw: () => void) {
+  const { trade } = v,
     { give, get } = trade!,
     h = g.state.hero,
     shop = stock(g, who),

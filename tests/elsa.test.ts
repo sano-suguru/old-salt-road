@@ -7,7 +7,9 @@ import { newState } from '../src/sim/state.ts'
 import { begin } from '../src/sim/step.ts'
 import { build } from '../src/world/build.ts'
 import { textOf, type Post, type Site } from '../src/world/site.ts'
-import { calm, go, reload, run, village } from './sim-arena.ts'
+import { topics } from '../src/sim/data/talk.ts'
+import { endingText, topicsFor, words } from '../src/sim/story.ts'
+import { calm, go, order, reload, run, village } from './sim-arena.ts'
 import { villageSite } from './village.ts'
 
 // 夜の道で見かけるエルゼ。灯りだけが見え、近づくと灯りを消して去る。
@@ -195,5 +197,154 @@ describe('夜の道のエルゼ', () => {
       if (off > 4) bad.push(`${idOf(p)} の去る先が塞がっている`)
     }
     expect(bad).toEqual([])
+  })
+})
+
+// 花の丘に一晩だけ立つエルゼ。
+const post = villageSite().posts.find((p) => p.use === 'vigil')!
+const hill = (far = 36, at = night) => {
+  const g = before(first)
+  g.state.time = at
+  hillside(g, far)
+  return g
+}
+const hillside = (g: Game, far: number) => {
+  move(g, post.x + far, post.y)
+  g.state.region = 'flower'
+}
+const greet = (g: Game) => {
+  run(g, 31)
+  hillside(g, 1.5)
+  run(g, 2)
+  order(g, { do: 'talk', who: 'elsa', topic: 'first' })
+}
+const asks = (g: Game) => topicsFor(g, 'elsa').map((t) => t.id.split('/')[1])
+describe('花の丘のエルゼ', () => {
+  it('夜の丘で灯りを提げて立ち、近づいても去らず、話しかけられる', () => {
+    const g = hill()
+    run(g, 31)
+    expect(g.state.folk.elsa.place).toBe('hill')
+    expect(g.lamps.some((l) => l.by === 'elsa')).toBe(true)
+    hillside(g, 1.5)
+    run(g, 120)
+    expect(g.state.elsa).toBeUndefined()
+    expect(g.state.folk.elsa).toMatchObject({ x: post.x, y: post.y })
+    expect(offers(g).find((o) => o.act === 'talk')).toMatchObject({
+      target: 'elsa',
+      text: '話しかける',
+    })
+  })
+  it('打った楔の数に合う返事を、いつも一つだけ選べる', () => {
+    for (const [n, id] of [
+      [0, 'none'],
+      [1, 'one'],
+      [2, 'some'],
+      [3, 'some'],
+      [4, 'all'],
+    ] as const) {
+      const g = hill()
+      g.state.stakes = ['field', 'marsh', 'mine', 'fortress'].slice(0, n)
+      greet(g)
+      const count = asks(g).filter((v) => ['none', 'one', 'some', 'all'].includes(v!))
+      expect(count, `${n}本`).toEqual([id])
+      // 打たなかった訳は、本人がそう話してから尋ねる。
+      expect(asks(g)).not.toContain('why')
+      order(g, { do: 'talk', who: 'elsa', topic: `elsa/${id}` })
+      expect(asks(g)).toContain('why')
+    }
+  })
+  it('道で会っていれば、灯りを消した訳を尋ねられる', () => {
+    const g = hill()
+    greet(g)
+    expect(asks(g)).not.toContain('road')
+    g.set('elsaSeen', 1)
+    expect(asks(g)).toContain('road')
+  })
+  it('話した後は朝までそばにいて、眠って起きるといない。その後は、丘にも道にも現れない', () => {
+    const g = hill()
+    greet(g)
+    expect(g.state.folk.elsa.met).toBe(true)
+    run(g, 60)
+    expect(g.state.folk.elsa.place).toBe('hill')
+    expect(words(g, 'elsa', 'greet').join()).toContain('朝まで')
+    g.state.hero.asleep = { until: 24 + 31 }
+    g.state.time = 24 + 30
+    run(g, 2)
+    delete g.state.hero.asleep
+    expect(g.state.folk.elsa.place).toBe('away')
+    expect(g.state.elsa).toBeUndefined()
+    run(g, 2)
+    expect(offers(g).some((o) => o.act === 'look' && o.text === '新しい蝋燭を見る')).toBe(true)
+    const next = reload(g)
+    next.state.time = night + 24
+    hillside(next, 36)
+    run(next, 61)
+    expect(next.state.folk.elsa.place).toBe('away')
+    before(first, 36, next)
+    next.state.time = night + 48
+    run(next, 61)
+    expect(next.state.elsa).toBeUndefined()
+  })
+  it('起きて見ていると、空が白む前に灯りを消して丘を下りる', () => {
+    const g = hill(36, 24 + 26)
+    greet(g)
+    g.state.time = 24 + 28.61
+    run(g, 2)
+    expect(g.state.elsa?.left).toBeDefined()
+    const from = { ...g.state.elsa! }
+    run(g, 600, {}, () => !g.state.elsa)
+    expect(g.state.elsa).toBeUndefined()
+    expect(g.flag('elsaSeen')).toBe(0)
+    expect(from).toMatchObject({ x: post.x, y: post.y })
+  })
+  it('話さずに朝を迎えると跡を残さず、別の夜にまた立つ', () => {
+    const g = hill()
+    run(g, 31)
+    g.state.time = 24 + 30
+    run(g, 2)
+    expect(g.state.folk.elsa.place).toBe('away')
+    expect(g.flag('elsaWent')).toBe(0)
+    g.state.time = night + 24
+    run(g, 31)
+    expect(g.state.folk.elsa.place).toBe('hill')
+  })
+  it('昼、花が枯れた丘、目の前、心臓の手前の書き置きを読んだ後には現れない', () => {
+    for (const change of [
+      (g: Game) => (g.state.time = 24 + 12),
+      (g: Game) => g.set('flowerSpoilt'),
+      (g: Game) => hillside(g, 20),
+      (g: Game) => g.state.notes.push('elsa8'),
+    ]) {
+      const g = hill()
+      change(g)
+      run(g, 61)
+      expect(g.state.folk.elsa.place).toBe('away')
+    }
+  })
+  it('夜明け前に下りていく先を塞ぐ物がない', () => {
+    const g = hill(),
+      way = Number(post.data!['way']),
+      e = { layer: 0, x: post.x, y: post.y, z: post.z }
+    for (let i = 0; i < trail; i += 0.1) {
+      e.x += Math.cos(way) * 0.1
+      e.y += Math.sin(way) * 0.1
+      e.z = g.space.ground(0, e.x, e.y)
+      g.space.push(e, 0.26, 1.7)
+    }
+    const off = Math.hypot(
+      e.x - post.x - Math.cos(way) * trail,
+      e.y - post.y - Math.sin(way) * trail,
+    )
+    expect(off).toBeLessThan(2)
+  })
+  it('どうなったかは、言葉にも結末の文章にも出さない', () => {
+    const g = hill()
+    greet(g)
+    for (const ending of ['stop', 'wake', 'guard'] as const) {
+      g.state.ending = ending
+      expect(endingText(g).join()).not.toContain('エルゼ')
+    }
+    const said = topics.filter((t) => t.who === 'elsa').flatMap((t) => t.lines)
+    expect(said.join()).not.toMatch(/神|心臓|体の|拳|指/)
   })
 })

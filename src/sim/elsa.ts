@@ -5,9 +5,9 @@ import { firstNight } from './foes/vigil.ts'
 import { hourOf, rate } from './state.ts'
 
 // 夜の道の先で、蝋燭を灯して休むエルゼ。近づくと灯りを消し、道を外れて去る。
-// 誰からも襲われず、話すこともできない。
+// 話せるのは、死者の来ない花の丘で会った一晩だけ。その後は、どこにも現れない。
 export type Passer = Pos & {
-  // 休んでいる所の名。
+  // 休んでいる所の名。花の丘では空にする。
   id: string
   facing: number
   // 去っていく向き。
@@ -37,6 +37,17 @@ const dim = (g: Game) => {
 // 蝋燭の部品は、彼女が来ている夜から置かれる。
 export const candle = (g: Game, id: string) =>
   g.site.items.find((v) => v.part === 'candles' && v.when === `elsa/${id}`)
+// 提げている灯り。
+export const carrier = (g: Game) => {
+  const { elsa: e, folk } = g.state
+  if (e) return e.dark ? undefined : e
+  return folk.elsa.place === 'hill' ? folk.elsa : undefined
+}
+// もう会えない時。心臓の手前の書き置きを読んだ後は、どこへ行ったか分からないままにする。
+const parted = (g: Game) => {
+  const { state } = g
+  return !!state.ending || state.folk.elsa.met || state.notes.includes('elsa8')
+}
 const near = (g: Game) => {
   const { crouch, speed } = g.state.hero
   return crouch ? 7 : speed > 3 ? 13 : 10
@@ -44,6 +55,7 @@ const near = (g: Game) => {
 export function elsa(g: Game) {
   const { state } = g,
     e = state.elsa
+  hill(g)
   if (g.flag('elsaWarm') && state.time > g.flag('elsaWarm')) g.set('elsaWarm', 0)
   if (!e) {
     if (g.tick % rate === 0) arrive(g)
@@ -58,7 +70,8 @@ function arrive(g: Game) {
     h.layer ||
     h.dead !== undefined ||
     h.asleep ||
-    state.ending ||
+    parted(g) ||
+    state.folk.elsa.place === 'hill' ||
     !dim(g) ||
     firstNight(g) ||
     kind === 'rain' ||
@@ -112,10 +125,11 @@ function depart(g: Game, e: Passer, t: number) {
   if (t < snuff) return
   if (!e.dark) {
     e.dark = true
-    if (g.flag('elsaSeen') < most) {
-      state.fires[candle(g, e.id)!.id] = 0
+    const c = candle(g, e.id)
+    if (c && g.flag('elsaSeen') < most) {
+      state.fires[c.id] = 0
       g.set('elsaWarm', state.time + warmth)
-    } else g.set(`elsaKept/${e.id}`)
+    } else if (c) g.set(`elsaKept/${e.id}`)
     g.sound('douse', e, 0, { far: 30 })
   }
   if (t < set) return
@@ -136,3 +150,50 @@ function depart(g: Game, e: Passer, t: number) {
 }
 // 灯りの届かない所まで歩くと、暗がりに紛れる。
 export const presence = (e: Passer) => 1 - smooth(4.5, 8.5, e.gone)
+
+// 花の丘の夜。岩の隙間を背にして、朝まで起きている。見ている前では現れず、空が白む前に発つ。
+const leaves = 4.6
+function hill(g: Game) {
+  const { state } = g,
+    h = state.hero,
+    f = state.folk.elsa
+  if (f.place !== 'hill' && (state.region !== 'flower' || g.tick % rate)) return
+  const hour = hourOf(state),
+    night = dim(g) && (hour > 12 || hour < leaves),
+    p = g.site.posts.find((o) => o.use === 'vigil')
+  if (!p) return
+  const d = h.layer ? 99 : dist(p, h)
+  if (f.place !== 'hill') {
+    if (!night || parted(g) || state.elsa) return
+    if (d < (h.asleep ? 4 : 32) || g.flag('flowerSpoilt')) return
+    const { layer, x, y, z } = p
+    Object.assign(f, { layer, x, y, z, facing: p.turn ?? 0, place: 'hill' })
+    return
+  }
+  const seen = d < 32 && !h.asleep && h.dead === undefined
+  if (night && (seen || state.region === 'flower')) {
+    // 突いた大剣ごと退かせず、主人公の側を押し戻す。
+    if (d < 0.7) {
+      const a = d > 0.01 ? toward(p, h) : f.facing
+      h.x += Math.cos(a) * (0.7 - d) * 0.5
+      h.y += Math.sin(a) * (0.7 - d) * 0.5
+      g.space.push(h, 0.26, 1.7)
+    }
+    return
+  }
+  f.place = 'away'
+  if (f.met) g.set('elsaWent')
+  if (!seen) return
+  const { layer, x, y, z, facing } = f
+  state.elsa = {
+    id: '',
+    layer,
+    x,
+    y,
+    z,
+    facing,
+    way: Number(p.data?.['way']),
+    left: g.tick,
+    gone: 0,
+  }
+}

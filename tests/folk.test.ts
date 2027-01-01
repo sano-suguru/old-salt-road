@@ -5,7 +5,7 @@ import { topics, wares } from '../src/sim/data/talk.ts'
 import { residents, returned } from '../src/sim/data/people.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
-import { classes, folkIds, type FolkId } from '../src/sim/state.ts'
+import { classes, folkIds, type SpeakerId } from '../src/sim/state.ts'
 import { stock, tell, toldBy, topicsFor, words, worth } from '../src/sim/story.ts'
 import { rng } from '../src/core/rng.ts'
 import { wound } from '../src/sim/hurt.ts'
@@ -14,7 +14,7 @@ import { at, carry, hunting, order, put, run, use, village } from './sim-arena.t
 
 // 住民との会話と交易。居場所は配置のデータに任せ、本人のそばへ行って話す。
 // 本人の隣に立つ。まだ住む所のない住民は、主人公のそばへ連れて来る。
-const visit = (id: FolkId, g = village()) => {
+const visit = (id: SpeakerId, g = village()) => {
   const f = g.state.folk[id],
     { hero } = g.state
   if (f.place === 'away') {
@@ -22,7 +22,7 @@ const visit = (id: FolkId, g = village()) => {
   } else Object.assign(hero, { layer: f.layer, x: f.x + 0.8, y: f.y, z: f.z })
   return g
 }
-const talk = (g: Game, who: FolkId, topic: string) => order(g, { do: 'talk', who, topic })
+const talk = (g: Game, who: SpeakerId, topic: string) => order(g, { do: 'talk', who, topic })
 const total = (g: Game) => {
   const n: Record<string, number> = {}
   for (const s of [...g.state.hero.bag, ...Object.values(g.state.stores).flat()])

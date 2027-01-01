@@ -17,7 +17,7 @@ import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 23
+export const edition = 24
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate
@@ -261,8 +261,12 @@ export type Print = Pos & {
 export type FolkId = Resident | Traveller | Stranger
 export const folkIds: readonly FolkId[] = [...residents, ...travellers, ...strangers]
 export const isFolk = (v: string) => oneOf(folkIds, v)
+// エルゼとは話せるだけで、交易も生き死にもない。結末でも、どうなったかを書かない。
+export type SpeakerId = FolkId | 'elsa'
+export const speakerIds: readonly SpeakerId[] = [...folkIds, 'elsa']
+export const isSpeaker = (v: string) => oneOf(speakerIds, v)
 export type Folk = Pos & {
-  id: FolkId
+  id: SpeakerId
   facing: number
   alive: boolean
   // 会ったか、今いる所。
@@ -348,7 +352,7 @@ export type State = {
   gone: number[]
   flags: Record<string, number>
   levels: Record<string, number>
-  folk: Record<FolkId, Folk>
+  folk: Record<SpeakerId, Folk>
   vehicles: Vehicle[]
   built: Built[]
   // 壊された、建てた物の跡。t は壊れた tick。
@@ -495,7 +499,7 @@ export function newHero(cls: ClassId, at: Pos & { turn: number }, hours: number)
     quick: ['torch', 'bandage', 'bloodVial', null],
   }
 }
-const soul = (id: FolkId): Folk => ({
+const soul = (id: SpeakerId): Folk => ({
   id,
   layer: 0,
   x: 0,
@@ -540,7 +544,7 @@ export function newState(seed: number, cls: ClassId, start: Pos & { turn: number
     gone: [],
     flags: { [`self/${cls}`]: 1 },
     levels: {},
-    folk: tableOf(folkIds, soul),
+    folk: tableOf(speakerIds, soul),
     vehicles: [],
     built: [],
     wrecks: [],
