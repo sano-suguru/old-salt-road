@@ -56,9 +56,9 @@ const ribbed: Ink = (x, y, z) =>
 // 人より脚が長く、頭の小さい骨組み。腕も脚に合わせて少し伸ばす。
 const lanky: Bones = {
   ...bones,
-  hip: bones.hip + 0.19,
-  thigh: bones.thigh * 1.19,
-  shin: bones.shin * 1.23,
+  hip: bones.hip + 0.165,
+  thigh: bones.thigh * 1.12,
+  shin: bones.shin * 1.25,
   upper: bones.upper * 1.05,
   neck: [0, 0, 0.44],
   head: 0.91,
@@ -294,14 +294,17 @@ const bracer = (arm: Field, _side: number, hand: Field): Layer[] => [
   { field: swell(hand, 0.005), ink: (x, y, z) => iron(mottle(x, y, z, 30, 5) > 0.5 ? 1.15 : 0.75) },
 ]
 
-// 腿の帯の高さ。膝に近づけて、腿を長く見せる。
-const bandAt = 0.89
+// 腿の帯の高さ。膝のすぐ上。
+const bandAt = 0.87
 function thigh(b: Form): Volume {
   const n = lanky.thigh
   const limbs = join(
     0.04,
     limb(0, 0, 0, 0.004, 0, -n, 0.088 * (0.5 + 0.5 * b.hip), 0.045),
-    ball(0.008, 0, -0.14, 0.094, 0.092, 0.2),
+    ball(0.008, 0, -0.14, 0.096, 0.092, 0.19),
+    // 横から見た厚み。前は腿の中ほど、後ろは少し下を膨らませる。
+    ball(0.022, 0, -0.24, 0.07, 0.06, 0.2),
+    ball(-0.022, 0, -0.29, 0.064, 0.056, 0.19),
   )
   const band = -n * bandAt
   return sculpt(
@@ -351,7 +354,8 @@ function shin(b: Form): Volume {
   const calf = join(
     0.03,
     limb(0.004, 0, 0, -0.012, 0, -n, 0.041 * b.limb, 0.024),
-    ball(-0.018, 0, -0.14, 0.033, 0.035, 0.12),
+    ball(-0.03, 0, -0.145, 0.045, 0.038, 0.135),
+    ball(0.006, 0, -0.01, 0.046, 0.042, 0.06),
   )
   return sculpt(
     grain,
@@ -455,7 +459,7 @@ function crown(skull: Field): Layer[] {
 const outfit: Outfit = {
   key: 'elsa',
   form: { shoulder: 0.84, depth: 0.86, waist: 0.88, hip: 1.07, limb: 0.86 },
-  size: 0.94,
+  size: 0.95,
   torso,
   skirt: hips,
   upperArm,
