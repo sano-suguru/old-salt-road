@@ -82,8 +82,11 @@ if (isMainThread) {
   const args = process.argv.slice(2),
     force = args.includes('--force'),
     only = args.filter((a) => !a.startsWith('--'))
-  const batch = !only.length && stale('parts', ['tools/bake.ts', 'src/art'], packFiles)
-  if (batch && batch.same && !force && fs.existsSync(list)) process.exit()
+  // 個別に焼くと部品の索引だけが変わり、地域のファイルはまだ更新できないことがある。
+  const batch =
+    !only.length &&
+    stale('parts', ['tools/bake.ts', 'src/art'], [...packFiles, path.relative(root, list)])
+  if (batch && batch.same && !force) process.exit()
   fs.mkdirSync(cache, { recursive: true })
   fs.mkdirSync(out, { recursive: true })
   const jobs = Object.entries(packs).flatMap(([pack, parts]) =>
