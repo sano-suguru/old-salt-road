@@ -259,9 +259,6 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
         flower: new Meadow(),
       },
       out: { id: string; near: number; far: number; still: number }[] = []
-    // 霧や鳥は止まらないので、明るさではなく赤みを比べる。
-    const redder = (d: Uint8ClampedArray, from: Uint8ClampedArray, i: number) =>
-      d[i]! - d[i + 2]! - from[i]! + from[i + 2]! - 30
     for (const [id, view] of Object.entries(views)) {
       // oxlint-disable-next-line no-await-in-loop -- 眺めを1つずつ読む。
       await view.load('/')
@@ -281,7 +278,8 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
         let sum = 0,
           all = 0
         for (let i = 0; i < now.length; i += 4) {
-          const v = Math.max(0, redder(now, lull, i))
+          // 霧や鳥は止まらないので、明るさではなく赤みを比べる。
+          const v = Math.max(0, now[i]! - now[i + 2]! - lull[i]! + lull[i + 2]! - 30)
           sum += v * Math.hypot(((i / 4) % 640) - x, Math.floor(i / 2560) - y)
           all += v
         }
@@ -289,7 +287,8 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
       }
       const quiet = shot(0.9, true)
       let still = 0
-      for (let i = 0; i < quiet.length; i += 4) still = Math.max(still, redder(quiet, none, i))
+      for (let i = 0; i < quiet.length; i += 4)
+        still = Math.max(still, quiet[i]! - quiet[i + 2]! - none[i]! + none[i + 2]! - 30)
       // 光が野に出た時と、手前に届いた時を比べる。
       out.push({ id, near: spread(0.9), far: spread(1.4), still })
     }
