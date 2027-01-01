@@ -314,6 +314,25 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
     expect(v.still, v.id).toBe(0)
   }
 })
+test('花の丘の眺めでは、手前にゲーム中と同じ桃色の花と緑の草が見える', async () => {
+  const seen = await page.evaluate(async () => {
+    const { Outlook } = await import('../src/view/outlook.ts'),
+      view = new Outlook('flower')
+    await view.load('/')
+    view.draw({ day: 1, dawn: false, driven: [], open: false, still: true }, 0.9, 1, 'knight')
+    const d = view.canvas.getContext('2d')!.getImageData(0, 220, 640, 70).data
+    let petal = 0,
+      grass = 0
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!]
+      if (r > 150 && r > g + 20 && b > g - 12) petal++
+      if (g > r && g > b + 8) grass++
+    }
+    return { petal: petal / (d.length / 4), grass: grass / (d.length / 4) }
+  })
+  expect(seen.petal).toBeGreaterThan(0.03)
+  expect(seen.grass).toBeGreaterThan(0.15)
+})
 type Box = readonly [x: number, y: number, w: number, h: number]
 // 眺めごとの、光が都に近い野と手前へ届く時、地平の近くの空、月とその隣の空。
 const lookouts = [
@@ -442,13 +461,18 @@ for (const sight of lookouts) {
         view = new Outlook(id)
       await view.load('/')
       const ids = view.places().map((m) => m.id)
-      // 手前の丘と、都に近い野の、それぞれの赤み。
-      const red = (day: number, seconds: number, box: Box, flash = 1) => {
+      const shot = (day: number, seconds: number, box: Box, flash: number) => {
         const far = { day, dawn: false, driven: ids, open: false, still: false }
         view.draw(far, seconds, flash, 'knight')
-        const d = view.canvas.getContext('2d')!.getImageData(...box).data
+        return view.canvas.getContext('2d')!.getImageData(...box).data
+      }
+      // 手前の丘と、都に近い野の、それぞれの赤み。花や土の赤を除くため、鼓動の合間との差を取る。
+      const red = (day: number, seconds: number, box: Box, flash = 1) => {
+        const lull = shot(day, 0.6, box, flash),
+          d = shot(day, seconds, box, flash)
         let sum = 0
-        for (let i = 0; i < d.length; i += 4) sum += Math.max(0, d[i]! - d[i + 1]! - 40)
+        for (let i = 0; i < d.length; i += 4)
+          sum += Math.max(0, d[i]! - d[i + 1]! - lull[i]! + lull[i + 1]! - 10)
         return sum
       }
       return [0, 1].map((day) => ({

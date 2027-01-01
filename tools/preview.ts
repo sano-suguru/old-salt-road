@@ -311,6 +311,15 @@ export function sheet(
   save(file, W, H, out)
 }
 const inks = tones()
+// 断面と地面に1バイトで収めた向き。
+export function facing(way: number): Axis {
+  let q = (way & 15) / 7.5 - 1,
+    r = (way >> 4) / 7.5 - 1
+  const t = 1 - Math.abs(q) - Math.abs(r)
+  if (t < 0) [q, r] = [(1 - Math.abs(r)) * (q < 0 ? -1 : 1), (1 - Math.abs(q)) * (r < 0 ? -1 : 1)]
+  const l = Math.hypot(q, r, t)
+  return [q / l, r / l, t / l]
+}
 // 部品をその場で刻み、描く形へ直す。
 export const shapeOf = (p: Part, ...rest: Rest) =>
   shaped(bake(p.lo, p.hi, p.form, p.growth, p.slack, p.detail), ...rest)
@@ -343,17 +352,8 @@ export function shaped(
           out[1] = inks[at + 1]!
           out[2] = inks[at + 2]!
           out[6] = inks[at + 3] === 255 ? 1 : 0
-          if (way) {
-            let q = (way & 15) / 7.5 - 1,
-              r = (way >> 4) / 7.5 - 1
-            const t = 1 - Math.abs(q) - Math.abs(r)
-            if (t < 0)
-              [q, r] = [(1 - Math.abs(r)) * (q < 0 ? -1 : 1), (1 - Math.abs(q)) * (r < 0 ? -1 : 1)]
-            const l = Math.hypot(q, r, t)
-            out[3] = q / l
-            out[4] = r / l
-            out[5] = t / l
-          } else out[3] = out[4] = out[5] = 0
+          if (way) out.set(facing(way), 3)
+          else out[3] = out[4] = out[5] = 0
           return true
         },
       },
