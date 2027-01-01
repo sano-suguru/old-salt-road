@@ -1179,11 +1179,11 @@ export class Stage {
     gl.disable(gl.BLEND)
     gl.viewport(0, 0, W, H)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frames.lit)
-    const light = lighting.dry(s) ? programs.dry : programs.light
+    const light = programs[lighting.modeFor(s)]
     paint.aim(light, v, ox, oy)
     paint.cut(light, v.cut)
     gl.uniform2f(light.at('extent'), W, H)
-    this.observe(light, s)
+    this.observe(light, s, true)
     gl.uniform2f(light.at('slant'), slant[0], slant[1])
     gl.uniform3f(light.at('moveAt'), mx, my, scale)
     gl.uniform3f(light.at('sunColor'), ...s.sky.sun)
@@ -1202,9 +1202,9 @@ export class Stage {
     const { x: fx, y: fy, clock, force, since, gate } = s.flow ?? calm
     gl.uniform4f(light.at('flow'), fx, fy, clock, force)
     gl.uniform2f(light.at('gush'), since, gate)
+    gl.uniform1f(light.at('rainy'), s.sky.wet)
     if (light === programs.light) {
       gl.uniform1f(light.at('blood'), s.sky.blood)
-      gl.uniform1f(light.at('rainy'), s.sky.wet)
       const [wx, wy, wz, wr, wide] = s.ripple ?? [0, 0, 0, 0, 0]
       gl.uniform4f(light.at('ripple'), wx, wy, wz, wr)
       gl.uniform1f(light.at('rippling'), wide)
@@ -1404,7 +1404,7 @@ export class Stage {
     )
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
   }
-  private observe(p: ReturnType<typeof compile>['light'], s: Shot) {
+  private observe(p: Program, s: Shot, byArea = false) {
     const { gl } = this.kit,
       { sight } = s
     gl.uniform4f(p.at('eye'), sight.x, sight.y, sight.z, s.indoors ? 0 : 1)
@@ -1421,7 +1421,7 @@ export class Stage {
     )
     gl.uniform4f(p.at('chart'), sight.origin.x, sight.origin.y, chartMetres, 0)
     // 面を照らす時だけ、区画に合わせて patches で灯りを渡す。
-    if (p === this.programs.light || p === this.programs.dry) return
+    if (byArea) return
     gl.uniform4fv(p.at('lamps'), sight.lamps)
     gl.uniform4fv(p.at('hues'), sight.hues)
     gl.uniform3fv(p.at('storeys'), sight.storeys)
@@ -1469,8 +1469,10 @@ function compile(kit: Kit) {
     shiftDepth: make('shiftDepth', screen, post.shiftDepth),
     copy: make('copy', screen, post.copy),
     clutter: make('clutter', screen, lighting.clutter),
-    light: make('light', screen, lighting.light(false)),
-    dry: make('dry', screen, lighting.light(true)),
+    light: make('light', screen, lighting.light('light')),
+    dry: make('dry', screen, lighting.light('dry')),
+    points: make('points', screen, lighting.light('points')),
+    rain: make('rain', screen, lighting.light('rain')),
     air: make('air', post.spriteVertex, post.spriteColor),
     scuff: make('scuff', post.scuffVertex, post.scuffColor),
     nearest: make('nearest', screen, post.nearest),

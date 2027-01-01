@@ -900,7 +900,7 @@ export class Backdrop {
     if (swapped || uneven) {
       this.shade(this.now, v, this.at)
       this.band = bands
-      if (this.bareAt) this.shadeBare(this.bareAt)
+      this.reshade()
     } else if (this.band < bands) {
       // 1コマに画面の一部ずつ塗り直し、引っ掛かりを減らす。
       const tall = sheetH / bands
@@ -911,9 +911,24 @@ export class Backdrop {
       gl.disable(gl.SCISSOR_TEST)
       this.band += n
       // 抜いた所だけ古い日影が残ると、体の周りに明るさの違う輪が見える。形は同じなので、日影だけを塗り直す。
-      if (this.band === bands && this.bareAt) this.shadeBare(this.bareAt)
+      if (this.band === bands) this.reshade()
     }
     return swapped
+  }
+  private clipBare() {
+    const { gl } = this.kit,
+      half = this.bareHalf,
+      start = bareSide / 2 - half
+    gl.enable(gl.SCISSOR_TEST)
+    gl.scissor(start, start, 2 * half, 2 * half)
+  }
+  // 日差しが変わった時も、前に透かして描いた範囲だけ影を更新する。
+  private reshade() {
+    if (!this.bareAt) return
+    this.clipBare()
+    this.shadeBare(this.bareAt)
+    const { gl } = this.kit
+    gl.disable(gl.SCISSOR_TEST)
   }
   // 主人公を隠す物を除いた画像。体の周りの狭い範囲だけを描く。
   uncover(x: number, y: number, cut: Cut, key: string, skip: (it: Item) => boolean, wide: boolean) {
@@ -932,8 +947,7 @@ export class Backdrop {
       return
     this.bareAt = { x, y, key: key + v.key }
     this.bareHalf = half
-    gl.enable(gl.SCISSOR_TEST)
-    gl.scissor(h - half, h - half, 2 * half, 2 * half)
+    this.clipBare()
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bare.frame)
     gl.viewport(bareSide / 2 - span, bareSide / 2 - span, 2 * span, 2 * span)
     gl.clearColor(0, 0, 0, 0)

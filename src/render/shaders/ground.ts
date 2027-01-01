@@ -156,20 +156,21 @@ void main(){
   vec4 q=texelFetch(turf,wrap(cell),0);
   int kind=int(q.a*255.+.5)&7;
   float rise=q.b*${(255 * bump).toFixed(5)};
-  if(kind>0){
-   // 手前の壁は、奥の床を隠さない高さまで切る。
-   for(int j=1;j<5;j++){
-    ivec2 to=cell+ivec2(away*float(j)*${(24 * 0.85).toFixed(2)});
-    if((int(texelFetch(turf,wrap(to),0).a*255.+.5)&7)==0){rise=min(rise,.42+.1*hash(vec2(cell/7)));break;}
-   }
-  }
   float h=under((vec2(cell)+.5)/24.);
   bool low=dot((vec2(cell)+.5)/24.,scoop.xy)>scoop.z;
   if(low)h=min(h,scoop.w);
   cut=was&&!low;
   was=low;
-  top=h+rise-${sunk};
   float z=world.z+v.z*t,out_=min(next.x,next.y),end=world.z+v.z*out_;
+  // 手前の壁は低くなるだけなので、視線が上を通れば切った後も当たらない。
+  // そこで水に触れるなら水面も壁より高い。掘った断面の色には切った後の高さが要る。
+  if(kind>0&&(cut||min(z,end)<=h+rise-${sunk})){
+   for(int j=1;j<5;j++){
+    ivec2 to=cell+ivec2(away*float(j)*${(24 * 0.85).toFixed(2)});
+    if((int(texelFetch(turf,wrap(to),0).a*255.+.5)&7)==0){rise=min(rise,.42+.1*hash(vec2(cell/7)));break;}
+   }
+  }
+  top=h+rise-${sunk};
   // 視線と平行に近い斜面では層を抜けるまで長い。層にいる間は続ける。
   if(i>limit&&z>h+plot.z&&!low)break;
   if(wet<0.){
