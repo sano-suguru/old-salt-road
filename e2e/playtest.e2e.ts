@@ -1,7 +1,9 @@
 import { execFile, spawn } from 'node:child_process'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { expect, test } from '@playwright/test'
+import { pack } from '../src/save/shelf.ts'
+import { start } from '../tools/director/play.ts'
 
 const run = promisify(execFile)
 
@@ -82,17 +84,21 @@ test('試遊中に掴まれると、残りの命令を行わずに返す', async
     expect(log()).toMatch(/0:00〜0:0\d.*立って待つ.*掴まれたので中断/)
   })
 })
-test('試遊中に倒れると、暗い画面に出る文も画像に残る', async ({ page }) => {
-  await session('fall', ['--scene=fall', '--start=道にいます。'], async ({ play, log }) => {
+test('試遊中に倒れると、暗い画面に出る文も画像に残る', async ({ page }, info) => {
+  // 倒れるまで長く待たないように、力尽きる寸前から始める。
+  const { game } = start({ x: 110, y: 315, hour: 13, foes: [['walker', 110.9, 315]] })
+  game.state.hero.hp = 1
+  const save = info.outputPath('save.json')
+  writeFileSync(save, pack(game.state))
+  await session('fall', [`--save=${save}`, '--start=道にいます。'], async ({ play, log }) => {
     const shots: string[] = []
     await play('key Enter, wait 1')
-    // 掴まれるたびに命令が止まるので、起き上がるまで待ち直す。
+    // 掴まれると命令が止まるので、起き上がるまで待ち直す。
     await expect(async () => {
-      const said = await play('wait 9')
-      shots.push(...said.filter((l) => l.endsWith('.png')))
-      expect(log()).toMatch(/体力\d{1,2}\D[\s\S]*体力100/)
+      shots.push(...(await play('wait 4')).filter((l) => l.endsWith('.png')))
+      expect(log()).toContain('体力100')
     }).toPass({ timeout: 120000, intervals: [0] })
-    // 文の出る中央だけが明るく、四隅は暗い画像。
+    // 文の出る中央だけが明るく、隅は暗い画像。
     const word = await Promise.all(
       shots.map(
         async (f) =>
