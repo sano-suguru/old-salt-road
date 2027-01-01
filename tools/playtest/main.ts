@@ -99,17 +99,23 @@ async function play(script: string, title: string) {
   const from = count + 1,
     began = seconds,
     lines: string[] = []
-  let bad = ''
+  let bad = '',
+    cut = false
   if (!over)
     try {
+      let held = (await spot(page))?.held ?? false
       for (const step of parse(script)) {
-        if (over) break
+        if (over || cut) break
         // oxlint-disable-next-line no-await-in-loop -- 命令は書かれた順に行う。
         await act(page, step, async (s, last) => {
           seconds += s
           if (!last) lines.push(await shot())
-          if ((await spot(page, values.until))?.done || seconds >= minutes * 60) over = '終了'
-          return !!over
+          const now = await spot(page, values.until)
+          if (now?.done || seconds >= minutes * 60) over = '終了'
+          // 人なら掴まれた時点で操作を変える。送ってある命令を続けると、もがかずに傷だけが増える。
+          if (now?.held && !held) cut = true
+          held = now?.held ?? false
+          return !!over || cut
         })
       }
     } catch (e) {
@@ -124,10 +130,17 @@ async function play(script: string, title: string) {
     `\`${script}\``,
     ...(at ? [`${at.place} ${at.x},${at.y} 体力${at.hp}`] : []),
     ...(bad ? [bad] : []),
+    ...(cut ? ['掴まれたので中断'] : []),
     ...faults.splice(0).map((f) => `例外: ${f}`),
   ]
   appendFileSync(log, `- ${what.join('　')}\n`)
-  return [...lines, bad, `${clock(seconds)} / ${clock(minutes * 60)}`, over]
+  return [
+    ...lines,
+    bad,
+    cut ? '途中で止めました' : '',
+    `${clock(seconds)} / ${clock(minutes * 60)}`,
+    over,
+  ]
     .filter(Boolean)
     .join('\n')
 }
