@@ -3,7 +3,7 @@ import type { Game } from '../game.ts'
 import { stakeOrder } from '../story.ts'
 
 // 地図の下に出す、まだ打っていない楔の手掛かり。上から見て、初めに当てはまった文を出す。
-// 主人公が聞いたか、見たか、済ませた事だけを書く。
+// 主人公が聞いたか、見たか、済ませた事のうち、場所と目的だけを書く。
 type Aim = { if?: string; text: string }
 export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: readonly Aim[] }> = {
   field: {
@@ -18,12 +18,12 @@ export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: re
     steps: [
       {
         if: 'marshDry',
-        text: '水が引いた。村の道へ下り、礼拝堂の南側の戸口から入れば、身廊の奥にある',
+        text: '水が引いた。沈んでいた礼拝堂の奥にある',
       },
       { if: 'marshLow', text: '水門を開けた。水が引くまで待つ' },
       {
         if: 'been/marsh',
-        text: '沈んだ礼拝堂の底にある。水があるうちは息が続かない。東の土手の小屋に、水門の巻き上げ機がある。小屋の戸は東側にある',
+        text: '沈んだ礼拝堂の底にある。水があるうちは息が続かない',
       },
       { text: '五つ岩の村から南東へ下った沼の、沈んだ礼拝堂にある' },
     ],
@@ -47,11 +47,11 @@ export const aims: Record<(typeof stakeOrder)[number], { name: string; steps: re
     steps: [
       {
         if: 'fortressUnbarred',
-        text: '骨の門の閂を外した。眼に見つからずに、広間の楔まで回り込む',
+        text: '骨の門の閂を外した。門の奥の広間にある',
       },
       {
         if: 'been/fortress',
-        text: '骨の門の内側にある。広間の眼は、照らした者を見つける。北の岩場の割れ目から、眼の裏へ抜けられる',
+        text: '骨の門の内側にある。広間の眼は、照らした者を見つける',
       },
       { text: '都の北東の、崖の上の城にある' },
     ],

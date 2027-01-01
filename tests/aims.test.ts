@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { aimsOf, cluesOf } from '../src/sim/data/aims.ts'
+import { aims, aimsOf, cluesOf } from '../src/sim/data/aims.ts'
 import { places } from '../src/world/chart.ts'
 import { arena, village } from './sim-arena.ts'
 
@@ -13,12 +13,16 @@ it('地図の手掛かりは、行った所と済ませた仕掛けで変わり�
   const far = texts({}),
     near = texts({ 'been/marsh': 1 })
   expect(Object.keys(far)).toEqual(['field', 'marsh', 'mine', 'fortress'])
-  expect(far['marsh']).not.toContain('水門')
-  expect(near['marsh']).toContain('水門')
+  expect(near['marsh']).toContain('息が続かない')
   expect(near['mine']).toBe(far['mine'])
   expect(texts({ 'been/marsh': 1, marshLow: 1 })['marsh']).toContain('水が引くまで待つ')
-  expect(texts({ 'been/marsh': 1, marshLow: 1, marshDry: 1 })['marsh']).toContain('戸口')
+  expect(texts({ 'been/marsh': 1, marshLow: 1, marshDry: 1 })['marsh']).toContain('水が引いた')
   expect(Object.keys(texts({}, ['marsh', 'mine']))).toEqual(['field', 'fortress'])
+})
+it('地図の手掛かりは、仕掛けの動かし方と、楔までの道順を書かない', () => {
+  for (const { name, steps } of Object.values(aims))
+    for (const { text } of steps)
+      expect(text, name).not.toMatch(/巻き上げ機|鏡|割れ目|戸口|戸は|回り込|抜けられ|入れば/)
 })
 it('森の結び目は、話を知ってから地図に出て、ほどいた物から消える', () => {
   const g = arena()
