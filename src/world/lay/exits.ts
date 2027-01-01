@@ -26,9 +26,9 @@ const ways: Record<string, 'stairOut' | 'rockOut' | 'tearOut' | 'ladder'> = {
 }
 // 通路が続いていて、そこへ置くと塞ぐ側。
 const corridor: Record<string, readonly number[]> = {
-  'city/crypt': [-Math.PI / 2, Math.PI],
+  'forest/south': [-Math.PI / 2],
   'flower/cleft': [-Math.PI / 2],
-  'flower/gap': [-Math.PI / 2, Math.PI],
+  'flower/gap': [-Math.PI / 2],
 }
 export function exits(s: Site) {
   for (const p of s.passages) {

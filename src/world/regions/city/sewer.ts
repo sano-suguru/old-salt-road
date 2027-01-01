@@ -110,7 +110,7 @@ export function sewers(s: Site) {
       ['coffin', 995.6, 338.4, -0.1],
       ['candelabra', 990, 333.4, 0, { lit: true }],
       ['candles', 994.6, 336.4, 0, { lit: true }],
-      ['skulls', 987.6, 334.2, 0.4],
+      ['skulls', 996.4, 335.6, 0.4],
       // 採取局の地下。
       ['bloodTrough', 1009.6, 325.6, 0],
       ['bloodTank', 1008.4, 322, 0, { size: 0.62, lit: true }],
@@ -150,7 +150,7 @@ export function sewers(s: Site) {
     })
     s.seat('sewer/ghoul1', 'ghoul', { ...s.at(983.8, 366.2), turn: 1 }, { routine: 'eat' })
     s.seat('sewer/ghoul2', 'ghoul', { ...s.at(985.2, 366.8), turn: 3 }, { routine: 'eat' })
-    s.seat('sewer/ghoul3', 'ghoul', { ...s.at(990.6, 337), turn: 2 }, { mood: 'hidden' })
+    s.seat('sewer/ghoul3', 'ghoul', { ...s.at(994, 336.8), turn: 2 }, { mood: 'hidden' })
     for (const [i, x, y] of [
       [0, 973, 376],
       [1, 973.4, 374.6],
@@ -167,7 +167,7 @@ export function sewers(s: Site) {
     s.seat('sewer/wisp1', 'wisp', s.at(969.6, 366.8))
     s.seat('sewer/wisp2', 'wisp', s.at(956, 361.8))
     s.seat('sewer/hand1', 'hand', s.at(986.4, 350.6))
-    s.seat('sewer/hand2', 'hand', s.at(989.4, 335))
+    s.seat('sewer/hand2', 'hand', s.at(995.2, 334))
     s.seat('sewer/crawl', 'crawler', { ...s.at(944.4, 357), turn: 0 }, { mood: 'ceiling' })
     s.seat('sewer/bloated', 'bloated', { ...s.at(1008, 326.6), turn: 2 }, { routine: 'carry' })
     s.seat('sewer/guard', 'headless', { ...s.at(990.6, 341), turn: quarter }, { routine: 'stand' })
@@ -199,7 +199,7 @@ export function sewers(s: Site) {
     'crypt',
     '納骨堂への石段',
     { layer: 0, x: hatch?.x ?? choir.cx, y: hatch?.y ?? choir.cy, z: choir.z, turn: half },
-    { ...under(s, 996.2, 333.6), turn: half },
+    { ...under(s, 988.7, 335.2), turn: 0 },
   )
   // 4本の楔を打ち終えると、大聖堂の床が裂け、採取局の古い穴も通じる。
   s.during('heartOpen', () => {

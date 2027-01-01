@@ -37,7 +37,7 @@ export const cleft: CavePlan = {
       z1: 9.4,
     },
     {
-      path: p([1108, 790], [1105.4, 794.6], [1108, 798], [1104, 801.4]),
+      path: p([1108, 790], [1105.4, 794.6], [1108, 798], [1107.2, 800.4], [1103.4, 801.2]),
       wide: 1.8,
       z0: 9.4,
       z1: 6,
@@ -48,7 +48,7 @@ export const cleft: CavePlan = {
     { x: 1108.4, y: 784, r: 2.4, what: 'earth' },
     { x: 1116, y: 789.4, r: 2, what: 'earth' },
     { x: 1126, y: 794.6, r: 1.6, what: 'grass' },
-    { x: 1104, y: 801.4, r: 1.6, what: 'earth' },
+    { x: 1104.4, y: 801.2, r: 1.6, what: 'earth' },
   ],
 }
 export function below(s: Site) {
@@ -114,7 +114,7 @@ export function below(s: Site) {
     'gap',
     '岩の裂け目を抜ける',
     { ...s.at(gap.x, gap.y + 0.4), turn: Math.PI / 2 },
-    under(1104.4, 801.2, -0.7),
+    under(1104.6, 801.1, 0),
     { place: '岩の裂け目' },
   )
 }

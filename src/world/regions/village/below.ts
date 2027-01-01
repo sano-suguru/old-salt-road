@@ -149,7 +149,7 @@ export function below(s: Site) {
       ['bones', 415.8, 213.6, 0.8],
       // 納骨室。
       ['ossuaryWall', 454, 221.3, 0],
-      ['coffin', 452.2, 225, quarter],
+      ['coffin', 457, 224.6, quarter],
       ['coffinOpen', 455.4, 225, quarter],
       ['skulls', 457, 222, 0],
       ['candles', 453.6, 222.1, 0, { lit: true }],
@@ -226,7 +226,7 @@ export function below(s: Site) {
       'chapel',
       '祭壇の裏の石段',
       { layer: 0, x: chapel.cx + 0.2, y: chapel.cy - 1.1, z: chapel.z, turn: Math.PI },
-      { ...under(456.6, 224.4), turn: Math.PI },
+      { ...under(452.6, 223.6), turn: 0 },
     )
   })
   s.pass(

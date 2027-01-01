@@ -9,7 +9,7 @@ declare global {
     app: App
   }
 }
-export type Spot = { place: string; x: number; y: number; hp: number; done: boolean }
+export type Spot = { place: string; x: number; y: number; hp: number; held: boolean; done: boolean }
 
 // ゲームの時計を止めておき、命令の分だけ進める。描画は省かない。
 // 省くと、場所を移った後も前の場所の絵が残り、担当が違う景色を見て遊んでしまう。
@@ -135,6 +135,7 @@ export const spot = (page: Page, until?: string): Promise<Spot | undefined> =>
       x: Math.round(hero.x),
       y: Math.round(hero.y),
       hp: hero.dead === undefined ? Math.round(hero.hp) : 0,
+      held: !!hero.held,
       done: !!flag && !!game.flag(flag),
     }
   }, until)
