@@ -889,7 +889,7 @@ export class App {
 
   // 世界へ入る時に、暗いまま待つ最短の秒数。
   private hold = brief
-  // 倒れた後。暗い間に何に倒されたかだけを書き、倒れた土地の口で目を覚まさせる。
+  // 土地の口へ移る前に、倒れた場所での出来事を振り返る。
   private wake() {
     const { play } = this
     if (!play) return
@@ -899,7 +899,9 @@ export class App {
     this.hud.root.style.display = 'none'
     this.veil.className = 'veil on instant'
     this.veil.replaceChildren(
-      ...[hero.cause, after && 'もう、目は覚めない'].flatMap((t) => (t ? [el('p', '', t)] : [])),
+      ...[hero.cause, after ? 'もう、目は覚めない' : hero.progress?.text].flatMap((t) =>
+        t ? [el('p', '', t)] : [],
+      ),
     )
     if (after) {
       this.mode = 'ending'

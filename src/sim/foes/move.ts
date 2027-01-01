@@ -247,7 +247,7 @@ export function pound(g: Game, f: Foe, d: FoeDef, door: Parameters<typeof batter
   if (!d.break || g.tick < (f.cool['pound'] ?? 0)) return
   f.cool['pound'] = g.tick + 22 + (f.seed % 13)
   f.act = { name: d.size === 'human' ? 'grab' : 'push', t: 0, beat: [8, 3, 8], struck: ['#door'] }
-  batter(g, door, d.break * 0.85, vigil(g) ? pounding + f.id : f.id)
+  batter(g, door, d.break * 0.85, vigil(g) ? pounding + f.id : f.id, f.id)
 }
 // 壁に当たる幅。経路は半径0.22 mの通り道で引くので、体の幅のままでは柱の間で止まる。
 const slim = (d: FoeDef) => (d.r < 0.5 ? Math.min(d.r, 0.24) : d.r)

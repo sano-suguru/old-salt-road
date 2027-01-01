@@ -921,7 +921,7 @@ export class Scene {
     const { state } = g,
       h = state.hero,
       hour = hourOf(state)
-    const { chased, crowd } = pressure(g, this.shown)
+    const { crowd, ...pursuit } = pressure(g, this.shown)
     const near = (r: number, test: (l: Game['lamps'][number]) => boolean) =>
       g.lamps.reduce(
         (v, l) => (test(l) ? Math.max(v, clamp(1 - Math.hypot(l.x - h.x, l.y - h.y) / r)) : v),
@@ -947,7 +947,7 @@ export class Scene {
       weather: state.weather.kind,
       wind: state.weather.wind,
       gust: gust(g.tick / rate, h.x, h.y),
-      chased,
+      ...pursuit,
       vein: stageOf(h.vein),
       swarm: this.swarm,
       health: h.hp / 100,

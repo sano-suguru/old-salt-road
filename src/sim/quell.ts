@@ -8,6 +8,15 @@ import { rate, type Foe, type Hero } from './state.ts'
 
 // 地面に手を当てて鼓動を打ち、近くの死者を止める。逃げるか、最初の一撃を選ぶための隙を作る。
 export const quell = { far: 7, long: 4 * rate, vein: 6 } as const
+export const dusk = { start: 9, end: 130 } as const
+// 起き上がる途中やよろめいている間は、期限が残っていてもまだ止まっていない。
+export function quellLeft(g: Game, f: Foe, tick = g.tick) {
+  const end = f.form['quelled']
+  if (!end || !f.form['heed'] || f.burning || f.dead !== undefined) return 0
+  // 夕方の最初の鼓動と重なったら、実際に動き出せる方へ合図を合わせる。
+  const { first } = g.state.beat
+  return Math.max(0, (end >= first + dusk.start ? Math.max(end, first + dusk.end) : end) - tick)
+}
 export function kneel(g: Game) {
   const h = g.state.hero,
     why =

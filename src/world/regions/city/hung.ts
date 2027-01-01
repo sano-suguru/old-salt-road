@@ -85,6 +85,7 @@ export const ribFall: Fall = {
   near: 12,
   warned: '頭の上で柱が鳴り、吊った家が傾き始めた。離れないと下敷きになる',
   told: '柱が折れ、吊った家ごと城壁の上へ落ちた。壁が外まで崩れている',
+  opened: '柱が落ちた所で、城壁が崩れた',
 }
 export const hungPulse: readonly Pulse[] = [
   {

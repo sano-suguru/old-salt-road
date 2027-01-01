@@ -24,6 +24,7 @@ import {
   shamble,
   spent,
   stiffen,
+  stir,
   type Drive,
   type Way,
 } from './gait.ts'
@@ -125,6 +126,7 @@ export function husk(out: Volumes, s: Subject, m: Puppet, look: Husk, seconds: n
       pose = stiffen(pose, d, smooth(clamp((s.beat - 0.35) / 0.4)))
     jolt(pose, s, m, look.firm)
   }
+  if (s.quell !== undefined) pose = stir(pose, s.quell, s.seed)
   if (look.grip) pose.grip = [...look.grip]
   const root = frame(s.x, s.y, s.z, heading, 0, 0, size)
   const lost = look.lost ? [...look.lost, ...(s.lost ?? [])] : s.lost
@@ -198,7 +200,7 @@ function pick(s: Subject, m: Puppet, d: Drive, look: Husk, sprinting: boolean): 
     const diff = wrap(want - m.heading)
     // 体は止めたまま首だけを回し、溜めに入ってから体の向きを合わせる。
     const swing = clamp((near - 0.62) / 0.2)
-    m.angle = m.heading + diff * swing
+    if (s.quell === undefined) m.angle = m.heading + diff * swing
     return ease(m, rouse(d, near, clamp(diff * (1 - swing), -2, 2) * clamp((near - 0.1) / 0.08)))
   }
   const deed = act && look.acts?.[act.name]

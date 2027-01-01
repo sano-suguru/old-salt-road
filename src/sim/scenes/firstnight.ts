@@ -197,7 +197,7 @@ const loud = [9, 15, 22, 60] as const
 const reek = [0.3, 0.5, 0.8, 1.2] as const
 // 塔の鐘は村の外まで届き、両側の門から塔へ寄って来る。
 function toll(g: Game) {
-  g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 60, { by: 'hero', stuff: 'metal' })
+  g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 60, { by: 'hero', stuff: 'tower' })
   for (let i = 0; i < 3; i++) {
     const f = enter(g, { at: 0, who: i === 1 ? 'runner' : 'walker', back: i > 0 }, i)
     if (!f) continue
@@ -206,21 +206,35 @@ function toll(g: Game) {
   }
 }
 function pump(g: Game, on: boolean) {
-  const n = g.flag('tapDrawn')
+  const n = g.flag('tapDrawn'),
+    filled = g.flag('tapped'),
+    drawn = n + filled
   if (g.flag('tapOpen') && !firstNight(g)) g.sound('gurgle', tap, 0, { far: 30 })
-  g.set('tapOpen', firstNight(g) && n < most ? 1 : 0)
-  g.set('tapFlow', on && n < most ? 1 : 0)
-  g.set('tapTaut', on && n >= 2 && n < most ? 1 : 0)
-  if (!g.flag('tapped')) return
+  g.set('tapOpen', firstNight(g) && drawn < most ? 1 : 0)
+  g.set('tapFlow', on && drawn < most ? 1 : 0)
+  g.set('tapTaut', on && drawn >= 2 && drawn < most ? 1 : 0)
+  if (!filled) return
   g.set('tapped', 0)
-  g.set('tapDrawn', n + 1)
+  g.set('tapDrawn', drawn)
   soak(g, reek[n] ?? 0.3)
   g.sound('pour', tap, loud[n] ?? 9, { by: 'hero' })
   g.news.push({ kind: 'shake', force: 0.12 + n * 0.14, long: 14 + n * 6 })
-  if (!n) g.say('血の匂いが服に染みた')
-  if (n === most - 1) toll(g)
-  else if (n)
-    g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 0, { far: 14 + n * 8, vary: 0.9 })
+  if (!n) {
+    g.say('血の匂いが服に染みた')
+    return
+  }
+  g.state.flags['bellAt'] = g.tick
+  if (drawn === most) {
+    toll(g)
+    return
+  }
+  const taut = drawn === most - 1
+  if (taut) g.say('管から血が噴き、鐘の綱がぴんと張った')
+  g.sound('bell', { layer: 0, ...tower, z: tap.z + 12 }, 0, {
+    // 鐘は頭上12 mにある。汲み口で聞く金具も遠くの物音に紛れないようにする。
+    far: taut ? 36 : 27,
+    stuff: taut ? 'taut' : 'tug',
+  })
 }
 // 汲んだ血は、乾くまで滴り、歩いた跡に落ちる。
 function drip(g: Game) {
