@@ -906,6 +906,7 @@ button.off .icon {
   width: min(94vw, calc(760 * var(--px)));
 }
 .lines {
+  flex-shrink: 0;
   min-height: calc(110 * var(--px));
 }
 .lines p {

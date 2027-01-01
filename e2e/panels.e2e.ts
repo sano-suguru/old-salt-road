@@ -197,7 +197,22 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
   await expect(talk.getByRole('button', { name: /^手当て/ })).toContainText(
     '包帯 ×2・添え木・薬草の軟膏',
   )
-  await pressIn(page, '今は見送る')
+  const size = page.viewportSize()!
+  const ui = await page.evaluate(() => window.app.settings.ui)
+  try {
+    await talk.getByRole('button', { name: /^大工/ }).focus()
+    await page.evaluate(() => (window.app.settings.ui = 2))
+    await page.setViewportSize({ width: 800, height: 450 })
+    await expect(talk.locator('.panel')).toBeInViewport({ ratio: 0.99 })
+    await page.keyboard.press('ArrowDown')
+    const later = talk.getByRole('button', { name: '今は見送る' })
+    await expect(later).toBeFocused()
+    await expect(later).toBeInViewport({ ratio: 0.99 })
+    await page.keyboard.press('KeyE')
+  } finally {
+    await page.evaluate((v) => (window.app.settings.ui = v), ui)
+    await page.setViewportSize(size)
+  }
   expect((await hero(page)).bag).toEqual(before)
   await pressIn(page, '旅支度をしたい')
   await talk.getByRole('button', { name: /^大工/ }).click()

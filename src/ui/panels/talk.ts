@@ -32,7 +32,7 @@ export function talkPanel(
 ) {
   const { who } = v,
     f = g.state.folk[who]
-  const root = el('div', 'panel talk')
+  const root = el('div', 'panel talk scroll')
   root.append(
     el(
       'header',
