@@ -1,5 +1,5 @@
 import { once } from '../core/carvings.ts'
-import type { Bobs, Piece, Placed, Pose } from '../core/figure.ts'
+import type { Bobs, Bones, Piece, Placed, Pose } from '../core/figure.ts'
 import { flesh, grain, skin, tint } from '../core/ink.ts'
 import type { Puppet } from '../core/puppet.ts'
 import {
@@ -34,6 +34,7 @@ import type { Volume, Volumes } from '../core/volume.ts'
 import { cleaver, cleaverTip } from '../gear/cleaver.ts'
 import { lantern } from '../gear/lights.ts'
 import { bones, dressed, figure, type Form, type Outfit } from '../hero/common.ts'
+import { waistline } from '../motion/live.ts'
 import { human, type Drawn, type Look } from '../motion/human.ts'
 import type { Subject } from '../subject.ts'
 
@@ -52,6 +53,16 @@ const ribbed: Ink = (x, y, z) =>
     (Math.sin(Math.atan2(y, x) * 11) > -0.35 ? 1.12 : 0.74) + (mottle(x, y, z, 7, 3) - 0.5) * 0.1,
   )
 
+// 人より脚が長く、頭の小さい骨組み。腕も脚に合わせて少し伸ばす。
+const lanky: Bones = {
+  ...bones,
+  hip: bones.hip + 0.145,
+  thigh: bones.thigh * 1.16,
+  shin: bones.shin * 1.16,
+  upper: bones.upper * 1.05,
+  neck: [0, 0, 0.44],
+  head: 0.91,
+}
 // 編み地の下の端。股から腰のくびれまで、前はまっすぐ、後ろは尻に沿って丸く切り上げる。
 // 胴と腰の部品で線がつながるよう、同じ式を使う。z は腰の関節からの高さ。
 const knit: (up: number) => Ink = (up) => (x, y, z, d) => {
@@ -96,8 +107,10 @@ function torso(b: Form): Volume {
 
 const ring = (b: Form, grow: number) =>
   lathe([
-    [-0.17, 0.12 + grow, 0.163 * b.hip + grow],
-    [-0.08, 0.116 + grow, 0.158 * b.hip + grow],
+    // 下をすぼめて丸め、細い腿との間に段を作らない。
+    [-0.19, 0.045 + grow, 0.06 * b.hip + grow],
+    [-0.13, 0.09 + grow, 0.125 * b.hip + grow],
+    [-0.07, 0.11 + grow, 0.15 * b.hip + grow],
     [0.03, 0.1 + grow, 0.132 * b.hip + grow],
     [0.12, 0.09 * b.depth + grow, 0.114 * b.waist + grow],
   ])
@@ -105,8 +118,13 @@ const ring = (b: Form, grow: number) =>
 const slung = (y: number) => 0.03 - y * 0.34
 function hips(b: Form): Volume {
   const base = within(
-    join(0.06, ring(b, -0.004), ball(-0.05, 0, -0.09, 0.092, 0.14 * b.hip, 0.09)),
-    (_x, _y, z) => Math.max(-0.17 - z, z - 0.12),
+    join(
+      0.06,
+      ring(b, -0.004),
+      ball(-0.045, 0, -0.085, 0.09, 0.135 * b.hip, 0.085),
+      ball(0.03, 0, -0.085, 0.088, 0.085, 0.1),
+    ),
+    (_x, _y, z) => Math.max(-0.19 - z, z - 0.12),
   )
   return sculpt(
     grain,
@@ -172,7 +190,7 @@ const drape = (grow: number) =>
   ])
 const gap = (z: number) => 0.056 + Math.max(0, 0.38 - z) * 0.3
 const fall = (x: number, y: number) =>
-  -0.16 + Math.max(0, x) * 0.5 + 0.02 * Math.sin(Math.atan2(y, x) * 7)
+  -0.08 + Math.max(0, x) * 0.5 + 0.02 * Math.sin(Math.atan2(y, x) * 7)
 const cape = () =>
   once('elsa-cape', () => {
     const shell = within(carved(drape(0), drape(-0.044)), (x, y, z) =>
@@ -234,7 +252,7 @@ function drapes(
 }
 
 function upperArm(b: Form, side: number): Volume {
-  const n = bones.upper
+  const n = lanky.upper
   const arm = join(
     0.03,
     limb(0, 0, 0, 0, 0, -n, 0.046 * b.limb, 0.036 * b.limb),
@@ -276,11 +294,11 @@ const bracer = (arm: Field, _side: number, hand: Field): Layer[] => [
 ]
 
 function thigh(b: Form): Volume {
-  const n = bones.thigh
+  const n = lanky.thigh
   const limbs = join(
     0.04,
-    limb(0, 0, 0, 0.004, 0, -n, 0.086 * (0.5 + 0.5 * b.hip), 0.049),
-    ball(0.008, 0, -0.13, 0.089, 0.086, 0.15),
+    limb(0, 0, 0, 0.004, 0, -n, 0.08 * (0.5 + 0.5 * b.hip), 0.044),
+    ball(0.006, 0, -0.13, 0.082, 0.08, 0.17),
   )
   const band = -n * 0.84
   return sculpt(
@@ -324,13 +342,13 @@ const wing = (side: number) =>
 // すね当ては膝の下から斜めに始まり、脇に縦の窓を開ける。
 const top = (x: number) => -0.05 + x * 0.5
 const window = (y: number, z: number) =>
-  Math.max(0.012 - Math.abs(y), Math.abs(z + 0.165 + y * 0.3) - 0.055)
+  Math.max(0.012 - Math.abs(y), Math.abs(z + 0.2 + y * 0.3) - 0.055)
 function shin(b: Form): Volume {
-  const n = bones.shin
+  const n = lanky.shin
   const calf = join(
     0.03,
-    limb(0.004, 0, 0, -0.012, 0, -n, 0.043 * b.limb, 0.026),
-    ball(-0.02, 0, -0.13, 0.037, 0.039, 0.11),
+    limb(0.004, 0, 0, -0.012, 0, -n, 0.041 * b.limb, 0.024),
+    ball(-0.018, 0, -0.14, 0.033, 0.035, 0.12),
   )
   return sculpt(
     grain,
@@ -427,8 +445,8 @@ function crown(skull: Field): Layer[] {
 
 const outfit: Outfit = {
   key: 'elsa',
-  form: { shoulder: 0.85, depth: 0.88, waist: 0.94, hip: 1.02, limb: 0.9 },
-  size: 0.97,
+  form: { shoulder: 0.84, depth: 0.86, waist: 0.9, hip: 1, limb: 0.86 },
+  size: 0.955,
   torso,
   skirt: hips,
   upperArm,
@@ -447,7 +465,8 @@ const resting = (s: Subject, m: Puppet) =>
 function habit(pose: Pose, s: Subject, m: Puppet) {
   const k = resting(s, m)
   if (!k) return
-  const high = 1.13
+  // 柄の端。腰の高さは後から足される。
+  const high = 1.2 - (lanky.hip - waistline)
   pose.hands[0] = blend(pose.hands[0], [plant[0] - 0.02, plant[1] - 0.01, high], k)
   pose.hands[1] = blend(pose.hands[1], [plant[0] - 0.03, plant[1] + 0.045, high + 0.03], k)
   pose.elbows = [
@@ -471,7 +490,7 @@ function extra(out: Volumes, p: Placed, dress: Look['dress'], s: Subject, m: Pup
     const side = i ? 1 : -1
     const hip = at(p.hips, [0, bones.apart * side, 0])
     const leg = bone(hip, p.legs[i][0], along(p.root, [1, 0, 0]), p.size)
-    out.put(wing(side), chain(leg, frame(0.015, 0.068 * side, -bones.thigh * 0.84)), dress)
+    out.put(wing(side), chain(leg, frame(0.015, 0.068 * side, -lanky.thigh * 0.84)), dress)
   }
   // 手提げ灯は腰の後ろに下げる。
   if (!s.left)
@@ -505,6 +524,10 @@ function extra(out: Volumes, p: Placed, dress: Look['dress'], s: Subject, m: Pup
 }
 let look: Look | undefined
 export function elsa(out: Volumes, s: Subject, seconds: number, m: Puppet): Drawn {
-  look ??= { build: dressed(outfit), size: outfit.size, dress: { skin: 0xb48d78 }, habit, extra }
+  if (!look) {
+    const { bones: own, ...rest } = dressed(outfit)
+    const build = { ...rest, bones: { ...lanky, apart: own.apart, shoulders: own.shoulders } }
+    look = { build, size: outfit.size, dress: { skin: 0xb48d78 }, habit, extra }
+  }
   return human(out, s, m, look, seconds)
 }
