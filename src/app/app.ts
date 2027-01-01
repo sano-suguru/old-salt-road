@@ -32,7 +32,7 @@ import { landing, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
 import { Controls } from './controls.ts'
 import { Play } from './play.ts'
-import { keyName, loadSettings, saveSettings } from './settings.ts'
+import { keyGuide, keyName, loadSettings, saveSettings } from './settings.ts'
 import { credits } from './credits.ts'
 
 // タイトルから結末までの流れをつなぐ。
@@ -864,33 +864,7 @@ export class App {
       this.ask('セーブできていない', ['このまま戻ると、最後にセーブした所からになる'], '戻る', go)
   }
   private keys() {
-    const { keys } = this.settings,
-      k = (a: keyof typeof keys) => keyName(keys[a])
-    const rows: [string, string][] = [
-      [`${k('up')} ${k('left')} ${k('down')} ${k('right')}`, '歩く'],
-      ['マウス', '向く、狙う'],
-      ['左クリック', '攻撃。長く押すと重い一撃。弓は押して引き、離して放つ'],
-      [k('heavy'), '重い一撃'],
-      ['右クリック', '攻撃を防ぐ'],
-      [k('run'), '走る'],
-      [k('crouch'), 'しゃがむ'],
-      [k('dodge'), '避ける'],
-      [k('shove'), '押し返す、振りほどく、戸を破る'],
-      [k('quell'), '地面に手を当てて鼓動を打つ。近くの死者が少しの間止まるが、体が変わっていく'],
-      [k('use'), '調べる、使う'],
-      ['ホイール', '行動を選ぶ。行動が出ていない時は、画面を拡大・縮小する'],
-      [k('swap'), '武器を持ち替える'],
-      [`${k('light')} ${k('ground')}`, '灯りをつける、地面に置く'],
-      [`${k('quick1')}〜${k('quick4')}`, 'ショートカットの物を使う。石や壺は、狙った所へ投げる'],
-      [k('bag'), '持ち物'],
-      [k('make'), '作る'],
-      [k('build'), '建てる'],
-      [k('map'), '地図'],
-      [`${k('turnLeft')} ${k('turnRight')}`, '画面を回す'],
-      ...(this.play?.game.state.hero.cls === 'robber'
-        ? ([[k('hook'), '鉤を投げる']] as [string, string][])
-        : []),
-    ]
+    const rows = keyGuide(this.settings.keys, this.play?.game.state.hero.cls === 'robber')
     this.panel('keys', () =>
       el(
         'div',
