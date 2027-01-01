@@ -2,9 +2,7 @@ import { cloud } from '../art/grain.ts'
 import { isRecord } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
 import { heartbeat, surge } from '../render/sky.ts'
-import type { ClassId } from '../sim/state.ts'
-import { spread, type OutlookId } from '../world/outlooks.ts'
-import { Tower } from './tower.ts'
+import { spread, type outlooks } from '../world/outlooks.ts'
 
 const W = 640,
   H = 360
@@ -13,7 +11,7 @@ const crag = (x: number) =>
   306 + 11 * Math.sin(x / 71 + 1) + 5 * Math.sin(x / 23) - 26 * ((x - 330) / 330) ** 2
 const brow = (x: number) => 304 + 7 * Math.sin(x / 83) + 3 * Math.sin(x / 19) - 14 * (x / W)
 // tools/vista.ts が描いた絵に、動く光を重ねて見せる。
-class Picture {
+export class Picture {
   readonly canvas = document.createElement('canvas')
   pen: CanvasRenderingContext2D
   constructor() {
@@ -22,7 +20,8 @@ class Picture {
     this.pen = this.canvas.getContext('2d', { willReadFrequently: true })!
   }
 }
-const fetchPicture = async (url: string) => createImageBitmap(await (await fetch(url)).blob())
+export const fetchPicture = async (url: string) =>
+  createImageBitmap(await (await fetch(url)).blob())
 // タイトルの遠景。tools/isle.ts が描いた、光る前の絵と、光る所。
 export const sights = (base: string): Promise<[ImageBitmap, ImageBitmap]> =>
   Promise.all([fetchPicture(`${base}packs/isle.png`), fetchPicture(`${base}packs/isleGlow.png`)])
@@ -45,18 +44,42 @@ export type Far = {
 // 都から far m離れた血の筋の明るさ。
 export const gleam = (far: number, seconds: number, flash: number) =>
   0.2 + (0.4 + 0.6 * flash) * surge(seconds - far / 420, 0.7)
+// 大地を走る神の血。鼓動のたびに、都から外へ光が伝わる。1つ5バイトで、位置、都からの遠さ、明るさ。
+export class Course {
+  veins = new Uint8Array(0)
+  private stream = new Picture()
+  private light = new ImageData(W, H)
+  draw(pen: CanvasRenderingContext2D, seconds: number, flash: number, dark: number) {
+    const { stream, light, veins } = this,
+      { data } = light,
+      // 遠さごとの明るさ。
+      lead = Float32Array.from({ length: 256 }, (_, a) => gleam(a * spread, seconds, flash))
+    data.fill(0)
+    for (let q = 0; q < veins.length; q += 5) {
+      const k = (veins[q + 4]! / 200) * lead[veins[q + 3]!]! * dark,
+        i = (veins[q]! | (veins[q + 1]! << 8) | (veins[q + 2]! << 16)) * 4
+      data[i] = data[i]! + 250 * k
+      data[i + 1] = data[i + 1]! + 52 * k * k + 22 * k
+      data[i + 2] = data[i + 2]! + 14 * k * k + 6 * k
+      data[i + 3] = 255
+    }
+    stream.pen.putImageData(light, 0, 0)
+    pen.globalCompositeOperation = 'lighter'
+    pen.drawImage(stream.canvas, 0, 0)
+    pen.globalCompositeOperation = 'source-over'
+  }
+}
+type Hill = keyof typeof outlooks
 // 高い所からの眺め。抜けた楔は血の色に光り、打ち直した楔は暗く立つ。
 export class Outlook extends Picture {
-  readonly id: OutlookId
+  readonly id: Hill
   private marks: readonly Mark[] = []
-  // 村の夜だけは、見張り台からの絵に替える。
-  private tower: Tower | undefined
+  private course = new Course()
   private day: ImageBitmap | undefined
   private night: ImageBitmap | undefined
-  constructor(id: OutlookId) {
+  constructor(id: Hill) {
     super()
     this.id = id
-    if (id === 'village') this.tower = new Tower()
   }
   async load(base: string) {
     if (this.day) return
@@ -65,38 +88,26 @@ export class Outlook extends Picture {
       fetchPicture(`${base}packs/outlook-${this.id}-Night.png`),
       fetch(`${base}packs/outlook.json`).then((r): Promise<unknown> => r.json()),
       fetch(`${base}packs/outlook-${this.id}.bin`).then((r) => r.arrayBuffer()),
-      this.tower?.load(base),
     ])
     const mine = isRecord(marks) ? marks[this.id] : undefined
     if (!Array.isArray(mine) || !mine.every(isMark)) throw Error('眺めを読めない')
     this.day = day
     this.night = night
     this.marks = mine
-    this.veins = new Uint8Array(veins)
+    this.course.veins = new Uint8Array(veins)
   }
-  // その明るさの絵で、楔と都が立つ位置。
-  places(day: number): readonly { id: string; x: number; y: number; near?: boolean }[] {
-    return this.nightly(day)?.marks ?? this.marks
+  places() {
+    return this.marks
   }
-  private nightly(day: number) {
-    return day < 0.5 ? this.tower : undefined
-  }
-  draw(far: Far, seconds: number, flash: number, hero: ClassId) {
+  draw(far: Far, seconds: number, flash: number) {
     const { pen, day, night } = this
     if (!day || !night) return
     pen.globalAlpha = 1
-    const tower = this.nightly(far.day)
-    if (tower) {
-      tower.draw(pen, far, seconds, flash, hero, () => {
-        if (!far.still) this.course(tower.veins, seconds, flash, 0.5)
-      })
-      return
-    }
     pen.drawImage(night, 0, 0)
     pen.globalAlpha = far.day
     pen.drawImage(day, 0, 0)
     pen.globalAlpha = 1
-    if (far.day < 1 && !far.still) this.course(this.veins, seconds, flash, 1 - far.day)
+    if (far.day < 1 && !far.still) this.course.draw(pen, seconds, flash, 1 - far.day)
     const beat = far.still ? 0 : heartbeat(seconds),
       dim = 0.4 + 0.6 * far.day
     for (const m of this.marks) {
@@ -133,30 +144,6 @@ export class Outlook extends Picture {
     }
     pen.drawImage(this.foreground(Math.round(dim * 50) / 50), 0, 0)
   }
-  // 大地を走る神の血。鼓動のたびに、都から外へ光が伝わる。1つ5バイトで、位置、都からの遠さ、明るさ。
-  private veins = new Uint8Array(0)
-  private stream = new Picture()
-  private light: ImageData | undefined
-  private course(veins: Uint8Array, seconds: number, flash: number, dark: number) {
-    const { stream } = this,
-      light = (this.light ??= new ImageData(W, H)),
-      { data } = light,
-      // 遠さごとの明るさ。
-      lead = Float32Array.from({ length: 256 }, (_, a) => gleam(a * spread, seconds, flash))
-    data.fill(0)
-    for (let q = 0; q < veins.length; q += 5) {
-      const k = (veins[q + 4]! / 200) * lead[veins[q + 3]!]! * dark,
-        i = (veins[q]! | (veins[q + 1]! << 8) | (veins[q + 2]! << 16)) * 4
-      data[i] = data[i]! + 250 * k
-      data[i + 1] = data[i + 1]! + 52 * k * k + 22 * k
-      data[i + 2] = data[i + 2]! + 14 * k * k + 6 * k
-      data[i + 3] = 255
-    }
-    stream.pen.putImageData(light, 0, 0)
-    this.pen.globalCompositeOperation = 'lighter'
-    this.pen.drawImage(stream.canvas, 0, 0)
-    this.pen.globalCompositeOperation = 'source-over'
-  }
   private glow(x: number, y: number, r: number, k: number) {
     const { pen } = this
     const g = pen.createRadialGradient(x, y, 1, x, y, r)
@@ -178,8 +165,7 @@ export class Outlook extends Picture {
     front.canvas.height = H
     this.pen = front.canvas.getContext('2d')!
     if (this.id === 'field') this.battlefield(dim)
-    else if (this.id === 'flower') this.meadow(dim)
-    else this.rail(dim)
+    else this.meadow(dim)
     this.pen = pen
     return front.canvas
   }
@@ -347,61 +333,5 @@ export class Outlook extends Picture {
       pen.fillRect(cx - big, y - long, big * 2 + 1, big)
       pen.fillRect(cx - (big >> 1), y - long - big, big + 1, big * 2 + 1)
     }
-  }
-  // 手前の、見張り台の手すりと柱。皮を剥いだ丸太を、縄で縛ってある。
-  private rail(dim: number) {
-    const { pen } = this
-    // 端から端まで u、丸太の太さの向き v（-1〜1）で塗る。
-    const log = (x0: number, y0: number, x1: number, y1: number, half: number, seed: number) => {
-      const long = Math.hypot(x1 - x0, y1 - y0),
-        ax = (x1 - x0) / long,
-        ay = (y1 - y0) / long
-      for (let y = Math.floor(Math.min(y0, y1) - half - 3); y <= Math.max(y0, y1) + half + 3; y++)
-        for (
-          let x = Math.floor(Math.min(x0, x1) - half - 3);
-          x <= Math.max(x0, x1) + half + 3;
-          x++
-        ) {
-          const u = (x - x0) * ax + (y - y0) * ay
-          if (u < 0 || u > long) continue
-          const swell = half * (0.9 + 0.22 * cloud(u / 46, seed, 5)),
-            v = ((y - y0) * ax - (x - x0) * ay + (cloud(u / 60, seed + 9, 3) - 0.5) * 5) / swell
-          if (Math.abs(v) > 1) continue
-          // 空からの明かりは、上と右の面に当たる。
-          const nx = -ay * v,
-            ny = ax * v,
-            nz = Math.sqrt(1 - v * v),
-            lit = Math.max(0, -0.72 * ny + 0.42 * nx + 0.34 * nz),
-            grain = cloud(u / 17, v * 5 + seed, 6),
-            split = Math.abs(cloud(u / 34, v * 2.4 + seed, 2) - 0.5) < 0.022 ? 0.42 : 1,
-            k = (0.2 + 1.05 * lit) * (0.55 + 0.8 * grain) * split * dim
-          pen.fillStyle = `rgb(${112 * k} ${98 * k} ${86 * k})`
-          pen.fillRect(x, y, 1, 1)
-        }
-    }
-    // 縄の巻き目。
-    const rope = (cx: number, cy: number, wide: number, high: number) => {
-      for (let y = -high; y <= high; y++)
-        for (let x = -wide; x <= wide; x++) {
-          const turn = (((y * 1 + x * 0.35) % 4) + 4) % 4,
-            round = Math.sqrt(Math.max(0, 1 - (x / (wide + 1)) ** 2)),
-            k =
-              (turn < 1 ? 0.35 : 0.75 + 0.25 * cloud(x / 3, y / 2, 4)) * (0.35 + 0.8 * round) * dim
-          if (Math.abs(x) === wide && turn < 1) continue
-          pen.fillStyle = `rgb(${138 * k} ${118 * k} ${88 * k})`
-          pen.fillRect(cx + x, cy + y, 1, 1)
-        }
-    }
-    for (const [x, lean] of [
-      [118, 3],
-      [246, -2],
-      [388, 4],
-      [522, -3],
-    ] as const)
-      log(x + lean, 312, x, 362, 5, x)
-    log(-6, 318, 646, 311, 9, 40)
-    log(34, -4, 28, 364, 13, 71)
-    rope(30, 316, 14, 9)
-    for (const x of [120, 245, 391, 520]) rope(x, 315 - ((x - 30) >> 6), 5, 9)
   }
 }

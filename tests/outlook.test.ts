@@ -7,6 +7,7 @@ import { villageSite } from './village.ts'
 // 高い所からの眺め。
 const site = villageSite(),
   posts = site.posts.filter((p) => p.use === 'view')
+const views = { ...outlooks, village: tower }
 // 都から far m離れた筋が、一番明るくなる時と明るさ。
 const peak = (far: number, flash = 1) => {
   let best = 0,
@@ -21,12 +22,12 @@ const peak = (far: number, flash = 1) => {
 
 describe('眺め', () => {
   it('見渡せる場所ごとに、その場所から違う向きを見る絵がある', () => {
-    expect(posts.map((p) => outlookOf(p.id)).toSorted()).toEqual(Object.keys(outlooks).toSorted())
+    expect(posts.map((p) => outlookOf(p.id)).toSorted()).toEqual(Object.keys(views).toSorted())
     for (const p of posts) {
-      const { eye } = outlooks[outlookOf(p.id)]
+      const { eye } = views[outlookOf(p.id)]
       expect(Math.hypot(eye.x - p.x, eye.y - p.y), p.id).toBeLessThan(12)
     }
-    const turns = Object.values(outlooks).map((v) => v.turn)
+    const turns = Object.values(views).map((v) => v.turn)
     for (const [i, a] of turns.entries())
       for (const b of turns.slice(i + 1)) expect(Math.abs(a - b)).toBeGreaterThan(1)
   })
@@ -51,14 +52,11 @@ describe('眺め', () => {
     const near = marksOf(outlooks.field, () => 0).filter((m) => m.near)
     expect(near.map((m) => m.id)).toEqual(['field'])
   })
-  it('村の夜の絵は、見張り台から昼と同じ向きを見て、坑口を実際の竪穴に置く', () => {
-    const post = posts.find((p) => outlookOf(p.id) === 'village')!,
-      shaft = site.items.find((i) => !i.layer && i.part === 'headframe')!
-    expect(Math.hypot(tower.eye.x - post.x, tower.eye.y - post.y)).toBeLessThan(12)
-    expect([tower.turn, tower.focal]).toEqual([outlooks.village.turn, outlooks.village.focal])
+  it('村の絵は、坑口を実際の竪穴に置く', () => {
+    const shaft = site.items.find((i) => !i.layer && i.part === 'headframe')!
     expect(Math.hypot(tower.adit.x - shaft.x, tower.adit.y - shaft.y)).toBeLessThan(2)
   })
-  it('種が違っても、村の夜の絵に写る建物と木は同じ所に立つ', () => {
+  it('種が違っても、村の絵に写る建物と木は同じ所に立つ', () => {
     const { eye, turn, focal, cuts } = tower
     const inView = (of: typeof site, part: RegExp) =>
       of.items.filter((i) => {

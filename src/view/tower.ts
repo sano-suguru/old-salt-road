@@ -1,18 +1,44 @@
 import { isRecord } from '../core/keys.ts'
+import { mix } from '../core/math.ts'
 import { heartbeat } from '../render/sky.ts'
 import { classes, type ClassId } from '../sim/state.ts'
 import { tower } from '../world/outlooks.ts'
-import type { Far } from './vista.ts'
+import { Course, fetchPicture, Picture, type Far } from './vista.ts'
 
 const W = 640,
   H = 360
 type Ink = readonly [number, number, number]
-// 楔の、月の当たる縁、面、陰。
-const steel: readonly Ink[] = [
-  [122, 126, 138],
-  [62, 66, 80],
-  [34, 37, 49],
+// 夜と昼の色の組。
+type Pair = readonly [Ink, Ink]
+// 楔の、光の当たる縁、面、陰。
+const steel: readonly Pair[] = [
+  [
+    [122, 126, 138],
+    [188, 180, 160],
+  ],
+  [
+    [62, 66, 80],
+    [92, 92, 94],
+  ],
+  [
+    [34, 37, 49],
+    [58, 60, 66],
+  ],
 ]
+const frame: Pair = [
+    [36, 39, 52],
+    [72, 72, 74],
+  ],
+  feather: Pair = [
+    [38, 41, 54],
+    [66, 66, 70],
+  ]
+const tint = ([a, b]: Pair, day: number): Ink => [
+  mix(a[0], b[0], day),
+  mix(a[1], b[1], day),
+  mix(a[2], b[2], day),
+]
+const css = ([r, g, b]: Ink) => `rgb(${r} ${g} ${b})`
 // 楔ごとの傾きと、縦の割れ目の並び。同じ形を並べない。
 const habits: Readonly<Record<string, { lean: number; cracks: readonly number[] }>> = {
   fortress: { lean: -0.13, cracks: [6, 7, 8, 11, 12, 15] },
@@ -26,69 +52,85 @@ const isMark = (v: unknown): v is Mark =>
   Number.isFinite(v['x']) &&
   Number.isFinite(v['y']) &&
   Array.isArray(v['cover'])
-const picture = async (url: string) => createImageBitmap(await (await fetch(url)).blob())
 
-// 村の見張り台から見る夜。tools/tower.ts が描いた層の間に、霧と楔と赤い光を挟む。
-export class Tower {
-  marks: readonly Mark[] = []
-  veins = new Uint8Array(0)
-  private sheets: { land: ImageBitmap; fog: ImageBitmap; front: ImageBitmap } | undefined
+type Sheets = { land: readonly ImageBitmap[]; front: readonly ImageBitmap[]; fog: ImageBitmap }
+
+// 村の見張り台からの眺め。tools/tower.ts が描いた層の間に、霧と楔と赤い光を挟む。
+// 夜と昼は同じ構図なので、朝夕は層ごとに混ぜる。
+export class Tower extends Picture {
+  private marks: readonly Mark[] = []
+  private course = new Course()
+  private sheets: Sheets | undefined
+  // 0が夜、1が昼。
+  private day = 0
   async load(base: string) {
-    const [land, fog, front, marks, veins] = await Promise.all([
-      picture(`${base}packs/tower.png`),
-      picture(`${base}packs/towerFog.png`),
-      picture(`${base}packs/towerFront.png`),
+    if (this.sheets) return
+    const both = (name: string) =>
+      Promise.all(['Night', 'Day'].map((n) => fetchPicture(`${base}packs/${name}-${n}.png`)))
+    const [land, front, fog, marks, veins] = await Promise.all([
+      both('tower'),
+      both('towerFront'),
+      fetchPicture(`${base}packs/towerFog.png`),
       fetch(`${base}packs/tower.json`).then((r): Promise<unknown> => r.json()),
       fetch(`${base}packs/tower.bin`).then((r) => r.arrayBuffer()),
     ])
     if (!Array.isArray(marks) || !marks.every(isMark)) throw Error('眺めを読めない')
     this.marks = marks
-    this.veins = new Uint8Array(veins)
-    this.sheets = { land, fog, front }
+    this.course.veins = new Uint8Array(veins)
+    this.sheets = { land, front, fog }
   }
-  // course は、大地を走る血の光を重ねる。
-  draw(
-    pen: CanvasRenderingContext2D,
-    far: Far,
-    seconds: number,
-    flash: number,
-    hero: ClassId,
-    course: () => void,
-  ) {
-    const { sheets } = this
+  places() {
+    return this.marks
+  }
+  draw(far: Far, seconds: number, flash: number, hero: ClassId) {
+    const { sheets, pen } = this
     if (!sheets) return
+    const { day } = far
+    this.day = day
     const beat = far.still ? 0 : heartbeat(seconds) * flash
-    const layer = (n: number) => pen.drawImage(sheets.land, 0, n * H, W, H, 0, 0, W, H)
+    // 夜の上に昼を、昼の割合だけ重ねる。
+    const both = ([night, noon]: readonly ImageBitmap[], n: number) => {
+      if (day < 1) pen.drawImage(night!, 0, n * H, W, H, 0, 0, W, H)
+      if (!day) return
+      pen.globalAlpha = day
+      pen.drawImage(noon!, 0, n * H, W, H, 0, 0, W, H)
+      pen.globalAlpha = 1
+    }
     const fog = (n: number) => {
       // 画素の途中で止めると霧がにじむので、1画素ずつ送る。
       const x = Math.floor(seconds * tower.fogs[n]!.drift) % W
-      pen.drawImage(sheets.fog, 0, n * H, W, H, x, 0, W, H)
-      pen.drawImage(sheets.fog, 0, n * H, W, H, x - W, 0, W, H)
+      for (const [m, k] of [1 - day, day].entries()) {
+        if (!k) continue
+        pen.globalAlpha = k
+        pen.drawImage(sheets.fog, 0, (m * 3 + n) * H, W, H, x, 0, W, H)
+        pen.drawImage(sheets.fog, 0, (m * 3 + n) * H, W, H, x - W, 0, W, H)
+      }
+      pen.globalAlpha = 1
     }
     const mark = (id: string) => this.marks.find((m) => m.id === id)
-    layer(0)
+    both(sheets.land, 0)
     this.birds(pen, seconds)
     const city = mark('city')
     if (far.open && city) this.ember(pen, city.x, city.y, 34, 20, 0.6 + 0.4 * beat)
     fog(0)
-    layer(1)
+    both(sheets.land, 1)
     fog(1)
-    layer(2)
+    both(sheets.land, 2)
     // 手前に隠れる分は cover で切ってあるので、木の層の後に描ける。
     const mine = mark('mine')
     if (mine) this.pit(pen, mine, far.driven.includes('mine'), beat)
     for (const m of this.marks)
       if (habits[m.id]) this.stake(pen, m, far.driven.includes(m.id), beat)
-    course()
+    if (day < 1 && !far.still) this.course.draw(pen, seconds, flash, 0.5 * (1 - day))
     fog(2)
-    layer(3)
-    pen.drawImage(sheets.front, 0, classes.indexOf(hero) * H, W, H, 0, 0, W, H)
+    both(sheets.land, 3)
+    both(sheets.front, classes.indexOf(hero))
   }
   // 竪穴の上の櫓。都の手前に立つ別の場所だと分かるように、影を濃くする。
   private pit(pen: CanvasRenderingContext2D, m: Mark, done: boolean, beat: number) {
     const y = Math.min(m.y, m.cover[20]!) + 3
     if (!done) this.ember(pen, m.x, y, 10, 13, 0.5 + 0.5 * beat)
-    pen.fillStyle = 'rgb(36 39 52)'
+    pen.fillStyle = css(tint(frame, this.day))
     // 開いた2本の脚、横木、頂の滑車。
     for (let j = 0; j < 13; j++) {
       const open = Math.round(5 - j * 0.3)
@@ -108,10 +150,11 @@ export class Tower {
     const tall = done ? Math.round(tower.stake / 2) : tower.stake,
       { lean, cracks } = habits[m.id]!,
       side = Math.sign(tower.moon.x - m.x)
-    const dot = (x: number, y: number, [r, g, b]: Ink) => {
+    const metal = steel.map((v) => tint(v, this.day))
+    const dot = (x: number, y: number, ink: Ink) => {
       const i = x - m.x + 20
       if (m.y - y >= (m.cover[i] ?? H)) return
-      pen.fillStyle = `rgb(${r} ${g} ${b})`
+      pen.fillStyle = css(ink)
       pen.fillRect(x, m.y - y, 1, 1)
     }
     if (!done) {
@@ -125,7 +168,7 @@ export class Tower {
       for (let q = -half; q <= half; q++) {
         const edge = q * side === half,
           under = y === tall - 4
-        dot(at + q, y, steel[edge ? 0 : under || q * side < 0 ? 2 : 1]!)
+        dot(at + q, y, metal[edge ? 0 : under || q * side < 0 ? 2 : 1]!)
       }
       if (!done && cracks.includes(y))
         dot(at + ((y >> 1) & 1 ? 0 : -side), y, [
@@ -154,7 +197,7 @@ export class Tower {
   }
   // アーチの間を回る鳥。大きさの手掛かりになる。
   private birds(pen: CanvasRenderingContext2D, seconds: number) {
-    pen.fillStyle = 'rgb(38 41 54)'
+    pen.fillStyle = css(tint(feather, this.day))
     for (let i = 0; i < 5; i++) {
       const f = i * 1.7,
         x = Math.round(196 + ((i * 29) % 74) + 13 * Math.sin(seconds * 0.16 + f)),

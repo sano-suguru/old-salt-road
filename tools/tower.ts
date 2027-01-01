@@ -1,4 +1,4 @@
-// 村の見張り台から見る夜。島の地形と、置いてある家や木をそのまま写し、遠い層ほど色と形を減らす。
+// 村の見張り台から見る夜と昼。島の地形と、置いてある家や木をそのまま写し、遠い層ほど色と形を減らす。
 import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
@@ -21,8 +21,8 @@ import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
 usage(`node tools/tower.ts
-先に node tools/bake.ts を実行しておく。public/packs へ、奥から順に重ねる層 tower.png、
-手すりとクラスごとの後ろ姿 towerFront.png、流れる霧 towerFog.png、楔の立つ位置 tower.json、大地を走る神の血 tower.bin を描く。`)
+先に node tools/bake.ts を実行しておく。public/packs へ、奥から順に重ねる層 tower-Night.png・tower-Day.png、
+手すりとクラスごとの後ろ姿 towerFront-Night.png・towerFront-Day.png、流れる霧 towerFog.png、楔の立つ位置 tower.json、大地を走る神の血 tower.bin を描く。`)
 
 const job = stale(
   'tower',
@@ -36,9 +36,12 @@ const job = stale(
     'src/art/tones.ts',
     ...packFiles,
   ],
-  ['tower.png', 'towerFront.png', 'towerFog.png', 'tower.json', 'tower.bin'].map(
-    (f) => `public/packs/${f}`,
-  ),
+  [
+    ...['Night', 'Day'].flatMap((n) => [`tower-${n}.png`, `towerFront-${n}.png`]),
+    'towerFog.png',
+    'tower.json',
+    'tower.bin',
+  ].map((f) => `public/packs/${f}`),
 )
 if (job.same) process.exit()
 
@@ -83,7 +86,9 @@ const ground = { shade: 1, plain: 2, lit: 3, road: 4, water: 5 }
 const depth = new Float32Array(W * H).fill(Infinity),
   tone = new Uint8Array(W * H),
   sunk = new Float32Array(W * H),
-  thing = new Uint8Array(W * H)
+  thing = new Uint8Array(W * H),
+  // 置いた物の、部品が持つ色。
+  hue = new Float32Array(W * H * 3)
 const solid = (x: number, y: number) => {
   let c = false
   for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
@@ -157,7 +162,7 @@ const beam = { way: turn + Math.atan((moon.x - W / 2) / focal), up: 0.42 },
     Math.sin(beam.up),
   ]
 // 部品を、目から見た向きと大きさの、3色の影絵にする。1画素を3×3点で読み、細い線のちらつきを除く。
-type Cutout = { w: number; h: number; cx: number; cy: number; ink: Uint8Array }
+type Cutout = { w: number; h: number; cx: number; cy: number; ink: Uint8Array; hue: Float32Array }
 const fine = 3
 const stock = new Map<string, Shape[]>(),
   cutouts = new Map<string, Cutout>()
@@ -175,25 +180,49 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
     h = cy + Math.ceil((r * Math.sin(pitch) + 0.5) * k) + 1
   const q = trace(shapes, w * fine, h * fine, k * fine, angle, cx * fine, cy * fine, pitch),
     ink = new Uint8Array(w * h),
+    own = new Float32Array(w * h * 3),
     c = Math.cos(turned),
     s = Math.sin(turned)
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       let n = 0,
         sum = 0
+      const rgb = [0, 0, 0]
       for (let i = 0; i < fine * fine; i++) {
         const at = (y * fine + Math.floor(i / fine)) * w * fine + x * fine + (i % fine)
         if (!q.lit[at]) continue
         n++
+        for (let j = 0; j < 3; j++) rgb[j]! += q.color[at * 3 + j]!
         const [nx, ny, nz] = triple(q.normal, at * 3),
           facing = (nx * c - ny * s) * light[0] + (nx * s + ny * c) * light[1] + nz * light[2]
         sum += Math.max(0, facing) * 0.9 + 0.2 * Math.max(0, nz) + 0.1
       }
       if (n < fine * fine * 0.45) continue
       const v = sum / n
+      own.set(
+        rgb.map((all) => all / n),
+        (y * w + x) * 3,
+      )
       ink[y * w + x] = v > 0.66 ? ground.lit : v > 0.36 ? ground.plain : ground.shade
     }
-  const made = { w, h, cx, cy, ink }
+  // 細かい模様は、部品全体の色へ寄せてならす。鮮やかな血は、暗い色へ沈める。
+  const mean = [0, 0, 0]
+  let n = 0
+  for (let i = 0; i < w * h; i++)
+    if (ink[i]) {
+      n++
+      for (let j = 0; j < 3; j++) mean[j]! += own[i * 3 + j]!
+    }
+  for (let i = 0; i < w * h; i++) {
+    if (!ink[i]) continue
+    const [red, g, b] = triple(own, i * 3),
+      blood = smooth(1.8, 3, red / (g + 12)) * smooth(50, 90, red)
+    own.set(
+      [red, g, b].map((v, j) => mix(mix(v, mean[j]! / n, 0.6), [66, 30, 27][j]!, blood)),
+      i * 3,
+    )
+  }
+  const made = { w, h, cx, cy, ink, hue: own }
   cutouts.set(key, made)
   return made
 }
@@ -256,17 +285,20 @@ for (const { it, d, l } of seen) {
       depth[at] = d
       tone[at] = ink
       thing[at] = 1
+      hue.set(c.hue.subarray((y * c.w + x) * 3, (y * c.w + x) * 3 + 3), at * 3)
       // 根元から梢へ向かって、霧から抜ける。
       sunk[at] = low * clamp(1.1 - (foot - Y) / (k * 8))
     }
 }
 
-// 空。タイトルと同じ雲と月を、少ない色に落とす。
+// 光の源の近さ。霞は、その下だけが明るい。
 const glowAt = (x: number, y: number) =>
   Math.exp(-Math.hypot((x - moon.x) * 0.62, y - moon.y - 14) / 92)
-const sky = (x: number, y: number): Rgb => {
+const upward = (x: number, y: number) => unit((x - W / 2) / focal, (horizon - y) / focal, -1)
+// 夜の空は、タイトルと同じ雲と月。
+const moonlit = (x: number, y: number): Rgb => {
   const big = 47 / moon.r,
-    d = unit((x - W / 2) / focal, (horizon - y) / focal, -1),
+    d = upward(x, y),
     c = develop(
       heaven(
         [d[0] * 0.8, d[1] * 0.62, d[2]],
@@ -279,114 +311,113 @@ const sky = (x: number, y: number): Rgb => {
     )
   return [c[0] * 255, c[1] * 255, c[2] * 255]
 }
-// 霞の色。月の下だけが明るい。
-const haze = (x: number, y: number): Rgb =>
-  blend([68, 73, 91], [136, 141, 152], terrace(glowAt(x, Math.max(y, horizon - 8)) * 1.25, 6, x, y))
-
-const layers = Array.from({ length: 4 }, () => new Float32Array(W * H * 4))
-const put = (n: number, at: number, [r, g, b]: Rgb) => layers[n]!.set([r, g, b, 255], at * 4)
-// 一番奥は、空と海と、霧に浮かぶ骨のアーチ。
-for (let y = 0; y < H; y++)
-  for (let x = 0; x < W; x++) {
-    const melt = smooth(horizon - 34, horizon - 2, y)
-    put(0, y * W + x, blend(sky(x, Math.min(y, horizon)), haze(x, y), terrace(melt * 0.9, 5, x, y)))
-  }
-{
-  const at = place(places.city),
-    low = rowOf(land.height(places.city.x, places.city.y), at.d),
-    size = rib.size,
-    ex = places.city.x - places.fortress.x,
-    ey = places.city.y - places.fortress.y,
-    el = Math.hypot(ex, ey)
-  const into = (x: number, y: number, z: number): V => [
-    (x * ex + y * ey) / el / size,
-    z / size,
-    (x * ey - y * ex) / el / size,
-  ]
-  const from = into(eye.x - places.city.x, eye.y - places.city.y, ((low - horizon) / focal) * at.d)
-  from[0] -= 1.2
-  const middle = W / 2 + (at.l / at.d) * focal,
-    wide = Math.ceil((3.9 * size * focal) / at.d)
-  const march = (sx: number, sy: number, map: (p: V) => number) => {
-    const l = (sx - W / 2) / focal,
-      d = unit(...into(ca - sa * l, sa + ca * l, (horizon - sy) / focal))
-    for (let k = at.d / size - 4, i = 0; i < 150 && k < at.d / size + 4.5; i++) {
-      const p: V = [from[0] + d[0] * k, from[1] + d[1] * k, from[2] + d[2] * k],
-        r = map(p)
-      if (r < 0.01) return p
-      k += r * 0.85
-    }
-    return undefined
-  }
-  for (let y = 60; y < low + 2; y++)
-    for (let x = Math.floor(middle - wide); x < middle + wide; x++) {
-      let bone = 0,
-        spire = 0,
-        edge = 0,
-        up = 0
-      for (let i = 0; i < 4; i++) {
-        const sx = x + 0.25 + (i & 1) * 0.5,
-          sy = y + 0.25 + (i >> 1) * 0.5,
-          p = march(sx, sy, (v) => arches(...v, 9))
-        if (p) {
-          bone++
-          up = p[1]
-          // 月の側の縁。
-          if (!march(sx + Math.sign(moon.x - x) * 1.4, sy - 1.4, (v) => arches(...v, 9))) edge++
-        } else if (march(sx, sy, (v) => Math.min(spires(...v), 0.4))) spire++
-      }
-      if (bone + spire < 2) continue
-      const q = y * W + x,
-        own: Rgb = bone < 2 ? [50, 54, 70] : edge > 1 ? [88, 92, 106] : [47, 51, 66]
-      // 足元は霧に消え、上だけが浮かぶ。
-      const fade = terrace(smooth(0.95, 0.1, bone < 2 ? (low - y) / 18 : up) * 0.95, 4, x, y, 0.8)
-      put(0, q, blend(own, triple(layers[0]!, q * 4), fade))
-    }
+const dusts: readonly Rgb[] = [
+  [82, 88, 98],
+  [124, 129, 133],
+  [170, 169, 161],
+  [212, 204, 184],
+  [246, 238, 214],
+]
+const dusty = (v: number): Rgb => {
+  const u = clamp(v) * (dusts.length - 1),
+    i = Math.min(Math.floor(u), dusts.length - 2)
+  return blend(dusts[i]!, dusts[i + 1]!, u - i)
 }
-// 陸。遠いほど霞へ寄せる。霞の境は、土地のうねりに沿って入り組ませる。
-const inks: Record<number, Rgb> = {
-  1: [8, 10, 16],
-  2: [18, 22, 31],
-  3: [52, 59, 76],
-  4: [66, 71, 84],
-  5: [44, 50, 66],
+// 昼の空は、夜と同じ形の雲の切れ間から、薄日が都へ差す。
+const overcast = (x: number, y: number): Rgb => {
+  const d = upward(x, y),
+    u = d[0] * 0.8,
+    v = Math.max(d[1] * 0.62, 0),
+    n = cloud2(u * 9, v * 9) * 1.3,
+    den = smooth(
+      0.38,
+      0.72,
+      cloud2(u * 7 + 2 + n, v * 20 + n) * 0.75 + cloud2(u * 16 + 4, v * 46 + 4) * 0.25,
+    ),
+    m = Math.hypot((x - moon.x) * 0.8, y - moon.y),
+    sunny = Math.exp(-m / 74),
+    low = smooth(0.36, 0, v)
+  // 雲の下へ伸びる光の筋。
+  const turned = Math.atan2(x - moon.x, y - moon.y + 46),
+    ray =
+      smooth(0.5, 0.68, cloud2(turned * 9 + 30, 4)) *
+      smooth(1.25, 0.5, Math.abs(turned)) *
+      smooth(6, 40, y - moon.y + 46) *
+      Math.exp(-m / 120)
+  // 明るさだけを決めて、冷たい灰から温かい白までの1本の色の並びに当てる。
+  const open = mix(mix(0.34, 0.66, low), 1, sunny),
+    bank = mix(mix(0.04, 0.4, low), 0.8, sunny * 0.9)
+  return dusty(terrace(mix(mix(open, bank, den * 0.92), 1, ray * 0.3), 16, x, y, 0.3))
 }
-for (let y = 0; y < H; y++)
-  for (let x = 0; x < W; x++) {
-    const at = y * W + x,
-      d = depth[at]!
-    if (d > 1400) continue
-    const own = tone[at]!,
-      warp = thing[at] ? 1 : 0.75 + 0.5 * cloud2(x / 60, y / 9),
-      far = 1 - Math.exp(-(((d * warp) / 430) ** 1.15)),
-      k = clamp(
-        far * 0.84 +
-          sunk[at]! *
-            0.62 *
-            (1 - far) *
-            (thing[at] ? 1 : 0.55 + 0.9 * smooth(0.36, 0.62, cloud2(x / 46 + 4, y / 7))),
-      ),
-      fog = terrace(k, 9, x, y, thing[at] ? 0 : d < view.cuts[0] ? 0.15 : 0.4),
-      // 遠い物は、明暗を捨てて1色の影にする。
-      flat = thing[at] && d > 330 ? ground.shade : thing[at] && d > 130 ? Math.min(own, 2) : own
-    let c = blend(inks[flat]!, haze(x, y), fog)
-    if (own === ground.water) {
-      const gleam =
-        Math.exp(-(((x - moon.x) / 46) ** 2)) * smooth(0.5, 0.66, cloud2(x / 7, y * 1.3))
-      c = blend(c, [150, 154, 162], terrace(gleam * 0.8, 3, x, y))
-    }
-    // 手前の屋根と梢は、月の側の縁だけが光る。
-    if (thing[at] && d < view.cuts[0] && y > 0 && x > 0) {
-      const over = Math.min(depth[at - W]!, depth[at - W - 1]!)
-      if (over > d + 9 && hash2(x >> 1, y >> 1) > 0.22) c = [72, 79, 98]
-    }
-    put(d < view.cuts[0] ? 3 : d < view.cuts[1] ? 2 : 1, at, c)
-  }
-
+type Sky = {
+  name: 'Night' | 'Day'
+  of: (x: number, y: number) => Rgb
+  // 霞の暗い所と明るい所。
+  haze: readonly [Rgb, Rgb]
+  // アーチの影と月の側の縁、間に立つ塔。
+  bone: Rgb
+  edge: Rgb
+  spire: Rgb
+  // 土地の、陰、面、日向、道、水。
+  inks: Record<number, Rgb>
+  gleam: Rgb
+  rim: Rgb
+  // 層ごとの色数。
+  few: readonly number[]
+  // 手前の、空からの明かりと光の色、体の明るさ、色のくすみ、下の端の暗さ。
+  front: { fill: Rgb; key: Rgb; body: number; dull: number; sink: number }
+}
+const skies: readonly Sky[] = [
+  {
+    name: 'Night',
+    of: moonlit,
+    haze: [
+      [68, 73, 91],
+      [136, 141, 152],
+    ],
+    bone: [47, 51, 66],
+    edge: [88, 92, 106],
+    spire: [50, 54, 70],
+    inks: {
+      1: [8, 10, 16],
+      2: [18, 22, 31],
+      3: [52, 59, 76],
+      4: [66, 71, 84],
+      5: [44, 50, 66],
+    },
+    gleam: [150, 154, 162],
+    rim: [72, 79, 98],
+    few: [26, 12, 12, 10],
+    front: { fill: [0.36, 0.42, 0.58], key: [0.62, 0.7, 0.9], body: 0.5, dull: 0, sink: 0.45 },
+  },
+  {
+    name: 'Day',
+    of: overcast,
+    haze: [
+      [158, 160, 156],
+      [222, 213, 192],
+    ],
+    bone: [84, 85, 90],
+    edge: [146, 142, 132],
+    spire: [104, 104, 105],
+    inks: {
+      1: [48, 52, 42],
+      2: [70, 73, 54],
+      3: [100, 99, 72],
+      4: [138, 125, 101],
+      5: [116, 126, 130],
+    },
+    gleam: [232, 226, 206],
+    rim: [170, 162, 136],
+    few: [26, 14, 16, 18],
+    front: { fill: [0.5, 0.5, 0.5], key: [1, 0.94, 0.78], body: 0.8, dull: 0.4, sink: 0.35 },
+  },
+]
+// 昼の、部品の色に掛ける明るさ。陰、面、日向。
+const shine = [0, 0.5, 0.78, 1.12]
 const out = path.resolve(import.meta.dirname, '../public/packs')
 fs.mkdirSync(out, { recursive: true })
 // 層ごとに決まった数の色へ寄せる。
-const few = [26, 12, 12, 10]
 function settle(page: Float32Array, n: number, much: number) {
   const seenAt: number[] = []
   for (let i = 0; i < page.length; i += 4) if (page[i + 3]) seenAt.push(i)
@@ -433,50 +464,160 @@ function settle(page: Float32Array, n: number, much: number) {
     page.set(pal[nearest(i, off)]!.map(Math.round), i)
   }
 }
-layers.forEach((page, n) => settle(page, few[n]!, n ? 0 : 4))
-// 炉に火のある家の、こちらを向いた窓と、東の門の焚き火だけに灯りをともす。
-{
-  const warm: readonly Rgb[] = [
-    [244, 176, 92],
-    [176, 104, 52],
-    [64, 46, 44],
-  ]
-  const lamp = (x: number, y: number, w: number, h: number) => {
-    for (let j = -h - 2; j <= h + 2; j++)
-      for (let i = -w - 2; i <= w + 2; i++) {
-        const q = (y + j) * W + x + i,
-          far = Math.max(Math.abs(i) - w, Math.abs(j) - h)
-        if (x + i < 0 || x + i >= W || y + j >= H || !layers[3]![q * 4 + 3]) continue
-        if (far <= 0) put(3, q, warm[j > 0 ? 1 : 0]!)
-        else if (far === 1 || (far === 2 && !i) || (far === 2 && !j)) put(3, q, warm[2]!)
+for (const sky of skies) {
+  const haze = (x: number, y: number): Rgb =>
+    blend(...sky.haze, terrace(glowAt(x, Math.max(y, horizon - 8)) * 1.25, 6, x, y))
+  const layers = Array.from({ length: 4 }, () => new Float32Array(W * H * 4))
+  const put = (n: number, at: number, [r, g, b]: Rgb) => layers[n]!.set([r, g, b, 255], at * 4)
+  // 一番奥は、空と海と、霧に浮かぶ骨のアーチ。
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const melt = smooth(horizon - 34, horizon - 2, y)
+      put(
+        0,
+        y * W + x,
+        blend(sky.of(x, Math.min(y, horizon)), haze(x, y), terrace(melt * 0.9, 5, x, y)),
+      )
+    }
+  {
+    const at = place(places.city),
+      low = rowOf(land.height(places.city.x, places.city.y), at.d),
+      size = rib.size,
+      ex = places.city.x - places.fortress.x,
+      ey = places.city.y - places.fortress.y,
+      el = Math.hypot(ex, ey)
+    const into = (x: number, y: number, z: number): V => [
+      (x * ex + y * ey) / el / size,
+      z / size,
+      (x * ey - y * ex) / el / size,
+    ]
+    const from = into(
+      eye.x - places.city.x,
+      eye.y - places.city.y,
+      ((low - horizon) / focal) * at.d,
+    )
+    from[0] -= 1.2
+    const middle = W / 2 + (at.l / at.d) * focal,
+      wide = Math.ceil((3.9 * size * focal) / at.d)
+    const march = (sx: number, sy: number, map: (p: V) => number) => {
+      const l = (sx - W / 2) / focal,
+        d = unit(...into(ca - sa * l, sa + ca * l, (horizon - sy) / focal))
+      for (let k = at.d / size - 4, i = 0; i < 150 && k < at.d / size + 4.5; i++) {
+        const p: V = [from[0] + d[0] * k, from[1] + d[1] * k, from[2] + d[2] * k],
+          r = map(p)
+        if (r < 0.01) return p
+        k += r * 0.85
+      }
+      return undefined
+    }
+    for (let y = 60; y < low + 2; y++)
+      for (let x = Math.floor(middle - wide); x < middle + wide; x++) {
+        let bone = 0,
+          spire = 0,
+          edge = 0,
+          up = 0
+        for (let i = 0; i < 4; i++) {
+          const sx = x + 0.25 + (i & 1) * 0.5,
+            sy = y + 0.25 + (i >> 1) * 0.5,
+            p = march(sx, sy, (v) => arches(...v, 9))
+          if (p) {
+            bone++
+            up = p[1]
+            // 月の側の縁。
+            if (!march(sx + Math.sign(moon.x - x) * 1.4, sy - 1.4, (v) => arches(...v, 9))) edge++
+          } else if (march(sx, sy, (v) => Math.min(spires(...v), 0.4))) spire++
+        }
+        if (bone + spire < 2) continue
+        const q = y * W + x,
+          own = bone < 2 ? sky.spire : edge > 1 ? sky.edge : sky.bone
+        // 足元は霧に消え、上だけが浮かぶ。
+        const fade = terrace(smooth(0.95, 0.1, bone < 2 ? (low - y) / 18 : up) * 0.95, 4, x, y, 0.8)
+        put(0, q, blend(own, triple(layers[0]!, q * 4), fade))
       }
   }
-  for (const { it, d } of seen) {
-    if (!['houseB', 'houseC'].includes(it.part)) continue
-    const c = Math.cos(it.turn),
-      q = Math.sin(it.turn)
-    for (const g of index[it.part]!.gaps ?? []) {
-      const x = it.x + g.x * c - g.y * q,
-        y = it.y + g.x * q + g.y * c,
-        at = place({ x, y }),
-        facing = Math.cos(g.turn + it.turn) * (eye.x - x) + Math.sin(g.turn + it.turn) * (eye.y - y)
-      if (g.kind !== 'window' || facing < 0) continue
-      const sx = Math.round(W / 2 + (at.l / at.d) * focal),
-        sy = Math.round(rowOf(it.z + g.z + g.h / 2, d))
-      if (Math.abs((depth[sy * W + sx] ?? 0) - d) < 1) lamp(sx, sy, 1, 1)
+  // 陸。遠いほど霞へ寄せる。霞の境は、土地のうねりに沿って入り組ませる。
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const at = y * W + x,
+        d = depth[at]!
+      if (d > 1400) continue
+      const own = tone[at]!,
+        warp = thing[at] ? 1 : 0.75 + 0.5 * cloud2(x / 60, y / 9),
+        far = 1 - Math.exp(-(((d * warp) / 430) ** 1.15)),
+        k = clamp(
+          far * 0.84 +
+            sunk[at]! *
+              0.62 *
+              (1 - far) *
+              (thing[at] ? 1 : 0.55 + 0.9 * smooth(0.36, 0.62, cloud2(x / 46 + 4, y / 7))),
+        ),
+        fog = terrace(k, 9, x, y, thing[at] ? 0 : d < view.cuts[0] ? 0.15 : 0.4),
+        // 遠い物は、明暗を捨てて1色の影にする。
+        flat = thing[at] && d > 330 ? ground.shade : thing[at] && d > 130 ? Math.min(own, 2) : own
+      const ink: Rgb =
+        sky.name === 'Day' && thing[at]
+          ? blend([0, 0, 0], triple(hue, at * 3), shine[flat]!)
+          : sky.inks[flat]!
+      let c = blend(ink, haze(x, y), fog)
+      if (own === ground.water) {
+        const gleam =
+          Math.exp(-(((x - moon.x) / 46) ** 2)) * smooth(0.5, 0.66, cloud2(x / 7, y * 1.3))
+        c = blend(c, sky.gleam, terrace(gleam * 0.8, 3, x, y))
+      }
+      // 手前の屋根と梢は、月の側の縁だけが光る。
+      if (thing[at] && d < view.cuts[0] && y > 0 && x > 0) {
+        const over = Math.min(depth[at - W]!, depth[at - W - 1]!)
+        if (over > d + 9 && hash2(x >> 1, y >> 1) > 0.22) c = sky.rim
+      }
+      put(d < view.cuts[0] ? 3 : d < view.cuts[1] ? 2 : 1, at, c)
+    }
+
+  layers.forEach((page, n) => settle(page, sky.few[n]!, n ? 0 : 4))
+  // 炉に火のある家の、こちらを向いた窓と、東の門の焚き火だけに灯りをともす。
+  if (sky.name === 'Night') {
+    const warm: readonly Rgb[] = [
+      [244, 176, 92],
+      [176, 104, 52],
+      [64, 46, 44],
+    ]
+    const lamp = (x: number, y: number, w: number, h: number) => {
+      for (let j = -h - 2; j <= h + 2; j++)
+        for (let i = -w - 2; i <= w + 2; i++) {
+          const q = (y + j) * W + x + i,
+            far = Math.max(Math.abs(i) - w, Math.abs(j) - h)
+          if (x + i < 0 || x + i >= W || y + j >= H || !layers[3]![q * 4 + 3]) continue
+          if (far <= 0) put(3, q, warm[j > 0 ? 1 : 0]!)
+          else if (far === 1 || (far === 2 && !i) || (far === 2 && !j)) put(3, q, warm[2]!)
+        }
+    }
+    for (const { it, d } of seen) {
+      if (!['houseB', 'houseC'].includes(it.part)) continue
+      const c = Math.cos(it.turn),
+        q = Math.sin(it.turn)
+      for (const g of index[it.part]!.gaps ?? []) {
+        const x = it.x + g.x * c - g.y * q,
+          y = it.y + g.x * q + g.y * c,
+          at = place({ x, y }),
+          facing =
+            Math.cos(g.turn + it.turn) * (eye.x - x) + Math.sin(g.turn + it.turn) * (eye.y - y)
+        if (g.kind !== 'window' || facing < 0) continue
+        const sx = Math.round(W / 2 + (at.l / at.d) * focal),
+          sy = Math.round(rowOf(it.z + g.z + g.h / 2, d))
+        if (Math.abs((depth[sy * W + sx] ?? 0) - d) < 1) lamp(sx, sy, 1, 1)
+      }
+    }
+    for (const it of site.items) {
+      const { d, l } = place(it)
+      if (it.layer || it.part !== 'campfire' || d < 7 || d > view.cuts[0]) continue
+      lamp(Math.round(W / 2 + (l / d) * focal), Math.round(rowOf(it.z + 0.4, d)), 0, 1)
     }
   }
-  for (const it of site.items) {
-    const { d, l } = place(it)
-    if (it.layer || it.part !== 'campfire' || d < 7 || d > view.cuts[0]) continue
-    lamp(Math.round(W / 2 + (l / d) * focal), Math.round(rowOf(it.z + 0.4, d)), 0, 1)
-  }
+  const sheet = new Uint8Array(W * H * 4 * layers.length)
+  layers.forEach((page, n) => sheet.set(Uint8Array.from(page), n * W * H * 4))
+  fs.writeFileSync(path.join(out, `tower-${sky.name}.png`), png(W, H * layers.length, sheet, 4))
 }
-const sheet = new Uint8Array(W * H * 4 * layers.length)
-layers.forEach((page, n) => sheet.set(Uint8Array.from(page), n * W * H * 4))
-fs.writeFileSync(path.join(out, 'tower.png'), png(W, H * layers.length, sheet, 4))
 
-// 手前の手すりと主人公。月を背にした影で、縁だけが明るい。
+// 手前の手すりと主人公。光を背にした影で、縁が明るい。
 {
   const { k, tilt, rail, hero } = view.front,
     away = Math.PI / 2,
@@ -507,7 +648,7 @@ fs.writeFileSync(path.join(out, 'tower.png'), png(W, H * layers.length, sheet, 4
     ),
     cx = W / 2,
     cy = rail + 6.45 * Math.cos(tilt) * k + 1.3 * Math.sin(tilt) * k
-  const pages = new Uint8Array(W * H * 4 * classes.length)
+  const pages = skies.map(() => new Uint8Array(W * H * 4 * classes.length))
   for (const [n, kind] of classes.entries()) {
     const bodies = new Volumes(),
       cast = new Cast(),
@@ -542,47 +683,56 @@ fs.writeFileSync(path.join(out, 'tower.png'), png(W, H * layers.length, sheet, 4
       cast.draw(bodies, who, 1 + i / 30)
     }
     const q = trace([...wall, ...limbs(bodies)], W, H, k, angle, cx, cy, tilt),
-      fence = trace(wall, W, H, k, angle, cx, cy, tilt),
-      page = new Float32Array(W * H * 4)
+      fence = trace(wall, W, H, k, angle, cx, cy, tilt)
     // 月の向きを、手前の部品の座標で表す。
     const way = away + Math.atan((moon.x - W / 2) / focal),
       up: V = [Math.cos(0.5) * Math.cos(way), Math.cos(0.5) * Math.sin(way), Math.sin(0.5)]
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        const at = y * W + x
-        if (!q.lit[at]) continue
-        const [nx, ny, nz] = triple(q.normal, at * 3),
-          open = (i: number, j: number) => {
-            const t = at + i + j * W
-            return y + j < 0 || x + i < 0 || !q.lit[t] || q.depth[t]! < q.depth[at]! - 0.5
-          },
-          rim = open(0, -1) ? 1 : open(-1, 0) ? 0.8 : open(0, -2) || open(-2, 0) ? 0.3 : 0,
-          moonlit = Math.max(0, nx * up[0] + ny * up[1] + nz * up[2]),
-          // 体は影に沈め、縁だけを強く光らせる。
-          body = q.depth[at] !== fence.depth[at],
-          sink = mix(1, 0.45, smooth(rail, H - 20, y))
-        const c = [0, 1, 2].map((j) => {
-          const own = q.color[at * 3 + j]! / 255,
-            fill = [0.36, 0.42, 0.58][j]!,
-            cool = [0.62, 0.7, 0.9][j]!
-          return (
-            (own * (fill * (0.7 + 0.5 * nz) + cool * moonlit * 0.55) * (body ? 0.5 : 1) +
-              rim * cool * (body ? 0.34 + 0.4 * own : 0.2 + 0.5 * own)) *
-            255 *
-            sink
-          )
-        })
-        page.set([c[0]!, c[1]!, c[2]!, 255], at * 4)
-      }
-    settle(page, 22, 0)
-    pages.set(Uint8Array.from(page), n * W * H * 4)
+    for (const [m, { front }] of skies.entries()) {
+      const page = new Float32Array(W * H * 4)
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const at = y * W + x
+          if (!q.lit[at]) continue
+          const [nx, ny, nz] = triple(q.normal, at * 3),
+            open = (i: number, j: number) => {
+              const t = at + i + j * W
+              return y + j < 0 || x + i < 0 || !q.lit[t] || q.depth[t]! < q.depth[at]! - 0.5
+            },
+            rim = open(0, -1) ? 1 : open(-1, 0) ? 0.8 : open(0, -2) || open(-2, 0) ? 0.3 : 0,
+            facing = Math.max(0, nx * up[0] + ny * up[1] + nz * up[2]),
+            // 体は影に沈め、縁だけを強く光らせる。
+            body = q.depth[at] !== fence.depth[at],
+            grey =
+              q.color[at * 3]! * 0.3 + q.color[at * 3 + 1]! * 0.55 + q.color[at * 3 + 2]! * 0.15,
+            sink = mix(1, front.sink, smooth(rail, H - 20, y))
+          const c = [0, 1, 2].map((j) => {
+            // 昼は、飾りの鮮やかな色も空気にくすませる。
+            const own = mix(q.color[at * 3 + j]!, grey, front.dull) / 255,
+              fill = front.fill[j]!,
+              key = front.key[j]!
+            return (
+              (own * (fill * (0.7 + 0.5 * nz) + key * facing * 0.55) * (body ? front.body : 1) +
+                rim * key * (body ? 0.34 + 0.4 * own : 0.2 + 0.5 * own)) *
+              255 *
+              sink
+            )
+          })
+          page.set([c[0]!, c[1]!, c[2]!, 255], at * 4)
+        }
+      settle(page, 22, 0)
+      pages[m]!.set(Uint8Array.from(page), n * W * H * 4)
+    }
   }
-  fs.writeFileSync(path.join(out, 'towerFront.png'), png(W, H * classes.length, pages, 4))
+  for (const [m, { name }] of skies.entries())
+    fs.writeFileSync(
+      path.join(out, `towerFront-${name}.png`),
+      png(W, H * classes.length, pages[m]!, 4),
+    )
 }
 
-// 横につながる霧。3枚を、奥から順に重ねる。濃さは4段。
+// 横につながる霧。3枚を奥から順に重ねる。夜の色の3枚の下に、昼の色の3枚を続ける。濃さは4段。
 {
-  const fog = new Uint8Array(W * H * 4 * 3)
+  const fog = new Uint8Array(W * H * 4 * 6)
   const loop = (x: number, y: number, n: number) => {
     const a = (x / W) * Math.PI * 2
     return cloud2(Math.cos(a) * n + 20, Math.sin(a) * n + 20 + y)
@@ -594,9 +744,10 @@ fs.writeFileSync(path.join(out, 'tower.png'), png(W, H * layers.length, sheet, 4
         if (Math.abs(v) >= 1) continue
         const wisp = smooth(0.36, 0.66, loop(x, y / band.thin, band.lump)),
           k = terrace((1 - v * v) * wisp * band.thick, 5, x, y, 0.7)
-        fog.set([...band.ink, Math.round(k * 255)], ((n * H + y) * W + x) * 4)
+        for (const [m, ink] of band.inks.entries())
+          fog.set([...ink, Math.round(k * 255)], (((m * 3 + n) * H + y) * W + x) * 4)
       }
-  fs.writeFileSync(path.join(out, 'towerFog.png'), png(W, H * 3, fog, 4))
+  fs.writeFileSync(path.join(out, 'towerFog.png'), png(W, H * 6, fog, 4))
 }
 
 // 楔の位置。手前の木や丘に隠れる高さまでを、列ごとに記録する。
