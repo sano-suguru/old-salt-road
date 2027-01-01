@@ -148,14 +148,16 @@ describe('地図に出る今の目的', () => {
           expect(Math.abs(a.x - b.x) >= a.w + b.w || Math.abs(a.y - b.y) >= 14, plan.id).toBe(true)
     }
   })
-  it('楔を打ち終えた後は、正面のほかの道を示し、書き置きを読むと詳しくなる', () => {
+  it('4本目の後は、裂けた床だけを地図に出し、別の道は現地の紙に任せる', () => {
     const g = village()
     g.set('stakesKnown')
     expect(aimWord(g.state)).toContain('残り4本')
     g.set('heartOpen')
-    expect(aimWord(g.state)).toContain('町の下の水路')
+    const text = aimWord(g.state)
+    expect(text).toContain('大聖堂の床が裂け')
     const paper = g.site.posts.find((p) => p.name === '握られた紙')!
+    expect(paper.text).toMatch(/厨房の床下.*水路/)
     g.set(`read/${paper.id}`)
-    expect(aimWord(g.state)).toContain('酒場の厨房の床下')
+    expect(aimWord(g.state)).toBe(text)
   })
 })
