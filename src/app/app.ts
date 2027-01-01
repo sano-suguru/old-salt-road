@@ -715,7 +715,9 @@ export class App {
       back: () => this.screens.pop(),
       key: (e) => {
         const { keys } = this.settings
-        if (e.repeat || e.target instanceof HTMLInputElement) return false
+        // 会話の次の選択肢を、押したままの Enter でブラウザに決定させない。
+        if (e.repeat) return name === 'talk' && e.key === 'Enter'
+        if (e.target instanceof HTMLInputElement) return false
         // 開いた時と同じキーと、調べるキーで閉じられる。
         if (key && e.code === key) {
           this.screens.pop()

@@ -11,6 +11,7 @@ import { rng } from '../src/core/rng.ts'
 import { die, wound } from '../src/sim/hurt.ts'
 import { lose } from '../src/sim/night.ts'
 import { rise } from '../src/sim/rise.ts'
+import { apply } from '../src/sim/step.ts'
 import { at, carry, hunting, order, put, reload, run, use, village } from './sim-arena.ts'
 
 // 住民との会話と交易。居場所は配置のデータに任せ、本人のそばへ行って話す。
@@ -202,6 +203,21 @@ describe('リーゼとの旅支度', () => {
     expect(g.flag('stakesKnown')).toBe(1)
     expect(g.state.hero.bag).toEqual([])
     expect(choices(reload(g))).toHaveLength(3)
+  })
+  it('治療中に初めての朝を迎えたら、会話を閉じずに旅支度も楔の話も選べる', () => {
+    const g = visit('liese')
+    talk(g, 'liese', 'first')
+    g.state.time = 29
+    g.state.hero.hp = 40
+    expect(choices(g)).toEqual([])
+    apply(g, { do: 'talk', who: 'liese', topic: 'liese/heal' })
+    expect(g.state.time).toBe(29.6)
+    expect(choices(g)).toHaveLength(3)
+    const asks = topicsFor(g, 'liese').map((t) => t.id)
+    expect(asks).toContain('liese/stakes')
+    expect(asks).not.toContain('liese/night')
+    apply(g, { do: 'talk', who: 'liese', topic: 'liese/hunt' })
+    expect(g.flag('packed')).toBe(1)
   })
   it.each([
     { id: 'hunt', name: '狩り', items: { lure: 2, snare: 1, arrow: 4 } },

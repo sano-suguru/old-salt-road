@@ -185,7 +185,12 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
   })
   const talk = await visitLiese()
   const before = (await hero(page)).bag
-  await pressIn(page, '旅支度をしたい')
+  await talk.getByRole('button', { name: '旅支度をしたい' }).focus()
+  // Enter を押し続けても、開いた先の包みを受け取らない。
+  await page.keyboard.down('Enter')
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  expect((await hero(page)).bag).toEqual(before)
   await expect(talk.locator('.lines')).toContainText('一包みだけ')
   await expect(talk.getByRole('button', { name: /^狩り/ })).toContainText('匂い袋 ×2・罠・矢 ×4')
   await expect(talk.getByRole('button', { name: /^大工/ })).toContainText('金槌・板 ×2・釘 ×4')

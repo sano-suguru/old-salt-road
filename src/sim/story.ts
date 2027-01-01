@@ -205,6 +205,8 @@ export function holds(g: Game, who: SpeakerId, list: readonly string[] | undefin
     if (c[0] === '!') return !holds(g, who, [c.slice(1)])
     if (c === 'hurt') return h.hp < most(h) - 4 || h.wounds.length > 0
     if (c === 'night') return isNight(state)
+    // 治療で時計が進んでも、夜明けの処理は会話を閉じるまで動かない。
+    if (c === 'dawn') return state.time >= 24 + 5.6
     if (c.startsWith('note:')) return state.notes.includes(c.slice(5))
     if (c.startsWith('cls:')) return h.cls === c.slice(4)
     const m = /^(\w+)(>=|<)(\d+)$/.exec(c)
