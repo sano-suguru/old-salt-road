@@ -348,7 +348,7 @@ input[type='range']:focus-visible {
   top: 0;
   width: 0;
 }
-.prompt p {
+.prompt > * {
   position: relative;
   width: max-content;
   transform: translateX(-50%);
@@ -372,8 +372,12 @@ input[type='range']:focus-visible {
     box-shadow: none;
   }
 }
-.prompt p.no {
+.prompt .no {
   color: #9a7c6c;
+}
+/* 今は危なくてできない行動。選べる行動と、続きの矢印から離す。 */
+.prompt p + .no:not(p) {
+  margin-top: calc(6 * var(--px));
 }
 /* 続きの行動がある側に、小さな矢印を出す。 */
 .prompt.above p:first-of-type::before,

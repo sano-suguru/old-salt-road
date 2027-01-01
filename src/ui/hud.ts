@@ -9,7 +9,7 @@ import type { Offer } from '../sim/offers.ts'
 import { heaved } from '../sim/story.ts'
 import type { Line } from '../sound/index.ts'
 import { el } from './dom.ts'
-import { hints, type Hint } from './hints.ts'
+import { hints, nextHint, urgent, type Hint } from './hints.ts'
 import { icon } from './icons.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
@@ -168,6 +168,7 @@ export class Hud {
     g: Game,
     now: number,
     offers: readonly Offer[],
+    denied: Offer | undefined,
     pick: number,
     at: { x: number; y: number } | undefined,
     own: Body,
@@ -187,6 +188,7 @@ export class Hud {
     const cling = !caught && !doing && hero.dead === undefined && clinging(g)
     if (caught || doing || cling) {
       offers = []
+      denied = undefined
       at = { x: own.x, y: Math.max(8, own.y - 34) }
     }
     // 行動。
@@ -197,7 +199,7 @@ export class Hud {
         ? 'cling'
         : doing
           ? doing.name
-          : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}/${boarded}`
+          : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}/${boarded}/${denied?.text}${denied?.why}`
     if (key !== this.promptKey) {
       this.promptKey = key
       const first = clamp(pick - most + 1, 0, Math.max(0, offers.length - most))
@@ -224,13 +226,15 @@ export class Hud {
                 ),
           )
           .slice(first, first + most),
+        denied ? el('div', 'no', denied.text, el('small', '', denied.why)) : '',
       )
       this.prompt.classList.toggle('many', most > 1 && offers.length > 1)
       // 出し切れない行動があることは、上下の矢印で示す。
       this.prompt.classList.toggle('above', first > 0)
       this.prompt.classList.toggle('below', first + most < offers.length)
     }
-    this.prompt.style.display = (offers.length || caught || doing || cling) && at ? '' : 'none'
+    this.prompt.style.display =
+      (offers.length || denied || caught || doing || cling) && at ? '' : 'none'
     let top = at?.y ?? 0
     if (at) {
       let width = this.prompt.firstElementChild?.clientWidth ?? 0
@@ -309,17 +313,16 @@ export class Hud {
     // 大きな敵がいる間は、頭や振り上げた腕に案内を重ねない。
     this.hintBox.classList.toggle('aside', g.active.some(looming))
     if (this.hint) {
-      // 敵が迫ったら、急がない案内は下げて、後で出し直す。
-      if (!calm && this.hint.h.quiet) {
+      const { h, until } = this.hint
+      // 敵が迫った時と、今の状況に合う案内が来た時は、急がない案内を下げて、後で出し直す。
+      if ((!calm && h.quiet) || (h.lesson && urgent(nextHint(g, calm, this.queue)))) {
         // 読めるだけの時間が経っていたら、繰り返さない。
-        const { h, until } = this.hint
         if (!h.by && until - now < (h.long ?? 7) - 4) g.state.hints.push(h.id)
         this.hint = undefined
         this.hintBox.classList.remove('on')
         return
       }
-      if (now < this.hint.until) return
-      const { h } = this.hint
+      if (now < until) return
       // 操作を求めない案内は、読む時間を置いたら済みにする。
       if (!g.state.hints.includes(h.id)) {
         if (!h.by) g.state.hints.push(h.id)
@@ -334,14 +337,9 @@ export class Hud {
       this.rest = now + 6
       return
     }
-    let next: Hint | undefined
-    while (this.queue.length && !next) {
-      const id = this.queue.shift()!
-      if (!g.state.hints.includes(id)) next = hints.find((h) => h.id === id)
-    }
-    if (!next && now > this.rest && calm)
-      next = hints.find((h) => h.when && !g.state.hints.includes(h.id) && h.when(g))
+    const next = nextHint(g, calm, this.queue, now > this.rest)
     if (!next) return
+    this.queue = this.queue.filter((id) => id !== next.id)
     this.hint = { h: next, until: now + (next.long ?? 7) }
     this.hintBox.replaceChildren(this.write(next.text))
     this.hintBox.classList.add('on')

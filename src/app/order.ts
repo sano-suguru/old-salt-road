@@ -13,6 +13,9 @@ const quiet = new Set(
     ' ',
   ),
 )
+// 今は危なくてできない行動。敵が迫っている間は、開かない戸と通れない道も含める。選べる行動に混ぜると、後ろに回って見えない。
+export const denied = (list: readonly Offer[], isDoor: (id: string) => boolean, pressed: boolean) =>
+  list.find((o) => o.unsafe || (pressed && !!o.why && (o.act === 'pass' || isDoor(o.target))))
 // 行動の並び順。主人公が動くか向きを変えるまで、前の順を保つ。
 // 相手が動いただけで先頭が入れ替わると、押した瞬間に別の行動をしてしまう。
 export class Order {
@@ -27,6 +30,7 @@ export class Order {
     return o?.act === 'board' && o.target === this.finished && !!o.why
   }
   arrange(list: Offer[], h: Place, pressed = false) {
+    list = list.filter((o) => !o.unsafe)
     if (pressed) list = list.filter((o) => !barred(o) && !quiet.has(o.act))
     if (this.finished && !list.some((o) => this.complete(o))) this.finished = undefined
     const { from } = this

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Order } from '../src/app/order.ts'
+import { denied, Order } from '../src/app/order.ts'
 import type { Offer } from '../src/sim/offers.ts'
 
 const offer = (act: string): Offer => ({
@@ -85,6 +85,25 @@ describe('行動の並び順', () => {
     const list = [offer('body'), offer('door'), { ...offer('pass'), why: '鍵がない' }]
     expect(acts(new Order().arrange(list, at, true))).toEqual(['door'])
     expect(new Order().arrange(list, at)).toHaveLength(3)
+  })
+})
+const isDoor = (id: string) => id.startsWith('door/')
+describe('今は危なくてできない行動', () => {
+  const talk = { ...offer('talk'), why: '敵が迫っている', unsafe: true },
+    locked = { ...offer('none'), target: 'door/1', why: '鍵が掛かっている' }
+  it('選べる行動には混ぜず、分けて出す', () => {
+    const list = [offer('door'), talk]
+    for (const pressed of [true, false]) {
+      expect(acts(new Order().arrange(list, at, pressed))).toEqual(['door'])
+      expect(denied(list, isDoor, pressed)).toBe(talk)
+    }
+  })
+  it('敵が迫っている間は、開かない戸と通れない道の理由も出す', () => {
+    const shut = { ...offer('pass'), why: '鍵がない' },
+      nail = { ...offer('nail'), why: '金槌がない' }
+    expect(denied([nail, locked], isDoor, true)).toBe(locked)
+    expect(denied([nail, shut], isDoor, true)).toBe(shut)
+    expect(denied([nail, locked, shut], isDoor, false)).toBeUndefined()
   })
 })
 describe('欠かせない行動', () => {

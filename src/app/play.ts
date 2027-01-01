@@ -12,7 +12,7 @@ import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
 import type { Look, Scene } from '../view/scene.ts'
 import type { Aim, Controls } from './controls.ts'
-import { keyOf, Order } from './order.ts'
+import { denied, keyOf, Order } from './order.ts'
 import type { Settings } from './settings.ts'
 
 // 普段の操作は、描画が遅れても一度に3 tickまで進める。
@@ -27,6 +27,7 @@ export class Play {
   private late = 0
   private freeze = 0
   private list: Offer[] = []
+  private denied: Offer | undefined
   private pick = 0
   private pinned = ''
   private near = { x: 0, y: 0, layer: 0 }
@@ -209,13 +210,15 @@ export class Play {
         (f) =>
           f.dead === undefined && f.mind === 'chase' && f.layer === hero.layer && dist(f, hero) < 6,
       )
-      this.list =
-        hero.dead === undefined && !this.placing
-          ? this.order.arrange(offers(game), hero, this.pressed)
-          : []
+      const open = hero.dead === undefined && !this.placing ? offers(game) : undefined
+      this.list = open ? this.order.arrange(open, hero, this.pressed) : []
+      this.denied = open && denied(open, (id) => game.doorOf.has(id), this.pressed)
       // 覗いている間は、その戸でできることだけを出す。
       const eyed = hero.task?.act === 'peeking' ? hero.task.target : undefined
-      if (eyed) this.list = this.list.filter((o) => o.target === eyed && o.act !== 'peek')
+      if (eyed) {
+        this.list = this.list.filter((o) => o.target === eyed && o.act !== 'peek')
+        this.denied = undefined
+      }
       const at = this.list.findIndex((o) => keyOf(o) === this.pinned)
       // ホイールで選んだ行動が消えた直後は、何も選ばない。残った先頭の行動を、代わりにしてしまう。
       if (at >= 0 || !this.picked) this.gone = this.seconds
@@ -279,7 +282,7 @@ export class Play {
     this.sound.frame(scene.hearing(game, this.paused), [...this.cues, ...scene.extra.splice(0)], dt)
     this.cues = []
     if (hidden) return
-    const o = this.list[this.pick]
+    const o = this.list[this.pick] ?? this.denied
     const at = o
       ? this.page(
           o.p.x,
@@ -310,7 +313,7 @@ export class Play {
       return body({ ...f, z: f.z + (hung ? 1.7 : 0) }, hung ? f.aloft! - 1.7 : foeOf(f.kind).tall)
     })
     // 棚などを選んでいる時も、そばで作業する人の顔と手を隠さない。
-    for (const offer of this.list)
+    for (const offer of this.denied ? [...this.list, this.denied] : this.list)
       if (offer.act === 'talk' && scene.seen(`folk/${offer.target}`))
         nearby.push(body(offer.p, 1.85, true))
     const where =
@@ -322,6 +325,7 @@ export class Play {
       game,
       now,
       this.paused ? [] : this.list,
+      this.paused ? undefined : this.denied,
       this.pick,
       where,
       own,

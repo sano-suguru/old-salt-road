@@ -62,12 +62,20 @@ const busy = (page: Page) =>
       started = Number(Reflect.get(app, 'started'))
     return app.mode === 'loading' || (app.mode === 'play' ? started < 0 : !started)
   })
-export async function pass(page: Page, seconds: number) {
+// 暗い画面に出る文は、読む時間があるので一度だけ onword で知らせる。
+export async function pass(page: Page, seconds: number, onword?: () => Promise<void>) {
   await page.clock.runFor(Math.round(seconds * 1000))
   const end = Date.now() + 120000
+  let told = false
   // oxlint-disable-next-line no-await-in-loop -- 1コマずつ、準備が済んだかを見る。
   while (await busy(page)) {
     if (Date.now() > end) throw Error('読み込みが終わりません')
+    // oxlint-disable-next-line no-await-in-loop -- 文は次の景色が出ると消える。
+    if (!told && onword && (await page.locator('.veil.on p').count())) {
+      told = true
+      // oxlint-disable-next-line no-await-in-loop -- 同上。
+      await onword()
+    }
     // oxlint-disable-next-line no-await-in-loop -- 読み込みは実時間で進む。
     await new Promise((resolve) => setTimeout(resolve, 50))
     // oxlint-disable-next-line no-await-in-loop -- 読めた分をゲームに受け取らせる。
@@ -82,6 +90,7 @@ export async function act(
   page: Page,
   step: Step,
   onlook: (seconds: number, last: boolean) => Promise<boolean>,
+  onword?: () => Promise<void>,
 ) {
   const tap = 0.1,
     gap = 1.5
@@ -89,7 +98,7 @@ export async function act(
     for (let left = seconds; left > 1e-6; left -= gap) {
       const s = Math.min(gap, left)
       // oxlint-disable-next-line no-await-in-loop -- 順に進める。
-      await pass(page, s)
+      await pass(page, s, onword)
       // oxlint-disable-next-line no-await-in-loop -- 途中の画像は、その時点で撮る。
       if (await onlook(s, left <= gap)) return
     }

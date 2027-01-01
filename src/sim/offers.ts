@@ -48,6 +48,8 @@ export type Offer = {
   text: string
   p: Pos
   why?: string
+  // 危険が去ればできる。できる行動とは分けて、理由を出す。
+  unsafe?: boolean
   // かかる tick。0なら、その場で終わる。
   time?: number
   data?: string
@@ -213,7 +215,7 @@ export function offers(g: Game): Offer[] {
         text: f.met ? `${people[id].name}と話す` : '話しかける',
         p: f,
         rank: 4,
-        ...(hunted ? { why: '敵が迫っていて、話していられない' } : {}),
+        ...(hunted ? { why: '敵が迫っていて、話していられない', unsafe: true } : {}),
       })
   }
   graveOffers(g, out)
@@ -685,7 +687,7 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
           add('record', 'セーブする', {
             rank: 1.2,
             time: 40,
-            ...(danger(g) ? { why: '敵が近くにいてセーブできない' } : {}),
+            ...(danger(g) ? { why: '敵が近くにいてセーブできない', unsafe: true } : {}),
           })
         if (count(h.bag, 'wood') || count(h.bag, 'charcoal'))
           add('feed', '薪をくべる', { rank: 0.3 })
@@ -710,7 +712,7 @@ function postOffers(g: Game, p: Post, out: Offer[]) {
           // 近くで何かが動いている時は、戸や棚より先に選べる。
           rank: danger(g) ? 2.4 : 0.8,
           time: 14,
-          ...(chased(g) ? { why: '見られている' } : {}),
+          ...(chased(g) ? { why: '見られている', unsafe: true } : {}),
         })
       break
     case 'note':
