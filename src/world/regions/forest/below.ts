@@ -60,9 +60,9 @@ export const roots: CavePlan = {
 export function below(s: Site) {
   s.under('forest-roots', () => {
     things(s, [
-      ['candles', 1287.2, 414.2, 0, { lit: true }],
+      ['candles', 1287.8, 413.8, 0, { lit: true }],
       ['ropeCoil', 1290.8, 416.6, 0.6],
-      ['rootTangle', 1287.6, 417, 0.4],
+      ['rootTangle', 1289.2, 417.2, 0.4],
       // 天井から下りた髪が、部屋を仕切る。
       ['hairCurtain', 1292.6, 403.4, 0.5, { size: 0.86 }],
       ['hairCurtain', 1297, 401.6, 1.7, { size: 0.86 }],
@@ -168,7 +168,7 @@ export function below(s: Site) {
     'south',
     '根元の穴へ下りる',
     { ...s.at(1289, 419.2), turn: -quarter },
-    down(1289, 416.4, -quarter),
+    down(1288.3, 415.6, 0),
     { place: '根元の穴' },
   )
   s.pass(

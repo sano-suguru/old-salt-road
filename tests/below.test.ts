@@ -132,6 +132,18 @@ describe('地下の出口', () => {
       )
     expect(bare.map((v) => v.id)).toEqual([])
   })
+  it('登り口は、初めの向きの画面で正面が見える', () => {
+    // 画面の手前は南東。段や岩の裏側がそちらを向くと、低い壁や暗がりにしか見えない。
+    const hidden = site.items.filter(
+      (i) =>
+        i.layer &&
+        ['stairOut', 'rockOut', 'tearOut'].includes(i.part) &&
+        Math.cos(i.turn) + Math.sin(i.turn) < 0.5,
+    )
+    expect(hidden.map((i) => `${i.part} ${i.layer}:${i.x.toFixed(1)},${i.y.toFixed(1)}`)).toEqual(
+      [],
+    )
+  })
 })
 
 describe('壁掛けの灯り', () => {
