@@ -28,6 +28,8 @@ const deedTicks = {
   cast: [10, 5, 15],
   coat: [16, 6, 12],
   quell: [18, 2, 14],
+  eat: [10, 16, 10],
+  drink: [10, 16, 10],
 } as const
 export function act(
   h: Hero,

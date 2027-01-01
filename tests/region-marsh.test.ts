@@ -6,7 +6,7 @@ import { foeOf } from '../src/sim/data/foes.ts'
 import { start } from '../src/sim/foes/blow.ts'
 import { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
-import { newState } from '../src/sim/state.ts'
+import { newState, rate } from '../src/sim/state.ts'
 import { apply, begin } from '../src/sim/step.ts'
 import { build } from '../src/world/build.ts'
 import { drain, flood } from '../src/world/regions/marsh/land.ts'
@@ -574,6 +574,32 @@ describe('葦の原の板道', () => {
     expect(offer(g)?.why).toBeUndefined()
   })
   test.each([
+    ['神の血を飲む', 'bloodVial', 'drink'],
+    ['血抜きの薬を飲む', 'tonic', 'drink'],
+    ['水を飲む', 'waterskin', 'drink'],
+    ['黒パンを食べる', 'bread', 'eat'],
+    ['薬草を噛む', 'herb', 'eat'],
+  ] as const)('修復の残り1秒で%sと、板と釘が手元に残る', (_, id, action) => {
+    const g = marsh(west),
+      h = g.state.hero
+    carry(g, ...ready, id)
+    order(g, fix)
+    const task = h.task!
+    run(g, task.need - task.t - rate)
+    expect(h.task?.t).toBe(task.need - rate)
+
+    apply(g, { do: 'consume', index: bagAt(g, id) })
+    expect(h.act?.name).toBe(action)
+    expect(run(g, rate * 2).cues.some((c) => c.name === 'nail')).toBe(false)
+    expect(h.task).toBeUndefined()
+    expect(g.flag('marshWalk')).toBe(0)
+    expect(h.bag.map((s) => [s.id, s.n])).toEqual([
+      ['hammer', 1],
+      ['plank', 4],
+      ['nails', 8],
+    ])
+  })
+  test.each([
     ['金槌', 'hammer', apply],
     ['板', 'plank', order],
     ['釘', 'nails', apply],
@@ -592,14 +618,17 @@ describe('葦の原の板道', () => {
     expect(h.bag).toEqual(bag)
     expect(g.flag('marshWalk')).toBe(0)
   })
-  test('余分な釘を置いたり、鉤を持たずに投げようとしたりしても作業は進む', () => {
+  test('余分な釘を置く、鉤なしで投げる、満腹で食べる操作をしても作業は進む', () => {
     const g = marsh(west)
-    carry(g, 'hammer', 'plank*4', 'nails*9')
+    carry(g, 'hammer', 'plank*4', 'nails*9', 'bread')
     order(g, fix, 34)
     order(g, { do: 'drop', index: bagAt(g, 'nails'), n: 1 })
+    g.state.hero.food = 100
+    apply(g, { do: 'consume', index: bagAt(g, 'bread') })
+    expect(g.news).toContainEqual({ kind: 'say', text: 'これ以上は食べられない' })
     order(g, { do: 'cast' }, 180)
     expect(g.flag('marshWalk')).toBe(1)
-    expect(g.state.hero.bag.map((s) => s.id)).toEqual(['hammer'])
+    expect(g.state.hero.bag.map((s) => s.id)).toEqual(['hammer', 'bread'])
   })
   test('直さずに浅瀬を渡ると濡れる。直すと、水門を開けても板を歩ける', () => {
     const g = marsh(west)

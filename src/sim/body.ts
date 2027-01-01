@@ -5,6 +5,7 @@ import { itemOf } from './data/items.ts'
 import { foeOf } from './data/foes.ts'
 import { apart } from './lay.ts'
 import type { Game } from './game.ts'
+import { act } from './hero.ts'
 import { bleeding, broken, harmHero } from './hurt.ts'
 import { daylight, lightAt } from './lamps.ts'
 import { hourOf, isNight, stageOf, type Hero, type Stack } from './state.ts'
@@ -224,7 +225,7 @@ export function consume(g: Game, i: number): boolean {
     h.food = clamp(h.food + d.food.fill * good * (age > 1 ? 0.5 : 1), 0, 100)
     h.drink = clamp(h.drink + (d.food.drink ?? 0), 0, 100)
     if (d.food.warm) h.warm = clamp(h.warm + d.food.warm, 0, 100)
-    h.act = { name: d.food.fill ? 'eat' : 'drink', t: 0, beat: [10, 16, 10], struck: [] }
+    act(h, d.food.fill ? 'eat' : 'drink')
     g.sound(d.food.fill ? 'chew' : 'pour', h, 2, { by: 'hero' })
     const risk =
       Math.max(d.food.risk ?? 0, age > 1 ? 0.75 : 0) + (d.food.fill && stage > 2 ? 0.25 : 0)
@@ -246,7 +247,7 @@ export function consume(g: Game, i: number): boolean {
     takeAt(h.bag, i)
     h.vein = Math.max(h.scar, h.vein - 26)
     h.drink = clamp(h.drink - 12, 0, 100)
-    h.act = { name: 'drink', t: 0, beat: [10, 16, 10], struck: [] }
+    act(h, 'drink')
     g.say('苦い汗が噴き出し、血管の光が薄れる')
     return true
   }
@@ -254,7 +255,7 @@ export function consume(g: Game, i: number): boolean {
     takeAt(h.bag, i)
     h.hp = Math.min(most(h), h.hp + 7)
     h.dread = clamp(h.dread - 8, 0, 100)
-    h.act = { name: 'eat', t: 0, beat: [8, 12, 8], struck: [] }
+    act(h, 'eat', { beat: [8, 12, 8] })
     return true
   }
   if (d.medicine) {
@@ -267,7 +268,7 @@ export function consume(g: Game, i: number): boolean {
 function drinkBlood(g: Game, i: number) {
   const h = g.state.hero
   takeAt(h.bag, i)
-  h.act = { name: 'drink', t: 0, beat: [10, 16, 10], struck: [] }
+  act(h, 'drink')
   if (g.state.ending === 'stop') {
     g.say('冷たく、鉄の味しかしない。もう何も起きない')
     return
