@@ -2,15 +2,13 @@ import { cloud } from '../art/grain.ts'
 import { isRecord } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
 import { heartbeat, surge } from '../render/sky.ts'
-import { spread, type outlooks } from '../world/outlooks.ts'
+import { spread } from '../world/outlooks.ts'
 
 const W = 640,
   H = 360
-// 手前の丘の上の端。古戦場は岩の肩、花の丘は草の縁。
-const crag = (x: number) =>
-  306 + 11 * Math.sin(x / 71 + 1) + 5 * Math.sin(x / 23) - 26 * ((x - 330) / 330) ** 2
+// 手前の、草の丘の上の端。
 const brow = (x: number) => 304 + 7 * Math.sin(x / 83) + 3 * Math.sin(x / 19) - 14 * (x / W)
-// tools/vista.ts が描いた絵に、動く光を重ねて見せる。
+// 絵に、動く光を重ねて見せる。
 export class Picture {
   readonly canvas = document.createElement('canvas')
   pen: CanvasRenderingContext2D
@@ -25,12 +23,9 @@ export const fetchPicture = async (url: string) =>
 // タイトルの遠景。tools/isle.ts が描いた、光る前の絵と、光る所。
 export const sights = (base: string): Promise<[ImageBitmap, ImageBitmap]> =>
   Promise.all([fetchPicture(`${base}packs/isle.png`), fetchPicture(`${base}packs/isleGlow.png`)])
-type Mark = { id: string; x: number; y: number; k: number; near: boolean }
+type Mark = { id: string; x: number; y: number; k: number }
 const isMark = (v: unknown): v is Mark =>
-  isRecord(v) &&
-  typeof v['id'] === 'string' &&
-  typeof v['near'] === 'boolean' &&
-  [v['x'], v['y'], v['k']].every(Number.isFinite)
+  isRecord(v) && typeof v['id'] === 'string' && [v['x'], v['y'], v['k']].every(Number.isFinite)
 export type Far = {
   // 0が夜、1が昼。
   day: number
@@ -71,31 +66,24 @@ class Course {
     pen.globalCompositeOperation = 'source-over'
   }
 }
-type Hill = keyof typeof outlooks
-// 高い所からの眺め。抜けた楔は血の色に光り、打ち直した楔は暗く立つ。
-export class Outlook extends Picture {
-  readonly id: Hill
+// 花の丘からの眺め。抜けた楔は血の色に光り、打ち直した楔は暗く立つ。
+export class Meadow extends Picture {
   private marks: readonly Mark[] = []
   private course = new Course()
   private day: ImageBitmap | undefined
   private night: ImageBitmap | undefined
-  constructor(id: Hill) {
-    super()
-    this.id = id
-  }
   async load(base: string) {
     if (this.day) return
     const [day, night, marks, veins] = await Promise.all([
-      fetchPicture(`${base}packs/outlook-${this.id}-Day.png`),
-      fetchPicture(`${base}packs/outlook-${this.id}-Night.png`),
-      fetch(`${base}packs/outlook.json`).then((r): Promise<unknown> => r.json()),
-      fetch(`${base}packs/outlook-${this.id}.bin`).then((r) => r.arrayBuffer()),
+      fetchPicture(`${base}packs/outlook-flower-Day.png`),
+      fetchPicture(`${base}packs/outlook-flower-Night.png`),
+      fetch(`${base}packs/outlook-flower.json`).then((r): Promise<unknown> => r.json()),
+      fetch(`${base}packs/outlook-flower.bin`).then((r) => r.arrayBuffer()),
     ])
-    const mine = isRecord(marks) ? marks[this.id] : undefined
-    if (!Array.isArray(mine) || !mine.every(isMark)) throw Error('眺めを読めない')
+    if (!Array.isArray(marks) || !marks.every(isMark)) throw Error('眺めを読めない')
     this.day = day
     this.night = night
-    this.marks = mine
+    this.marks = marks
     this.course.veins = new Uint8Array(veins)
   }
   places() {
@@ -118,10 +106,6 @@ export class Outlook extends Picture {
         continue
       }
       const done = far.driven.includes(m.id)
-      if (m.near) {
-        this.mast(m.x, done, dim, beat * flash)
-        continue
-      }
       // 遠さに合わせた高さ。打ち込むと、半分まで沈む。
       const tall = Math.round((done ? 30 : 60) * m.k ** 0.5),
         wide = Math.max(2, 5 * m.k ** 0.5)
@@ -166,8 +150,7 @@ export class Outlook extends Picture {
     front.canvas.width = W
     front.canvas.height = H
     this.pen = front.canvas.getContext('2d')!
-    if (this.id === 'field') this.battlefield(dim)
-    else this.meadow(dim)
+    this.meadow(dim)
     this.pen = pen
     return front.canvas
   }
@@ -199,97 +182,6 @@ export class Outlook extends Picture {
         wide,
         1,
       )
-  }
-  // 丘の上の、足元に立つ楔。打ち直すと頭まで沈む。割れ目の奥だけが、鼓動に合わせて光る。
-  private mast(x: number, done: boolean, dim: number, beat: number) {
-    const { pen } = this,
-      top = done ? 214 : 26,
-      foot = 306,
-      { shade } = this.trunk
-    if (!done) this.glow(x + 8, 190, 150, 0.5 + 0.4 * beat)
-    for (let y = top - 9; y < foot; y++) {
-      const down = y - top,
-        head = down < 4,
-        band = !head && down % 62 > 53,
-        half = Math.round(head ? 23 - (down < -7 || down > 1 ? 2 : 0) : 17 - 0.017 * down + +band),
-        at = Math.round(x + (done ? 0 : 26 * (1 - down / 274)))
-      for (let q = -half; q <= half; q++) {
-        const v = q / (half + 0.5),
-          round = 0.24 + 0.9 * Math.max(0, 0.62 * v + 0.6 * Math.sqrt(1 - v * v)),
-          [grain, crack] = shade(q + 24, down + 9)
-        if (head || band) {
-          const k = (head && down < -7 ? 1.5 : round) * (0.6 + 0.6 * grain) * dim
-          pen.fillStyle = `rgb(${104 * k} ${98 * k} ${98 * k})`
-        } else if (!done && crack > 0.55) {
-          const k = (0.55 + 0.45 * beat) * (0.45 + 0.55 * crack)
-          pen.fillStyle = `rgb(${255 * k} ${124 * k * crack} ${44 * k})`
-        } else {
-          const k = round * (0.5 + 0.8 * grain) * (1 - 0.7 * crack) * dim
-          pen.fillStyle = `rgb(${108 * k} ${92 * k} ${82 * k})`
-        }
-        pen.fillRect(at + q, y, 1, 1)
-      }
-    }
-  }
-  // 楔の木目と割れ目。形が動かないので、一度だけ計算する。
-  private trunk = (() => {
-    const cells: (readonly [number, number])[] = []
-    return {
-      shade: (q: number, y: number): readonly [number, number] =>
-        (cells[y * 48 + q] ??= [
-          cloud(q / 2.6, y / 21, 12),
-          clamp(1 - Math.abs(cloud(q / 9, y / 38, 21) - 0.5) / 0.03) *
-            clamp((cloud(q / 14, y / 26, 33) - 0.42) * 9),
-        ]),
-    }
-  })()
-  // 古戦場の丘。白い岩の肩に、折れた槍と破れた赤旗が残る。
-  private battlefield(dim: number) {
-    const { pen } = this
-    const wood = `rgb(${58 * dim} ${46 * dim} ${40 * dim})`,
-      iron = `rgb(${120 * dim} ${122 * dim} ${134 * dim})`
-    for (const [x, lean, long] of [
-      [36, -14, 104],
-      [62, 10, 88],
-      [246, 22, 66],
-      [452, -18, 74],
-      [476, 8, 96],
-    ] as const) {
-      this.pole(x, 320, x + lean, 320 - long, 2, wood)
-      this.pole(x + lean, 320 - long, x + lean * 1.12, 320 - long * 1.12, 3, iron)
-    }
-    // 旗竿と、裂けて垂れた布。雨と泥で、赤は錆の色まで沈んでいる。
-    this.pole(566, 330, 578, 74, 5, wood)
-    for (let q = 0; q < 118; q++) {
-      const torn = cloud(q / 5, 3, 14),
-        long = 92 - q * 0.3 + 74 * (torn - 0.5) + 16 * (cloud(q / 1.6, 9, 14) - 0.5),
-        sag = 15 * Math.sin((q / 118) * Math.PI) + q * 0.1
-      for (let y = 0; y < long; y++) {
-        const hole = cloud(q / 13 + 6, y / 17, 18) + 0.16 * (cloud(q / 2, y / 3, 19) - 0.5)
-        if (hole > 0.7 || (q > 108 && torn > 0.5)) continue
-        // 竿から斜めに落ちるひだ。
-        const fold = cloud((q + y * 0.42) / 11, y / 90, 23),
-          lit = (0.28 + 0.95 * clamp((fold - 0.28) * 2)) * (0.82 + 0.36 * cloud(q, y, 25)),
-          mud = clamp((y / long - 0.45) * 1.5 + cloud(q / 17, y / 12, 27) - 0.5),
-          v = lit * (hole > 0.665 ? 0.55 : 1) * dim
-        pen.fillStyle = `rgb(${(106 - 34 * mud) * v} ${(38 + 16 * mud) * v} ${(34 + 10 * mud) * v})`
-        pen.fillRect(574 - q, Math.round(84 + y + sag), 1, 1)
-      }
-    }
-    this.bank(
-      crag,
-      (x, down) => {
-        // 割れた岩の塊ごとに明るさを変え、隙間に踏まれた草を残す。
-        const slab = cloud(x / 34, down / 15, 3),
-          rough = cloud(x / 5, down / 3, 8),
-          v = (down < 2 ? 1.5 : 1.02 - down * 0.007) * (0.7 + 0.5 * Math.round(rough * 4) * 0.25)
-        if (cloud(x / 24 + 40, down / 11, 5) > 0.56) return [56 * v, 60 * v, 42 * v]
-        const crack = Math.abs(slab - 0.5) < 0.018 ? 0.45 : 1,
-          k = v * crack * (0.72 + 0.14 * Math.floor(slab * 5))
-        return [112 * k, 106 * k, 106 * k]
-      },
-      dim,
-    )
   }
   // 花の丘。白い花の咲く縁と、樺の幹の間から見る。
   private meadow(dim: number) {

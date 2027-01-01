@@ -1,4 +1,4 @@
-// 村の見張り台から見る夜、朝、昼、夕方。島の地形と、置いてある家や木をそのまま写し、遠い層ほど色と形を減らす。
+// 高い所から見る夜、朝、昼、夕方。島の地形と、置いてある家や木をそのまま写し、遠い層ほど色と形を減らす。
 import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
@@ -7,11 +7,13 @@ import { packs } from '../src/art/parts/index.ts'
 import { Cast, Volumes, type Subject } from '../src/body/index.ts'
 import type { Parts } from '../src/art/part.ts'
 import { build } from '../src/world/build.ts'
+import { stake } from '../src/world/regions/field/land.ts'
 import { coast, places, roads, tracks, veins } from '../src/world/chart.ts'
 import { beside, curved, trail } from '../src/world/land.ts'
 import { classes } from '../src/sim/state.ts'
-import { hours, tower as view } from '../src/world/outlooks.ts'
+import { hours, outlooks, targets } from '../src/world/outlooks.ts'
 import type { Item } from '../src/world/site.ts'
+import { soil } from '../src/world/soil.ts'
 import { shapes as limbs } from './lineup.ts'
 import { packed, packFiles } from './packed.ts'
 import { png } from './png.ts'
@@ -20,14 +22,17 @@ import { arches, cloud2, develop, heaven, hash2, spires, unit, type V } from './
 import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
-usage(`node tools/tower.ts
-先に node tools/bake.ts を実行しておく。public/packs へ、奥から順に重ねる層 tower-時刻.png、
-手すりとクラスごとの後ろ姿 towerFront-時刻.png、流れる霧 towerFog.png、楔の立つ位置 tower.json、大地を走る神の血 tower.bin を描く。`)
+usage(`node tools/outlook.ts village|field
+先に node tools/bake.ts を実行しておく。public/packs へ、奥から順に重ねる層 outlook-場所-時刻.png、
+クラスごとの後ろ姿と手前の手すり outlook-場所Front-時刻.png、流れる霧 outlook-場所Fog.png、楔の立つ位置 outlook-場所.json、
+大地を走る神の血 outlook-場所.bin を描く。field では、すぐ脇の楔 outlook-fieldSpike-時刻.png と、その割れ目 outlook-fieldSpike.bin も描く。`)
 
+const name = process.argv[2] === 'field' ? 'field' : 'village',
+  view = outlooks[name]
 const job = stale(
-  'tower',
+  `outlook-${name}`,
   [
-    'tools/tower.ts',
+    'tools/outlook.ts',
     'tools/packed.ts',
     'tools/preview.ts',
     'tools/sculpt.ts',
@@ -37,10 +42,13 @@ const job = stale(
     ...packFiles,
   ],
   [
-    ...hours.flatMap((n) => [`tower-${n}.png`, `towerFront-${n}.png`]),
-    'towerFog.png',
-    'tower.json',
-    'tower.bin',
+    ...hours.flatMap((n) => [`outlook-${name}-${n}.png`, `outlook-${name}Front-${n}.png`]),
+    `outlook-${name}Fog.png`,
+    `outlook-${name}.json`,
+    `outlook-${name}.bin`,
+    ...(name === 'field'
+      ? [...hours.map((n) => `outlook-fieldSpike-${n}.png`), 'outlook-fieldSpike.bin']
+      : []),
   ].map((f) => `public/packs/${f}`),
 )
 if (job.same) process.exit()
@@ -82,7 +90,7 @@ const lift = (d: number) => 1 + smooth(70, 430, d),
 const rowOf = (z: number, d: number) => horizon + ((eye.z - z * lift(d)) / d) * focal
 
 // 画素ごとの、面までの距離、材、そこが道や谷の霧にどれだけ沈むか。
-const ground = { shade: 1, plain: 2, lit: 3, road: 4, water: 5 }
+const ground = { shade: 1, plain: 2, lit: 3, road: 4, water: 5, earth: 6, stone: 7 }
 const depth = new Float32Array(W * H).fill(Infinity),
   tone = new Uint8Array(W * H),
   sunk = new Float32Array(W * H),
@@ -132,6 +140,26 @@ const valley = (h: number, d: number) => smooth(9.5, 3, h) * smooth(55, 120, d)
         // 月の側へ下る面だけが、光を拾う。
         const fall = land.height(x + 4, y + 1.2) - bed
         kind = fall < -0.55 ? ground.lit : fall > 0.4 ? ground.shade : ground.plain
+        // 足元の丘は、踏まれた土と岩と草を塗り分ける。
+        if ('hero' in view && d < view.cuts[0]) {
+          const on = land.soil(x, y)
+          if (on === soil.rock || on === soil.cobble || on === soil.bone) {
+            // 割れ目と、窪みに溜まった土。
+            const v = cloud2(x / 3.6, y / 3.6)
+            kind =
+              d < 27 && Math.abs(v - 0.5) < 0.006
+                ? ground.shade
+                : v > 0.6
+                  ? ground.earth
+                  : ground.stone
+          } else if (
+            on !== soil.grass &&
+            on !== soil.wild &&
+            on !== soil.heath &&
+            on !== soil.leaves
+          )
+            kind = ground.earth
+        }
         for (const w of ways)
           if (near([w], x, y) < Math.max(w.wide / 2, d * 0.002)) kind = ground.road
       }
@@ -197,7 +225,7 @@ const glows = new Map<number, { far: number; k: number }>()
       for (let j = 1; j <= n; j++) {
         const q = { x: mix(a.x, b.x, j / n), y: mix(a.y, b.y, j / n) },
           e = list.at(-1)!
-        if (Math.hypot(q.x - e.x, q.y - e.y) > 3 + place(q).d * 0.028) list.push(q)
+        if (Math.hypot(q.x - e.x, q.y - e.y) > view.blood.stride + place(q).d * 0.028) list.push(q)
       }
     }
     return list
@@ -216,7 +244,7 @@ const glows = new Map<number, { far: number; k: number }>()
         out = fromCity(b) > fromCity(a) ? 0 : Math.PI,
         side = hash2(i, v + 9) > 0.5 ? 1 : -1,
         n = 6 + Math.floor(hash2(i + 7, v) * 13),
-        stride = 3.2 + place(a).d * 0.03
+        stride = view.blood.stride + 0.2 + place(a).d * 0.03
       let way = Math.atan2(b.y - a.y, b.x - a.x) + out + side * (0.45 + 0.6 * hash2(v, i))
       const twig: Spot[] = [course[i]!]
       for (let j = 0; j < n; j++) {
@@ -254,7 +282,8 @@ type Cutout = {
 const fine = 3
 const stock = new Map<string, Shape[]>(),
   cutouts = new Map<string, Cutout>()
-const clay = [1.16, 0.9, 0.78]
+const clay = [1.16, 0.9, 0.78],
+  rust = [1.5, 0.84, 0.76]
 function cutout(part: string, k: number, angle: number, pitch: number, turned: number) {
   const key = [part, k.toFixed(3), angle.toFixed(2), pitch.toFixed(2)].join(),
     old = cutouts.get(key)
@@ -298,8 +327,9 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
       )
       ink[y * w + x] = v > 0.66 ? ground.lit : v > 0.36 ? ground.plain : ground.shade
     }
-  const roofed = /^(house|barn)/.test(part)
-  // 細かい模様は、部品全体の色へ寄せてならす。家は、野に紛れない赤茶に寄せる。鮮やかな血は、暗い色へ沈める。
+  const roofed = /^(house|barn)/.test(part),
+    cloth = name === 'field' && part.startsWith('banner')
+  // 細かい模様は、部品全体の色へ寄せてならす。家は、野に紛れない赤茶に、旗は錆びた赤に寄せる。鮮やかな血は、暗い色へ沈める。
   const mean = [0, 0, 0]
   let n = 0
   for (let i = 0; i < w * h; i++)
@@ -310,11 +340,12 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
   for (let i = 0; i < w * h; i++) {
     if (!ink[i]) continue
     const [red, g, b] = triple(own, i * 3),
-      blood = smooth(1.8, 3, red / (g + 12)) * smooth(50, 90, red)
+      blood = cloth ? 0 : smooth(1.8, 3, red / (g + 12)) * smooth(50, 90, red)
     own.set(
       [red, g, b].map((v, j) =>
         mix(
-          mix(v, mean[j]! / n, roofed ? 0.86 : 0.72) * (roofed ? clay[j]! : 1),
+          mix(v, mean[j]! / n, roofed ? 0.86 : 0.72) *
+            (roofed ? clay : cloth && cy - Math.floor(i / w) > 1.1 * k ? rust : [1, 1, 1])[j]!,
           [46, 22, 22][j]!,
           blood,
         ),
@@ -499,6 +530,8 @@ const skies: readonly Sky[] = [
       3: [52, 59, 76],
       4: [66, 71, 84],
       5: [44, 50, 66],
+      6: [26, 27, 35],
+      7: [46, 50, 62],
     },
     gleam: [150, 154, 162],
     rim: [72, 79, 98],
@@ -527,6 +560,8 @@ const skies: readonly Sky[] = [
       3: [74, 78, 74],
       4: [100, 94, 96],
       5: [92, 96, 114],
+      6: [58, 54, 52],
+      7: [92, 90, 94],
     },
     sun: [0.56, 0.56, 0.64],
     gleam: [206, 176, 172],
@@ -556,6 +591,8 @@ const skies: readonly Sky[] = [
       3: [126, 115, 72],
       4: [164, 136, 94],
       5: [98, 126, 142],
+      6: [104, 88, 62],
+      7: [150, 142, 122],
     },
     sun: [1.04, 0.95, 0.82],
     gleam: [244, 228, 184],
@@ -585,6 +622,8 @@ const skies: readonly Sky[] = [
       3: [82, 70, 54],
       4: [108, 88, 74],
       5: [94, 88, 98],
+      6: [62, 50, 42],
+      7: [100, 86, 78],
     },
     sun: [0.62, 0.53, 0.52],
     gleam: [210, 156, 112],
@@ -665,10 +704,10 @@ const ribs: { at: number; kind: 'bone' | 'edge' | 'spire'; fade: number }[] = []
   ]
   const from = into(eye.x - places.city.x, eye.y - places.city.y, ((low - horizon) / focal) * at.d)
   from[0] -= 1.2
-  const middle = W / 2 + (at.l / at.d) * focal,
+  const middle = W / 2 + (at.l / at.d) * focal + rib.aside,
     wide = Math.ceil((3.9 * size * focal) / at.d)
   const march = (sx: number, sy: number, map: (p: V) => number) => {
-    const l = (sx - W / 2) / focal,
+    const l = (sx - W / 2 - rib.aside) / focal,
       d = unit(...into(ca - sa * l, sa + ca * l, (horizon - sy) / focal))
     for (let k = at.d / size - 4, i = 0; i < 150 && k < at.d / size + 4.5; i++) {
       const p: V = [from[0] + d[0] * k, from[1] + d[1] * k, from[2] + d[2] * k],
@@ -801,19 +840,95 @@ for (const sky of skies) {
     }
     for (const it of site.items) {
       const { d, l } = place(it)
-      if (it.layer || it.part !== 'campfire' || d < 7 || d > view.cuts[0]) continue
-      lamp(Math.round(W / 2 + (l / d) * focal), Math.round(rowOf(it.z + 0.4, d)), 0, 1)
+      const high = { campfire: 0.4, brazierIron: 2.3 }[it.part]
+      if (it.layer || !high || d < 7 || d > view.cuts[0]) continue
+      lamp(Math.round(W / 2 + (l / d) * focal), Math.round(rowOf(it.z + high, d)), 0, 1)
     }
   }
   const sheet = new Uint8Array(W * H * 4 * layers.length)
   layers.forEach((page, n) => sheet.set(Uint8Array.from(page), n * W * H * 4))
-  fs.writeFileSync(path.join(out, `tower-${sky.name}.png`), png(W, H * layers.length, sheet, 4))
+  fs.writeFileSync(
+    path.join(out, `outlook-${name}-${sky.name}.png`),
+    png(W, H * layers.length, sheet, 4),
+  )
 }
 
-// 手前の手すりと主人公。光を背にした影で、縁が明るい。
-{
+// 光を背にした影に、縁だけを明るく描いて、絵の (m, n) 番目へ写す。体と楔は影に沈め、縁だけを強く光らせる。
+type Look = {
+  // 光の来る向き。
+  up: V
+  // 縁の光る側。
+  side: number
+  dark: (at: number) => boolean
+  sink: (y: number) => number
+}
+function relief(q: ReturnType<typeof trace>, { front }: Sky, { up, side, dark, sink }: Look) {
+  const page = new Float32Array(W * H * 4)
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const at = y * W + x
+      if (!q.lit[at]) continue
+      const [nx, ny, nz] = triple(q.normal, at * 3),
+        open = (i: number, j: number) => {
+          const t = at + i * side + j * W
+          return (
+            y + j < 0 ||
+            x + i * side < 0 ||
+            x + i * side >= W ||
+            !q.lit[t] ||
+            q.depth[t]! < q.depth[at]! - 0.5
+          )
+        },
+        rim = open(0, -1) ? 1 : open(-1, 0) ? 0.8 : open(0, -2) || open(-2, 0) ? 0.3 : 0,
+        facing = Math.max(0, nx * up[0] + ny * up[1] + nz * up[2]),
+        body = dark(at),
+        grey = q.color[at * 3]! * 0.3 + q.color[at * 3 + 1]! * 0.55 + q.color[at * 3 + 2]! * 0.15
+      const c = [0, 1, 2].map((j) => {
+        // 昼は、飾りの鮮やかな色も空気にくすませる。
+        const own = mix(q.color[at * 3 + j]!, grey, front.dull) / 255,
+          fill = front.fill[j]!,
+          key = front.key[j]!
+        return (
+          (own * (fill * (0.7 + 0.5 * nz) + key * facing * 0.55) * (body ? front.body : 1) +
+            rim * key * (body ? 0.34 + 0.4 * own : 0.2 + 0.5 * own)) *
+          255 *
+          sink(y)
+        )
+      })
+      page.set([c[0]!, c[1]!, c[2]!, 255], at * 4)
+    }
+  settle(page, 22, 0)
+  return Uint8Array.from(page, (v) => Math.min(255, v))
+}
+// 横に pages 枚を縦に続けた絵を、時刻ごとに書き出す。
+function album(kind: string, pages: number) {
+  const sheets = skies.map(() => new Uint8Array(W * H * 4 * pages))
+  return {
+    put: (m: number, n: number, page: Uint8Array) => sheets[m]!.set(page, n * W * H * 4),
+    save() {
+      for (const [m, sky] of skies.entries())
+        fs.writeFileSync(
+          path.join(out, `outlook-${name}${kind}-${sky.name}.png`),
+          png(W, H * pages, sheets[m]!, 4),
+        )
+    },
+  }
+}
+// 髪と布が落ち着くまで進めた体。
+function posed(who: Subject) {
+  const bodies = new Volumes(),
+    cast = new Cast()
+  for (let i = 0; i < 40; i++) {
+    bodies.count = 0
+    bodies.models.length = 0
+    cast.draw(bodies, who, 1 + i / 30)
+  }
+  return limbs(bodies)
+}
+const away = Math.PI / 2
+// 村では、手前の手すりに手を置く主人公。
+if ('front' in view) {
   const { k, tilt, rail, hero } = view.front,
-    away = Math.PI / 2,
     angle = Math.atan2(-Math.cos(away), -Math.sin(away)),
     size = 1.14
   // 見張り台の四方の手すりから、向こう側の1面だけを切り出して横へ並べる。
@@ -841,86 +956,129 @@ for (const sky of skies) {
     ),
     cx = W / 2,
     cy = rail + 6.45 * Math.cos(tilt) * k + 1.3 * Math.sin(tilt) * k
-  const pages = skies.map(() => new Uint8Array(W * H * 4 * classes.length))
-  for (const [n, kind] of classes.entries()) {
-    const bodies = new Volumes(),
-      cast = new Cast(),
-      who: Subject = {
-        id: `tower/${kind}`,
-        kind,
-        seed: 20,
-        x: (cx - hero) / k,
-        y: 1.02,
-        z: 5.56,
-        facing: away,
-        beat: 0,
-        seat: {
-          // 手すりに両手を置き、都の方へ顔を向ける。
-          hands: [
-            [0.36, -0.34, 0.98],
-            [0.36, 0.3, 0.98],
-          ],
-          elbows: [
-            [-0.4, -1, -0.4],
-            [-0.4, 1, -0.4],
-          ],
-          grip: [true, true],
-          spine: [0.16, 0, 0],
-          neck: [-0.1, 0, view.front.gaze],
-        },
-      }
-    // 髪と布が落ち着くまで進める。
-    for (let i = 0; i < 40; i++) {
-      bodies.count = 0
-      bodies.models.length = 0
-      cast.draw(bodies, who, 1 + i / 30)
-    }
-    const q = trace([...wall, ...limbs(bodies)], W, H, k, angle, cx, cy, tilt),
-      fence = trace(wall, W, H, k, angle, cx, cy, tilt)
+  const book = album('Front', classes.length),
     // 月の向きを、手前の部品の座標で表す。
-    const way = away + Math.atan((moon.x - W / 2) / focal),
-      up: V = [Math.cos(0.5) * Math.cos(way), Math.cos(0.5) * Math.sin(way), Math.sin(0.5)]
-    for (const [m, { front }] of skies.entries()) {
-      const page = new Float32Array(W * H * 4)
-      for (let y = 0; y < H; y++)
-        for (let x = 0; x < W; x++) {
-          const at = y * W + x
-          if (!q.lit[at]) continue
-          const [nx, ny, nz] = triple(q.normal, at * 3),
-            open = (i: number, j: number) => {
-              const t = at + i + j * W
-              return y + j < 0 || x + i < 0 || !q.lit[t] || q.depth[t]! < q.depth[at]! - 0.5
-            },
-            rim = open(0, -1) ? 1 : open(-1, 0) ? 0.8 : open(0, -2) || open(-2, 0) ? 0.3 : 0,
-            facing = Math.max(0, nx * up[0] + ny * up[1] + nz * up[2]),
-            // 体は影に沈め、縁だけを強く光らせる。
-            body = q.depth[at] !== fence.depth[at],
-            grey =
-              q.color[at * 3]! * 0.3 + q.color[at * 3 + 1]! * 0.55 + q.color[at * 3 + 2]! * 0.15,
-            sink = mix(1, front.sink, smooth(rail, H - 20, y))
-          const c = [0, 1, 2].map((j) => {
-            // 昼は、飾りの鮮やかな色も空気にくすませる。
-            const own = mix(q.color[at * 3 + j]!, grey, front.dull) / 255,
-              fill = front.fill[j]!,
-              key = front.key[j]!
-            return (
-              (own * (fill * (0.7 + 0.5 * nz) + key * facing * 0.55) * (body ? front.body : 1) +
-                rim * key * (body ? 0.34 + 0.4 * own : 0.2 + 0.5 * own)) *
-              255 *
-              sink
-            )
-          })
-          page.set([c[0]!, c[1]!, c[2]!, 255], at * 4)
-        }
-      settle(page, 22, 0)
-      pages[m]!.set(Uint8Array.from(page), n * W * H * 4)
+    way = away + Math.atan((moon.x - W / 2) / focal),
+    up: V = [Math.cos(0.5) * Math.cos(way), Math.cos(0.5) * Math.sin(way), Math.sin(0.5)]
+  for (const [n, kind] of classes.entries()) {
+    const body = posed({
+      id: `outlook/${kind}`,
+      kind,
+      seed: 20,
+      x: (cx - hero) / k,
+      y: 1.02,
+      z: 5.56,
+      facing: away,
+      beat: 0,
+      seat: {
+        // 手すりに両手を置き、都の方へ顔を向ける。
+        hands: [
+          [0.36, -0.34, 0.98],
+          [0.36, 0.3, 0.98],
+        ],
+        elbows: [
+          [-0.4, -1, -0.4],
+          [-0.4, 1, -0.4],
+        ],
+        grip: [true, true],
+        spine: [0.16, 0, 0],
+        neck: [-0.1, 0, view.front.gaze],
+      },
+    })
+    const q = trace([...wall, ...body], W, H, k, angle, cx, cy, tilt),
+      fence = trace(wall, W, H, k, angle, cx, cy, tilt)
+    for (const [m, sky] of skies.entries())
+      book.put(
+        m,
+        n,
+        relief(q, sky, {
+          up,
+          side: 1,
+          dark: (at) => q.depth[at] !== fence.depth[at],
+          sink: (y) => mix(1, sky.front.sink, smooth(rail, H - 20, y)),
+        }),
+      )
+  }
+  book.save()
+}
+// 古戦場の丘では、すぐ脇にそびえる楔と、その足元に立つ主人公。どちらも実際の大きさの比で描く。
+if ('hero' in view) {
+  const look = (p: Spot, z: number, tall: number) => {
+    const { d, l } = place(p),
+      way = Math.atan2(p.y - eye.y, p.x - eye.x)
+    return {
+      d,
+      k: focal / d,
+      angle: Math.atan2(-Math.cos(way), -Math.sin(way)),
+      pitch: Math.atan2(eye.z - z - tall / 2, Math.hypot(d, l)),
+      cx: Math.round(W / 2 + (l / d) * focal),
+      cy: Math.round(rowOf(z, d)),
     }
   }
-  for (const [m, { name }] of skies.entries())
-    fs.writeFileSync(
-      path.join(out, `towerFront-${name}.png`),
-      png(W, H * classes.length, pages[m]!, 4),
-    )
+  const lay = { up: light, sink: () => 1 }
+  const spikes = album('Spike', 2)
+  for (const [n, part] of ['stakeLoose', 'stakeDriven'].entries()) {
+    const it = site.items.find(
+        (v) => v.part === part && !v.layer && Math.hypot(v.x - eye.x, v.y - eye.y) < 60,
+      )!,
+      tall = index[part]!.hi[2],
+      v = look(it, it.z, tall),
+      shapes = shaped(packed(part)!, 0, Infinity, it.turn),
+      q = trace(shapes, W, H, v.k, v.angle, v.cx, v.cy, v.pitch),
+      cracks: number[] = []
+    for (let at = 0; at < W * H; at++) {
+      // 手前の丘と物に隠れる所は描かない。
+      if (depth[at]! < v.d - 1.5) q.lit[at] = 0
+      if (q.lit[at] !== 2) {
+        // 空を背にしても木目と鉄の輪が沈まないように、元の色を持ち上げる。
+        const own = triple(q.color, at * 3),
+          grey = own[0] * 0.3 + own[1] * 0.55 + own[2] * 0.15
+        q.color.set(
+          own.map((c) => Math.min(255, mix(c, grey, 0.6) * 1.6)),
+          at * 3,
+        )
+        continue
+      }
+      cracks.push(at)
+      q.color.set([40, 24, 24], at * 3)
+    }
+    for (const [m, sky] of skies.entries())
+      spikes.put(
+        m,
+        n,
+        relief(q, sky, { ...lay, side: Math.sign(v.cx - moon.x), dark: () => false }),
+      )
+    if (n) continue
+    // 光は、大地の筋から続けて根元から頭へ上る。
+    const bin = Buffer.alloc(cracks.length * 5)
+    for (const [i, at] of cracks.entries()) {
+      const up = Math.max(0, v.cy - Math.floor(at / W)) / v.k
+      bin.writeUIntLE(at, i * 5, 3)
+      bin[i * 5 + 3] = clamp(Math.round((fromCity(it) + up * 9) / view.blood.step), 0, 255)
+      bin[i * 5 + 4] = 200
+    }
+    fs.writeFileSync(path.join(out, 'outlook-fieldSpike.bin'), bin)
+  }
+  spikes.save()
+  const book = album('Front', classes.length),
+    z = land.height(view.hero.x, view.hero.y),
+    v = look(view.hero, z, 1.8)
+  for (const [n, kind] of classes.entries()) {
+    const body = posed({
+      id: `outlook/${kind}`,
+      kind,
+      seed: 20,
+      x: 0,
+      y: 0,
+      z: 0,
+      facing: turn,
+      beat: 0,
+    })
+    const q = trace(body, W, H, v.k, v.angle, v.cx, v.cy, v.pitch)
+    for (const [m, sky] of skies.entries())
+      book.put(m, n, relief(q, sky, { ...lay, side: 1, dark: () => true }))
+  }
+  book.save()
 }
 
 // 横につながる霧。3枚を奥から順に重ねる。これを hours の順に、時刻ごとの色で縦に続ける。濃さは4段。
@@ -940,31 +1098,28 @@ for (const sky of skies) {
         for (const [m, ink] of band.inks.entries())
           fog.set([...ink, Math.round(k * 255)], (((m * 3 + n) * H + y) * W + x) * 4)
       }
-  fs.writeFileSync(path.join(out, 'towerFog.png'), png(W, H * 3 * hours.length, fog, 4))
+  fs.writeFileSync(path.join(out, `outlook-${name}Fog.png`), png(W, H * 3 * hours.length, fog, 4))
 }
 
 // 楔の位置。手前の木や丘に隠れる高さまでを、列ごとに記録する。
-const targets = {
-  field: 'hill',
-  marsh: 'marsh',
-  fortress: 'fortress',
-  mine: 'mine',
-  city: 'city',
-} as const
-const marks = Object.entries(targets).map(([id, name]) => {
-  const p = id === 'mine' ? view.adit : places[name],
+const marks = Object.entries(targets).map(([id, spot]) => {
+  const close = id === name,
+    p = id === 'mine' ? view.adit : close ? stake : places[spot],
     { d, l } = place(p),
-    // 都は、鉱山と名札が重ならないだけ左へ寄せる。
-    x = Math.round(W / 2 + (l / d) * focal) - (id === 'city' ? 4 : 0),
+    // 重なって読めない所だけ、わずかに寄せる。
+    x =
+      Math.round(W / 2 + (l / d) * focal) +
+      (id === 'city' || id === 'fortress' ? view.nudge[id] : 0),
     foot = Math.round(rowOf(land.height(p.x, p.y), d))
   const cover = Array.from({ length: 41 }, (_, i) => {
     // 根元だけを隠し、楔の姿は残す。
     for (let y = foot - 5; y < H; y++) if (depth[y * W + x - 20 + i]! < d - 6) return y
     return H
   })
-  return { id, x, y: foot, cover }
+  // すぐ脇の楔は、名札を胴の下の方に重ねる。
+  return { id, x, y: close ? Math.round(mix(foot, 0, 0.2)) : foot, cover }
 })
-fs.writeFileSync(path.join(out, 'tower.json'), JSON.stringify(marks))
+fs.writeFileSync(path.join(out, `outlook-${name}.json`), JSON.stringify(marks))
 {
   // 1つ5バイトで、位置、都からの遠さ、明るさ。遠くの木の間からは弱く漏れ、遠い筋は霞に薄れる。
   const open = [...glows].filter(([at]) => !thing[at] || depth[at]! > view.cuts[0]),
@@ -974,6 +1129,6 @@ fs.writeFileSync(path.join(out, 'tower.json'), JSON.stringify(marks))
     bin[i * 5 + 3] = clamp(Math.round(g.far / view.blood.step), 0, 255)
     bin[i * 5 + 4] = Math.round(g.k * (thing[at] ? 0.3 : 1) * mix(1, 0.72, sunk[at]!) * 200)
   }
-  fs.writeFileSync(path.join(out, 'tower.bin'), bin)
+  fs.writeFileSync(path.join(out, `outlook-${name}.bin`), bin)
 }
 job.done()
