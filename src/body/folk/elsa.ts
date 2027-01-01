@@ -191,7 +191,7 @@ const drape = (grow: number) =>
   ])
 const gap = (z: number) => 0.056 + Math.max(0, 0.38 - z) * 0.3
 const fall = (x: number, y: number) =>
-  -0.08 + Math.max(0, x) * 0.5 + 0.02 * Math.sin(Math.atan2(y, x) * 7)
+  -0.02 + Math.max(0, x) * 0.5 + 0.02 * Math.sin(Math.atan2(y, x) * 7)
 const cape = () =>
   once('elsa-cape', () => {
     const shell = within(carved(drape(0), drape(-0.044)), (x, y, z) =>
