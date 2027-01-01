@@ -85,6 +85,10 @@ canvas.world {
   transition: none;
 }
 .veil {
+  display: grid;
+  place-content: center;
+  gap: 0.75em;
+  text-align: center;
   background: #050407;
   opacity: 0;
   pointer-events: none;
@@ -94,13 +98,12 @@ canvas.world {
   opacity: 1;
 }
 .veil p {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
   color: var(--dim);
   animation: told 1.6s both;
+}
+.veil p + p {
+  color: var(--bone);
+  animation-delay: 0.4s;
 }
 @keyframes told {
   from {

@@ -1,9 +1,22 @@
 import { convict } from './convict.ts'
 import { has } from '../core/keys.ts'
-import { toward } from '../core/math.ts'
+import { dist, toward } from '../core/math.ts'
 import { foeOf, foes } from './data/foes.ts'
 import type { Game } from './game.ts'
 import type { Blow } from './hurt.ts'
+
+// 倒れるまでに本人が見届けた変化だけを残す。起き上がれば次の命へは持ち越さない。
+export function recordProgress(g: Game, text: string) {
+  const { hero, time } = g.state
+  if (hero.dead !== undefined || hero.asleep) return
+  const { x, y, layer } = hero
+  hero.progress = { x, y, layer, time, text }
+}
+export function recentProgress(g: Game) {
+  const { hero, time } = g.state,
+    p = hero.progress
+  if (p && hero.layer === p.layer && time - p.time < 1 && dist(p, hero) < 40) return p.text
+}
 
 const verbs: Record<Blow['how'], string> = {
   slash: '斬られて',

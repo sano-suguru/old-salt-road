@@ -5,6 +5,7 @@ import { dist } from '../core/math.ts'
 import { textOf, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
+import { recordProgress } from './cause.ts'
 import { calmed } from './foes/spawn.ts'
 import { nextDawn } from './rise.ts'
 import { call } from './bosses/wolfram.ts'
@@ -78,6 +79,11 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
     if (f.dead === undefined && f.layer === p.layer && dist(f, p) < jolt && light(f.kind))
       f.stagger = Math.max(f.stagger, 50)
   if (n >= strokes) drivenDown(g, id)
+  else
+    recordProgress(
+      g,
+      strokes - n === 1 ? '楔は、あと一打で沈む' : `楔は、あと${strokes - n}回で沈む`,
+    )
   return true
 }
 // 何回目まで沈んだ姿を見せるか。
@@ -114,6 +120,7 @@ function drivenDown(g: Game, id: string) {
   g.set(`stroke/${id}`, 0)
   sink(g, id, 0)
   const n = state.stakes.length
+  recordProgress(g, n < 4 ? `楔を打ち込んだ。残り${4 - n}本` : '最後の楔が沈んだ')
   g.sound('quake', state.hero, 60, { by: '' })
   g.news.push({ kind: 'shake', force: 1, long: 90 })
   g.say(
