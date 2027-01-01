@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentProgress } from '../src/sim/cause.ts'
+import { recentProgress, recordProgress } from '../src/sim/cause.ts'
 import { gapOf } from '../src/sim/clock.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -88,19 +88,30 @@ describe('楔', () => {
     for (let i = 1; i < strokes; i++) {
       use(g, 'drive', target)
       expect(recentProgress(g)).toBe(
-        i === strokes - 1 ? '楔は、あと一打で沈む' : `楔は、あと${strokes - i}回で沈む`,
+        i === strokes - 1
+          ? '打ち込んだ楔は戻っていない。あと一打だ'
+          : `打ち込んだ楔は戻っていない。あと${strokes - i}打だ`,
       )
     }
     order(g, { do: 'use', act: 'drive', target }, 20)
     die(g, { by: 'bleed' })
     g = reload(g)
     expect(g.state.hero.cause).toBe('傷の血が止まらず、倒れた')
-    expect(recentProgress(g)).toBe('楔は、あと一打で沈む')
+    expect(recentProgress(g)).toBe('打ち込んだ楔は戻っていない。あと一打だ')
     rise(g)
     expect(recentProgress(g)).toBeUndefined()
     delete g.state.hero.act
     use(g, 'drive', walkTo(g, 'field'))
     expect(recentProgress(g)).toBe('楔を打ち込んだ。残り3本')
+  })
+  it('楔を打った衝撃で道が開いても、楔に近い間は一打を優先する', () => {
+    const g = land()
+    use(g, 'drive', walkTo(g, 'field'))
+    recordProgress(g, '塔が倒れた')
+    expect(recentProgress(g)).toBe('打ち込んだ楔は戻っていない。あと4打だ')
+    g.state.hero.x -= 45
+    recordProgress(g, '壁が崩れた')
+    expect(recentProgress(g)).toBe('壁が崩れた')
   })
   it('暗転中に時間が過ぎたり倒れた場所から滑ったりしても、倒れた時に見届けた進捗は残る', () => {
     const g = land()
@@ -109,7 +120,7 @@ describe('楔', () => {
     die(g, { by: 'bleed' })
     run(g, 170)
     g.state.hero.y += 45
-    expect(reload(g).state.hero.progress?.text).toBe('楔は、あと4回で沈む')
+    expect(reload(g).state.hero.progress?.text).toBe('打ち込んだ楔は戻っていない。あと4打だ')
   })
   it('楔から離れた後や時間が経ってからは、打った回数を出さない', () => {
     const g = land()

@@ -1,10 +1,11 @@
 import { dist } from '../../core/math.ts'
-import { drain, flood } from '../../world/regions/marsh/land.ts'
+import { chip, drain, flood, gap } from '../../world/regions/marsh/land.ts'
 import { fallen, regather, strain } from '../bosses/congregation.ts'
 import { runner, scene } from '../events.ts'
 import { mood } from '../foes/dead.ts'
 import { spawn } from '../foes/spawn.ts'
 import type { Game } from '../game.ts'
+import { daylight } from '../lamps.ts'
 import { isNight, rate, type Foe } from '../state.ts'
 
 // 水門が開くと marshLow が立ち、水が引ききると marshDry が立つ。水が満ちていない間は marshEbb が立つ。
@@ -82,6 +83,23 @@ const send = (g: Game, kind: string, x: number, y: number, to?: { x: number; y: 
   }
   return f
 }
+// 鬼火が浮かぶ頃に一度だけ、板が軋んで欠ける。水音の主は主人公ではない。
+scene({
+  id: 'marshChip',
+  ...gap,
+  r: 8,
+  if: (g) => !g.flag('marshWalk') && daylight(g.state.time) < 0.4,
+  beats: [
+    { at: 0, run: (g) => g.sound('creak', chip, 0, { far: 14 }) },
+    {
+      at: chip.fall,
+      run: (g) => {
+        if (!g.flag('marshWalk'))
+          g.sound('splash', chip.splash, 5.5, { by: 'boardwalk', who: 'boardwalk', far: 15 })
+      },
+    },
+  ],
+})
 // 初めて水を抜いた時、巻き上げ機の音へ沼の底から歩いてくる。
 scene({
   id: 'marshEbb',

@@ -445,6 +445,7 @@ export function eye(x: number, y: number, z: number) {
 
 // ---- 楔 ----
 export type Wedge = {
+  blows: number
   tall: number
   // x へ傾く角度と、割れ目の光の強さ。
   tilt: number
@@ -453,10 +454,19 @@ export type Wedge = {
   heave: number
   seed: number
 }
+// 打つたびに別の所がへこみ、最初の打痕も残る。
+const dents = [
+  [-0.56, 0.43],
+  [0.48, -0.6],
+  [-0.52, -0.52],
+  [0.48, 0.55],
+  [0, 0],
+] as const
 const half = (r: number) => 0.86 + 0.034 * r
 export function wedge(o: Wedge): Form {
   const cos = Math.cos(o.tilt),
-    sin = Math.sin(o.tilt)
+    sin = Math.sin(o.tilt),
+    marks = dents.slice(0, o.blows)
   const rubble: Stone[] = Array.from({ length: 11 }, (_, i) => {
     const a = i * 0.571 + chance(i, 1, o.seed) * 0.4,
       s = 0.32 + 0.34 * chance(i, 2, o.seed),
@@ -520,7 +530,14 @@ export function wedge(o: Wedge): Form {
       if (fract(q * 311) > 0.5 && Math.abs(fr + 0.13) < 0.026 && Math.abs(fu) < 0.1) mark = 1
     }
     const core = Math.max(Math.max(a, b) - w + 0.1 + chips, (a + b) * Math.SQRT1_2 - w * 1.3, top)
-    if (lit) crust(core + 0.05, stuff.amber, 0, 0, o.glow)
+    // 二打目から頭の割れ目が鉄帯の下へ伸び、打ち終えると冷える。
+    const split =
+      o.blows >= 2 &&
+      r > o.tall - 2.5 * (o.blows - 1) &&
+      Math.abs(u - (cloud(r * 1.6, side, 1) - 0.5) * 1.4) < 0.04 * o.blows
+    if (split && o.glow) crust(core + 0.08, stuff.amber, 0, 0, o.glow * 0.78)
+    else if (split) crust(core + 0.08, stuff.dark)
+    else if (lit && o.glow) crust(core + 0.05, stuff.amber, 0, 0, o.glow)
     else
       crust(
         core + mark * 0.06,
@@ -552,20 +569,22 @@ export function wedge(o: Wedge): Form {
       const rivet = (fract(u / 0.44 + 0.5) - 0.5) * 0.44
       put(Math.hypot(rivet, band, Math.max(a, b) - w - 0.1) - 0.065, stuff.iron, 0, 0, 1)
     }
-    // 打たれて潰れた頭
+    // 打たれて潰れた頭。凹みの底は黒く、押し広げられて錆の剥げた縁は明るい。
     const head = r - o.tall + 0.55
-    put(
-      Math.max(
+    let d = 1
+    if (o.blows && head > -0.2) {
+      for (const [dx, dy] of marks) d = Math.min(d, Math.hypot(p - dx, y - dy))
+      d += 0.16 * (cloud(p * 4, y * 4, 2) - 0.5)
+    }
+    const dent = 0.32 * step(0.42, 0.14, d) - 0.08 * step(0.12, 0, Math.abs(d - 0.4)),
+      cap = Math.max(
         Math.max(a, b) - w - 0.2 - 0.12 * step(-0.2, 0.5, head) + 0.1 * cloud(p * 2, y * 2, r * 2),
-        Math.abs(head) - 0.42 - 0.16 * (cloud(p * 1.4, y * 1.4, 6) - 0.5),
+        Math.abs(head) - 0.42 - 0.16 * (cloud(p * 1.4, y * 1.4, 6) - 0.5) + dent,
         (a + b) * Math.SQRT1_2 - w * 1.34,
         w - 0.5 - Math.max(a, b) - step(0, 0.3, head),
-      ),
-      stuff.iron,
-      0,
-      0,
-      0.8,
-    )
+      )
+    if (d < 0.48) put(cap, stuff.tint, tone.iron, d < 0.3 ? 0.04 : 0.89, 1)
+    else put(cap, stuff.iron, 0, 0, 0.8)
     for (const f of hung) f(p, y, r)
     hoop(p - w - 0.12, y - 0.2, r - o.tall * 0.6, 0.24, 0.07)
     hoop(y - w - 0.12, p + 0.35, r - o.tall * 0.78, 0.24, 0.07)

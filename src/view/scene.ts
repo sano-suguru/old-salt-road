@@ -1,3 +1,4 @@
+import { looseStakes } from '../art/parts/relics.ts'
 import { clamp, dist, ease, mix } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { stride } from '../body/core/volume.ts'
@@ -417,9 +418,14 @@ export class Scene {
             ? 0.12
             : 0.34 + 0.3 * coursing(stream, l.x, l.y) + (l.power > 1 ? 0.35 : 0)
           : 1 - 0.09 * o.flash * (0.5 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3))
+      // あと一打の楔では、脈の途中で時々灯りが弱まる。周囲の血や主人公の見つかりやすさは変えない。
+      const flicker =
+        l.item !== undefined && site.items[l.item]?.part === looseStakes.at(-1)
+          ? 1 - o.flash * 0.45 * clamp(Math.sin(seconds * 3.1 + Math.sin(seconds * 2.2)) * 2 - 1)
+          : 1
       const open = !l.item || !site.room(l)
       const power =
-        l.power * wave * (l.kind === 'blood' || under ? 1 : 1 - (open ? 0.5 : 0.3) * day)
+        l.power * wave * flicker * (l.kind === 'blood' || under ? 1 : 1 - (open ? 0.5 : 0.3) * day)
       const at = l.by === 'hero' && flameAt?.flame && kept(g, h, flameAt.flame)
       const r = site.room(l)
       lamps.push({

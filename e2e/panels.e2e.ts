@@ -134,7 +134,9 @@ test('這う手に掴まれると、首を絞める手だと分かり、キー�
     Object.assign(game.state.hero, { layer: 0, x: seat.x + 0.8, y: seat.y, z: seat.z })
   })
   const on = page.locator('.prompt .on')
-  await expect(on).toContainText('首を絞める手を振りほどく', { timeout: 20000 })
+  await expect(on).toContainText('連打で首を絞める手を振りほどく', { timeout: 20000 })
+  await expect(page.locator('.hint.on')).toHaveCount(0)
+  await expect(on.locator('kbd')).toHaveText('F')
   await expect(async () => {
     await page.keyboard.press('KeyF')
     await expect(on.filter({ hasText: '振りほどく' })).toHaveCount(0, { timeout: 150 })
@@ -191,7 +193,7 @@ async function visitLiese() {
 }
 test('住民に話しかけて話を聞き、物を交換し、立ち去れる', async () => {
   const talk = await visitLiese()
-  await expect(talk.getByText('旅支度をしたい')).toHaveCount(0)
+  await expect(talk.getByText('旅支度を選ぶ（一包み）')).toHaveCount(0)
   await pressIn(page, '物を交換する')
   await expect(talk.getByText('もらう物', { exact: true })).toBeVisible()
   await expect(talk.getByRole('button', { name: /^交換する/ })).toHaveAttribute(
@@ -208,15 +210,18 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
   })
   const talk = await visitLiese()
   const before = (await hero(page)).bag
-  await talk.getByRole('button', { name: '旅支度をしたい' }).focus()
+  await talk.getByRole('button', { name: '旅支度を選ぶ（一包み）' }).focus()
   // Enter を押し続けても、開いた先の包みを受け取らない。
   await page.keyboard.down('Enter')
   await page.keyboard.down('Enter')
   await page.keyboard.up('Enter')
   expect((await hero(page)).bag).toEqual(before)
   await expect(talk.locator('.lines')).toContainText('一包みだけ')
+  await expect(talk.getByRole('button', { name: /^狩り/ })).toContainText('匂いで誘う')
   await expect(talk.getByRole('button', { name: /^狩り/ })).toContainText('匂い袋 ×2・罠・矢 ×4')
+  await expect(talk.getByRole('button', { name: /^大工/ })).toContainText('戸を直す')
   await expect(talk.getByRole('button', { name: /^大工/ })).toContainText('金槌・板 ×2・釘 ×4')
+  await expect(talk.getByRole('button', { name: /^手当て/ })).toContainText('血を止める')
   await expect(talk.getByRole('button', { name: /^手当て/ })).toContainText(
     '包帯 ×2・添え木・薬草の軟膏',
   )
@@ -242,10 +247,10 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
     await page.setViewportSize(size)
   }
   expect((await hero(page)).bag).toEqual(before)
-  await pressIn(page, '旅支度をしたい')
+  await pressIn(page, '旅支度を選ぶ（一包み）')
   await talk.getByRole('button', { name: /^大工/ }).click()
   await expect(talk.locator('.lines')).toContainText('壊れた戸')
-  await expect(talk.getByText('旅支度をしたい')).toHaveCount(0)
+  await expect(talk.getByText('旅支度を選ぶ（一包み）')).toHaveCount(0)
   await pressIn(page, '立ち去る')
   expect((await hero(page)).bag).toEqual([...before, 'hammer*1', 'plank*2', 'nails*4'])
 })

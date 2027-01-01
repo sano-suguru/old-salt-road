@@ -135,6 +135,13 @@ const mane = (o: Tress): Part =>
     solids: column(o.r * 1.1, o.tall, 'soft'),
   })
 
+export const looseStakes = [
+  'stakeLoose',
+  'stakeOne',
+  'stakeTwo',
+  'stakeThree',
+  'stakeFour',
+] as const
 export const relics: Parts = {
   // 村の五つの岩。角度は置く側が決め、手の内側を +y に向ける。
   fingerA: crag({
@@ -192,8 +199,13 @@ export const relics: Parts = {
     growth: { moss: 0.42, ivy: 0.04, grass: 0.12, seed: 6 },
     solids: [block(9.8, 6.6, 6.4, 'stone', { look: true })],
   }),
-  stakeLoose: spike({ tall: 15.5, tilt: 0.2, glow: 1, heave: 1, seed: 4 }),
-  stakeDriven: spike({ tall: 9, tilt: 0, glow: 0, heave: 0.5, seed: 6 }),
+  ...Object.fromEntries(
+    looseStakes.map((name, blows) => [
+      name,
+      spike({ tall: 15.5, tilt: 0.2, glow: 1, heave: 1, seed: 4, blows }),
+    ]),
+  ),
+  stakeDriven: spike({ tall: 9, tilt: 0, glow: 0, heave: 0.5, seed: 6, blows: looseStakes.length }),
   stakeHead: part([-1.75, -1.75, 0], [1.75, 1.75, 2.1], beacon, {
     glows: [blood(0, 0, 1.4, 3, 14)],
   }),

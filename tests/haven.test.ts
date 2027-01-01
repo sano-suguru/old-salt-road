@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { aimWord } from '../src/ui/words.ts'
 import { doorState, middle, setDoor } from '../src/sim/doors.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, rate, type ClassId } from '../src/sim/state.ts'
@@ -28,6 +29,23 @@ function flee(cls: ClassId = 'robber', time = night) {
   return { g, h, front, back, chase }
 }
 describe('リーゼの家へ逃げ込む', () => {
+  it('窓と薬草を目印に案内し、薬師がいなくなると小瓶の音もやむ', () => {
+    const { g, h, front } = flee()
+    g.set('been/village')
+    expect(aimWord(g.state)).toContain('薬草')
+    const rack = g.site.items.find((i) => i.part === 'herbRack')!
+    expect(rack.lit).toBe(true)
+    expect(Math.hypot(rack.x - front.x, rack.y - front.y)).toBeLessThan(5)
+    Object.assign(h, { x: 431, y: 232 })
+    g.state.weather.wind = 0.6
+    const sounds = () =>
+      run(g, 330)
+        .cues.filter((c) => c.name === 'vials' || c.name === 'chain')
+        .map((c) => c.name)
+    expect(sounds()).toEqual(['chain', 'vials'])
+    g.state.folk.liese.alive = false
+    expect(sounds()).not.toContain('vials')
+  })
   it('追われて入ると戸を閉めるように、戸を叩かれると裏口へ出るように言う', () => {
     const { g, front, chase } = flee()
     setDoor(g, front, true)

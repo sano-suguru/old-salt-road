@@ -1,5 +1,6 @@
 import { grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
+import { gap } from './land.ts'
 import { strayed } from '../strayed.ts'
 
 // 葦原。水門を動かしても水位が変わらない、岸伝いの回り道。見通しが悪く、足が遅くなる。
@@ -18,7 +19,6 @@ export function reeds(s: Site) {
     [789, 595.4, -0.85],
   ] as const)
     s.put('boardwalk', x, y, { turn, z: 4.72 })
-  const gap = { layer: 0, x: 760.6, y: 611.55, z: 5 }
   s.put('boardwalkEnd', gap.x - 2.4, gap.y, { z: gap.z })
   s.put('boardwalkEnd', gap.x + 2.4, gap.y, { z: gap.z, turn: Math.PI })
   s.put('boardwalkPatch', gap.x, gap.y, { z: gap.z, when: 'marshWalk' })

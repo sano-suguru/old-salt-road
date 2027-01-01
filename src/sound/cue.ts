@@ -72,6 +72,7 @@ export type CueName =
   | 'paper'
   | 'pot'
   | 'glass'
+  | 'vials'
   | 'cast'
   | 'chain'
   | 'tendon'

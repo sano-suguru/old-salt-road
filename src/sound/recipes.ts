@@ -372,6 +372,10 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
     c.stuff === 'wood' ? use('leather', 0.32) : use('iron', 0.57, { rate: 1.18, length: 0.62 }),
     use('knock', 0.26, { at: 0.115, rate: 1.25 }),
   ],
+  vials: [
+    use('jingle', 0.24, { rate: 1.26, length: 0.16 }),
+    use('jingle', 0.17, { rate: 1.5, at: 0.19, length: 0.22 }),
+  ],
   chain: [use('chain', 0.62)],
   tendon: (c) =>
     c.stuff === 'rope'

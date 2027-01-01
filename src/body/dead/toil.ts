@@ -35,6 +35,13 @@ const chores: Readonly<Record<string, Chore>> = {
       [0.34 + beat * 0.08, 0.13, 1.0 - beat * 0.22],
     )
   },
+  // 土を掻いた指に布が絡み、引き上げては、また埋め直す。
+  dig: (p, _, beat) => {
+    const tug = Math.max(0, beat) ** 2
+    kneel(p)
+    crook(p, 1.05 - 0.46 * tug, 0.2, -0.16 * tug)
+    p.hands = both([0.45 + beat * 0.1, -0.21, 0.23], [0.69 - 0.27 * tug, 0.05, 0.25 + 0.48 * tug])
+  },
   pray: (p, _, _beat, slow) => {
     kneel(p)
     crook(p, 0.3 + slow * 0.1, 0.42)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Pos } from '../src/world/site.ts'
 import { bagAt, calm, order, reload, run, use, village } from './sim-arena.ts'
+import { recentProgress } from '../src/sim/cause.ts'
 import { doorState, setDoor } from '../src/sim/doors.ts'
 import { houseAt, lodgeOf, step } from '../src/sim/foes/doorstep.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -234,15 +235,18 @@ describe('二階家の床下の抜け道', () => {
   it('鍵がなければ開かず、鍵があれば地下から墓地の下へ出られ、倒れた後も使える', () => {
     const g = night(20)
     expect(open(g).every((o) => !!o.why)).toBe(true)
+    expect(recentProgress(g)).toBeUndefined()
     g.state.hero.bag.push(stackOf('innKey'))
     const o = open(g).find((v) => !v.why)!
     use(g, o.act, o.target, o.data)
+    expect(recentProgress(g)).toContain('もう鍵がいらない')
     if (!g.state.hero.layer) {
       const again = open(g).find((v) => !v.why)!
       use(g, again.act, again.target, again.data)
     }
     run(g, 60)
     expect(g.state.hero.layer).toBe(way(g).b.layer)
+    expect(recentProgress(g)).toContain('もう鍵がいらない')
     // 外へ出る、別の梯子まで歩ける。
     const { hero: h } = g.state,
       out = g.site.passages.filter(
@@ -260,6 +264,7 @@ describe('二階家の床下の抜け道', () => {
     rise(g)
     delete g.state.hero.act
     expect(open(g).some((v) => !v.why)).toBe(true)
+    expect(recentProgress(g)).toBeUndefined()
   }, 60_000)
 })
 

@@ -7,12 +7,33 @@ import type { Game } from '../game.ts'
 import { nightOf } from '../state.ts'
 import { park } from '../works.ts'
 
+const sign = { layer: 0, x: 438.6, y: 229, z: 12.6 }
+
 // 村の仕掛け。
 runner((g) => {
   mill(g)
   haul(g)
   haven(g)
+  shopSounds(g)
 })
+// 足音を聞き分けられるよう、軒先の音は間を空ける。敵を呼ぶ物音には数えない。
+function shopSounds(g: Game) {
+  const { hero, folk, weather } = g.state
+  if (hero.layer || g.flag('closed') || hero.dead !== undefined) return
+  const phase = g.tick % 330
+  if (phase === 90 && weather.wind > 0.2 && dist(hero, sign) < 12)
+    g.sound('chain', sign, 0, { far: 12 })
+  const f = folk.liese
+  if (
+    phase === 255 &&
+    f.alive &&
+    !f.layer &&
+    !f.scared &&
+    dist(hero, f) < 15 &&
+    g.site.room({ ...f, z: f.z + 0.2 })?.house.item.part === 'physic'
+  )
+    g.sound('vials', f, 0, { far: 15 })
+}
 // 追われてリーゼの家へ逃げ込んだ人に、本人が声を掛ける。家は時間を稼げるだけで、安全な所ではない。
 function haven(g: Game) {
   if (g.tick % 6) return

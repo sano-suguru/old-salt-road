@@ -323,6 +323,7 @@ function burst(g: Game, h: Hero, f: Foe) {
   // 息が尽きたままだと走り出せず、その場でまた掴まれる。
   h.breath = Math.max(h.breath, second.breath)
   g.sound('shove', h, 8, { by: 'hero', stuff: 'cloth' })
+  g.sound('gasp', h, 0, { by: 'hero', who: h.cls, far: 4 })
   h.act = { name: 'shove', t: 5, beat: [5, 2, 2], struck: [] }
   f.cool['grab'] = g.tick + 6 * rate
   const near = g.active.filter(

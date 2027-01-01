@@ -1,3 +1,4 @@
+import { looseStakes } from '../art/parts/relics.ts'
 import { chase, clamp, smooth, toward, wrap, type Spot } from '../core/math.ts'
 import { cosB, sinB } from '../render/screen.ts'
 import type { Sight } from '../render/sight.ts'
@@ -83,7 +84,7 @@ const sights: Readonly<Record<string, number>> = {
   siegeBase: 18,
   siegeFallen: 18,
   headframe: 16,
-  stakeLoose: 0,
+  ...Object.fromEntries(looseStakes.map((name) => [name, 0])),
   stakeDriven: 0,
   greatTrunk: 0,
   chapelSunken: 0,

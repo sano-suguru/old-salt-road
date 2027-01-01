@@ -93,7 +93,7 @@ export function talkPanel(
         el(
           'p',
           'new',
-          '村のみんなで持ち寄ったの。旅に持っていくなら、一包みだけ選んで。残りは、ここで夜をしのぐのに要るわ。',
+          'みんなで持ち寄ったの。一包みだけ持っていって。残りは、ここで夜をしのぐのに要るわ。',
         ),
       ),
       list,
@@ -140,7 +140,7 @@ export function talkPanel(
       if (choices.includes(t)) {
         if (t === choices[0])
           asks.append(
-            button('旅支度をしたい', () => {
+            button('旅支度を選ぶ（一包み）', () => {
               v.packing = true
               redraw()
             }),

@@ -48,6 +48,7 @@ export const sounds: Record<CueName, string> = {
   paper: '紙の音',
   pot: '壺の割れる音',
   glass: 'ガラスの割れる音',
+  vials: '小瓶の触れ合う音',
   cast: '板の上に物が落ちる音',
   chain: '鎖の音',
   tendon: '腱の切れる音',
