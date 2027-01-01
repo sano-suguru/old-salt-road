@@ -17,7 +17,7 @@ import { start } from '../director/play.ts'
 import { readPhotos, select } from '../director/photos.ts'
 import { brief, types } from './brief.ts'
 import { parse } from './command.ts'
-import { act, open, pass, shoot, spot } from './session.ts'
+import { act, blocked, glance, open, pass, shoot, spot } from './session.ts'
 
 const str = { type: 'string' } as const
 const { values } = parseArgs({
@@ -95,40 +95,43 @@ async function shot() {
   copyFileSync(file, join(out, name))
   return file
 }
-const notice = 0.5
 async function play(script: string, title: string) {
   const from = count + 1,
     began = seconds,
     lines: string[] = []
   const word = async () => void lines.push(await shot())
   let bad = '',
-    cut = false
+    cut = '',
+    slow = 0
   if (!over)
     try {
-      let held = (await spot(page))?.held ?? false
+      let was = await spot(page)
       for (const step of parse(script)) {
         if (over || cut) break
         // oxlint-disable-next-line no-await-in-loop -- 命令は書かれた順に行う。
         await act(
           page,
           step,
-          async (s, last) => {
+          async (s, film) => {
             seconds += s
-            if (!last) lines.push(await shot())
+            if (film) lines.push(await shot())
             const now = await spot(page, values.until)
             if (now?.done || seconds >= minutes * 60) over = '終了'
-            // 人なら掴まれた時点で操作を変える。送ってある命令を続けると、もがかずに傷だけが増える。
-            if (now?.held && !held) cut = true
-            held = now?.held ?? false
-            return !!over || cut
+            // 人なら、掴まれた時や壁に当たった時は操作を変える。送ってある命令は続けない。
+            if (now?.held && !was?.held) cut = '掴まれた'
+            slow = blocked(step, s, was, now) ? slow + 1 : 0
+            // 戸口の角を回り込む間は、一時だけ進みが落ちる。
+            if (slow > 1) cut ||= '進めない'
+            was = now
+            return !!over || !!cut
           },
           word,
         )
       }
       // 掴まれた瞬間は相手の手がまだ届いていないので、人が気づくまでの間を置いてから見せる。
-      if (cut) {
-        await pass(page, notice, word)
-        seconds += notice
+      if (cut === '掴まれた') {
+        await pass(page, glance, word)
+        seconds += glance
       }
     } catch (e) {
       bad = `失敗: ${e instanceof Error ? e.message : String(e)}`
@@ -140,9 +143,9 @@ async function play(script: string, title: string) {
     `画像${from}〜${count}`,
     title || '（行動名なし）',
     `\`${script}\``,
-    ...(at ? [`${at.place} ${at.x},${at.y} 体力${at.hp}`] : []),
+    ...(at ? [`${at.place} ${Math.round(at.x)},${Math.round(at.y)} 体力${at.hp}`] : []),
     ...(bad ? [bad] : []),
-    ...(cut ? ['掴まれたので中断'] : []),
+    ...(cut ? [`${cut}ので中断`] : []),
     ...faults.splice(0).map((f) => `例外: ${f}`),
   ]
   appendFileSync(log, `- ${what.join('　')}\n`)

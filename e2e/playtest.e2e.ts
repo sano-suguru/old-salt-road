@@ -84,6 +84,18 @@ test('試遊中に掴まれると、残りの命令を行わずに返す', async
     expect(log()).toMatch(/0:00〜0:0\d.*立って待つ.*掴まれたので中断/)
   })
 })
+test('試遊中に壁に当たって進めなくなると、残りの命令を行わずに返す', async () => {
+  const args = ['--scene=tavern', '--calm', '--start=厨房にいます。']
+  await session('wall', args, async ({ play, log }) => {
+    await play('key Enter, wait 2')
+    expect(await play('hold W 9, wait 9', '奥へ歩く')).toContain('途中で止めました')
+    expect(log()).toMatch(/0:02〜0:0\d.*奥へ歩く.*進めないので中断/)
+    // 画面を開いている間は、歩くキーを押しても止めない。
+    expect(await play('key Tab, hold W 1, key Esc', '持ち物を見る')).not.toContain(
+      '途中で止めました',
+    )
+  })
+})
 test('試遊中に倒れると、暗い画面に出る文も画像に残る', async ({ page }, info) => {
   // 倒れるまで長く待たないように、力尽きる寸前から始める。
   const { game } = start({ x: 110, y: 315, hour: 13, foes: [['walker', 110.9, 315]] })
