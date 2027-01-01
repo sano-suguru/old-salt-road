@@ -62,7 +62,8 @@ function named(g: Game) {
 runner((g) => {
   const { hero } = g.state,
     { task } = hero
-  if (task?.target === 'act/marsh/boardwalk' && task.t % 24 === 12)
+  // 完了時には task が消える。その直前に最後の一打を合わせ、8本とも手元で鳴らす。
+  if (task?.target === 'act/marsh/boardwalk' && (task.need - task.t) % 24 === 1)
     g.sound('nail', hero, 17, { by: 'hero', stuff: 'wood' })
   tide(g)
   named(g)

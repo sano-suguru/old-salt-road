@@ -34,8 +34,6 @@ export function reeds(s: Site) {
         ['nails', 8],
       ],
       sets: { marshWalk: 1 },
-      sound: 'nail',
-      loud: 17,
       say: '板道がつながった。金槌の音が、葦の向こうまで響いた',
     },
   })

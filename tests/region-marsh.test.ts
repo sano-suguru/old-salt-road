@@ -537,6 +537,17 @@ describe('葦の原の板道', () => {
     expect(g.flag('marshWalk')).toBe(0)
     expect(g.state.hero.bag.map((s) => s.n)).toEqual([1, 4, 8])
   })
+  test('どちらから直しても、釘8本の音は最後まで金槌を振る位置から聞こえる', () => {
+    for (const end of [west, east]) {
+      const g = marsh(end)
+      carry(g, ...ready)
+      const log = order(g, fix, 181)
+      expect(g.flag('marshWalk')).toBe(1)
+      const hits = log.cues.filter((c) => c.name === 'nail')
+      expect(hits).toHaveLength(8)
+      for (const hit of hits) expect(hit).toMatchObject({ ...end, loud: 17, stuff: 'wood' })
+    }
+  })
   test('釘を打つ音に鬼火が寄る。作業を中断しても板と釘は手元に残る', () => {
     const g = marsh({ ...west, time: 46 }),
       fire = put(g, 'wisp', 11, -2)
