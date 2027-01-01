@@ -11,7 +11,9 @@ import {
   shading,
   version,
 } from '../src/render/shaders/common.ts'
+import { groundColor } from '../src/render/shaders/ground.ts'
 import { light, seeing } from '../src/render/shaders/light.ts'
+import { walls } from '../src/world/turf.ts'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/__light', (route) =>
@@ -265,4 +267,78 @@ void main(){
   expect(result.error).toBe(0)
   expect(result.tones).toBeGreaterThan(1)
   expect(result.differences).toBe(0)
+})
+
+test('水位によって手前の壁だけが水に沈み、さらに水位が上がると奥の壁も沈む', async ({ page }) => {
+  // 左右の画素から、同じ高さの薄い壁と厚い壁へ視線を伸ばす。
+  const raysFromAbove =
+    version +
+    `
+out vec3 world;
+void main(){
+ vec2 p=vec2(gl_VertexID%2,gl_VertexID/2)*2.;
+ world=vec3(2.25+25.*p.x,9.5,2.4);
+ gl_Position=vec4(p*2.-1.,0.,1.);
+}`
+  const result = await page.evaluate(
+    async ({ file, vertex, fragment, rock }) => {
+      const { Kit }: typeof import('../src/render/gl.ts') = await import(file)
+      const gl = document.createElement('canvas').getContext('webgl2', { antialias: false })!,
+        kit = new Kit(gl),
+        w = 24,
+        h = 12,
+        turf = new Uint8Array(w * h * 24 * 24 * 4)
+      // 左の壁の手前は空いているため、地面の描画で上端を低く切る。
+      for (let y = 0; y < h * 24; y++)
+        for (let x = 0; x < w * 24; x++)
+          if (x >= 14 * 24 || y >= 8 * 24) {
+            const i = (y * w * 24 + x) * 4
+            turf[i + 2] = 192
+            turf[i + 3] = rock
+          }
+      kit.plane('swatch', gl.RGBA8, 256, 1)
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        256,
+        1,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array(256 * 4).fill(64),
+      )
+      kit.plane('turf', gl.RGBA8, w * 24, h * 24)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w * 24, h * 24, gl.RGBA, gl.UNSIGNED_BYTE, turf)
+      kit.target([kit.plane('albedo', gl.RGBA8, 2, 1), kit.plane('bearing', gl.RGBA8, 2, 1)])
+      kit.plane('base', gl.RG32F, w, h)
+      const p = kit.program('壁と水面', vertex, fragment)
+      gl.uniform4f(p.at('projection'), 0.8, -0.6, 1, 0.8)
+      gl.uniform1i(p.at('limit'), 200)
+      gl.uniform3f(p.at('plot'), 0, 0, 2)
+      gl.viewport(0, 0, 2, 1)
+      gl.disable(gl.DITHER)
+      gl.readBuffer(gl.COLOR_ATTACHMENT1)
+      const base = new Float32Array(w * h * 2)
+      const pixels = new Uint8Array(8)
+      const alpha = [-100, 0.9, 2.2].map((level) => {
+        for (let i = 1; i < base.length; i += 2) base[i] = level
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RG, gl.FLOAT, base)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        gl.readPixels(0, 0, 2, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        return [pixels[3], pixels[7]]
+      })
+      return { alpha, error: gl.getError() }
+    },
+    { file: '/src/render/gl.ts', vertex: raysFromAbove, fragment: groundColor, rock: walls.rock },
+  )
+  expect(result).toEqual({
+    alpha: [
+      [64, 64],
+      [150, 64],
+      [150, 150],
+    ],
+    error: 0,
+  })
 })
