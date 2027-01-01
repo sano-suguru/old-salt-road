@@ -1,9 +1,11 @@
-import { count } from '../../sim/bag.ts'
+import { count, weigh } from '../../sim/bag.ts'
 import { itemOf } from '../../sim/data/items.ts'
 import { people } from '../../sim/data/people.ts'
+import { packs } from '../../sim/data/talk.ts'
+import { weightWord } from '../../sim/data/words.ts'
 import type { Game } from '../../sim/game.ts'
 import { isFolk, type FolkId, type SpeakerId } from '../../sim/state.ts'
-import { stock, toldBy, topicsFor, words, worth } from '../../sim/story.ts'
+import { gifts, stock, toldBy, topicsFor, words, worth } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 import { icon } from '../icons.ts'
 import { stackWords } from '../words.ts'
@@ -16,6 +18,7 @@ export type TalkView = {
   at: number
   // 前に聞いた話の一覧を開いているか。
   past?: boolean
+  packing?: boolean
   trade?: { give: Map<number, number>; get: Map<string, number> }
 }
 // key は、押し続けて先へ進めるキーの名。
@@ -29,7 +32,7 @@ export function talkPanel(
 ) {
   const { who } = v,
     f = g.state.folk[who]
-  const root = el('div', 'panel talk')
+  const root = el('div', 'panel talk scroll')
   root.append(
     el(
       'header',
@@ -42,6 +45,59 @@ export function talkPanel(
   )
   if (v.trade && isFolk(who)) {
     root.append(tradeView(g, who, v, send, redraw))
+    return root
+  }
+  const topics = topicsFor(g, who)
+  const ask = (id: string) => {
+    v.lines = [...words(g, who, id)]
+    send({ do: 'talk', who, topic: id })
+    v.at = 0
+    delete v.packing
+    redraw()
+  }
+  const choices = topics.filter((t) => packs.includes(t))
+  if (v.packing) {
+    const list = el('div', 'asks')
+    for (const t of choices) {
+      const items = gifts(t, g.state.time),
+        names = items.map(({ id, n }) => itemOf(id).name + (n > 1 ? ` ×${n}` : '')),
+        weight = weightWord(weigh(items))
+      list.append(
+        button(
+          el(
+            'span',
+            'row',
+            icon(items[0]!.id),
+            el(
+              'span',
+              '',
+              t.ask,
+              weight && el('em', '', `　${weight}`),
+              el('small', '', names.join('・')),
+            ),
+          ),
+          () => ask(t.id),
+        ),
+      )
+    }
+    list.append(
+      button('今は見送る', () => {
+        delete v.packing
+        redraw()
+      }),
+    )
+    root.append(
+      el(
+        'div',
+        'lines',
+        el(
+          'p',
+          'new',
+          '村のみんなで持ち寄ったの。旅に持っていくなら、一包みだけ選んで。残りは、ここで夜をしのぐのに要るわ。',
+        ),
+      ),
+      list,
+    )
     return root
   }
   root.append(
@@ -80,17 +136,22 @@ export function talkPanel(
       }),
     )
   } else {
-    for (const t of topicsFor(g, who)) {
+    for (const t of topics) {
+      if (choices.includes(t)) {
+        if (t === choices[0])
+          asks.append(
+            button('旅支度をしたい', () => {
+              v.packing = true
+              redraw()
+            }),
+          )
+        continue
+      }
       const lack = t.needs?.find(([id, n]) => count(g.state.hero.bag, id) < n)
       asks.append(
         button(
           t.ask,
-          () => {
-            v.lines = [...words(g, who, t.id)]
-            send({ do: 'talk', who, topic: t.id })
-            v.at = 0
-            redraw()
-          },
+          () => ask(t.id),
           '',
           lack && `${itemOf(lack[0]).name} ${count(g.state.hero.bag, lack[0])}/${lack[1]}`,
         ),

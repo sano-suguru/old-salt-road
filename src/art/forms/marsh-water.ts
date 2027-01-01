@@ -300,3 +300,71 @@ export function boardwalk(): Part {
     { moss: 0.7, grass: 0.1, seed: 41 },
   )
 }
+// 葦原で途切れた板道。折れた板が杭に引っ掛かり、横木は新しい板を受ける所まで残る。
+export function boardwalkEnd(): Part {
+  const d = {
+    x0: -0.95,
+    x1: 0.9,
+    y0: -0.6,
+    y1: 0.6,
+    z: 0,
+    along: 'x',
+    wide: 0.27,
+    seed: 53,
+    short: [6],
+  } as const
+  return build(
+    [-1.1, -1, -0.8],
+    [1.6, 1.1, 0.85],
+    [
+      {
+        form: join(
+          deck(d),
+          poles([
+            { a: [-1, -0.46, -0.13], b: [0.89, -0.44, -0.13], r: 0.08 },
+            { a: [-1, 0.46, -0.13], b: [0.89, 0.45, -0.13], r: 0.08 },
+            { a: [0.95, -0.85, -0.15], b: [0.95, 0.85, -0.15], r: 0.1 },
+            { a: [0.84, -0.65, -0.8], b: [0.81, -0.7, 0.64], r: 0.12 },
+            { a: [0.82, 0.65, -0.8], b: [0.88, 0.72, 0.28], r: 0.11 },
+          ]),
+          wraps([{ p: [0.81, -0.7, 0.39], r: 0.11, h: 0.17 }]),
+          ropes([{ a: [0.81, -0.7, 0.4], b: [1.48, -0.85, -0.28], sag: 0.14 }]),
+          move(
+            { form: beam(-0.6, -0.12, -0.05, 0.6, 0.12, 0.05, stuff.plank) },
+            0.71,
+            0.65,
+            0.08,
+            0.38,
+            -0.44,
+          ).form,
+        ),
+        floors: [floorOf(d)],
+      },
+    ],
+    { moss: 0.7, seed: 53 },
+  )
+}
+export function boardwalkPatch(): Part {
+  const d = {
+    x0: -1.5,
+    x1: 1.5,
+    y0: -0.6,
+    y1: 0.6,
+    z: 0,
+    along: 'y',
+    wide: 0.3,
+    thick: 0.09,
+    rag: 0.04,
+    seed: 58,
+  } as const
+  const nails = [-1.4, 1.4].flatMap((x) =>
+    [-0.45, -0.15, 0.15, 0.45].map((y) =>
+      beam(x - 0.04, y - 0.04, -0.06, x + 0.04, y + 0.04, 0.025, stuff.nail),
+    ),
+  )
+  return build(
+    [-1.6, -0.7, -0.2],
+    [1.6, 0.7, 0.12],
+    [{ form: join(deck(d), ...nails), floors: [floorOf(d)] }],
+  )
+}

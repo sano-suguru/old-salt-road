@@ -9,6 +9,7 @@ import {
   palisadeStakes,
   trenchLadder,
   trenchPlank,
+  dugSoil,
   watchPost,
 } from '../forms/field-works.ts'
 import { ossuary, tollGate, tollHouse } from '../forms/field-toll.ts'
@@ -36,6 +37,7 @@ export const field: Parts = {
   tentCommander,
   dugout,
   trenchPlank,
+  dugSoil,
   trenchLadder,
   palisadeStakes,
   watchPost,

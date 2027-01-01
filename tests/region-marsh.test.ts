@@ -1,16 +1,16 @@
 import { describe, expect, test } from 'vitest'
 import { Order } from '../src/app/order.ts'
-import { toward } from '../src/core/math.ts'
+import { toward, turns } from '../src/core/math.ts'
 import { fallen } from '../src/sim/bosses/congregation.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { start } from '../src/sim/foes/blow.ts'
 import { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
-import { newState } from '../src/sim/state.ts'
-import { begin } from '../src/sim/step.ts'
+import { newState, rate } from '../src/sim/state.ts'
+import { apply, begin } from '../src/sim/step.ts'
 import { build } from '../src/world/build.ts'
 import { drain, flood } from '../src/world/regions/marsh/land.ts'
-import { forked, order, put, run, use } from './sim-arena.ts'
+import { bagAt, carry, forked, hunting, order, put, reload, run, use } from './sim-arena.ts'
 import { fixedSite, unreached } from './world-walk.ts'
 
 type Start = { x: number; y: number; z?: number; time?: number; wild?: boolean }
@@ -496,5 +496,246 @@ describe('高床の家の床下', () => {
         above += offers(g).length
       }
     expect(above).toBeGreaterThan(5)
+  })
+})
+
+describe('葦の原の板道', () => {
+  const west = { x: 758.6, y: 611.55, z: 5 },
+    east = { ...west, x: 762.6 },
+    fix = { do: 'use', act: 'deed', target: 'act/marsh/boardwalk' } as const,
+    offer = (g: Game) => offers(g).find((o) => o.target === fix.target),
+    ready = ['hammer', 'plank*4', 'nails*8']
+  test('道具と材料がそろうまで、両端で足りない物を知らせる', () => {
+    for (const end of [west, east]) {
+      const g = marsh(end)
+      for (const [missing, ...items] of [
+        ['金槌', 'plank*4', 'nails*8'],
+        ['板', 'hammer', 'plank*3', 'nails*8'],
+        ['釘', 'hammer', 'plank*4', 'nails*7'],
+      ] as const) {
+        carry(g, ...items)
+        expect(offer(g)?.why).toContain(missing)
+        order(g, fix)
+        expect(g.state.hero.task).toBeUndefined()
+      }
+      carry(g, ...ready)
+      expect(offer(g)?.text).toMatch(/板道.*板4枚.*釘8本/)
+      expect(offer(g)?.why).toBeUndefined()
+    }
+  })
+  test('踏み出した勢いで板道から離れたら、作業と釘の音はその場で止まる', () => {
+    const g = marsh({ ...west, x: 757.83 })
+    carry(g, ...ready)
+    g.state.hero.vx = -2.35
+    expect(offer(g)?.why).toBeUndefined()
+    expect(offer(g)?.text).toContain('板道を直す')
+    const log = order(g, fix, 28)
+    expect(offer(g)).toBeUndefined()
+    expect(g.state.hero.task).toBeUndefined()
+    expect(log.said.join('')).toContain('手が届かない')
+    expect(log.cues.some((c) => c.name === 'nail')).toBe(false)
+    expect(g.flag('marshWalk')).toBe(0)
+    expect(g.state.hero.bag.map((s) => s.n)).toEqual([1, 4, 8])
+  })
+  test('どちらから直しても、釘8本の音は最後まで金槌を振る位置から聞こえる', () => {
+    for (const end of [west, east]) {
+      const g = marsh(end)
+      carry(g, ...ready)
+      const log = order(g, fix, 181)
+      expect(g.flag('marshWalk')).toBe(1)
+      const hits = log.cues.filter((c) => c.name === 'nail')
+      expect(hits).toHaveLength(8)
+      for (const hit of hits) expect(hit).toMatchObject({ ...end, loud: 17, stuff: 'wood' })
+    }
+  })
+  test('釘を打つ音に鬼火が寄る。作業を中断しても板と釘は手元に残る', () => {
+    const g = marsh({ ...west, time: 46 }),
+      fire = put(g, 'wisp', 11, -2)
+    carry(g, ...ready)
+    const bag = structuredClone(g.state.hero.bag)
+    order(g, fix)
+    expect(fire.goal).toBeUndefined()
+    const log = run(g, 50)
+    expect(log.cues.filter((c) => c.name === 'nail').length).toBeGreaterThan(1)
+    expect(fire.goal).toMatchObject(west)
+    expect(g.state.hero.task?.target).toBe(fix.target)
+    run(g, 1, { mx: -1 })
+    expect(g.state.hero.task).toBeUndefined()
+    expect(g.state.hero.bag).toEqual(bag)
+    expect(g.flag('marshWalk')).toBe(0)
+  })
+  test.each([
+    ['匂い袋を投げる', { do: 'quick', slot: 0 }, 'throw'],
+    ['鉤を投げる', { do: 'cast' }, 'cast'],
+    ['刃に血を塗る', { do: 'coat', index: 0 }, 'coat'],
+  ] as const)('%sと、修復が中断し釘の音も止まる', (_, command, action) => {
+    const g = marsh(west),
+      h = g.state.hero
+    carry(g, 'bloodVial', ...ready, 'lure')
+    h.quick[0] = 'lure'
+    h.left = { id: 'hook', n: 1 }
+    h.right = { id: 'sword', n: 1, wear: 1 }
+    order(g, fix, 34)
+    const log = order(g, command)
+    expect(h.act?.name).toBe(action)
+    expect(h.task).toBeUndefined()
+    expect([...log.cues, ...run(g, 180).cues].some((c) => c.name === 'nail')).toBe(false)
+    expect(g.flag('marshWalk')).toBe(0)
+    expect(offer(g)).toBeDefined()
+    expect(offer(g)?.why).toBeUndefined()
+  })
+  test.each([
+    ['神の血を飲む', 'bloodVial', 'drink'],
+    ['血抜きの薬を飲む', 'tonic', 'drink'],
+    ['水を飲む', 'waterskin', 'drink'],
+    ['黒パンを食べる', 'bread', 'eat'],
+    ['薬草を噛む', 'herb', 'eat'],
+  ] as const)('修復の残り1秒で%sと、板と釘が手元に残る', (_, id, action) => {
+    const g = marsh(west),
+      h = g.state.hero
+    carry(g, ...ready, id)
+    order(g, fix)
+    const task = h.task!
+    run(g, task.need - task.t - rate)
+    expect(h.task?.t).toBe(task.need - rate)
+
+    apply(g, { do: 'consume', index: bagAt(g, id) })
+    expect(h.act?.name).toBe(action)
+    expect(run(g, rate * 2).cues.some((c) => c.name === 'nail')).toBe(false)
+    expect(h.task).toBeUndefined()
+    expect(g.flag('marshWalk')).toBe(0)
+    expect(h.bag.map((s) => [s.id, s.n])).toEqual([
+      ['hammer', 1],
+      ['plank', 4],
+      ['nails', 8],
+    ])
+  })
+  test.each([
+    ['金槌', 'hammer', apply],
+    ['板', 'plank', order],
+    ['釘', 'nails', apply],
+  ] as const)('%sを置いて数が足りなくなると修復と釘打ちが止まる', (name, id, send) => {
+    const g = marsh(west),
+      h = g.state.hero
+    carry(g, ...ready)
+    order(g, fix, 34)
+    const progress = h.task!.t
+    send(g, { do: 'drop', index: bagAt(g, id), n: 1 })
+    const bag = structuredClone(h.bag)
+    expect(h.task).toBeUndefined()
+    expect(offer(g)?.why).toContain(name)
+    expect(run(g, 180).cues.some((c) => c.name === 'nail')).toBe(false)
+    expect(h.heave?.t).toBe(progress)
+    expect(h.bag).toEqual(bag)
+    expect(g.flag('marshWalk')).toBe(0)
+  })
+  test('余分な釘を置く、鉤なしで投げる、満腹で食べる操作をしても作業は進む', () => {
+    const g = marsh(west)
+    carry(g, 'hammer', 'plank*4', 'nails*9', 'bread')
+    order(g, fix, 34)
+    order(g, { do: 'drop', index: bagAt(g, 'nails'), n: 1 })
+    g.state.hero.food = 100
+    apply(g, { do: 'consume', index: bagAt(g, 'bread') })
+    expect(g.news).toContainEqual({ kind: 'say', text: 'これ以上は食べられない' })
+    order(g, { do: 'cast' }, 180)
+    expect(g.flag('marshWalk')).toBe(1)
+    expect(g.state.hero.bag.map((s) => s.id)).toEqual(['hammer', 'bread'])
+  })
+  test('直さずに浅瀬を渡ると濡れる。直すと、水門を開けても板を歩ける', () => {
+    const g = marsh(west)
+    g.state.hero.wet = 0
+    run(g, 90, { mx: 1, run: true }, () => g.state.hero.x >= east.x)
+    expect(g.state.hero.x).toBeGreaterThanOrEqual(east.x)
+    expect(g.state.hero.wet).toBeGreaterThan(0)
+    expect(g.flag('marshWalk')).toBe(0)
+    carry(g, 'hammer', 'plank*8', 'nails*16')
+    use(g, fix.act, fix.target)
+    const loaded = reload(g)
+    expect(offer(loaded)).toBeUndefined()
+    order(loaded, fix)
+    expect(loaded.state.hero.task).toBeUndefined()
+    expect(loaded.state.hero.bag.map((s) => [s.id, s.n])).toEqual([
+      ['hammer', 1],
+      ['plank', 4],
+      ['nails', 8],
+    ])
+    empty(loaded)
+    expect(loaded.flag('marshDry')).toBe(1)
+    const h = loaded.state.hero
+    h.wet = 0
+    run(
+      loaded,
+      120,
+      () => {
+        expect(loaded.space.depth(h)).toBe(0)
+        return { mx: -1 }
+      },
+      () => h.x <= west.x,
+    )
+    expect(h.x).toBeLessThanOrEqual(west.x)
+    expect(h.wet).toBe(0)
+    run(loaded, 120, { mx: Math.cos(turns), my: -Math.sin(turns) }, () => h.x >= east.x)
+    expect(h.x).toBeGreaterThanOrEqual(east.x)
+    expect(h.wet).toBe(0)
+  })
+  test.each([
+    ['夜に浅瀬を走ると、水音に鬼火が寄る', false],
+    ['昼に直した板道を夜にしゃがんで渡ると、鬼火に聞きつけられない', true],
+  ] as const)('%s', (_, repaired) => {
+    const g = marsh(west)
+    if (repaired) {
+      carry(g, ...ready)
+      use(g, fix.act, fix.target)
+    }
+    g.state.time = 46
+    const fire = put(g, 'wisp', 14, -1.75)
+    const log = run(
+      g,
+      180,
+      { mx: 1, run: !repaired, crouch: repaired },
+      () => g.state.hero.x >= east.x,
+    )
+    expect(g.state.hero.x).toBeGreaterThanOrEqual(east.x)
+    expect(log.cues.some((c) => c.name === 'splash' && c.who === g.state.hero.cls)).toBe(!repaired)
+    expect(!!fire.form['yours']).toBe(!repaired)
+  })
+  test('修復した板の両端が元の板道につながる', () => {
+    const g = marsh({ x: 756.2, y: 610.6, z: 5.07 }),
+      h = g.state.hero
+    g.set('marshWalk')
+    for (const to of [west, east, { x: 765.2, y: 612 }]) {
+      run(
+        g,
+        80,
+        () => {
+          expect(g.space.depth(h)).toBe(0)
+          const way = toward(h, to)
+          return { mx: Math.cos(way), my: Math.sin(way) }
+        },
+        () => h.x >= to.x,
+      )
+      expect(h.x).toBeGreaterThanOrEqual(to.x)
+    }
+  })
+  test('直すと敵の経路も水から板に変わり、死者が追って渡ってくる', () => {
+    const g = marsh(west)
+    const path = () => g.router.find({ layer: 0, ...east }, g.state.hero, foeOf('walker'))!
+    expect(path().some((p) => p.z < 4.95)).toBe(true)
+    carry(g, ...ready)
+    use(g, fix.act, fix.target)
+    const route = path()
+    expect(route.at(-1)!.x).toBeLessThan(west.x + 0.6)
+    expect(route.every((p) => p.z >= 5)).toBe(true)
+    const f = put(g, 'walker', east.x - west.x, 0, hunting(g))
+    run(
+      g,
+      240,
+      () => {
+        expect(g.space.depth(f)).toBe(0)
+        return {}
+      },
+      () => f.x < west.x + 1.5,
+    )
+    expect(f.x).toBeLessThan(west.x + 1.5)
   })
 })

@@ -87,7 +87,7 @@ export function hill(s: Site) {
   })
   s.put('signpost', 539.4, 770.2, { turn: -quarter })
   s.store('pack', '置き去りの荷', s.at(568, 823.4), {
-    fixed: ['firepot', 'tonic', 'arrow*6'],
+    fixed: ['firepot', 'arrow*6'],
     reach: 1.8,
   })
   s.store('heap', '楔を守った兵', s.at(576, 799.4), { fixed: ['whiteStone', 'helm'], reach: 2.6 })

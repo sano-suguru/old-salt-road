@@ -164,16 +164,17 @@ test('追われたまま住民のそばへ来ると、話せない理由が戸�
       if (f.mind === 'chase') Object.assign(f, { mind: 'idle', aware: 0, x: 0, y: 0 })
   })
 })
-test('住民に話しかけて話を聞き、物を交換し、立ち去れる', async () => {
+async function visitLiese() {
   const talk = screen(page, 'talk')
   // リーゼは家の中を歩いているので、離れてしまったらもう一度そばへ寄る。
   await expect(async () => {
-    await page.evaluate(() => {
+    const prompt = await page.evaluate(() => {
       const { hero: h, folk } = window.app.play!.game.state,
         f = folk.liese
       Object.assign(h, { layer: f.layer, x: f.x + 0.5, y: f.y, z: f.z })
+      return f.met ? 'リーゼと話す' : '話しかける'
     })
-    await expect(page.locator('.prompt .on')).toContainText('話しかける', { timeout: 4000 })
+    await expect(page.locator('.prompt .on')).toContainText(prompt, { timeout: 4000 })
     await page.keyboard.press('KeyE')
     await expect(talk).toBeVisible({ timeout: 4000 })
   }).toPass({ timeout: 60000 })
@@ -186,6 +187,11 @@ test('住民に話しかけて話を聞き、物を交換し、立ち去れる',
     if (await more.count()) await page.keyboard.press('KeyE')
     await expect(more).toHaveCount(0, { timeout: 1000 })
   }).toPass({ timeout: 40000 })
+  return talk
+}
+test('住民に話しかけて話を聞き、物を交換し、立ち去れる', async () => {
+  const talk = await visitLiese()
+  await expect(talk.getByText('旅支度をしたい')).toHaveCount(0)
   await pressIn(page, '物を交換する')
   await expect(talk.getByText('もらう物', { exact: true })).toBeVisible()
   await expect(talk.getByRole('button', { name: /^交換する/ })).toHaveAttribute(
@@ -195,6 +201,53 @@ test('住民に話しかけて話を聞き、物を交換し、立ち去れる',
   await pressIn(page, 'やめる')
   await pressIn(page, '立ち去る')
   await expect(talk).toHaveCount(0)
+})
+test('夜明けに旅支度を見送り、もう一度頼んで大工道具だけを受け取る', async () => {
+  await page.evaluate(() => {
+    window.app.play!.game.state.time = 30
+  })
+  const talk = await visitLiese()
+  const before = (await hero(page)).bag
+  await talk.getByRole('button', { name: '旅支度をしたい' }).focus()
+  // Enter を押し続けても、開いた先の包みを受け取らない。
+  await page.keyboard.down('Enter')
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  expect((await hero(page)).bag).toEqual(before)
+  await expect(talk.locator('.lines')).toContainText('一包みだけ')
+  await expect(talk.getByRole('button', { name: /^狩り/ })).toContainText('匂い袋 ×2・罠・矢 ×4')
+  await expect(talk.getByRole('button', { name: /^大工/ })).toContainText('金槌・板 ×2・釘 ×4')
+  await expect(talk.getByRole('button', { name: /^手当て/ })).toContainText(
+    '包帯 ×2・添え木・薬草の軟膏',
+  )
+  const size = page.viewportSize()!
+  const ui = await page.evaluate(() => window.app.settings.ui)
+  try {
+    const tools = talk.getByRole('button', { name: /^大工/ })
+    await tools.focus()
+    await page.evaluate(() => (window.app.settings.ui = 2))
+    await page.setViewportSize({ width: 800, height: 450 })
+    await expect(talk.locator('.panel')).toBeInViewport({ ratio: 0.99 })
+    // 枠からはみ出した包みは、まず中身だけを見せる。
+    await page.keyboard.press('KeyE')
+    expect((await hero(page)).bag).toEqual(before)
+    await expect(tools).toBeInViewport({ ratio: 0.99 })
+    await page.keyboard.press('ArrowDown')
+    const later = talk.getByRole('button', { name: '今は見送る' })
+    await expect(later).toBeFocused()
+    await expect(later).toBeInViewport({ ratio: 0.99 })
+    await page.keyboard.press('KeyE')
+  } finally {
+    await page.evaluate((v) => (window.app.settings.ui = v), ui)
+    await page.setViewportSize(size)
+  }
+  expect((await hero(page)).bag).toEqual(before)
+  await pressIn(page, '旅支度をしたい')
+  await talk.getByRole('button', { name: /^大工/ }).click()
+  await expect(talk.locator('.lines')).toContainText('壊れた戸')
+  await expect(talk.getByText('旅支度をしたい')).toHaveCount(0)
+  await pressIn(page, '立ち去る')
+  expect((await hero(page)).bag).toEqual([...before, 'hammer*1', 'plank*2', 'nails*4'])
 })
 test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動が止まると消える', async () => {
   const seen = await page.evaluate(async () => {
