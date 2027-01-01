@@ -25,6 +25,7 @@ export type Hole = {
   tall: number
   open: (x: number, y: number) => number
   paint: (x: number, y: number, w: Float32Array) => void
+  wallRange?: (x: number, y: number) => number
   wallAt?: (x: number, y: number) => Wall
 }
 type Cell = { t: number; s: number; z: number; flat: boolean }
@@ -72,7 +73,12 @@ function blade(
   tall: number,
   hue: 0 | 1 | 2 | 3,
 ) {
+  // 株の中心でも生えない升は、周囲9株までの距離を求めずに済む。
+  const roll = chance(i, j, 9000)
+  if (roll > 0.85) return false
   const clump = cloud(x * 0.9, y * 0.9, 12) * 0.7 + cloud(x * 3.1, y * 3.1, 17) * 0.45
+  const density = clamp((clump + thick - 0.95) * 1.7, 0, 0.85)
+  if (roll > density) return false
   // 株の中心ほど高く密に生え、縁は低くまばらになる。
   const u = Math.floor(x / 0.34),
     v = Math.floor(y / 0.34)
@@ -92,8 +98,7 @@ function blade(
       }
     }
   const core = clamp(1 - near / (0.13 + 0.11 * tuft))
-  const odds = clamp((clump + thick - 0.95) * 1.7, 0, 0.85) * (0.16 + 0.84 * core)
-  if (chance(i, j, 9000) > odds) return false
+  if (roll > density * (0.16 + 0.84 * core)) return false
   const h =
     0.03 +
     tall *
@@ -490,7 +495,9 @@ export function turf(
     w = new Float32Array(kinds),
     n = cells + 2
   let tall = 0
-  for (let b = 0, at = 0; b < n; b++)
+  for (let b = 0, at = 0; b < n; b++) {
+    let until = -Infinity,
+      wall = 0
     for (let a = 0; a < n; a++, at++) {
       const i = Math.round(x0 * 24) + a - 1,
         j = Math.round(y0 * 24) + b - 1,
@@ -498,9 +505,20 @@ export function turf(
         y = (j + 0.5) / 24
       let rock = 0
       if (hole) {
-        const d = hole.open(x, y) + (cloud(x * 1.6, y * 1.6, 91) - 0.5) * 0.22
+        // 凹凸は最大0.11 m。切り口の境から十分遠く、壁の材も変わらない範囲はまとめて判定する。
+        const inside = x < until
+        const distance = inside ? 1 : hole.open(x, y)
+        const d =
+          distance > 0.27 || distance < -0.11
+            ? distance
+            : distance + (cloud(x * 1.6, y * 1.6, 91) - 0.5) * 0.22
         if (d > 0) {
-          rock = walls[hole.wallAt?.(x, y) ?? hole.wall]
+          if (!inside) {
+            wall = walls[hole.wallAt?.(x, y) ?? hole.wall]
+            if (distance > 0.27 && hole.wallRange)
+              until = x + Math.min(distance - 0.27, hole.wallRange(x, y)) - 1e-6
+          }
+          rock = wall
           const rough = rock === walls.block || rock === walls.timber ? 0.04 : 0.3
           wallOf[at] = rock
           hue[at] =
@@ -555,6 +573,7 @@ export function turf(
       plain[at] = out.flat ? 1 : 0
       level[at] = out.z
     }
+  }
   for (let b = 0; b < cells; b++)
     for (let a = 0; a < cells; a++) {
       const at = a + 1 + (b + 1) * n,

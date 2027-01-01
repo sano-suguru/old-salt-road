@@ -961,7 +961,10 @@ export class Stage {
         tones(this.wilt),
       )
     }
-    const swapped = backdrop.update(want, s.camera, s.sky.slant, s.seconds)
+    // 最初の背景は地面を揃えてから描き、区画が届くたびに影まで描き直すのを避ける。
+    const pending =
+      s.hidden && !backdrop.view && this.ground.progress(s.camera.x, s.camera.y, 19).left > 0
+    const swapped = !pending && backdrop.update(want, s.camera, s.sky.slant, s.seconds)
     // 暗い間は画面を描かない。残っているのは移る前の場所の絵なので、明けた時に重ねない。
     this.lacking = s.hidden ? s.things.filter((t) => this.lacks(t.part)).length : 0
     if (s.hidden) {

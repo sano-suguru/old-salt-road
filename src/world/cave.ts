@@ -73,6 +73,7 @@ export class Cave implements Hole {
     x: NaN,
     y: NaN,
     d: 0,
+    second: 0,
     z: undefined as number | undefined,
     floor: 'rock' as Soil,
     wall: 'rock' as Wall,
@@ -124,6 +125,7 @@ export class Cave implements Hole {
     const f = this.found
     if (f.x === x && f.y === y) return f
     let best = 1e9,
+      second = 1e9,
       sum = 0,
       z = 0,
       top = -1
@@ -138,9 +140,10 @@ export class Cave implements Hole {
       room: string,
     ) => {
       if (d < best) {
+        second = best
         best = d
         f.wall = wall ?? this.plan.wall
-      }
+      } else if (d < second) second = d
       // 床の高さは、近い空洞どうしをなだらかにつなぐ。
       const near = clamp(blend - d, 0, 1.6)
       if (near > 0) {
@@ -167,7 +170,11 @@ export class Cave implements Hole {
       // 最も近い壁にも床の補間にも届かない通路は、線分まで調べなくてよい。
       // 丸め誤差を見込んで 1 cm 広げる。
       const pad = Math.max(best, blend) + 0.01
-      if (x < l.x0 - pad || x > l.x1 + pad || y < l.y0 - pad || y > l.y1 + pad) continue
+      const bound = Math.max(l.x0 - x, x - l.x1, l.y0 - y, y - l.y1)
+      if (bound > pad) {
+        second = Math.min(second, bound)
+        continue
+      }
       let near = 1e18,
         s = 0
       for (let i = 0; i < l.points.length - 1; i++) {
@@ -187,6 +194,7 @@ export class Cave implements Hole {
     f.x = x
     f.y = y
     f.d = best
+    f.second = second
     f.z = sum ? z / sum : undefined
     return f
   }
@@ -209,6 +217,11 @@ export class Cave implements Hole {
     return z / sum
   }
   open = (x: number, y: number) => this.probe(x, y).d
+  // 1 m進むと各壁までの距離は最大1 m変わる。次の候補との差の半分までは最寄りの壁が変わらない。
+  wallRange = (x: number, y: number) => {
+    const f = this.probe(x, y)
+    return (f.second - f.d) / 2
+  }
   height = (x: number, y: number) => (this.probe(x, y).z ??= this.deep(x, y))
   room = (x: number, y: number) => this.probe(x, y).room
   wallAt = (x: number, y: number) => this.probe(x, y).wall

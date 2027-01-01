@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Cave } from '../src/world/cave.ts'
+import { cells, turf, type Hole } from '../src/world/turf.ts'
 import { regions } from '../src/world/regions/index.ts'
 
 const cell = 0.1
@@ -65,6 +66,57 @@ describe('地下の形', () => {
     expect(cave.wallAt(0, 3.5)).toBe('timber')
     expect(cave.open(10, 10)).toBeGreaterThan(0)
     expect(Number.isFinite(cave.height(10, 10))).toBe(true)
+  })
+  it('壁の材が変わる境や斜めの部屋でも、全画素を調べた時と同じ地面になる', () => {
+    const cave = new Cave(
+      {
+        id: 'walls',
+        name: '地下',
+        region: 'mine',
+        look: 'mine',
+        wall: 'rock',
+        floor: 'earth',
+        chambers: [
+          { x: 0, y: 0, w: 2, d: 3, z: 1, turn: 0.3 },
+          { x: 6, y: 7, w: 4, d: 1, z: 2, wall: 'block', round: true, turn: 0.8 },
+        ],
+        galleries: [
+          {
+            path: [
+              { x: 1, y: 7 },
+              { x: 7, y: 0 },
+            ],
+            wide: 1,
+            z0: 1,
+            z1: 2,
+            wall: 'dirt',
+          },
+        ],
+      },
+      1,
+    )
+    let calls = 0
+    const plot = (hole: Hole) => turf(undefined, 0, 0, () => cave.look, hole)
+    const plain: Hole = {
+      look: cave.look,
+      tall: cave.tall,
+      wall: cave.wall,
+      wallAt: cave.wallAt,
+      paint: cave.paint,
+      open: cave.open,
+    }
+    const expected = plot(plain)
+    const result = plot({
+      ...plain,
+      wallRange: cave.wallRange,
+      open: (x, y) => {
+        calls++
+        return cave.open(x, y)
+      },
+    })
+    expect(calls).toBeLessThan((cells + 2) ** 2)
+    expect(result.tall).toBe(expected.tall)
+    expect(Buffer.compare(result.data, expected.data)).toBe(0)
   })
   it('どの部屋も、体の幅で通れる通路でほかの部屋とつながっている', () => {
     const caves = regions.flatMap((r) => r.caves?.(1) ?? [])
