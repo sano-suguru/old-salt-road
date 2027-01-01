@@ -102,6 +102,15 @@ describe('楔', () => {
     use(g, 'drive', walkTo(g, 'field'))
     expect(recentProgress(g)).toBe('楔を打ち込んだ。残り3本')
   })
+  it('暗転中に時間が過ぎたり倒れた場所から滑ったりしても、倒れた時に見届けた進捗は残る', () => {
+    const g = land()
+    use(g, 'drive', walkTo(g, 'mine'))
+    g.state.time += 0.97
+    die(g, { by: 'bleed' })
+    run(g, 170)
+    g.state.hero.y += 45
+    expect(reload(g).state.hero.progress?.text).toBe('楔は、あと4回で沈む')
+  })
   it('楔から離れた後や時間が経ってからは、打った回数を出さない', () => {
     const g = land()
     use(g, 'drive', walkTo(g, 'mine'))
@@ -114,6 +123,8 @@ describe('楔', () => {
     h.y -= 50
     g.state.time += 2
     expect(recentProgress(g)).toBeUndefined()
+    die(g, { by: 'bleed' })
+    expect(reload(g).state.hero.progress).toBeUndefined()
   })
   it('打ち終えた楔は、もう打てない', () => {
     const g = land()

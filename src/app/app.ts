@@ -4,7 +4,6 @@ import { packNames } from '../art/parts/index.ts'
 import { least } from '../core/math.ts'
 import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
 import { maroon } from '../sim/ashore.ts'
-import { recentProgress } from '../sim/cause.ts'
 import { Game, type News } from '../sim/game.ts'
 import { classes, isSpeaker, newState, type ClassId, type State } from '../sim/state.ts'
 import { begin } from '../sim/step.ts'
@@ -898,7 +897,7 @@ export class App {
     this.hud.root.style.display = 'none'
     this.veil.className = 'veil on instant'
     this.veil.replaceChildren(
-      ...[hero.cause, after ? 'もう、目は覚めない' : recentProgress(game)].flatMap((t) =>
+      ...[hero.cause, after ? 'もう、目は覚めない' : hero.progress?.text].flatMap((t) =>
         t ? [el('p', '', t)] : [],
       ),
     )
