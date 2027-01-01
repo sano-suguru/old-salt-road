@@ -7,11 +7,11 @@ const dark = (v: number) => tint(0x34302f, v, 3)
 const pale = (v: number) => tint(0xc2b9a2, v, 4)
 
 // エルゼの大剣。右手の握りが原点で、切っ先が x の先。刃は y の正の側だけに付く。
-export const cleaverTip = 0.98
+export const cleaverTip = 1.07
 const edge = (x: number) => {
   // 鍔の先で張り出し、中ほどで一段えぐれ、先へ向けて広がってから斜めに落ちる。
-  if (x > 0.72) return 0.13 - (x - 0.72) * 0.75
-  if (x > 0.46) return 0.145 - Math.abs(x - 0.5) * 0.07
+  if (x > 0.81) return 0.13 - (x - 0.81) * 0.75
+  if (x > 0.52) return 0.145 - Math.abs(x - 0.56) * 0.07
   return 0.085 + Math.max(0, x - 0.2) * 0.13
 }
 const spine = (x: number) =>
@@ -22,19 +22,19 @@ export const cleaver = () =>
   once('elsa-cleaver', () => {
     return sculpt(
       grain,
-      [-0.27, -0.16, -0.06],
-      [1.02, 0.17, 0.06],
+      [-0.31, -0.16, -0.06],
+      [1.11, 0.17, 0.06],
       [
         {
-          field: limb(-0.21, 0, 0, 0.05, 0, 0, 0.02),
+          field: limb(-0.25, 0, 0, 0.05, 0, 0, 0.02),
           ink: (x) => tint(0x2c221e, Math.floor((x + 1) * 42) % 2 ? 1.5 : 0.85),
         },
-        { field: ball(-0.225, 0, 0, 0.03), ink: gold(1) },
+        { field: ball(-0.265, 0, 0, 0.03), ink: gold(1) },
         {
           field: blade,
           ink: (x, y, z) => {
             // 生成りの刃と、煤けた黒い峰を、一本の線で分ける。
-            if (y > edge(x) - 0.045 - Math.max(0, x - 0.66) * 0.1) return pale(1.15)
+            if (y > edge(x) - 0.045 - Math.max(0, x - 0.75) * 0.1) return pale(1.15)
             if (x < 0.42) {
               const curl = Math.abs(Math.sin(x * 26) * 0.032 - y + Math.sin(x * 11) * 0.012 - 0.006)
               if (curl < 0.0115 || y < -spine(x) + 0.02) return gold(1.05)

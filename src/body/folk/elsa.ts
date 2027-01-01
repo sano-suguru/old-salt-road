@@ -459,19 +459,20 @@ const outfit: Outfit = {
   tail: () => [],
 }
 // 大剣を地面に突いて休む所。体の左前に立てる。
-const plant: Vec = [0.3, -0.24, 0]
+const plant: Vec = [0.3, -0.15, 0]
 const resting = (s: Subject, m: Puppet) =>
   s.act || s.guard || s.crouch || s.right || s.left || s.dead !== undefined ? 0 : 1 - m.go
 function habit(pose: Pose, s: Subject, m: Puppet) {
   const k = resting(s, m)
   if (!k) return
   // 柄の端。腰の高さは後から足される。
-  const high = 1.2 - (lanky.hip - waistline)
-  pose.hands[0] = blend(pose.hands[0], [plant[0] - 0.02, plant[1] - 0.01, high], k)
-  pose.hands[1] = blend(pose.hands[1], [plant[0] - 0.03, plant[1] + 0.045, high + 0.03], k)
+  const high = 1.355 - (lanky.hip - waistline)
+  pose.hands[0] = blend(pose.hands[0], [plant[0], plant[1] - 0.01, high], k)
+  pose.hands[1] = blend(pose.hands[1], [plant[0], plant[1] + 0.02, high + 0.035], k)
+  pose.grip = [true, true]
   pose.elbows = [
     blend(pose.elbows[0], [-0.5, -1, -0.5], k),
-    blend(pose.elbows[1], [-0.3, 1, -0.5], k),
+    blend(pose.elbows[1], [-0.1, 1, -0.6], k),
   ]
   pose.feet = [
     add(pose.feet[0], [0.03 * k, -0.05 * k, 0]),
