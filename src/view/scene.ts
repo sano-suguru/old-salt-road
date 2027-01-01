@@ -136,6 +136,8 @@ export class Scene {
   // 置く所を決めている間の、建てる物の姿。
   ghost: Built | undefined
   private shown = new Map<string, boolean>()
+  // 喉まで登った這う手と、その高さ。振りほどかれたら床へ落とす。
+  private choke = { id: '', up: 0 }
   // 最後に描いた時のカメラ。画面の上の位置を求めるのに使う。
   camera: Camera = { x: 0, y: 0, z: 0, k: 24, angle: 0 }
   constructor(stage: Stage, carver: Carver) {
@@ -535,17 +537,21 @@ export class Scene {
       if (f.form['hidden'] && !(f.form['hidden'] < 1) && !burrowing(f)) continue
       const s = foeSubject(g, f, p, k, beat, fade)
       // 掴んだ這う手は、脚を登って喉を締める。足元のままでは小さすぎて、何に止められたか分からない。
-      if (chokes(f)) {
+      if (chokes(f)) this.choke = { id: f.id, up: clamp((hero.held!.t + k) / 14) }
+      else if (this.choke.id === f.id) this.choke.up = Math.max(0, this.choke.up - dt * 5)
+      if (this.choke.id === f.id && this.choke.up > 0) {
         const { angle } = this.camera,
-          up = ease(clamp((hero.held!.t + k) / 14)),
+          up = ease(this.choke.up),
           [nx, ny] = [Math.sin(angle), Math.cos(angle)],
           side = sideOf(s.seed)
         // 画面の横から腕を回す。正面からだと腕が胸の前に重なり、服の一部に見える。
         s.x += (h.x + nx * 0.25 - ny * 0.06 * side - s.x) * up
         s.y += (h.y + ny * 0.25 + nx * 0.06 * side - s.y) * up
-        s.z = h.z + 1.36 * up
-        s.facing = side > 0 ? -angle : Math.PI - angle
-        s.form = { ...s.form, held: 1 }
+        s.z += (h.z + 1.36 - s.z) * up
+        if (chokes(f)) {
+          s.facing = side > 0 ? -angle : Math.PI - angle
+          s.form = { ...s.form, held: 1 }
+        }
         // 遠目にも指が分かるように、大きめに描く。
         s.size = (s.size ?? 1) * (1 + 0.25 * up)
         s.gore = 0.5

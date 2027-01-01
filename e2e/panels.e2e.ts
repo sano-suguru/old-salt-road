@@ -127,6 +127,20 @@ test('歩くキーを変えると新しいキーで歩け、開き直しても�
   await resume(page)
   expect(await walk(page, 'KeyK')).toBeGreaterThan(0.6)
 })
+test('這う手に掴まれると、首を絞める手だと分かり、キーの連打で振りほどける', async () => {
+  await page.evaluate(() => {
+    const { game } = window.app.play!,
+      seat = game.site.seats.find((v) => v.kind === 'hand' && !v.layer)!
+    Object.assign(game.state.hero, { layer: 0, x: seat.x + 0.8, y: seat.y, z: seat.z })
+  })
+  const on = page.locator('.prompt .on')
+  await expect(on).toContainText('首を絞める手を振りほどく', { timeout: 20000 })
+  await expect(async () => {
+    await page.keyboard.press('KeyF')
+    await expect(on.filter({ hasText: '振りほどく' })).toHaveCount(0, { timeout: 150 })
+  }).toPass({ timeout: 20000, intervals: [50] })
+  expect(await page.evaluate(() => window.app.play!.game.state.hero.held)).toBeUndefined()
+})
 test('住民に話しかけて話を聞き、物を交換し、立ち去れる', async () => {
   const talk = screen(page, 'talk')
   // リーゼは家の中を歩いているので、離れてしまったらもう一度そばへ寄る。

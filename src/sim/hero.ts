@@ -341,7 +341,8 @@ function burst(g: Game, h: Hero, f: Foe) {
     if (o.act && o.act.t < o.act.beat[0]) delete o.act
   }
   if (foeOf(f.kind).size !== 'human') {
-    f.stagger = foeOf(f.kind).size === 'small' ? 40 : 34
+    // 小さな者は、床でもがいている間に見つけて叩けるようにする。
+    f.stagger = foeOf(f.kind).size === 'small' ? 66 : 34
     f.vx += Math.cos(toward(h, f)) * 4
     f.vy += Math.sin(toward(h, f)) * 4
     delete f.act

@@ -258,7 +258,29 @@ export function hand(out: Volumes, s: Subject, seconds: number, m: Puppet): Draw
     roll: shape.roll + 1.1 * kick,
     pitch: shape.pitch - 0.4 * kick,
   }
-  if (s.stagger) shape.roll += 0.3 * Math.sin(t * 14)
+  // 振りほどかれると仰向けに落ち、指で宙を掻き、肘を曲げ伸ばして起き上がろうとする。
+  const writhe = dead ? 0 : smooth(clamp((s.stagger ?? 0) / 0.45)) * (1 - m.ward)
+  if (writhe > 0) {
+    const heave = Math.sin(t * 9 + s.seed),
+      claw = (i: number) => Math.sin(t * 13 + i * 1.3)
+    shape = morph(
+      shape,
+      {
+        z: 0.06 + 0.03 * Math.max(0, heave),
+        ahead: 0,
+        pitch: -0.25 * heave,
+        roll: Math.PI * 0.93 + 0.35 * Math.sin(t * 5),
+        tips: digits.map(({ tip }, i) => [
+          tip[0] * (0.7 + 0.3 * claw(i)),
+          tip[1],
+          0.2 + 0.05 * claw(i + 2),
+        ]),
+        fore: [-0.85, 0.3 * Math.sin(t * 5), 0.3 + 0.3 * heave],
+        upper: [-0.5, -0.6 * Math.sin(t * 7), -0.45 - 0.4 * heave],
+      },
+      writhe,
+    )
+  }
   const down = dead ? clamp(s.dead! / 0.35) : s.rise !== undefined ? 1 - smooth(clamp(s.rise)) : 0
   if (down > 0) {
     // 掌を上にして裏返り、指が内へ折れて縮む。

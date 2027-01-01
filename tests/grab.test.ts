@@ -71,6 +71,33 @@ describe('振りほどく', () => {
     expect(h.held).toBeUndefined()
     expect(nearest(g, foes)).toBeGreaterThan(5)
   })
+  it('這う手を振りほどくと、2秒は床でもがき、その間にどの職業でも倒せる', () => {
+    for (const cls of classes) {
+      const { g, h, foes } = caught(cls, ['hand'])
+      const f = foes[0]!
+      mash(g)
+      const freed = g.tick
+      run(g, 2 * rate, {}, () => f.stagger <= 0)
+      expect(g.tick - freed, cls).toBe(2 * rate)
+      expect(h.held, cls).toBeUndefined()
+      const other = caught(cls, ['hand'])
+      const prey = other.foes[0]!
+      mash(other.g)
+      const began = other.g.tick
+      run(
+        other.g,
+        2 * rate,
+        (t) => ({
+          attack: t % 20 === 6,
+          aimed: true,
+          aim: Math.atan2(prey.y - other.h.y, prey.x - other.h.x),
+          mx: Math.sign(prey.x - other.h.x) * Number(dist(prey, other.h) > 0.9),
+        }),
+        () => prey.dead !== undefined,
+      )
+      expect(prey.dead, `${cls} ${other.g.tick - began}`).toBeDefined()
+    }
+  })
 })
 describe('走る死者から逃げる', () => {
   it('追いつかれる手前で横へ折れると、転んで距離が開く', () => {
