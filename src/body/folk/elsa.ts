@@ -121,7 +121,8 @@ function hips(b: Form): Volume {
     join(
       0.06,
       ring(b, -0.004),
-      ball(-0.045, 0, -0.085, 0.09, 0.135 * b.hip, 0.085),
+      ball(-0.055, 0.062, -0.085, 0.1, 0.085, 0.095),
+      ball(-0.055, -0.062, -0.085, 0.1, 0.085, 0.095),
       ball(0.03, 0, -0.085, 0.088, 0.085, 0.1),
     ),
     (_x, _y, z) => Math.max(-0.19 - z, z - 0.12),
@@ -297,8 +298,8 @@ function thigh(b: Form): Volume {
   const n = lanky.thigh
   const limbs = join(
     0.04,
-    limb(0, 0, 0, 0.004, 0, -n, 0.08 * (0.5 + 0.5 * b.hip), 0.044),
-    ball(0.006, 0, -0.13, 0.082, 0.08, 0.17),
+    limb(0, 0, 0, 0.004, 0, -n, 0.088 * (0.5 + 0.5 * b.hip), 0.045),
+    ball(0.008, 0, -0.13, 0.094, 0.092, 0.18),
   )
   const band = -n * 0.84
   return sculpt(
@@ -445,7 +446,7 @@ function crown(skull: Field): Layer[] {
 
 const outfit: Outfit = {
   key: 'elsa',
-  form: { shoulder: 0.84, depth: 0.86, waist: 0.9, hip: 1, limb: 0.86 },
+  form: { shoulder: 0.84, depth: 0.86, waist: 0.88, hip: 1.07, limb: 0.86 },
   size: 0.955,
   torso,
   skirt: hips,
