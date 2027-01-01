@@ -95,6 +95,7 @@ async function shot() {
   copyFileSync(file, join(out, name))
   return file
 }
+const notice = 0.5
 async function play(script: string, title: string) {
   const from = count + 1,
     began = seconds,
@@ -123,6 +124,11 @@ async function play(script: string, title: string) {
           },
           word,
         )
+      }
+      // 掴まれた瞬間は相手の手がまだ届いていないので、人が気づくまでの間を置いてから見せる。
+      if (cut) {
+        await pass(page, notice, word)
+        seconds += notice
       }
     } catch (e) {
       bad = `失敗: ${e instanceof Error ? e.message : String(e)}`

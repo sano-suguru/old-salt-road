@@ -46,7 +46,10 @@ function haven(g: Game) {
     const night = nightOf(g.state) + 2
     if (flags[`haven/${id}`] === night) return
     flags[`haven/${id}`] = night
-    g.say(`${liese.met ? 'リーゼ' : '薬師'}「${text}」`)
+    // 姿の見えない階から話す時は、捜す所が分かるようにする。
+    const from =
+      liese.z > hero.z + 1.5 ? '上の階から、' : liese.z < hero.z - 1.5 ? '下の階から、' : ''
+    g.say(`${from}${liese.met ? 'リーゼ' : '薬師'}「${text}」`)
   }
   const inside = after.some((f) => roomAt(f)?.house === house),
     pounded = after.some(
