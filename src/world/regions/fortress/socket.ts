@@ -81,7 +81,7 @@ export function hall(s: Site) {
   const tear = at(tearAt, 10.4)
   s.put('membraneTorn', tear.x, tear.y, { turn: socket.face + tearAt + quarter, size: 0.8 })
   s.post('tear', 'sign', '柱に刻んだ字', s.at(at(1.75, 5.9).x, at(1.75, 5.9).y), {
-    text: '「眼は、横の楔を見られない。首がないからだ。正面を渡るな。後ろの管の下をくぐれ」',
+    text: '「正面にいた者は、みな光に当たり、別の者になった。楔の横にいた私だけが、まだ私だ。眼には首がない。横は向けない」',
     reach: 1.9,
   })
   // 棚の上。ここから天井の丸みが見える。
