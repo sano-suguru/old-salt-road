@@ -390,6 +390,24 @@ function desk() {
 }
 
 describe('鳴らす仕組み', () => {
+  it('鼓動で止まった個体の声と足音を途中で切り、同じ種類の隣の声と火の音は残す', () => {
+    const { sound, run } = desk(),
+      stopped = { ...here, quelled: new Set(['one']) },
+      one = { who: 'walker', source: 'one' },
+      two = { who: 'walker', source: 'two' }
+    run(1 / 30, () => [
+      cue('step', one),
+      cue('moan', { ...one, id: 'voice' }),
+      cue('moan', two),
+      cue('fire', { id: 'hearth' }),
+    ])
+    expect(sound.playing).toBe(4)
+    run(1 / 30, () => [cue('growl', one)], stopped)
+    expect(sound.playing).toBe(2)
+    expect(sound.captions().map((l) => l.text)).not.toContain('喉の奥の唸り声')
+    run(1 / 30, () => [cue('step', one)])
+    expect(sound.playing).toBe(3)
+  })
   it('同時に鳴る数を抑え、混み合っても危険な音を残す', () => {
     const { sound, run } = desk()
     const kinds = Object.keys(creatures)

@@ -9,6 +9,7 @@ import type { Seat } from '../../world/site.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
 import { follow } from '../tracks.ts'
+import { quellLeft } from '../quell.ts'
 import { lay } from '../lay.ts'
 import { fell, hurtFoe, ignite } from '../strike.ts'
 import { ceiling } from './ceiling.ts'
@@ -161,6 +162,7 @@ function settleDown(g: Game, f: Foe) {
 export function think(g: Game) {
   const { state } = g,
     watching = vigil(g)
+  let nearest: Foe | undefined
   g.router.spent = 0
   g.shown = exposure(g)
   // 途中で敵が増減するので、写しを回す。
@@ -188,6 +190,13 @@ export function think(g: Game) {
     f.poise = Math.max(0, f.poise - (d.poise * 0.22) / rate)
     if (f.form['pain']) f.form['pain'] *= 0.9
     const v = sense(g, f, d)
+    // 一斉に動き出すときは、最も近い一人の息だけを聞かせる。
+    if (
+      f.form['quelled'] === g.tick &&
+      quellLeft(f, g.tick - 1) &&
+      (!nearest || dist(f, state.hero) < dist(nearest, state.hero))
+    )
+      nearest = f
     delete f.form['heed']
     // 天井でよろめいた者は、手を離して落ちる。
     if (f.stagger > 0 && !f.form['up']) {
@@ -235,9 +244,11 @@ export function think(g: Game) {
         bang(g, f, d)
     }
     if (f.kind === 'bowel') giants.writhe(g, f)
-    if (d.size === 'human' && isDead(f.kind)) tread(g, f)
+    if (d.size === 'human' && isDead(f.kind) && !quellLeft(f, g.tick)) tread(g, f)
     follow(g, f)
   }
+  if (nearest && !nearest.form['heed'])
+    g.sound('breath', nearest, 0, { who: nearest.kind, far: 10, vary: trait(nearest.seed, 3) })
   part(g)
   runBand(g)
 }

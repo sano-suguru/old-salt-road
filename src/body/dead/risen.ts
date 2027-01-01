@@ -24,6 +24,7 @@ import {
   shamble,
   spent,
   stiffen,
+  stir,
   type Drive,
   type Way,
 } from './gait.ts'
@@ -125,6 +126,7 @@ export function husk(out: Volumes, s: Subject, m: Puppet, look: Husk, seconds: n
       pose = stiffen(pose, d, smooth(clamp((s.beat - 0.35) / 0.4)))
     jolt(pose, s, m, look.firm)
   }
+  if (s.quell !== undefined) pose = stir(pose, s.quell, s.seed)
   if (look.grip) pose.grip = [...look.grip]
   const root = frame(s.x, s.y, s.z, heading, 0, 0, size)
   const lost = look.lost ? [...look.lost, ...(s.lost ?? [])] : s.lost

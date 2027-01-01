@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest'
+import { Cast, Volumes } from '../src/body/index.ts'
+import { foeSubject } from '../src/view/poses.ts'
+import { pressure } from '../src/view/shows.ts'
 import { bosses, foes, isDead } from '../src/sim/data/foes.ts'
 import { keysOf } from '../src/core/keys.ts'
 import { quell } from '../src/sim/quell.ts'
@@ -81,4 +84,66 @@ it('心臓を止めた後は、何も返ってこない', () => {
   beat(g, rate)
   expect(g.state.quell).toBeUndefined()
   expect(g.state.hero.vein).toBeLessThanOrEqual(old)
+})
+
+it('鼓動で止まった死者にだけ足音と群れの声がなくなり、動き出すときに近い一人の息が戻る', () => {
+  const g = arena(),
+    near = put(g, 'walker', 4, 0, hunting(g)),
+    back = put(g, 'walker', -5, 0, hunting(g)),
+    seen = new Map([[near.id, true]]),
+    hear = () => pressure(g, seen)
+  expect(hear().chased).toBe(1)
+  beat(g)
+  const end = near.form['quelled']!
+  expect(end - g.state.quell!.t).toBe(4 * rate)
+  expect(hear()).toEqual({ chased: 0, crowd: 0, quelled: new Set([near.id, back.id]) })
+  // 止まる直前の一歩の途中でも、惰性で足音を出さない。
+  near.trod = { x: near.x + 1, y: near.y }
+  const silent = run(g, end - g.tick - 1).cues
+  expect(silent.filter((c) => c.who === 'walker')).toEqual([])
+  const opening = run(g, 1).cues
+  expect(opening.filter((c) => c.name === 'breath').map((c) => c.source)).toEqual([near.id])
+  expect(opening.some((c) => c.name === 'step' && c.source === near.id)).toBe(true)
+  expect(hear()).toEqual({ chased: 1, crowd: 1 / 14 })
+})
+it('火のついた死者や殴られた死者は、他の死者より先に追跡音と動きが戻る', () => {
+  const g = arena(),
+    hit = put(g, 'walker', 4, 0, hunting(g)),
+    lit = put(g, 'walker', 4, 2, hunting(g)),
+    still = put(g, 'walker', 4, -2, hunting(g)),
+    seen = new Map([hit, lit, still].map((f) => [f.id, true]))
+  beat(g)
+  lit.burning = 30
+  hurtFoe(g, hit, { harm: 4, weight: 0.5, how: 'slash', from: 0, by: 'hero' })
+  expect(pressure(g, seen)).toEqual({ chased: 1, crowd: 2 / 14, quelled: new Set([still.id]) })
+  for (const f of [hit, lit])
+    expect(foeSubject(g, f, { ...f, aloft: 0 }, 1, 0, 1).quell).toBeUndefined()
+  expect(g.cues.find((c) => c.name === 'hurt')?.source).toBe(hit.id)
+  run(g, 1)
+  expect(pressure(g, seen).quelled).toEqual(new Set([still.id]))
+  run(g, 30)
+  expect(pressure(g, seen).quelled).toEqual(new Set([still.id, lit.id]))
+})
+it.each(keysOf(foes).filter(isDead))('%s は足を止め、解ける間際だけ手と首が動く', (kind) => {
+  const g = arena(),
+    f = put(g, kind, 4, 0, { form: { fixed: 1 } }),
+    cast = new Cast()
+  const draw = () => {
+    const s = foeSubject(g, f, { ...f, aloft: 0 }, 1, 0, 1)
+    return cast.draw(new Volumes(), s, g.tick / rate)
+  }
+  draw()
+  beat(g)
+  const frozen = draw(),
+    end = f.form['quelled']!
+  run(g, end - g.tick - rate)
+  expect(draw()).toEqual(frozen)
+  run(g, rate - 4)
+  const warning = draw()
+  expect(warning.head).not.toEqual(frozen.head)
+  expect(warning.hands).not.toEqual(frozen.hands)
+  expect(warning.feet).toEqual(frozen.feet)
+  expect(warning.chest).toEqual(frozen.chest)
+  run(g, 4)
+  expect(draw().head).not.toEqual(warning.head)
 })

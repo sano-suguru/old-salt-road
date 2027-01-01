@@ -133,6 +133,13 @@ export class Sound {
   frame(h: Hearing, cues: readonly Cue[], dt: number) {
     if (!h.paused) this.#log.tick(dt)
     if (h.day > 0.55) this.#rested = true
+    const { quelled } = h
+    if (quelled) {
+      const moving = (cue: Cue) => !cue.source || !quelled.has(cue.source)
+      for (const [id, held] of this.#held) if (!moving(held.cue)) this.#held.delete(id)
+      for (const voice of this.#voices) if (!moving(voice.cue)) this.#end(voice, 0.025)
+      cues = cues.filter(moving)
+    }
     const found = cues.map((cue) => {
       const made = recipe(cue)
       const at = locate(h, cue, made.reach)

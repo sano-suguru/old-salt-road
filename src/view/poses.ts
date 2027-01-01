@@ -7,6 +7,7 @@ import type { Passer } from '../sim/elsa.ts'
 import type { Game } from '../sim/game.ts'
 import { count } from '../sim/bag.ts'
 import { broken } from '../sim/hurt.ts'
+import { quellLeft } from '../sim/quell.ts'
 import { pulse } from '../sim/foes/move.ts'
 import { dry } from '../world/land.ts'
 import { rate, stageOf, type Act as Doing, type Foe, type Folk, type Stack } from '../sim/state.ts'
@@ -186,6 +187,11 @@ export function foeSubject(
     fade,
     size: 1,
   }
+  const left = quellLeft(f, g.tick)
+  if (left) {
+    s.quell = (left + 1 - k) / rate
+    s.beat = 1
+  }
   if (f.kind === 'deserter') bandLook(s, f, form)
   else if (who) form['risen'] = 1
   if (f.form['own'] && f.stock?.length) form['keys'] = 1
@@ -201,7 +207,8 @@ export function foeSubject(
     const a = f.kind === 'deserter' ? bandAct(s, actOf(f.act, k)) : actOf(f.act, k)
     if (a) s.act = a
   }
-  if (f.hurt && g.tick - f.hurt < 45 && !f.form['turned']) s.hurt = (g.tick - f.hurt - 1 + k) / rate
+  if (!left && f.hurt && g.tick - f.hurt < 45 && !f.form['turned'])
+    s.hurt = (g.tick - f.hurt - 1 + k) / rate
   // 転んだ者は、伏せてから起き上がる。
   if (f.form['fallen'] && f.stagger > 0 && f.dead === undefined && d.size === 'human')
     s.rise = clamp(1 - (f.stagger - k) / 38)

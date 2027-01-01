@@ -8,6 +8,11 @@ import { rate, type Foe, type Hero } from './state.ts'
 
 // 地面に手を当てて鼓動を打ち、近くの死者を止める。逃げるか、最初の一撃を選ぶための隙を作る。
 export const quell = { far: 7, long: 4 * rate, vein: 6 } as const
+// 起き上がる途中やよろめいている間は、期限が残っていてもまだ止まっていない。
+export const quellLeft = (f: Foe, tick: number) =>
+  f.form['heed'] && !f.burning && f.dead === undefined
+    ? Math.max(0, (f.form['quelled'] ?? 0) - tick)
+    : 0
 export function kneel(g: Game) {
   const h = g.state.hero,
     why =

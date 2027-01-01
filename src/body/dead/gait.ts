@@ -1,7 +1,7 @@
-import { clamp, mix, TAU } from '../../core/math.ts'
+import { clamp, ease, mix, smooth, TAU } from '../../core/math.ts'
 import { trait } from '../../core/rng.ts'
 import { between, type Pair, type Pose } from '../core/figure.ts'
-import { blend, type Vec } from '../core/rig.ts'
+import { add, blend, type Vec } from '../core/rig.ts'
 import { stride } from '../motion/step.ts'
 
 // 死者の歩き方と走り方。足と手は進む向きを基準に置く。体の寸法は腰の高さ hip だけに頼る。
@@ -544,7 +544,6 @@ export function laid(seed: number): Pose {
     knees: side ? both([0.7, -1, 0.1], [0.7, -1, 0.1]) : mirror(0, 1, 0.25),
   }
 }
-const smooth = (v: number) => v * v * (3 - 2 * v)
 // 起き上がる。手足を突いて腰から先に吊り上がり、頭は最後まで逆さに垂れる。e は0〜1。
 export function risingUp(m: Drive, e: number, to: Pose): Pose {
   const s = shiver(m.t, 5) * 0.025
@@ -560,8 +559,8 @@ export function risingUp(m: Drive, e: number, to: Pose): Pose {
     lock: 0,
   }
   return e < 0.5
-    ? between(laid(m.seed), arch, smooth(e / 0.5))
-    : between(arch, to, smooth(clamp((e - 0.55) / 0.45)))
+    ? between(laid(m.seed), arch, ease(e / 0.5))
+    : between(arch, to, ease(clamp((e - 0.55) / 0.45)))
 }
 // 掴む動き。wind でのけぞって胸と口を開き、fall で体ごと落ちてくる。
 export function seize(p: Pose, m: Drive, wind: number, fall: number): Pose {
@@ -637,6 +636,23 @@ export function stiffen(p: Pose, m: Drive, k: number): Pose {
     },
     k,
   )
+}
+// 地面に打った鼓動が解ける直前。手が一度跳ね、首がかくりと戻る。足はその場に残す。
+export function stir(p: Pose, left: number, seed: number): Pose {
+  const t = 0.82 - left - 0.12 * trait(seed, 4)
+  if (t <= 0) return p
+  const side = seed % 2 ? 1 : -1,
+    jerk = smooth(0, 0.08, t) * smooth(0.25, 0.1, t),
+    turn = smooth(0.31, 0.42, t) - 0.3 * smooth(0.45, 0.54, t) + 0.4 * smooth(0.58, 0.68, t),
+    lift = 0.12 * jerk + 0.08 * turn
+  return {
+    ...p,
+    neck: add(p.neck, [0.44 * turn, 0.29 * turn * side, 0]),
+    hands: both(
+      add(p.hands[0], [0.09 * turn, -0.04 * jerk, side < 0 ? lift : lift * 0.45]),
+      add(p.hands[1], [0.09 * turn, 0.04 * jerk, side > 0 ? lift : lift * 0.45]),
+    ),
+  }
 }
 // 音を聞いて立ち止まる。震えも仕事も止み、背が伸び、顔だけが上がる。
 export function hark(p: Pose, m: Drive): Pose {

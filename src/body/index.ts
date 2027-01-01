@@ -76,7 +76,8 @@ export class Cast {
     }
     const body = bodies[s.kind]
     if (!body) throw new Error(`体の種類 ${s.kind} がない`)
-    return body.draw(out, s, seconds, m)
+    // 歩みの途中で時間を止める。息遣いや仕事の繰り返しも同じ姿勢に留める。
+    return body.draw(out, s, s.quell === undefined ? seconds : m.time, m)
   }
   // いなくなった者の記憶を捨てる。
   forget(id: string) {

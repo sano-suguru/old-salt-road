@@ -3,6 +3,7 @@ import { assemble, between, type Build, type Placed, type Pose } from '../../cor
 import { advance, change, ease, gaze, type Puppet } from '../../core/puppet.ts'
 import { add, frame, type Frame } from '../../core/rig.ts'
 import type { Dress, Volumes } from '../../core/volume.ts'
+import { stir } from '../../dead/gait.ts'
 import { drawn, type Drawn } from '../../motion/human.ts'
 import type { Subject } from '../../subject.ts'
 import { phased, play, type Key } from './pose.ts'
@@ -88,6 +89,7 @@ export function brute(
     b.adjust?.(pose)
     m.last = pose
   }
+  if (s.quell !== undefined) pose = stir(pose, s.quell, s.seed)
   const dress = dressed(b.dress, s)
   const root = frame(s.x, s.y, s.z, m.angle, 0, 0, b.size)
   const p = assemble(out, b.build, dress, root, pose, m.bobs, m.dt, b.lost, b.long)

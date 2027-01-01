@@ -14,6 +14,8 @@ export type Cue = {
   boards?: number
   // 声の持ち主の種類（敵や住民の名）。
   who?: string
+  // 声や足音を出した敵の個体。鳴っている途中で動きが止まることがある。
+  source?: string
   // 音の高さや形の個体差（0〜1）。
   vary?: number
   // 途切れずに鳴る音の持ち主。同じ id を続けて出している間だけ鳴る。
@@ -155,6 +157,8 @@ export type Hearing = {
   // 追われている度合い、神の血の影響の段階、体力の割合。
   chased: number
   vein: number
+  // 鼓動で止まった死者。背後にいる者も含む。
+  quelled?: ReadonlySet<string>
   // 虫の群れに包まれている度合い（0〜1）。ほかの音をこもらせる。
   swarm?: number
   health: number
