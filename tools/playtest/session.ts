@@ -1,6 +1,7 @@
 import { chromium, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import type { App } from '../../src/app/app.ts'
+import { actions } from '../../src/app/settings.ts'
 import type { State } from '../../src/sim/state.ts'
 import { view, type Step } from './command.ts'
 
@@ -9,7 +10,19 @@ declare global {
     app: App
   }
 }
-export type Spot = { place: string; x: number; y: number; hp: number; held: boolean; done: boolean }
+export type Spot = {
+  place: string
+  x: number
+  y: number
+  // 歩こうとしている速さ。壁に当たっても変わらない。
+  vx: number
+  vy: number
+  hp: number
+  held: boolean
+  // 歩くキーを押せば動ける。
+  able: boolean
+  done: boolean
+}
 
 // ゲームの時計を止めておき、命令の分だけ進める。描画は省かない。
 // 省くと、場所を移った後も前の場所の絵が残り、担当が違う景色を見て遊んでしまう。
@@ -85,22 +98,22 @@ export async function pass(page: Page, seconds: number, onword?: () => Promise<v
 // 画面の中の動きは実時間で進むので、途中の姿を撮らないように終わらせる。
 export const shoot = (page: Page) => page.screenshot({ animations: 'disabled' })
 
-// 押している間は、一定の間隔で onlook を呼ぶ。true を返したら、そこでやめる。
+// 押している間は、一定の間隔で onlook を呼ぶ。film は途中の画像を撮る時。true を返したら、そこでやめる。
 export async function act(
   page: Page,
   step: Step,
-  onlook: (seconds: number, last: boolean) => Promise<boolean>,
+  onlook: (seconds: number, film: boolean) => Promise<boolean>,
   onword?: () => Promise<void>,
 ) {
   const tap = 0.1,
-    gap = 1.5
+    films = 3
   const run = async (seconds: number) => {
-    for (let left = seconds; left > 1e-6; left -= gap) {
-      const s = Math.min(gap, left)
+    for (let left = seconds, k = 1; left > 1e-6; left -= glance, k++) {
+      const s = Math.min(glance, left)
       // oxlint-disable-next-line no-await-in-loop -- 順に進める。
       await pass(page, s, onword)
       // oxlint-disable-next-line no-await-in-loop -- 途中の画像は、その時点で撮る。
-      if (await onlook(s, left <= gap)) return
+      if (await onlook(s, k % films === 0 && left > glance + 1e-6)) return
     }
   }
   const held = async (codes: string[], seconds: number) => {
@@ -133,18 +146,40 @@ export async function act(
   return run(tap)
 }
 
-// 担当には見せず、振り返りのために記録する。
+// 様子を見る間隔の秒数。
+export const glance = 0.5
+const walks = new Set<string>((['up', 'down', 'left', 'right'] as const).map((a) => actions[a][1]))
+// 壁や家具に当たり、歩くキーを押した向きへほとんど進んでいない。壁沿いに横へ流された時も含む。
+export const blocked = (step: Step, seconds: number, was?: Spot, now?: Spot) => {
+  if (step.do !== 'hold' || !step.codes.some((c) => walks.has(c))) return false
+  if (seconds < glance - 1e-6 || !was?.able || !now?.able || was.place !== now.place) return false
+  const along = (now.x - was.x) * now.vx + (now.y - was.y) * now.vy
+  return along <= 0.4 * seconds * (now.vx ** 2 + now.vy ** 2)
+}
+
+// 担当には見せず、中断の判断と振り返りの記録に使う。
 export const spot = (page: Page, until?: string): Promise<Spot | undefined> =>
   page.evaluate((flag) => {
-    const game = window.app.play?.game
-    if (!game) return undefined
-    const { hero } = game.state
+    const { play } = window.app
+    if (!play) return undefined
+    const { game } = play,
+      { hero } = game.state
     return {
       place: game.site.survey.caves[hero.layer - 1]?.plan.name ?? '地上',
-      x: Math.round(hero.x),
-      y: Math.round(hero.y),
+      x: hero.x,
+      y: hero.y,
+      vx: hero.vx,
+      vy: hero.vy,
       hp: hero.dead === undefined ? Math.round(hero.hp) : 0,
       held: !!hero.held,
+      able:
+        !play.paused &&
+        hero.dead === undefined &&
+        !hero.held &&
+        !hero.act &&
+        !hero.task &&
+        !hero.boat &&
+        hero.stagger <= 0,
       done: !!flag && !!game.flag(flag),
     }
   }, until)
