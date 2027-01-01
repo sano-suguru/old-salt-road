@@ -159,7 +159,7 @@ export function talkPanel(
           asks.append(
             button('旅支度を選ぶ（一包み）', () => {
               v.packing = true
-              redraw()
+              redraw('first')
             }),
           )
         continue
