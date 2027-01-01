@@ -52,6 +52,16 @@ const ribbed: Ink = (x, y, z) =>
     (Math.sin(Math.atan2(y, x) * 11) > -0.35 ? 1.12 : 0.74) + (mottle(x, y, z, 7, 3) - 0.5) * 0.1,
   )
 
+// 編み地の下の端。股から腰のくびれまで、前はまっすぐ、後ろは尻に沿って丸く切り上げる。
+// 胴と腰の部品で線がつながるよう、同じ式を使う。z は腰の関節からの高さ。
+const knit: (up: number) => Ink = (up) => (x, y, z, d) => {
+  const t = Math.min(1, Math.max(0, (z + up + 0.17) / 0.3))
+  const half = x > 0 ? 0.03 + 0.085 * t : 0.03 + 0.085 * t ** 0.75
+  const over = Math.abs(y) - half
+  if (t < 1 && over > 0) return flesh(x, y, z, d)
+  return t < 1 && over > -0.014 ? ivory(0.7) : ribbed(x, y, z, d)
+}
+
 function torso(b: Form): Volume {
   const body = figure(b)
   const strap = within(swell(body, 0.024), (x, y, z) =>
@@ -76,7 +86,7 @@ function torso(b: Form): Volume {
         field: body,
         // 体をひねるとケープの下から肩が覗くため、隠れる所は布と同じ色にする。
         ink: (x, y, z, d) =>
-          z > 0.2 && Math.abs(y) > gap(z) + 0.03 ? brick(0.85) : ribbed(x, y, z, d),
+          z > 0.2 && Math.abs(y) > gap(z) + 0.03 ? brick(0.85) : knit(bones.waist)(x, y, z, d),
       },
       { field: strap, ink: black(1.3) },
       ...brooches,
@@ -91,9 +101,6 @@ const ring = (b: Form, grow: number) =>
     [0.03, 0.1 + grow, 0.132 * b.hip + grow],
     [0.12, 0.09 * b.depth + grow, 0.114 * b.waist + grow],
   ])
-// 脚の付け根の線。前は腰骨の上まで斜めに切り上げ、後ろは浅くする。
-const cut = (x: number, y: number) =>
-  -0.17 + Math.max(0, Math.abs(y) - (x > 0 ? 0.03 : 0.07)) * (x > 0 ? 2 : 2.3)
 // 腰の右へ下がる細い革帯。
 const slung = (y: number) => 0.03 - y * 0.34
 function hips(b: Form): Volume {
@@ -108,7 +115,7 @@ function hips(b: Form): Volume {
     [
       {
         field: base,
-        ink: (x, y, z, d) => (z > cut(x, y) ? ribbed(x, y, z, d) : flesh(x, y, z, d)),
+        ink: knit(0),
       },
       {
         field: within(ring(b, 0.032), (_x, y, z) => Math.abs(z - slung(y)) - 0.018),
