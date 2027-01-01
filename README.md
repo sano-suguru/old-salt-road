@@ -27,4 +27,6 @@ pnpm test:e2e
 
 画面を撮るには、ブラウザで場面を選ぶ `pnpm studio` か、`pnpm shot` を使います。紹介動画は `pnpm trailer` で作ります。`pnpm shot --help` と `pnpm trailer --help` で使い方を表示します。
 
+撮影結果を変更前後で見比べるには `node scripts/compare.ts --help`、開発からマージ後のCI成功までにかかった時間を調べるには `node scripts/lead.ts --help` で手順を確認できます。
+
 設計で守ることは [docs/design.md](docs/design.md) にあります。
