@@ -15,7 +15,7 @@ import type { Aim, Controls } from './controls.ts'
 import { keyOf, Order } from './order.ts'
 import type { Settings } from './settings.ts'
 
-// 一つの世界を進め、映す。1コマの間に進めるのは3 tick までとし、遅れをまとめて取り戻さない。
+// 普段の操作は、描画が遅れても一度に3 tickまで進める。
 const most = 3
 export class Play {
   readonly game: Game
@@ -177,7 +177,11 @@ export class Play {
       controls.take(0, { angle: 0, far: 1, height: 0 }, false)
       return
     }
-    this.late = Math.min(this.late + dt * rate, most)
+    // 通路を使い始めた後は、移動が終わるまでの分だけ描画の遅れを取り戻す。
+    const { task } = game.state.hero
+    const pass = !this.freeze && task?.act === 'pass' ? task : undefined
+    const limit = pass ? clamp(pass.need - pass.t, 1, rate / 3) : most
+    this.late = Math.min(this.late + dt * rate, limit)
     while (this.late >= 1) {
       this.late--
       if (this.freeze > 0) {
@@ -220,6 +224,11 @@ export class Play {
         this.picked = false
       }
       if (this.list.length > 1) this.hud.ask(this.game, 'choose')
+      // 掴まれた場合も、残り時間を次の操作に持ち越さない。
+      if (pass && hero.task !== pass) {
+        this.late = 0
+        break
+      }
       if (this.paused) break
     }
   }

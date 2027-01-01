@@ -147,6 +147,8 @@ export class Scene {
     this.named = new Set(g.site.items.flatMap((i) => (i.when ? namesIn(i.when) : [])))
     this.flags = this.switches(g)
     this.stage.quarry.state(g.state.levels, this.flags.split(','))
+    const { hero } = g.state
+    this.stage.prepare(hero.x, hero.y, hero.layer, true)
     this.levels = { ...g.state.levels }
     this.sight.forget()
     this.effects.clear()

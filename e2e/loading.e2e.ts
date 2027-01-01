@@ -56,6 +56,23 @@ test('開始と再開では島を映し、通路では楔だけで待ち、操�
     timeout: 60000,
   })
   await expect(loading).toBeHidden({ timeout: 60000 })
+  await expect(page.getByText('外へ出る').first()).toBeVisible({ timeout: 60000 })
+  // 帰りは描画が1秒ごとでも、通路の途中だけ遅れを取り戻し、着いた瞬間に止まる。
+  const ticks = await page.evaluate(() => {
+    const play = window.app.play!
+    const { game } = play
+    const start = game.tick
+    play.use()
+    play.advance(1)
+    const first = game.tick - start
+    const task = game.state.hero.task
+    play.advance(1)
+    return { first, need: task?.need, total: game.tick - start, layer: game.state.hero.layer }
+  })
+  expect(ticks.first).toBe(3)
+  expect(ticks.total).toBe(ticks.need)
+  expect(ticks.layer).toBe(0)
+  await expect(loading).toBeHidden({ timeout: 60000 })
   await leave(page)
   await resume(page)
   await expect(loading).toBeHidden()
