@@ -1,29 +1,29 @@
-import crypto from 'node:crypto'
-import fs from 'node:fs'
-import path from 'node:path'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { files, fingerprint } from './director/cache.ts'
 
-const root = path.resolve(import.meta.dirname, '..')
-// 元になるファイルと出力が前と同じなら、作り直しを省く。
-export function stale(name: string, sources: readonly string[], outputs: readonly string[]) {
-  const h = crypto.createHash('sha1')
-  const walk = (f: string): void => {
-    const at = path.join(root, f)
-    if (fs.statSync(at).isDirectory())
-      for (const v of fs.readdirSync(at).toSorted()) walk(path.join(f, v))
-    else h.update(f).update(fs.readFileSync(at))
-  }
-  for (const s of sources) walk(s)
-  const sum = h.digest('hex'),
-    file = path.join(root, 'node_modules/.cache', name)
-  const same =
-    outputs.every((o) => fs.existsSync(path.join(root, o))) &&
-    fs.existsSync(file) &&
-    fs.readFileSync(file, 'utf8') === sum
+const root = resolve(import.meta.dirname, '..')
+const expand = (file: string) => (statSync(file).isDirectory() ? files(file) : [file])
+
+export function generated(stamp: string, source: string, outputs: readonly string[]) {
+  const digest = () => source + fingerprint(outputs.flatMap(expand))
   return {
-    same,
+    same:
+      existsSync(stamp) &&
+      outputs.every((f) => existsSync(f)) &&
+      readFileSync(stamp, 'utf8') === digest(),
     done() {
-      fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, sum)
+      mkdirSync(dirname(stamp), { recursive: true })
+      writeFileSync(stamp, digest())
     },
   }
+}
+
+export function stale(name: string, sources: readonly string[], outputs: readonly string[]) {
+  const at = (f: string) => join(root, f)
+  return generated(
+    join(root, 'packs.stamp', name),
+    fingerprint([...sources, 'src/core', 'tools/png.ts'].map(at).flatMap(expand)),
+    outputs.map(at),
+  )
 }

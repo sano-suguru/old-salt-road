@@ -14,14 +14,7 @@ public/packs へ、結末の絵 endStop.png・endGuard.png を描く。`)
 
 const job = stale(
   'endings',
-  [
-    'tools/endings.ts',
-    'tools/sculpt.ts',
-    'src/world/chart.ts',
-    'src/world/land.ts',
-    'src/world/survey.ts',
-    'src/world/regions',
-  ],
+  ['tools/endings.ts', 'tools/sculpt.ts', 'src/world', 'src/art', 'src/sim/data/items.ts'],
   ['public/packs/endStop.png', 'public/packs/endGuard.png'],
 )
 if (job.same) process.exit()

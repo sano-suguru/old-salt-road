@@ -6,6 +6,8 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
 export default defineConfig({
   workers: 1,
+  forbidOnly: !!process.env.CI,
+  reporter: [['list'], ['./e2e/shard.ts']],
   timeout: 180000,
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',

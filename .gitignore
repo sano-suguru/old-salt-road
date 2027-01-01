@@ -11,5 +11,5 @@ test-results/
 playwright-report/
 .claude/settings.local.json
 public/packs/
-public/packs.stamp
+packs.stamp
 .vitest
