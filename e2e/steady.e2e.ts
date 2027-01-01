@@ -88,7 +88,7 @@ test('ゆっくり動いても、地面と物の画素がちらつかない', as
   await ready(page)
   const off = await drift(page)
   expect(off).toHaveLength(19)
-  expect(Math.max(...off)).toBeLessThan(0.5)
+  expect(Math.max(...off)).toBeLessThan(0.1)
 })
 
 test('壁の裏では家を透かし、家に付いた石段の横では透かさない', async ({ page }) => {
