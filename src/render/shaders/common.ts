@@ -85,10 +85,6 @@ float opening(vec3 p,vec3 v){
  return min(room,last);
 }
 `
-// 参照先を定数にして、影を調べる画素ごとに配列の添字を計算しない。
-const samples = (tap: (i: number) => string) =>
-  Array.from({ length: 8 }, (_, i) => tap(i)).join('\n ')
-
 // 日影と天井。周囲8点の平均で縁を柔らかくし、戸口や窓のそばから奥へ少しずつ暗くする。
 export const shading = `
 uniform sampler2D sunDepth;
@@ -96,19 +92,27 @@ uniform sampler2D skyDepth;
 uniform vec4 sunAt;
 uniform vec2 skyAt;
 uniform int under;
-// 縮尺も定数にすると、図の中心の .5 とずらす幅が先に足され、境目で隣の画素を拾う。
-uniform float perMetre;
 const vec2 ring[8]=vec2[8](vec2(.35,.1),vec2(-.2,.45),vec2(-.7,-.2),vec2(.15,-.8),vec2(1.05,.55),vec2(-.6,1.1),vec2(-1.35,-.55),vec2(.75,-1.3));
+vec2 sampleLayer(vec2 d,vec2 at,vec2 up,float bias,float level){
+ return vec2(
+  texture(sunDepth,at+d*.2/${mapMetres}.).r+bias/${tallest}.<level?1.:0.,
+  texture(skyDepth,up+d*1.25/${mapMetres}.).r+.55/${tallest}.<level?1.:0.);
+}
 float layers(vec3 world,vec3 normal,float bias){
  if(under>0)return 128./255.;
  vec3 p=world+normal*.06;
  float level=.5-p.z/${tallest}.;
  vec2 at=((p.xy-sunAt.zw*p.z)*${mapScale}-sunAt.xy)/${mapSide}.+.5;
- float shade=0.;
- ${samples((i) => `shade+=texture(sunDepth,at+ring[${i}]*.2*perMetre).r+bias/${tallest}.<level?1.:0.;`)}
  vec2 up=(p.xy*${mapScale}-skyAt)/${mapSide}.+.5;
- float cover=0.;
- ${samples((i) => `cover+=texture(skyDepth,up+ring[${i}]*1.25*perMetre).r+.55/${tallest}.<level?1.:0.;`)}
+ // 4点ずつなら添字を固定できる。8点を一度に展開すると、環境によって丸めが変わり、影の境で隣の画素を拾う。
+ vec2 total=vec2(0.);
+ for(int i=0;i<2;i++){
+  total+=sampleLayer(i==0?ring[0]:ring[4],at,up,bias,level);
+  total+=sampleLayer(i==0?ring[1]:ring[5],at,up,bias,level);
+  total+=sampleLayer(i==0?ring[2]:ring[6],at,up,bias,level);
+  total+=sampleLayer(i==0?ring[3]:ring[7],at,up,bias,level);
+ }
+ float shade=total.x,cover=total.y;
  return (1.+floor(shade*7./8.+.5)+8.*floor(cover*15./8.+.5))/255.;
 }
 `

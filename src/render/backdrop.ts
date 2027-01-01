@@ -684,7 +684,6 @@ export class Backdrop {
     this.sky.bind()
     gl.uniform4f(p.at('sunAt'), this.sun.at.x, this.sun.at.y, ...this.sun.slant)
     gl.uniform2f(p.at('skyAt'), this.sky.at.x, this.sky.at.y)
-    gl.uniform1f(p.at('perMetre'), 1 / mapMetres)
     gl.uniform1i(p.at('under'), layer)
   }
   // 物の周りを描き直す。
