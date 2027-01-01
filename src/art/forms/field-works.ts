@@ -491,14 +491,18 @@ export const dugSoil: Part = {
       0.45 + 0.29 * dirt - 3 * groove,
       1,
     )
+    // 手前の土手からも、掘る手の先で布が折れ返っているのが見える。
+    const u = x - 0.03,
+      v = y + 0.08,
+      fold = z - 0.24 - u * 0.33 - Math.cos(v * 23) * 0.03
     put(
-      box(x - 0.08, y, z - 0.23 - 0.28 * x, 0.13, 0.14, 0.045),
+      box(u, v, fold, 0.24 + 0.024 * Math.sin(v * 38), 0.175, 0.04),
       stuff.tint,
       tone.linen,
-      0.81 - 0.12 * dirt,
+      0.88 - 0.15 * dirt,
       1,
     )
-    put(box(x - 0.08, y, z - 0.23 - 0.28 * x, 0.025, 0.15, 0.06), stuff.tint, tone.russet, 0.82, 1)
+    put(box(u - 0.06 + v * 0.18, v, fold, 0.035, 0.18, 0.055), stuff.tint, tone.russet, 0.72, 1)
   }),
   slack: 0.05,
 }
