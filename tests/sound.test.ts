@@ -59,6 +59,17 @@ const regions =
   )
 
 describe('音の組み立て', () => {
+  it('塔の鐘が鳴り出す前の金具と綱は、音と字幕で区別がつく', () => {
+    const ring = (stuff: string) => cue('bell', { stuff })
+    expect(caption(ring('tug'))).toContain('金具')
+    expect(caption(ring('taut'))).toContain('綱')
+    expect(caption(ring('tower'))).toContain('鳴り響く')
+    const clips = (s: string) => recipe(ring(s)).layers.map((l) => l.clip)
+    expect(clips('tug')).toContain('chain')
+    expect(clips('taut')).toContain('bow')
+    expect(clips('tower')).toEqual(['toll', 'toll'])
+    expect(clips('metal')).toEqual(['handbell'])
+  })
   it('支えが切れる音を敵の腱と分け、崩れる音を両端で重ねない', () => {
     const snap = cue('tendon', { stuff: 'rope' })
     expect(busOf(snap, recipe(snap))).toBe('danger')

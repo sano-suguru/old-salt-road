@@ -404,7 +404,18 @@ const things: Record<CueName, Stuff | ((cue: Cue) => Stuff)> = {
   ],
   oar: [use('oar', 0.62), use('leather', 0.18, { at: 0.1, rate: 0.7 })],
   cart: [use('wagon', 0.55, { attack: 0.06 }), use('wheelSqueak', 0.16, { at: 0.5, rate: 0.75 })],
-  bell: [use('handbell', 0.75)],
+  bell: (c) => {
+    if (c.stuff === 'tug')
+      return [use('chain', 0.36, { length: 0.46 }), use('handbell', 0.32, { rate: 0.73, at: 0.16 })]
+    if (c.stuff === 'taut')
+      return [
+        use('bow', 0.66, { rate: 0.58, bend: 1.8 }),
+        use('chainDrag', 0.38, { at: 0.11, length: 0.76 }),
+        use('toll', 0.36, { at: 0.42, length: 0.94 }),
+      ]
+    if (c.stuff === 'tower') return [use('toll', 0.95), use('toll', 0.57, { at: 0.86, rate: 0.96 })]
+    return [use('handbell', 0.75)]
+  },
   horn: [use('warhorn', 0.75), use('foghorn', 0.24, { rate: 1.68 })],
 
   ignite: [use('match', 0.5, { rate: 0.85 }), use('flare', 0.45, { at: 0.14 })],

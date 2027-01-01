@@ -350,8 +350,11 @@ const own = new Set<CueName>([
   'chew',
 ])
 
-// 戸を打つ相手の材で、言い方だけを変える。
+// 同じ種類の音でも、鳴った場所や物で言い分ける。
 const struck: Record<string, Partial<Record<CueName, string>>> = {
+  tug: { bell: '金具が擦れ、鐘が小さく鳴る音' },
+  taut: { bell: '綱が張り、鐘が低く唸る音' },
+  tower: { bell: '塔の鐘が鳴り響く音' },
   glass: { pound: '窓を叩く音', crash: '窓の破れる音' },
   metal: { pound: '鉄の戸を叩く音' },
   plank: { pound: '板を叩く音' },

@@ -14,6 +14,7 @@ import type { Fall } from '../world/fall.ts'
 import { dry } from '../world/land.ts'
 import { collapses, wreckOf } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
+import { tap } from '../world/regions/village/tower.ts'
 import { partOf } from '../world/site.ts'
 import type { Drift } from './airs.ts'
 import { shaken } from './below.ts'
@@ -508,9 +509,35 @@ export class Effects {
       )
     }
   }
+  // 鐘が画面に入らない距離でも、汲み口の左右から噴く血で管の張りが分かる。
+  private leak(g: Game) {
+    const { hero } = g.state
+    if (hero.layer || Math.hypot(hero.x - tap.x, hero.y - tap.y) > 18) return
+    const t = g.tick - g.flag('bellAt')
+    for (const side of [-1, 1]) {
+      const push = Math.max(0, Math.sin((t + side * 3) * 0.21))
+      if (!push && t % 4) continue
+      this.add(
+        'drop',
+        { ...tap, x: tap.x + side * 0.19, y: tap.y + 0.22, z: tap.z + 1.44 },
+        {
+          vx: side * (0.65 + push * 1.2),
+          vy: 0.3 + this.spread(0.18),
+          vz: 0.45 + push * 1.8 + this.spread(0.16),
+          fall: 9.8,
+          floor: tap.z,
+          life: 0.83,
+          pace: 0.01,
+          tint: [1.12, 0.28, 0.055],
+          glow: 1,
+        },
+      )
+    }
+  }
   // その tick に起きたことから粒を出す。
   react(g: Game, cues: readonly Cue[]) {
     this.settle(g)
+    if (g.flag('tapDrawn') === 3 && g.flag('tapOpen')) this.leak(g)
     const { hero } = g.state,
       { layer } = hero,
       room = g.site.room({ ...hero, z: hero.z + 0.2 })
