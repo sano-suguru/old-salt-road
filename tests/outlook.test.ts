@@ -1,22 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { build } from '../src/world/build.ts'
 import { places } from '../src/world/chart.ts'
-import { across, meadow, outlookOf, outlooks, pictureSize, targets } from '../src/world/outlooks.ts'
-import { gleam } from '../src/view/vista.ts'
+import { across, outlookOf, outlooks, pictureSize, targets } from '../src/world/outlooks.ts'
+import { gleam } from '../src/view/outlook.ts'
 import { stake } from '../src/world/regions/field/land.ts'
 import { villageSite } from './village.ts'
 
 // 高い所からの眺め。
 const site = villageSite(),
   posts = site.posts.filter((p) => p.use === 'view')
-const views = { ...outlooks, flower: meadow }
 // 都から far m離れた筋が、一番明るくなる時と明るさ。
 const peak = (far: number, flash = 1) => {
   let best = 0,
     when = 0
   for (let t = 0; t < 3; t += 0.01)
-    if (gleam(far, t, flash) > best) {
-      best = gleam(far, t, flash)
+    if (gleam(far, outlooks.village.blood.speed, t, flash) > best) {
+      best = gleam(far, outlooks.village.blood.speed, t, flash)
       when = t
     }
   return { best, when }
@@ -24,17 +23,17 @@ const peak = (far: number, flash = 1) => {
 
 describe('眺め', () => {
   it('見渡せる場所ごとに、その場所から違う向きを見る絵がある', () => {
-    expect(posts.map((p) => outlookOf(p.id)).toSorted()).toEqual(Object.keys(views).toSorted())
+    expect(posts.map((p) => outlookOf(p.id)).toSorted()).toEqual(Object.keys(outlooks).toSorted())
     for (const p of posts) {
-      const { eye } = views[outlookOf(p.id)]
+      const { eye } = outlooks[outlookOf(p.id)]
       expect(Math.hypot(eye.x - p.x, eye.y - p.y), p.id).toBeLessThan(16)
     }
-    const turns = Object.values(views).map((v) => v.turn)
+    const turns = Object.values(outlooks).map((v) => v.turn)
     for (const [i, a] of turns.entries())
       for (const b of turns.slice(i + 1)) expect(Math.abs(a - b)).toBeGreaterThan(1)
   })
   it('4本の楔と都が絵に収まる', () => {
-    for (const [id, v] of Object.entries(views))
+    for (const [id, v] of Object.entries(outlooks))
       for (const [mark, spot] of Object.entries(targets)) {
         const { d, x } = across(v, mark === id ? stake : places[spot])
         expect(d, `${id}/${mark}`).toBeGreaterThan(0)
@@ -72,13 +71,14 @@ describe('眺め', () => {
           ).length / mine.length
         )
       }
-      expect(kept(/^(house|barn|chapel|banner)/, 1, 0.01), id).toBe(1)
+      expect(kept(/^(house|barn|chapel|banner|hermitHut|finger)/, 1, 0.01), id).toBe(1)
       expect(kept(/^(pine|birch|oak|maple|willow|alder)/, 12, 0.1), id).toBeGreaterThan(0.95)
     }
   })
   it('血の筋の光は都から外へ伝わり、画面の点滅を抑えると弱まる', () => {
-    expect(peak(420).when - peak(0).when).toBeCloseTo(1, 1)
-    expect(peak(840).when - peak(420).when).toBeCloseTo(1, 1)
+    const { speed } = outlooks.village.blood
+    expect(peak(speed / 2).when - peak(0).when).toBeCloseTo(0.5, 1)
+    expect(peak(speed).when - peak(speed / 2).when).toBeCloseTo(0.5, 1)
     expect(peak(100, 0).best).toBeLessThan(peak(100).best)
   })
 })

@@ -22,12 +22,12 @@ import { arches, cloud2, develop, heaven, hash2, spires, unit, type V } from './
 import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
-usage(`node tools/outlook.ts village|field
+usage(`node tools/outlook.ts village|field|flower
 先に node tools/bake.ts を実行しておく。public/packs へ、奥から順に重ねる層 outlook-場所-時刻.png、
 クラスごとの後ろ姿と手前の手すり outlook-場所Front-時刻.png、流れる霧 outlook-場所Fog.png、楔の立つ位置 outlook-場所.json、
 大地を走る神の血 outlook-場所.bin を描く。field では、すぐ脇の楔 outlook-fieldSpike-時刻.png と、その割れ目 outlook-fieldSpike.bin も描く。`)
 
-const name = process.argv[2] === 'field' ? 'field' : 'village',
+const name = (['field', 'flower'] as const).find((v) => v === process.argv[2]) ?? 'village',
   view = outlooks[name]
 const job = stale(
   `outlook-${name}`,
@@ -90,7 +90,17 @@ const lift = (d: number) => 1 + smooth(70, 430, d),
 const rowOf = (z: number, d: number) => horizon + ((eye.z - z * lift(d)) / d) * focal
 
 // 画素ごとの、面までの距離、材、そこが道や谷の霧にどれだけ沈むか。
-const ground = { shade: 1, plain: 2, lit: 3, road: 4, water: 5, earth: 6, stone: 7 }
+const ground = {
+  shade: 1,
+  plain: 2,
+  lit: 3,
+  road: 4,
+  water: 5,
+  earth: 6,
+  stone: 7,
+  bloom: 8,
+  drift: 9,
+}
 const depth = new Float32Array(W * H).fill(Infinity),
   tone = new Uint8Array(W * H),
   sunk = new Float32Array(W * H),
@@ -142,12 +152,32 @@ const valley = (h: number, d: number) => smooth(9.5, 3, h) * smooth(55, 120, d)
         kind = fall < -0.55 ? ground.lit : fall > 0.4 ? ground.shade : ground.plain
         // 足元の丘は、踏まれた土と岩と草を塗り分ける。
         if ('hero' in view && d < view.cuts[0]) {
-          const on = land.soil(x, y)
-          if (on === soil.rock || on === soil.cobble || on === soil.bone) {
+          // 土の種類は1 mの升で持つので、花の丘では境を波打たせて升目を隠す。
+          const sway = name === 'flower' ? 2.4 : 0,
+            on = land.soil(
+              x + sway * (cloud2(x * 0.9, y * 0.9) - 0.5),
+              y + sway * (cloud2(y * 0.9 + 7, x * 0.9) - 0.5),
+            )
+          if (on === soil.flower) {
+            // 花は群れて咲く。群れは草より淡い色でまとめ、近くだけ白い株を散らす。
+            const cell = 0.5,
+              u = x / cell + 1.4 * cloud2(x * 1.3, y * 1.3),
+              v = y / cell + 1.4 * cloud2(y * 1.3 + 9, x * 1.3),
+              i = Math.floor(u),
+              j = Math.floor(v),
+              off = Math.hypot(u - i - 0.2 - 0.6 * hash2(i, j), v - j - 0.2 - 0.6 * hash2(j, i)),
+              herd = smooth(0.44, 0.62, cloud2(x / 7 + 3, y / 7))
+            if (
+              off < 0.16 + 0.2 * hash2(j, i + 3) &&
+              hash2(i + 9, j) < herd * 0.75 * smooth(55, 24, d)
+            )
+              kind = ground.bloom
+            else if (herd + 0.5 * cloud2(x * 1.1, y * 1.1) > 0.7) kind = ground.drift
+          } else if (on === soil.rock || on === soil.cobble || on === soil.bone) {
             // 割れ目と、窪みに溜まった土。
             const v = cloud2(x / 3.6, y / 3.6)
             kind =
-              d < 27 && Math.abs(v - 0.5) < 0.006
+              name === 'field' && d < 27 && Math.abs(v - 0.5) < 0.006
                 ? ground.shade
                 : v > 0.6
                   ? ground.earth
@@ -327,7 +357,8 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
       )
       ink[y * w + x] = v > 0.66 ? ground.lit : v > 0.36 ? ground.plain : ground.shade
     }
-  const roofed = /^(house|barn)/.test(part),
+  const petals = name === 'flower' && /^flowers[WP]/.test(part),
+    roofed = /^(house|barn)/.test(part),
     cloth = name === 'field' && part.startsWith('banner')
   // 細かい模様は、部品全体の色へ寄せてならす。家は、野に紛れない赤茶に、旗は錆びた赤に寄せる。鮮やかな血は、暗い色へ沈める。
   const mean = [0, 0, 0]
@@ -339,8 +370,9 @@ function cutout(part: string, k: number, angle: number, pitch: number, turned: n
     }
   for (let i = 0; i < w * h; i++) {
     if (!ink[i]) continue
-    const [red, g, b] = triple(own, i * 3),
-      blood = cloth ? 0 : smooth(1.8, 3, red / (g + 12)) * smooth(50, 90, red)
+    const [red, g, b] = triple(own, i * 3)
+    if (petals && Math.min(red, g) > 120) ink[i] = ground.bloom
+    const blood = cloth ? 0 : smooth(1.8, 3, red / (g + 12)) * smooth(50, 90, red)
     own.set(
       [red, g, b].map((v, j) =>
         mix(
@@ -376,8 +408,9 @@ const seen = site.items
     const tall = p.hi[2] * it.size,
       wide = Math.max(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1]) * it.size
     return (
-      tall > 0.9 &&
-      tall * wide > 1.2 &&
+      (name === 'flower' && /^flowers[WP]/.test(it.part)
+        ? d < view.cuts[0] / 2
+        : tall > 0.9 && tall * wide > 1.2) &&
       ((tall * focal) / d) * swell(d) > 2.2 &&
       // 遠くでは、木と大きな建物だけを残す。
       (d < 150 || tall > 4 || wooded.test(it.part))
@@ -532,6 +565,8 @@ const skies: readonly Sky[] = [
       5: [44, 50, 66],
       6: [26, 27, 35],
       7: [46, 50, 62],
+      8: [92, 98, 116],
+      9: [38, 44, 56],
     },
     gleam: [150, 154, 162],
     rim: [72, 79, 98],
@@ -562,6 +597,8 @@ const skies: readonly Sky[] = [
       5: [92, 96, 114],
       6: [58, 54, 52],
       7: [92, 90, 94],
+      8: [188, 174, 180],
+      9: [92, 92, 92],
     },
     sun: [0.56, 0.56, 0.64],
     gleam: [206, 176, 172],
@@ -593,6 +630,8 @@ const skies: readonly Sky[] = [
       5: [98, 126, 142],
       6: [104, 88, 62],
       7: [150, 142, 122],
+      8: [236, 230, 212],
+      9: [146, 142, 104],
     },
     sun: [1.04, 0.95, 0.82],
     gleam: [244, 228, 184],
@@ -624,6 +663,8 @@ const skies: readonly Sky[] = [
       5: [94, 88, 98],
       6: [62, 50, 42],
       7: [100, 86, 78],
+      8: [206, 172, 150],
+      9: [100, 84, 70],
     },
     sun: [0.62, 0.53, 0.52],
     gleam: [210, 156, 112],
@@ -777,7 +818,7 @@ for (const sky of skies) {
         // 遠い物は、明暗を捨てて1色の影にする。
         flat = thing[at] && d > 330 ? ground.shade : thing[at] && d > 130 ? Math.min(own, 2) : own
       let ink = sky.inks[flat]!
-      if (sky.sun && thing[at]) {
+      if (sky.sun && thing[at] && flat !== ground.bloom) {
         // 空を向いた屋根と梢だけが明るい。壁は暗いまま残す。
         const raw = triple(hue, at * 3),
           // 針葉樹の青緑は、枯れた野になじむ色へ寄せる。
@@ -795,6 +836,13 @@ for (const sky of skies) {
         const gleam =
           Math.exp(-(((x - moon.x) / 46) ** 2)) * smooth(0.5, 0.66, cloud2(x / 7, y * 1.3))
         c = blend(c, sky.gleam, terrace(gleam * 0.8, 3, x, y))
+        // すぐ近くの池は、曇った空の色に沈み、明るい所だけが細く映る。
+        if ('hero' in view && d < view.cuts[0])
+          c = blend(
+            blend(c, sky.inks[ground.stone]!, 0.35),
+            sky.haze[1],
+            cloud2(x / 26, y / 1.7) > 0.6 ? 0.25 : 0,
+          )
       }
       // 手前の屋根と梢は、月の側の縁だけが光る。
       if (thing[at] && d < view.cuts[0] && y > 0 && x > 0) {
@@ -804,7 +852,9 @@ for (const sky of skies) {
       put(d < view.cuts[0] ? 3 : d < view.cuts[1] ? 2 : 1, at, c)
     }
 
-  layers.forEach((page, n) => settle(page, sky.few[n]!, n ? 0 : 4))
+  layers.forEach((page, n) =>
+    settle(page, sky.few[n]! + (name === 'flower' && n === 3 ? 5 : 0), n ? 0 : 4),
+  )
   // 炉に火のある家の、こちらを向いた窓と、東の門の焚き火だけに灯りをともす。
   if (sky.name !== 'Day') {
     const warm: readonly Rgb[] = [
@@ -823,7 +873,7 @@ for (const sky of skies) {
         }
     }
     for (const { it, d } of seen) {
-      if (!['houseB', 'houseC'].includes(it.part)) continue
+      if (!['houseB', 'houseC', 'hermitHut'].includes(it.part)) continue
       const c = Math.cos(it.turn),
         q = Math.sin(it.turn)
       for (const g of index[it.part]!.gaps ?? []) {
@@ -840,7 +890,7 @@ for (const sky of skies) {
     }
     for (const it of site.items) {
       const { d, l } = place(it)
-      const high = { campfire: 0.4, brazierIron: 2.3 }[it.part]
+      const high = { campfire: 0.4, brazierIron: 2.3, candleWall: 1 }[it.part]
       if (it.layer || !high || d < 7 || d > view.cuts[0]) continue
       lamp(Math.round(W / 2 + (l / d) * focal), Math.round(rowOf(it.z + high, d)), 0, 1)
     }
@@ -1017,7 +1067,7 @@ if ('hero' in view) {
   }
   const lay = { up: light, sink: () => 1 }
   const spikes = album('Spike', 2)
-  for (const [n, part] of ['stakeLoose', 'stakeDriven'].entries()) {
+  for (const [n, part] of (name === 'field' ? ['stakeLoose', 'stakeDriven'] : []).entries()) {
     const it = site.items.find(
         (v) => v.part === part && !v.layer && Math.hypot(v.x - eye.x, v.y - eye.y) < 60,
       )!,
@@ -1059,7 +1109,7 @@ if ('hero' in view) {
     }
     fs.writeFileSync(path.join(out, 'outlook-fieldSpike.bin'), bin)
   }
-  spikes.save()
+  if (name === 'field') spikes.save()
   const book = album('Front', classes.length),
     z = land.height(view.hero.x, view.hero.y),
     v = look(view.hero, z, 1.8)
@@ -1107,10 +1157,9 @@ const marks = Object.entries(targets).map(([id, spot]) => {
     p = id === 'mine' ? view.adit : close ? stake : places[spot],
     { d, l } = place(p),
     // 重なって読めない所だけ、わずかに寄せる。
-    x =
-      Math.round(W / 2 + (l / d) * focal) +
-      (id === 'city' || id === 'fortress' ? view.nudge[id] : 0),
-    foot = Math.round(rowOf(land.height(p.x, p.y), d))
+    [right, down] = id === 'city' || id === 'fortress' ? view.nudge[id] : [0, 0],
+    x = Math.round(W / 2 + (l / d) * focal) + right,
+    foot = Math.round(rowOf(land.height(p.x, p.y), d)) + down
   const cover = Array.from({ length: 41 }, (_, i) => {
     // 根元だけを隠し、楔の姿は残す。
     for (let y = foot - 5; y < H; y++) if (depth[y * W + x - 20 + i]! < d - 6) return y
