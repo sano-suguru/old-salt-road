@@ -96,11 +96,11 @@ uniform sampler2D skyDepth;
 uniform vec4 sunAt;
 uniform vec2 skyAt;
 uniform int under;
+// 縮尺も定数にすると、図の中心の .5 とずらす幅が先に足され、境目で隣の画素を拾う。
+uniform float perMetre;
 const vec2 ring[8]=vec2[8](vec2(.35,.1),vec2(-.2,.45),vec2(-.7,-.2),vec2(.15,-.8),vec2(1.05,.55),vec2(-.6,1.1),vec2(-1.35,-.55),vec2(.75,-1.3));
 float layers(vec3 world,vec3 normal,float bias){
  if(under>0)return 128./255.;
- // ループの時と丸め方をそろえ、影の境目で隣の画素を拾わないようにする。
- const float perMetre=1./${mapMetres}.;
  vec3 p=world+normal*.06;
  float level=.5-p.z/${tallest}.;
  vec2 at=((p.xy-sunAt.zw*p.z)*${mapScale}-sunAt.xy)/${mapSide}.+.5;
