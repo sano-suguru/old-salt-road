@@ -60,6 +60,10 @@ function named(g: Game) {
   }
 }
 runner((g) => {
+  const { hero } = g.state,
+    { task } = hero
+  if (task?.target === 'act/marsh/boardwalk' && task.t % 24 === 12)
+    g.sound('nail', hero, 17, { by: 'hero', stuff: 'wood' })
   tide(g)
   named(g)
   regather(g)

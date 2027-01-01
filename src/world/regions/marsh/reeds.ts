@@ -18,6 +18,27 @@ export function reeds(s: Site) {
     [789, 595.4, -0.85],
   ] as const)
     s.put('boardwalk', x, y, { turn, z: 4.72 })
+  const gap = { layer: 0, x: 760.6, y: 611.55, z: 5 }
+  s.put('boardwalkEnd', gap.x - 2.4, gap.y, { z: gap.z })
+  s.put('boardwalkEnd', gap.x + 2.4, gap.y, { z: gap.z, turn: Math.PI })
+  s.put('boardwalkPatch', gap.x, gap.y, { z: gap.z, when: 'marshWalk' })
+  s.post('boardwalk', 'act', '板道の切れ目', gap, {
+    reach: 2.8,
+    when: '!marshWalk',
+    data: {
+      verb: '板道を直す（板4枚・釘8本）',
+      time: 180,
+      tool: ['hammer'],
+      need: [
+        ['plank', 4],
+        ['nails', 8],
+      ],
+      sets: { marshWalk: 1 },
+      sound: 'nail',
+      loud: 17,
+      say: '板道がつながった。金槌の音が、葦の向こうまで響いた',
+    },
+  })
   things(s, [
     ['reedStack', 746.6, 600.8, 0.4],
     ['reedStack', 762.8, 603.4, 1.2],
