@@ -18,7 +18,6 @@ export function kneel(g: Game) {
     refuse(g, why)
     return
   }
-  delete h.task
   delete h.cart
   act(h, 'quell')
 }

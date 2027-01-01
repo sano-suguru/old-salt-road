@@ -34,6 +34,7 @@ export function act(
   name: keyof typeof deedTicks,
   o: Partial<NonNullable<Hero['act']>> = {},
 ) {
+  delete h.task
   h.act = { name, t: 0, beat: [...deedTicks[name]], struck: [], ...o }
 }
 export function moveHero(g: Game, i: Input) {
@@ -233,7 +234,6 @@ function attack(g: Game, h: Hero, i: Input) {
   if (i.dodge && h.breath > 8) {
     const way = Math.hypot(i.mx, i.my) > 0.2 ? Math.atan2(i.my, i.mx) : h.facing + Math.PI
     h.breath -= 13
-    delete h.task
     act(h, 'dodge', { aim: way })
     const k = 6.4 * vigor(h) * (load(h) > 0.8 ? 0.65 : 1)
     h.vx = Math.cos(way) * k
@@ -245,7 +245,6 @@ function attack(g: Game, h: Hero, i: Input) {
   if (i.shove && h.breath > 6 && h.loose - g.tick < 4 * rate) {
     h.breath -= 10
     h.facing = aim
-    delete h.task
     act(h, 'shove')
     return
   }

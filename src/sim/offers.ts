@@ -1234,6 +1234,15 @@ function usePost(g: Game, act: string, target: string, data?: string) {
       return
   }
 }
+export function checkDeed(g: Game) {
+  const h = g.state.hero
+  if (h.task?.act !== 'deed') return
+  const p = postOf(g, h.task.target),
+    d = p && deedOf(p),
+    why = d && blocked(g, d)
+  if (why) g.say(why)
+  if (!d || why) delete h.task
+}
 export function deed(g: Game, p: Post) {
   const d = deedOf(p),
     { state } = g

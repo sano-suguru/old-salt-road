@@ -7,10 +7,10 @@ import { start } from '../src/sim/foes/blow.ts'
 import { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { newState } from '../src/sim/state.ts'
-import { begin } from '../src/sim/step.ts'
+import { apply, begin } from '../src/sim/step.ts'
 import { build } from '../src/world/build.ts'
 import { drain, flood } from '../src/world/regions/marsh/land.ts'
-import { carry, forked, hunting, order, put, reload, run, use } from './sim-arena.ts'
+import { bagAt, carry, forked, hunting, order, put, reload, run, use } from './sim-arena.ts'
 import { fixedSite, unreached } from './world-walk.ts'
 
 type Start = { x: number; y: number; z?: number; time?: number; wild?: boolean }
@@ -539,15 +539,53 @@ describe('葦の原の板道', () => {
     expect(g.state.hero.bag).toEqual(bag)
     expect(g.flag('marshWalk')).toBe(0)
   })
-  test('途中で材料が足りなくなった時は、ほかの材料も使わない', () => {
-    const g = marsh(west)
-    carry(g, ...ready)
-    order(g, fix, 40)
-    carry(g, 'hammer', 'plank*4')
-    const bag = structuredClone(g.state.hero.bag)
-    run(g, 180)
-    expect(g.state.hero.bag).toEqual(bag)
+  test.each([
+    ['匂い袋を投げる', { do: 'quick', slot: 0 }, 'throw'],
+    ['鉤を投げる', { do: 'cast' }, 'cast'],
+    ['刃に血を塗る', { do: 'coat', index: 0 }, 'coat'],
+  ] as const)('%sと、修復が中断し釘の音も止まる', (_, command, action) => {
+    const g = marsh(west),
+      h = g.state.hero
+    carry(g, 'bloodVial', ...ready, 'lure')
+    h.quick[0] = 'lure'
+    h.left = { id: 'hook', n: 1 }
+    h.right = { id: 'sword', n: 1, wear: 1 }
+    order(g, fix, 34)
+    const log = order(g, command)
+    expect(h.act?.name).toBe(action)
+    expect(h.task).toBeUndefined()
+    expect([...log.cues, ...run(g, 180).cues].some((c) => c.name === 'nail')).toBe(false)
     expect(g.flag('marshWalk')).toBe(0)
+    expect(offer(g)).toBeDefined()
+    expect(offer(g)?.why).toBeUndefined()
+  })
+  test.each([
+    ['金槌', 'hammer', apply],
+    ['板', 'plank', order],
+    ['釘', 'nails', apply],
+  ] as const)('%sを置いて数が足りなくなると修復と釘打ちが止まる', (name, id, send) => {
+    const g = marsh(west),
+      h = g.state.hero
+    carry(g, ...ready)
+    order(g, fix, 34)
+    const progress = h.task!.t
+    send(g, { do: 'drop', index: bagAt(g, id), n: 1 })
+    const bag = structuredClone(h.bag)
+    expect(h.task).toBeUndefined()
+    expect(offer(g)?.why).toContain(name)
+    expect(run(g, 180).cues.some((c) => c.name === 'nail')).toBe(false)
+    expect(h.heave?.t).toBe(progress)
+    expect(h.bag).toEqual(bag)
+    expect(g.flag('marshWalk')).toBe(0)
+  })
+  test('余分な釘を置いたり、鉤を持たずに投げようとしたりしても作業は進む', () => {
+    const g = marsh(west)
+    carry(g, 'hammer', 'plank*4', 'nails*9')
+    order(g, fix, 34)
+    order(g, { do: 'drop', index: bagAt(g, 'nails'), n: 1 })
+    order(g, { do: 'cast' }, 180)
+    expect(g.flag('marshWalk')).toBe(1)
+    expect(g.state.hero.bag.map((s) => s.id)).toEqual(['hammer'])
   })
   test('直さずに浅瀬を渡ると濡れる。直すと、水門を開けても板を歩ける', () => {
     const g = marsh(west)
