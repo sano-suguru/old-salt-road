@@ -61,7 +61,7 @@ export type Outfit = {
   torso: (b: Form) => Volume
   skirt: (b: Form) => Volume
   upperArm: (b: Form, side: number) => Volume
-  bracer: (arm: Field, side: number) => Layer[]
+  bracer: (arm: Field, side: number, hand: Field) => Layer[]
   thigh: (b: Form) => Volume
   shin: (b: Form) => Volume
   foot: (b: Form) => Volume
@@ -116,7 +116,7 @@ function forearm(b: Form, o: Outfit, side: number, grip: boolean): Volume {
     [
       { field: arm, ink: flesh },
       { field: hand, ink: glove },
-      ...o.bracer(arm, side),
+      ...o.bracer(arm, side, hand),
       // 籠手の革も透けて見えるよう、いちばん外へ重ねる。
       ...seep(b, join(0.012, arm, hand), from, 11 + side, 0.022),
     ],
