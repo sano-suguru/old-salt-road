@@ -2,8 +2,8 @@ import { isRecord } from '../core/keys.ts'
 import { mix } from '../core/math.ts'
 import { heartbeat, surge } from '../render/sky.ts'
 import { classes, type ClassId } from '../sim/state.ts'
-import { hours, outlooks } from '../world/outlooks.ts'
-import { fetchPicture, Picture, type Far } from './vista.ts'
+import { hours, outlooks, type OutlookId } from '../world/outlooks.ts'
+import { fetchPicture, Picture } from './picture.ts'
 
 const W = 640,
   H = 360
@@ -56,7 +56,21 @@ const habits: Readonly<Record<string, { lean: number; cracks: readonly number[] 
   marsh: { lean: 0.24, cracks: [5, 6, 9, 10, 11, 14, 17] },
   field: { lean: 0.1, cracks: [7, 8, 9, 10, 13, 16, 17] },
 }
-type Id = keyof typeof outlooks
+export type Far = {
+  // 0が夜、1が昼。
+  day: number
+  // 午前か。朝と夕方で、空の色が違う。
+  dawn: boolean
+  // 打ち直した楔の地域。
+  driven: readonly string[]
+  // 都の地下が開いたか。
+  open: boolean
+  // 鼓動が止まったか。
+  still: boolean
+}
+// 都から far m離れた筋の、光の強さ。光は speed m/秒で走る。
+export const gleam = (far: number, speed: number, seconds: number, flash: number) =>
+  (0.3 + 0.7 * flash) * surge(seconds - far / speed, 0.16)
 type Mark = { id: string; x: number; y: number; cover: readonly number[] }
 const isMark = (v: unknown): v is Mark =>
   isRecord(v) &&
@@ -76,8 +90,8 @@ type Sheets = {
 // 高い所からの眺め。tools/outlook.ts が描いた層の間に、霧と楔と赤い光を挟む。
 // どの時刻も同じ構図なので、夜、朝か夕方、昼の順に層ごとに混ぜる。
 export class Outlook extends Picture {
-  private readonly id: Id
-  private readonly view: (typeof outlooks)[Id]
+  private readonly id: OutlookId
+  private readonly view: (typeof outlooks)[OutlookId]
   private marks: readonly Mark[] = []
   private veins = new Uint8Array(0)
   // すぐ脇の楔の割れ目。
@@ -88,7 +102,7 @@ export class Outlook extends Picture {
   // 0が夜、0.5が朝か夕方、1が昼。
   private day = 0
   private mixed: readonly { n: number; k: number }[] = []
-  constructor(id: Id) {
+  constructor(id: OutlookId) {
     super()
     this.id = id
     this.view = outlooks[id]
@@ -180,10 +194,8 @@ export class Outlook extends Picture {
       rest = tint(blood.rest, day),
       hot = tint(blood.hot, day),
       // 都からの遠さごとの、光の強さ。
-      lead = Float32Array.from(
-        { length: 256 },
-        (_, a) =>
-          (0.3 + 0.7 * flash) * surge(seconds - (a * view.blood.step) / view.blood.speed, 0.16),
+      lead = Float32Array.from({ length: 256 }, (_, a) =>
+        gleam(a * view.blood.step, view.blood.speed, seconds, flash),
       )
     data.fill(0)
     const dot = (i: number, k: number, alpha: number) => {

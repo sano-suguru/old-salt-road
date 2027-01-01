@@ -266,12 +266,11 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
 })
 test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動が止まると消える', async () => {
   const seen = await page.evaluate(async () => {
-    const { Meadow } = await import('../src/view/vista.ts'),
-      { Outlook } = await import('../src/view/outlook.ts'),
+    const { Outlook } = await import('../src/view/outlook.ts'),
       views = {
         village: new Outlook('village'),
         field: new Outlook('field'),
-        flower: new Meadow(),
+        flower: new Outlook('flower'),
       },
       out: { id: string; near: number; far: number; still: number }[] = []
     for (const [id, view] of Object.entries(views)) {
@@ -336,8 +335,17 @@ const lookouts = [
     moon: [236, 72, 10, 12],
     beside: [256, 72, 10, 12],
   },
+  {
+    id: 'flower',
+    label: '花の丘',
+    early: { when: 0.9, box: [200, 148, 300, 24] },
+    late: { when: 1.2, box: [0, 200, 640, 110] },
+    low: [180, 120, 80, 16],
+    moon: [256, 56, 12, 10],
+    beside: [300, 56, 12, 10],
+  },
 ] satisfies readonly {
-  id: 'village' | 'field'
+  id: 'village' | 'field' | 'flower'
   label: string
   early: { when: number; box: Box }
   late: { when: number; box: Box }
@@ -494,7 +502,7 @@ for (const sight of lookouts) {
 test('タイトルの岩では、血管の光が根元から左右の先へ順に届く', async () => {
   // 血管のある画素を20画素ごとの列に分け、光が届く時間の平均を根元から順に並べる。
   const sides = await page.evaluate(async () => {
-    const { sights } = await import('../src/view/vista.ts'),
+    const { sights } = await import('../src/view/picture.ts'),
       [, glow] = await sights('/'),
       pen = new OffscreenCanvas(glow.width, glow.height).getContext('2d')!
     pen.drawImage(glow, 0, 0)

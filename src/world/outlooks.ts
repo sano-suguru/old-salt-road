@@ -1,16 +1,5 @@
 import type { Spot } from '../core/math.ts'
-import { places } from './chart.ts'
 
-// 花の丘からの眺め。南東の端から、通ってきた島を西へ振り返る。
-export const meadow = {
-  eye: { x: 1172.8, y: 846.6, z: 66 },
-  turn: -2.33,
-  focal: 236,
-  horizon: 164,
-  // 地面を描き始める距離。
-  first: 34,
-  moon: { x: 150, y: 96 },
-} as const
 // 眺めの絵を塗り分ける時刻。朝夕は、夜と昼の間に挟む。
 export const hours = ['Night', 'Dawn', 'Day', 'Dusk'] as const
 // 村の見張り台からの眺め。村の屋根が入る低さから、古戦場から城塞まで東をひと目に見る。どの時刻も同じ構図。
@@ -31,8 +20,8 @@ const village = {
   cuts: [72, 330],
   // 鉱山の竪穴の口。楔は地下にあり、ここから光だけが漏れる。
   adit: { x: 1022, y: 495.2 },
-  // 名札や楔が重なって読めない所だけ、わずかに寄せる画素。
-  nudge: { city: -4, fortress: 0 },
+  // 名札や楔が重なって読めない所だけ、わずかに寄せる横と縦の画素。
+  nudge: { city: [-4, 0], fortress: [0, 0] },
   // 手前の手すりと主人公。k は1 mの画素数、rail は手すりの行、hero は主人公の列、gaze は首の向き。
   front: { k: 112, tilt: 0.2, rail: 298, hero: 418, gaze: -0.5 },
   // 奥から順に、霧の中心の行、上下の幅、横のちぎれ方、濃さ、時刻ごとの色、1秒に流れる画素。
@@ -97,20 +86,36 @@ const field = {
   blood: { speed: 800, step: 4.8, stride: 0.8 },
   cuts: [52, 330],
   adit: village.adit,
-  nudge: { city: -14, fortress: 11 },
+  nudge: { city: [-14, 0], fortress: [11, 0] },
   // 主人公の立つ所。足元の楔と、立てた旗の間。
   hero: { x: 587.5, y: 809.3 },
   fogs: village.fogs.map((f) => ({ ...f, row: f.row - 14 })),
 } as const
+// 花の丘。白い花と庵の先に、通ってきた島を西から北まで振り返る。
+const flower = {
+  eye: { x: 1174.5, y: 847.5, z: 22.5 },
+  turn: -2.31,
+  focal: 255,
+  horizon: 150,
+  // 沈んだ村の水に映る、高い月。
+  moon: { x: 262, y: 62, r: 22 },
+  rib: { size: 60, aside: 0 },
+  stake: 30,
+  blood: { speed: 800, step: 4.8, stride: 2 },
+  cuts: [84, 330],
+  adit: village.adit,
+  nudge: { city: [0, -4], fortress: [0, 0] },
+  // 主人公の立つ所。花の間を通る道の上。
+  hero: { x: 1160.6, y: 836.4 },
+  fogs: village.fogs.map((f) => ({ ...f, row: f.row + 8 })),
+} as const
 // 高い所からの眺め。
-export const outlooks = { village, field } as const
-export type OutlookId = 'flower' | keyof typeof outlooks
+export const outlooks = { village, field, flower } as const
+export type OutlookId = keyof typeof outlooks
 export const outlookOf = (post: string): OutlookId => {
   const id = post.split('/')[1] ?? ''
   return id === 'field' || id === 'flower' ? id : 'village'
 }
-// 神の血の光を記録する時の、1段あたりの都からの距離（m）。
-export const spread = 3.9
 export const pictureSize = { w: 640, h: 360 }
 export const targets = {
   field: 'hill',
@@ -130,16 +135,3 @@ export function across({ eye, turn, focal }: Aim, p: Spot) {
     x: pictureSize.w / 2 + ((dy * Math.cos(turn) - dx * Math.sin(turn)) / d) * focal,
   }
 }
-// 花の丘の絵で、楔と都が立つ位置。高さは起伏が見えるように強める。
-export const meadowMarks = (height: (x: number, y: number) => number) =>
-  (['field', 'marsh', 'mine', 'fortress', 'city'] as const).map((id) => {
-    const p = places[targets[id]],
-      { d, x } = across(meadow, p),
-      k = meadow.focal / d
-    return {
-      id,
-      x: Math.round(x),
-      y: Math.round(meadow.horizon + (meadow.eye.z - height(p.x, p.y) * 1.5) * k),
-      k,
-    }
-  })

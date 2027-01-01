@@ -2,7 +2,6 @@ import type { Game } from '../../sim/game.ts'
 import { daylight } from '../../render/sky.ts'
 import { hourOf } from '../../sim/state.ts'
 import { Outlook } from '../../view/outlook.ts'
-import { Meadow } from '../../view/vista.ts'
 import { outlookOf } from '../../world/outlooks.ts'
 import { button, el } from '../dom.ts'
 import { regionNames } from '../words.ts'
@@ -11,7 +10,7 @@ import { regionNames } from '../words.ts'
 const pictures = {
   village: new Outlook('village'),
   field: new Outlook('field'),
-  flower: new Meadow(),
+  flower: new Outlook('flower'),
 }
 const driven = (left: number) => `赤い光は、残り${left}つ。打ち直した楔は、暗く立っている。`
 const words = {
@@ -29,8 +28,8 @@ const words = {
     leave: '戻る',
   },
   flower: {
-    fresh: '西から北の地平に、赤く光る太い杭が4本見える。どれも同じ間隔で明滅する。',
-    known: '島を振り返ると、抜けかけた4本の楔が赤く光っている。',
+    fresh: '西から北の地平に、赤く光る太い杭が3本と、赤い穴が1つ。どれも同じ間隔で明滅する。',
+    known: '島を振り返ると、抜けかけた3本の楔と、鉱山の坑口が赤く光っている。',
     driven,
     leave: '戻る',
   },

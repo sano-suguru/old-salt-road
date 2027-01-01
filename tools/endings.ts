@@ -1,38 +1,28 @@
-// 花の丘からの眺めと結末の絵を、実際の地形から描く。
+// 結末の絵を、実際の地形から描く。
 import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
 import { coast, places, size, veins } from '../src/world/chart.ts'
-import { meadow, meadowMarks, spread } from '../src/world/outlooks.ts'
 import { survey } from '../src/world/survey.ts'
 import { png } from './png.ts'
 import { arches, cloud2, cloud3, dot, egg, noise3, spires, unit, type V } from './sculpt.ts'
 import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
-usage(`node tools/vista.ts
-public/packs へ、花の丘からの昼と夜の眺め outlook-flower-Day.png・outlook-flower-Night.png と、
-楔の立つ位置 outlook-flower.json、大地を走る神の血 outlook-flower.bin、結末の絵を描く。`)
+usage(`node tools/endings.ts
+public/packs へ、結末の絵 endStop.png・endGuard.png を描く。`)
 
 const job = stale(
-  'vista',
+  'endings',
   [
-    'tools/vista.ts',
+    'tools/endings.ts',
     'tools/sculpt.ts',
     'src/world/chart.ts',
     'src/world/land.ts',
     'src/world/survey.ts',
-    'src/world/outlooks.ts',
     'src/world/regions',
   ],
-  [
-    'outlook-flower-Day.png',
-    'outlook-flower-Night.png',
-    'outlook-flower.bin',
-    'outlook-flower.json',
-    'endStop.png',
-    'endGuard.png',
-  ].map((f) => `public/packs/${f}`),
+  ['public/packs/endStop.png', 'public/packs/endGuard.png'],
 )
 if (job.same) process.exit()
 
@@ -41,7 +31,7 @@ const W = 640,
   unitSize = 62
 const { land } = survey(1, [])
 type Rgb = [number, number, number]
-type Light = { at: number; a: number; b: number }
+type Light = { at: number; b: number }
 type Tone = { high: Rgb; low: Rgb; glare: Rgb; mist: Rgb; bank: Rgb; land: Rgb }
 const night: Tone = {
   high: [15, 17, 26],
@@ -50,14 +40,6 @@ const night: Tone = {
   mist: [50, 55, 71],
   bank: [64, 69, 87],
   land: [1.12, 1.04, 0.86],
-}
-const day: Tone = {
-  high: [78, 85, 98],
-  low: [184, 171, 150],
-  glare: [1.2, 1.08, 0.84],
-  mist: [150, 145, 137],
-  bank: [184, 176, 160],
-  land: [3.7, 2.95, 2.5],
 }
 // 結末の二つの空。鼓動の止まった朝と、静かな夜。
 const dawn: Tone = {
@@ -90,8 +72,7 @@ const cloudy = (x: number, y: number) =>
 const cell = 2,
   cols = Math.ceil(size.w / cell),
   rows = Math.ceil(size.h / cell)
-const away = new Float32Array(cols * rows).fill(99),
-  along = new Float32Array(cols * rows)
+const away = new Float32Array(cols * rows).fill(99)
 const trace = (v: readonly { x: number; y: number }[], thin: number) => {
   for (let i = 0; i + 1 < v.length; i++) {
     const a = v[i]!,
@@ -112,7 +93,6 @@ const trace = (v: readonly { x: number; y: number }[], thin: number) => {
           const d = Math.hypot((c + 0.5) * cell - x, (r + 0.5) * cell - y) + thin
           if (d >= away[r * cols + c]!) continue
           away[r * cols + c] = d
-          along[r * cols + c] = Math.hypot(x - places.city.x, y - places.city.y)
         }
     }
   }
@@ -171,23 +151,14 @@ type Sight = {
   horizon: number
   // 地面を描き始める距離。
   first: number
-  tall?: number
-  moon?: { x: number; y: number }
+  tall: number
+  moon: { x: number; y: number }
   t: Tone
 }
-function paint({
-  eye,
-  turn,
-  focal,
-  horizon,
-  first,
-  tall: H = 360,
-  moon = { x: 470, y: 34 },
-  t,
-}: Sight) {
+function paint({ eye, turn, focal, horizon, first, tall: H, moon, t }: Sight) {
   const base = new Float32Array(W * H * 3)
   const glows: Light[] = [],
-    lamps: Light[] = [],
+    lamps: (Light & { a: number })[] = [],
     { mist } = t,
     aim = places.city
   const ca = Math.cos(turn),
@@ -291,7 +262,7 @@ function paint({
             (vein * (0.55 + 0.45 * noise(Math.floor(x / 3), Math.floor(y / 3))) + halo) *
             (1 - far * 0.55) *
             (1 - wood * 0.8)
-          if (power > 0.03) glows.push({ at: yy * W + sx, a: sample(along, x, y, 0), b: power })
+          if (power > 0.03) glows.push({ at: yy * W + sx, b: power })
         }
       }
       const c = Math.hypot(x - aim.x, y - aim.y)
@@ -411,7 +382,7 @@ function paint({
       base[i + 2] = mix(base[i + 2]!, t.bank[2], m)
     }
 
-  return { base, glows, lamps, column }
+  return { base, glows, lamps }
 }
 const out = path.resolve(import.meta.dirname, '../public/packs')
 fs.mkdirSync(out, { recursive: true })
@@ -459,22 +430,4 @@ const tint = (list: Light[], page: Float32Array, c: Rgb, k: number) => {
   )
   save('endGuard', guard.base)
 }
-const views = { Day: day, Night: night }
-for (const [name, t] of Object.entries(views)) {
-  const { base, glows } = paint({ ...meadow, t })
-  save(`outlook-flower-${name}`, base)
-  if (t !== night) continue
-  // 位置3バイト、都からの遠さと明るさを1バイトずつ。
-  const bin = Buffer.alloc(glows.length * 5)
-  for (const [i, l] of glows.entries()) {
-    bin.writeUIntLE(l.at, i * 5, 3)
-    bin[i * 5 + 3] = clamp(Math.round(l.a / spread), 0, 255)
-    bin[i * 5 + 4] = clamp(Math.round(l.b * 200), 0, 255)
-  }
-  fs.writeFileSync(path.join(out, 'outlook-flower.bin'), bin)
-}
-fs.writeFileSync(
-  path.join(out, 'outlook-flower.json'),
-  JSON.stringify(meadowMarks((x, y) => land.height(x, y))),
-)
 job.done()
