@@ -333,6 +333,21 @@ test('花の丘の眺めでは、手前にゲーム中と同じ桃色の花と�
   expect(seen.petal).toBeGreaterThan(0.03)
   expect(seen.grass).toBeGreaterThan(0.15)
 })
+test('花の丘の池は、奥の岸の影を水際に映す', async () => {
+  const [bank, open] = await page.evaluate(async () => {
+    const { Outlook } = await import('../src/view/outlook.ts'),
+      view = new Outlook('flower')
+    await view.load('/')
+    view.draw({ day: 1, dawn: false, driven: [], open: false, still: true }, 0.6, 1, 'knight')
+    return ([275, 290] as const).map((y) => {
+      const d = view.canvas.getContext('2d')!.getImageData(102, y, 24, 3).data
+      let sum = 0
+      for (let i = 0; i < d.length; i += 4) sum += d[i]! + d[i + 1]! + d[i + 2]!
+      return sum
+    })
+  })
+  expect(bank).toBeLessThan(open! * 0.85)
+})
 type Box = readonly [x: number, y: number, w: number, h: number]
 // 眺めごとの、光が都に近い野と手前へ届く時、地平の近くの空、月とその隣の空。
 const lookouts = [

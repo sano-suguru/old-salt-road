@@ -116,7 +116,11 @@ const depth = new Float32Array(W * H).fill(Infinity),
   // 手前の、空からの明かりと日を受けた色。どちらも時刻の光を掛ける前の値。
   calm = new Float32Array(W * H * 3),
   struck = new Float32Array(W * H * 3),
-  rich = new Uint8Array(W * H)
+  rich = new Uint8Array(W * H),
+  // 手前の水の、岸からの距離（m）。水でない所は負。
+  offing = new Float32Array(W * H).fill(-1),
+  // 水に映る物の、暗さ。
+  echo = new Float32Array(W * H)
 // ここまでは、ゲーム中と同じ地面の模様と部品の色で描く（m）。
 const close = name === 'flower' ? view.cuts[0] : 0
 const solid = (x: number, y: number) => {
@@ -368,7 +372,8 @@ function portrait(
         const [nx, ny, nz] = triple(q.normal, at * 3),
           sun = Math.max(
             0,
-            (nx * c - ny * s) * noon[0] + (nx * s + ny * c) * noon[1] + nz * noon[2],
+            // 光を背にした面にも、回り込む分を残す。
+            ((nx * c - ny * s) * noon[0] + (nx * s + ny * c) * noon[1] + nz * noon[2] + 0.4) / 1.4,
           )
         for (let j = 0; j < 3; j++) {
           made.calm[to * 3 + j]! += q.color[at * 3 + j]! * (0.66 + 0.34 * nz)
@@ -475,6 +480,8 @@ const seen = site.items
     if (!p || d < 7 || d > 900 || Math.abs(l / d) > 1.35) return false
     const tall = p.hi[2] * it.size,
       wide = Math.max(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1]) * it.size
+    // 水に沈んだ物は、ゲーム中でも見えない。
+    if (d < close && it.z + tall < land.water(it.x, it.y)) return false
     return (
       (d < close || (tall > 0.9 && tall * wide > 1.2)) &&
       ((tall * focal) / d) * swell(d) > 2.2 &&
@@ -483,6 +490,8 @@ const seen = site.items
     )
   })
   .toSorted((a, b) => b.d - a.d)
+// 水際からの距離を測る幅（m）。
+const shoal = 2.5
 // 手前の地面。ゲーム中の地面と同じ升を読み、置いた物の影を落とす。
 if (close) {
   const span = 0.25,
@@ -537,9 +546,51 @@ if (close) {
         0.9,
       )
   }
-  const at = (from: Float32Array, x: number, y: number) =>
-    from[Math.round((y - eye.y + reach) / span) * side + Math.round((x - eye.x + reach) / span)] ??
-    0
+  const at = (from: Float32Array, x: number, y: number) => {
+    const u = (x - eye.x + reach) / span,
+      v = (y - eye.y + reach) / span,
+      a = clamp(Math.floor(u), 0, side - 2),
+      b = clamp(Math.floor(v), 0, side - 2),
+      i = b * side + a
+    return mix(
+      mix(from[i]!, from[i + 1]!, clamp(u - a)),
+      mix(from[i + side]!, from[i + side + 1]!, clamp(u - a)),
+      clamp(v - b),
+    )
+  }
+  // 水際からの距離。
+  const brink = new Float32Array(side * side).fill(shoal)
+  {
+    const deep = new Float32Array(side * side)
+    for (let b = 0; b < side; b++)
+      for (let a = 0; a < side; a++) {
+        const x = eye.x - reach + a * span,
+          y = eye.y - reach + b * span
+        deep[b * side + a] = land.water(x, y) - land.height(x, y)
+      }
+    const n = Math.ceil(shoal / span)
+    const mark = (u: number, v: number) => {
+      for (let b = Math.max(0, Math.ceil(v - n)); b <= Math.min(side - 1, v + n); b++)
+        for (let a = Math.max(0, Math.ceil(u - n)); a <= Math.min(side - 1, u + n); a++) {
+          const i = b * side + a
+          brink[i] = Math.min(brink[i]!, Math.hypot(a - u, b - v) * span)
+        }
+    }
+    for (let b = 0; b + 1 < side; b++)
+      for (let a = 0; a + 1 < side; a++) {
+        const here = deep[b * side + a]!
+        for (const [da, db] of [
+          [1, 0],
+          [0, 1],
+        ] as const) {
+          const there = deep[(b + db) * side + a + da]!
+          if (here > 0 === there > 0) continue
+          // 池の外では水の高さが無いので、境は半ばに置く。
+          const k = Math.min(here, there) < -9 ? 0.5 : here / (here - there)
+          mark(a + da * k, b + db * k)
+        }
+      }
+  }
   const tiles = new Map<string, Uint8Array>(),
     inks = tones(),
     bare = floored(site, 0)
@@ -586,13 +637,28 @@ if (close) {
         [nx, ny, nz] = faceOf(data[i + 1]!),
         dark = at(shadow, x, y),
         damp = at(touch, x, y),
-        sky = (0.66 + 0.34 * nz) * (1 - 0.5 * damp),
+        shore = at(brink, x, y),
+        // 水に近い土は、濡れて暗い。
+        soaked =
+          1 -
+          0.3 * terrace(smooth(0.9, 0.1, shore + 0.5 * cloud2(x * 1.3, y * 1.3)), 3, sx, row, 0.4),
+        sky = (0.66 + 0.34 * nz) * (1 - 0.4 * damp) * soaked,
+        // 近くの土の陰影は、ぼかさず数段に分ける。
         sun =
-          Math.max(0, nx * noon[0] + ny * noon[1] + nz * noon[2] - slope * 0.75) *
+          terrace(
+            nx * noon[0] + ny * noon[1] + nz * noon[2] - slope * 0.75 * smooth(0.5, shoal, shore),
+            7,
+            sx,
+            row,
+            0.2,
+          ) *
+          soaked *
           (1 - dark * (0.75 + 0.5 * (cloud2(x * 1.7, y * 1.7) - 0.5)))
       for (let sy = row; sy < top; sy++) {
         const to = sy * w + sx
         if (!wet) done[to] = 1
+        else if (sy % fine === 1 && sx % fine === 1)
+          offing[Math.floor(sy / fine) * W + Math.floor(sx / fine)] = shore
         for (let j = 0; j < 3; j++) {
           // 水溜まりは、曇った空を映す。
           const own = ink === special.water ? [92, 98, 108][j]! : inks[from + j]!
@@ -638,24 +704,36 @@ for (const { it, d, l } of seen) {
     low = valley(it.z, d)
   if (d < close) {
     const c = portrait(it.part, it.look, k, angle, pitch, it.turn)
+    // 手前に水があれば、逆さに映る。
+    let level = -99
+    for (let s = 0; s < tall * 2 + 2 && level < 0; s += 0.5) {
+      const X = it.x - ca * s,
+        Y = it.y - sa * s
+      if (land.water(X, Y) > land.height(X, Y)) level = land.water(X, Y)
+    }
+    const glass = level < 0 ? H * 9 : 2 * rowOf(level, d)
     for (let v = 0; v < c.h; v++)
       for (let u = 0; u < c.w; u++) {
         const from = v * c.w + u,
           X = x - c.cx + u,
           Y = foot - c.cy + v,
           at = Y * W + X
-        if (!c.lit[from] || X < 0 || Y < 0 || X >= W || Y >= H || depth[at]! < d - 1.5) continue
-        // 根元は草に埋もれ、暗く沈む。
+        if (!c.lit[from] || X < 0 || X >= W) continue
+        const under = Math.round(glass - Y),
+          wet = under * W + X
+        if (under >= 0 && under < H && offing[wet]! >= 0) echo[wet] = 1
+        if (Y < 0 || Y >= H || depth[at]! < d - 1.5) continue
+        // 根元は、後ろの草の色になじませる。
         const up = (foot - Y) / k
         if (up < 0.14 && hash2(X, Y) < 0.45) continue
-        const root = mix(0.62, 1, smooth(0, 0.7, up))
+        const root = tone[at] === ground.water ? 1 : mix(0.4, 1, smooth(0, 0.55, up))
         depth[at] = d
         tone[at] = ground.plain
         thing[at] = rich[at] = 1
         sunk[at] = low * clamp(1.1 - up / 8)
         for (let j = 0; j < 3; j++) {
-          calm[at * 3 + j] = c.calm[from * 3 + j]! * root
-          struck[at * 3 + j] = c.sunny[from * 3 + j]! * root
+          calm[at * 3 + j] = mix(calm[at * 3 + j]!, c.calm[from * 3 + j]!, root)
+          struck[at * 3 + j] = mix(struck[at * 3 + j]!, c.sunny[from * 3 + j]!, root)
         }
       }
     continue
@@ -866,7 +944,7 @@ const skies: readonly Sky[] = [
     sun: [1.04, 0.95, 0.82],
     gleam: [244, 228, 184],
     rim: [196, 178, 128],
-    near: { fill: [1.14, 1.06, 1.12], key: [1.62, 1.28, 1.1] },
+    near: { fill: [1.2, 1.2, 1.2], key: [1.42, 1.2, 1.04] },
     few: [26, 16, 18, 22],
     front: { fill: [0.48, 0.5, 0.54], key: [1.06, 0.94, 0.7], body: 0.8, dull: 0.5, sink: 0.35 },
   },
@@ -1011,6 +1089,26 @@ const ribs: { at: number; kind: 'bone' | 'edge' | 'spire'; fade: number }[] = []
       ribs.push({ at: y * W + x, kind: bone < 2 ? 'spire' : edge > 1 ? 'edge' : 'bone', fade })
     }
 }
+// 手前の池は、さざ波で崩れた空を映し、岸の近くだけ底の土が透ける。
+function pool(sky: Sky, x: number, y: number) {
+  const at = y * W + x,
+    shore = offing[at]!,
+    wave = cloud2(x / 17, y / 2.6) - 0.5,
+    up = clamp(horizon - (y - horizon) * 0.7 + wave * 20, 4, horizon),
+    body = blend(sky.inks[ground.water]!, sky.inks[ground.shade]!, 0.45)
+  let c = blend(body, vivid(sky.of(clamp(x * 0.8 + 90 + wave * 24, 0, W - 1), up), 0.5), 0.6)
+  c = blend(c, sky.inks[ground.earth]!, 0.5 * terrace(smooth(1.1, 0, shore), 3, x, y, 0.5))
+  // 向こう岸の土手と、岸に立つ物の影。
+  let top = y
+  while (top > 0 && offing[top * W - W + x]! >= 0) top--
+  const bank = (0.5 / depth[at]!) * focal * (0.8 + wave)
+  if (echo[at] || y - top < bank) c = blend(c, sky.inks[ground.shade]!, 0.55)
+  if (wave > 0.2 && !echo[at]) c = blend(c, sky.haze[1], 0.16)
+  // 水際の淡い線は、ところどころで切れる。
+  if (shore < Math.max(0.16, depth[at]! * 0.009) && cloud2(x / 9, y / 4) > 0.4)
+    c = blend(c, sky.haze[1], 0.34)
+  return c
+}
 for (const sky of skies) {
   const haze = (x: number, y: number): Rgb =>
     blend(...sky.haze, terrace(glowAt(x, Math.max(y, horizon - 8)) * 1.25, 6, x, y))
@@ -1073,7 +1171,11 @@ for (const sky of skies) {
           own3: Rgb = [shown(0), shown(1), shown(2)],
           // 明るい花も白く飛ばさず、色を残す。
           most = Math.min(1, 232 / Math.max(...own3))
-        ink = vivid([own3[0] * most, own3[1] * most, own3[2] * most], 0.85)
+        const worn = vivid([own3[0] * most, own3[1] * most, own3[2] * most], 0.72)
+        // 奥の描き方へは、起伏に沿ってゆっくり移る。
+        ink = thing[at]
+          ? worn
+          : blend(worn, ink, smooth(close * 0.72, close, d + 22 * (cloud2(x / 40, y / 6) - 0.5)))
       }
       let c = blend(ink, haze(x, y), fog)
       if (own === ground.water) {
@@ -1081,7 +1183,8 @@ for (const sky of skies) {
           Math.exp(-(((x - moon.x) / 46) ** 2)) * smooth(0.5, 0.66, cloud2(x / 7, y * 1.3))
         c = blend(c, sky.gleam, terrace(gleam * 0.8, 3, x, y))
         // すぐ近くの池は、曇った空の色に沈み、明るい所だけが細く映る。
-        if ('hero' in view && d < view.cuts[0])
+        if (offing[at]! >= 0) c = pool(sky, x, y)
+        else if ('hero' in view && d < view.cuts[0])
           c = blend(
             blend(c, sky.inks[ground.stone]!, 0.35),
             sky.haze[1],
