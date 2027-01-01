@@ -1,17 +1,17 @@
 import type { Game } from '../../sim/game.ts'
 import { daylight } from '../../render/sky.ts'
 import { hourOf } from '../../sim/state.ts'
-import { Tower } from '../../view/tower.ts'
-import { Outlook } from '../../view/vista.ts'
+import { Outlook } from '../../view/outlook.ts'
+import { Meadow } from '../../view/vista.ts'
 import { outlookOf } from '../../world/outlooks.ts'
 import { button, el } from '../dom.ts'
 import { regionNames } from '../words.ts'
 
 // 高い所からの眺め。楔の方角と、打ち直した本数を景色で確かめる。
 const pictures = {
-  village: new Tower(),
+  village: new Outlook('village'),
   field: new Outlook('field'),
-  flower: new Outlook('flower'),
+  flower: new Meadow(),
 }
 const driven = (left: number) => `赤い光は、残り${left}つ。打ち直した楔は、暗く立っている。`
 const words = {
@@ -53,7 +53,7 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
           if (m.id === 'city' && !open) continue
           const tag = el('span', '', regionNames[m.id] ?? '')
           tag.style.left = `${(m.x / 640) * 100}%`
-          tag.style.top = `${(('near' in m && m.near ? 264 : m.y) / 360) * 100}%`
+          tag.style.top = `${(m.y / 360) * 100}%`
           frame.append(tag)
         }
       const paint = (t: number) => {

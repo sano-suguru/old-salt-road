@@ -2,7 +2,7 @@ import { isRecord } from '../core/keys.ts'
 import { mix } from '../core/math.ts'
 import { heartbeat, surge } from '../render/sky.ts'
 import { classes, type ClassId } from '../sim/state.ts'
-import { hours, tower } from '../world/outlooks.ts'
+import { hours, outlooks } from '../world/outlooks.ts'
 import { fetchPicture, Picture, type Far } from './vista.ts'
 
 const W = 640,
@@ -56,6 +56,7 @@ const habits: Readonly<Record<string, { lean: number; cracks: readonly number[] 
   marsh: { lean: 0.24, cracks: [5, 6, 9, 10, 11, 14, 17] },
   field: { lean: 0.1, cracks: [7, 8, 9, 10, 13, 16, 17] },
 }
+type Id = keyof typeof outlooks
 type Mark = { id: string; x: number; y: number; cover: readonly number[] }
 const isMark = (v: unknown): v is Mark =>
   isRecord(v) &&
@@ -64,40 +65,59 @@ const isMark = (v: unknown): v is Mark =>
   Number.isFinite(v['y']) &&
   Array.isArray(v['cover'])
 
-type Sheets = { land: readonly ImageBitmap[]; front: readonly ImageBitmap[]; fog: ImageBitmap }
+type Sheets = {
+  land: readonly ImageBitmap[]
+  front: readonly ImageBitmap[]
+  fog: ImageBitmap
+  // すぐ脇に立つ楔。上が抜けかけた姿、下が打ち直した姿。
+  spike: readonly ImageBitmap[]
+}
 
-// 村の見張り台からの眺め。tools/tower.ts が描いた層の間に、霧と楔と赤い光を挟む。
+// 高い所からの眺め。tools/outlook.ts が描いた層の間に、霧と楔と赤い光を挟む。
 // どの時刻も同じ構図なので、夜、朝か夕方、昼の順に層ごとに混ぜる。
-export class Tower extends Picture {
+export class Outlook extends Picture {
+  private readonly id: Id
+  private readonly view: (typeof outlooks)[Id]
   private marks: readonly Mark[] = []
   private veins = new Uint8Array(0)
+  // すぐ脇の楔の割れ目。
+  private cracks = new Uint8Array(0)
   private stream = new Picture()
   private light = new ImageData(W, H)
   private sheets: Sheets | undefined
   // 0が夜、0.5が朝か夕方、1が昼。
   private day = 0
   private mixed: readonly { n: number; k: number }[] = []
+  constructor(id: Id) {
+    super()
+    this.id = id
+    this.view = outlooks[id]
+  }
   async load(base: string) {
     if (this.sheets) return
-    const all = (name: string) =>
-      Promise.all(hours.map((n) => fetchPicture(`${base}packs/${name}-${n}.png`)))
-    const [land, front, fog, marks, veins] = await Promise.all([
-      all('tower'),
-      all('towerFront'),
-      fetchPicture(`${base}packs/towerFog.png`),
-      fetch(`${base}packs/tower.json`).then((r): Promise<unknown> => r.json()),
-      fetch(`${base}packs/tower.bin`).then((r) => r.arrayBuffer()),
+    const at = `${base}packs/outlook-${this.id}`,
+      near = this.id === 'field',
+      all = (name: string) => Promise.all(hours.map((n) => fetchPicture(`${at}${name}-${n}.png`))),
+      bytes = async (name: string) =>
+        new Uint8Array(await (await fetch(`${at}${name}.bin`)).arrayBuffer())
+    const [land, front, fog, marks, veins, spike, cracks] = await Promise.all([
+      all(''),
+      all('Front'),
+      fetchPicture(`${at}Fog.png`),
+      fetch(`${at}.json`).then((r): Promise<unknown> => r.json()),
+      bytes(''),
+      near ? all('Spike') : [],
+      near ? bytes('Spike') : this.cracks,
     ])
     if (!Array.isArray(marks) || !marks.every(isMark)) throw Error('眺めを読めない')
-    this.marks = marks
-    this.veins = new Uint8Array(veins)
-    this.sheets = { land, front, fog }
+    Object.assign(this, { marks, veins, cracks })
+    this.sheets = { land, front, fog, spike }
   }
   places() {
     return this.marks
   }
   draw(far: Far, seconds: number, flash: number, hero: ClassId) {
-    const { sheets, pen } = this
+    const { sheets, pen, view } = this
     if (!sheets) return
     const { day } = far
     this.day = day
@@ -123,7 +143,7 @@ export class Tower extends Picture {
     }
     const fog = (n: number) => {
       // 画素の途中で止めると霧がにじむので、1画素ずつ送る。
-      const x = Math.floor(seconds * tower.fogs[n]!.drift) % W
+      const x = Math.floor(seconds * view.fogs[n]!.drift) % W
       for (const [i, { n: m, k }] of this.mixed.entries()) {
         pen.globalAlpha = i ? k : 1 - this.mixed[1]!.k
         pen.drawImage(sheets.fog, 0, (m * 3 + n) * H, W, H, x, 0, W, H)
@@ -133,8 +153,8 @@ export class Tower extends Picture {
     }
     const mark = (id: string) => this.marks.find((m) => m.id === id)
     layer(sheets.land, 0)
-    this.birds(pen, seconds)
     const city = mark('city')
+    if (city) this.birds(pen, city, seconds)
     if (far.open && city) this.ember(pen, city.x, city.y, 48, 27, 0.6 + 0.4 * beat)
     fog(0)
     layer(sheets.land, 1)
@@ -144,15 +164,18 @@ export class Tower extends Picture {
     const mine = mark('mine')
     if (mine) this.pit(pen, mine, far.driven.includes('mine'), beat)
     for (const m of this.marks)
-      if (habits[m.id]) this.stake(pen, m, far.driven.includes(m.id), beat)
+      if (habits[m.id] && m.id !== this.id) this.stake(pen, m, far.driven.includes(m.id), beat)
     fog(2)
     layer(sheets.land, 3)
-    if (!far.still) this.course(pen, seconds, flash)
+    const sunk = far.driven.includes(this.id)
+    if (!far.still) this.course(this.veins, seconds, flash, 0.32)
+    if (sheets.spike.length) layer(sheets.spike, +sunk)
+    if (!sunk && !far.still) this.course(this.cracks, seconds, flash, 0.75)
     layer(sheets.front, classes.indexOf(hero))
   }
-  // 大地を走る神の血。鼓動のたびに、都から村の塔まで、先の鋭い光が駆ける。
-  private course(pen: CanvasRenderingContext2D, seconds: number, flash: number) {
-    const { veins, light, stream, day } = this,
+  // 大地を走る神の血。鼓動のたびに、都から村の塔まで、先の鋭い光が駆ける。calm は、光の来ない間の濃さ。
+  private course(veins: Uint8Array, seconds: number, flash: number, calm: number) {
+    const { light, stream, day, view } = this,
       { data } = light,
       rest = tint(blood.rest, day),
       hot = tint(blood.hot, day),
@@ -160,7 +183,7 @@ export class Tower extends Picture {
       lead = Float32Array.from(
         { length: 256 },
         (_, a) =>
-          (0.3 + 0.7 * flash) * surge(seconds - (a * tower.blood.step) / tower.blood.speed, 0.16),
+          (0.3 + 0.7 * flash) * surge(seconds - (a * view.blood.step) / view.blood.speed, 0.16),
       )
     data.fill(0)
     const dot = (i: number, k: number, alpha: number) => {
@@ -174,13 +197,13 @@ export class Tower extends Picture {
       const k = veins[q + 4]! / 200,
         pulse = lead[veins[q + 3]!]!,
         i = (veins[q]! | (veins[q + 1]! << 8) | (veins[q + 2]! << 16)) * 4
-      dot(i, pulse, k * (0.32 + 0.68 * pulse))
+      dot(i, pulse, k * mix(calm, 1, pulse))
       // 光が通る間だけ、両脇の土も照らす。
       const spill = k * pulse * 0.34
       if (spill > 0.08) for (const o of [-4, 4, -W * 4, W * 4]) dot(i + o, 0.35, spill)
     }
     stream.pen.putImageData(light, 0, 0)
-    pen.drawImage(stream.canvas, 0, 0)
+    this.pen.drawImage(stream.canvas, 0, 0)
   }
   // 竪穴の上の櫓。都の手前に立つ別の場所だと分かるように、影を濃くする。
   private pit(pen: CanvasRenderingContext2D, m: Mark, done: boolean, beat: number) {
@@ -203,9 +226,10 @@ export class Tower extends Picture {
   }
   // 抜けかけた楔は傾いて、割れ目の奥だけが赤い。打ち直すと半分まで沈み、まっすぐ暗く立つ。
   private stake(pen: CanvasRenderingContext2D, m: Mark, done: boolean, beat: number) {
-    const tall = done ? Math.round(tower.stake / 2) : tower.stake,
+    const { view } = this,
+      tall = done ? Math.round(view.stake / 2) : view.stake,
       { lean, cracks } = habits[m.id]!,
-      side = Math.sign(tower.moon.x - m.x)
+      side = Math.sign(view.moon.x - m.x)
     const metal = steel.map((v) => tint(v, this.day))
     const dot = (x: number, y: number, ink: Ink) => {
       const i = x - m.x + 20
@@ -252,12 +276,12 @@ export class Tower extends Picture {
       }
   }
   // アーチの間を回る鳥。大きさの手掛かりになる。
-  private birds(pen: CanvasRenderingContext2D, seconds: number) {
+  private birds(pen: CanvasRenderingContext2D, city: Mark, seconds: number) {
     pen.fillStyle = css(tint(feather, this.day))
     for (let i = 0; i < 5; i++) {
       const f = i * 1.7,
-        x = Math.round(172 + ((i * 29) % 104) + 13 * Math.sin(seconds * 0.16 + f)),
-        y = Math.round(60 + ((i * 11) % 30) + 4 * Math.cos(seconds * 0.23 + f * 2)),
+        x = Math.round(city.x - 43 + ((i * 29) % 104) + 13 * Math.sin(seconds * 0.16 + f)),
+        y = Math.round(city.y - 87 + ((i * 11) % 30) + 4 * Math.cos(seconds * 0.23 + f * 2)),
         wing = Math.round(
           Math.sin(seconds * (5 + (f % 2)) + f * 3) * +(Math.sin(seconds * 0.7 + f) > -0.4),
         )

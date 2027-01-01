@@ -1,9 +1,9 @@
-// 高い所からの眺めと結末の絵を、実際の地形から描く。
+// 花の丘からの眺めと結末の絵を、実際の地形から描く。
 import fs from 'node:fs'
 import path from 'node:path'
 import { clamp, mix, smooth } from '../src/core/math.ts'
 import { coast, places, size, veins } from '../src/world/chart.ts'
-import { marksOf, outlooks, spread } from '../src/world/outlooks.ts'
+import { meadow, meadowMarks, spread } from '../src/world/outlooks.ts'
 import { survey } from '../src/world/survey.ts'
 import { png } from './png.ts'
 import { arches, cloud2, cloud3, dot, egg, noise3, spires, unit, type V } from './sculpt.ts'
@@ -11,8 +11,8 @@ import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
 usage(`node tools/vista.ts
-public/packs へ、場所ごとの昼と夜の眺め outlook-場所-Day.png・outlook-場所-Night.png と、
-楔の立つ位置 outlook.json、大地を走る神の血 outlook-場所.bin を描く。`)
+public/packs へ、花の丘からの昼と夜の眺め outlook-flower-Day.png・outlook-flower-Night.png と、
+楔の立つ位置 outlook-flower.json、大地を走る神の血 outlook-flower.bin、結末の絵を描く。`)
 
 const job = stale(
   'vista',
@@ -26,12 +26,10 @@ const job = stale(
     'src/world/regions',
   ],
   [
-    ...Object.keys(outlooks).flatMap((id) => [
-      `outlook-${id}-Day.png`,
-      `outlook-${id}-Night.png`,
-      `outlook-${id}.bin`,
-    ]),
-    'outlook.json',
+    'outlook-flower-Day.png',
+    'outlook-flower-Night.png',
+    'outlook-flower.bin',
+    'outlook-flower.json',
     'endStop.png',
     'endGuard.png',
   ].map((f) => `public/packs/${f}`),
@@ -462,26 +460,21 @@ const tint = (list: Light[], page: Float32Array, c: Rgb, k: number) => {
   save('endGuard', guard.base)
 }
 const views = { Day: day, Night: night }
-for (const [id, v] of Object.entries(outlooks))
-  for (const [name, t] of Object.entries(views)) {
-    const { base, glows } = paint({ ...v, t })
-    save(`outlook-${id}-${name}`, base)
-    if (t !== night) continue
-    // 位置3バイト、都からの遠さと明るさを1バイトずつ。
-    const bin = Buffer.alloc(glows.length * 5)
-    for (const [i, l] of glows.entries()) {
-      bin.writeUIntLE(l.at, i * 5, 3)
-      bin[i * 5 + 3] = clamp(Math.round(l.a / spread), 0, 255)
-      bin[i * 5 + 4] = clamp(Math.round(l.b * 200), 0, 255)
-    }
-    fs.writeFileSync(path.join(out, `outlook-${id}.bin`), bin)
+for (const [name, t] of Object.entries(views)) {
+  const { base, glows } = paint({ ...meadow, t })
+  save(`outlook-flower-${name}`, base)
+  if (t !== night) continue
+  // 位置3バイト、都からの遠さと明るさを1バイトずつ。
+  const bin = Buffer.alloc(glows.length * 5)
+  for (const [i, l] of glows.entries()) {
+    bin.writeUIntLE(l.at, i * 5, 3)
+    bin[i * 5 + 3] = clamp(Math.round(l.a / spread), 0, 255)
+    bin[i * 5 + 4] = clamp(Math.round(l.b * 200), 0, 255)
   }
+  fs.writeFileSync(path.join(out, 'outlook-flower.bin'), bin)
+}
 fs.writeFileSync(
-  path.join(out, 'outlook.json'),
-  JSON.stringify(
-    Object.fromEntries(
-      Object.entries(outlooks).map(([id, v]) => [id, marksOf(v, (x, y) => land.height(x, y))]),
-    ),
-  ),
+  path.join(out, 'outlook-flower.json'),
+  JSON.stringify(meadowMarks((x, y) => land.height(x, y))),
 )
 job.done()
