@@ -166,6 +166,7 @@ describe('帰って来る家の持ち主', () => {
     const g = night(20.65)
     expect(knock(g)).toBe(true)
     expect(until(g, 20, () => g.cues.some((c) => c.name === 'pound'))).toBe(true)
+    expect(g.cues.find((c) => c.name === 'pound')?.source).toBe(own(g)!.id)
     expect(until(g, 90, () => own(g)!.form['step'] === step.away)).toBe(true)
     g.state.time = 27.05
     g.set(
@@ -284,7 +285,8 @@ describe('塔の血', () => {
           Math.hypot(f.x - tap.x, f.y - tap.y) < 12,
       ),
     ).toEqual([])
-    const loud: number[] = []
+    const loud: number[] = [],
+      rings: string[] = []
     for (let i = 0; i < most; i++) {
       const heard: number[] = []
       // 音と匂いだけを確かめる。
@@ -294,12 +296,17 @@ describe('塔の血', () => {
       run(g, 2)
       const post = g.site.posts.find((p) => p.id.endsWith('/tap'))!
       order(g, { do: 'use', act: 'deed', target: post.id })
-      run(g, 130, {}, () => {
+      const log = run(g, 130, {}, () => {
         for (const c of g.cues) if (['pour', 'bell'].includes(c.name)) heard.push(c.loud)
         return false
       })
+      for (const c of log.cues) if (c.name === 'bell') rings.push(c.stuff!)
+      expect(log.said.some((text) => text.includes('鐘の綱'))).toBe(i === 2)
+      expect(g.flag('tapOpen')).toBe(i + 1 < most ? 1 : 0)
+      expect(g.flag('tapTaut')).toBe(i === 1 || i === 2 ? 1 : 0)
       loud.push(Math.max(0, ...heard))
     }
+    expect(rings).toEqual(['tug', 'taut', 'tower'])
     expect(loud).toEqual([...new Set(loud)].toSorted((a, b) => a - b))
     expect(loud.at(-1)).toBeGreaterThan(40)
     const after = h.bag.filter((s) => s.id === 'bloodVial').reduce((n, s) => n + s.n, 0)
@@ -311,6 +318,19 @@ describe('塔の血', () => {
     run(g, 5)
     expect(offers(g).some((o) => o.target.endsWith('/tap'))).toBe(false)
   }, 60_000)
+  it('3本で止めて読み直しても、鐘は鳴り直さず、夜明けに管が萎む', () => {
+    const g = night(19.2)
+    stand(g, { ...tap, y: tap.y + 1.1 })
+    g.set('tapDrawn', 3)
+    run(g, 1)
+    const saved = reload(g)
+    expect(run(saved, 10).cues.some((c) => c.name === 'bell')).toBe(false)
+    expect(saved.flag('tapTaut')).toBe(1)
+    saved.state.time = 30.1
+    run(saved, 2)
+    expect(saved.flag('tapTaut')).toBe(0)
+    expect(saved.flag('tapOpen')).toBe(0)
+  })
   it('井戸で洗えば、匂いが落ちる', () => {
     const g = night(20),
       well = g.site.posts.find(

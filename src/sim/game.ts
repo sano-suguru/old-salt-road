@@ -140,6 +140,8 @@ export class Game {
       this.state.noises.push({ layer: p.layer, x: p.x, y: p.y, z: p.z, loud, by: by ?? '' })
     const { hero } = this.state
     if (p.layer !== hero.layer || dist(p, hero) > Math.max(46, loud * 1.6, far ?? 0)) return
+    if ('mind' in p && 'id' in p && typeof p.id === 'string' && (rest.who || by === p.id))
+      rest.source = p.id
     this.cues.push({ ...rest, name, x: p.x, y: p.y, z: p.z, loud: Math.max(loud, far ?? 0) || 8 })
   }
   say(text: string) {

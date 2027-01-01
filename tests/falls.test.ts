@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Thing } from '../src/render/stage.ts'
+import { recentProgress } from '../src/sim/cause.ts'
 import { blaze } from '../src/sim/shots.ts'
 import type { Game } from '../src/sim/game.ts'
 import { rate } from '../src/sim/state.ts'
@@ -67,6 +68,7 @@ describe.each(falls.map((f) => [f.id, f] as const))('%s', (_, f) => {
     const hits = last.cues.filter((c) => c.name === 'collapse' && c.t === landed)
     expect(hits.map((c) => c.stuff)).toEqual(['wood', 'rubble', 'rubble'])
     expect(hits[1]?.x).not.toBe(hits[2]?.x)
+    expect(recentProgress(g)).toBe(f.opened)
     expect(last.said).toContain(f.told)
     expect(g.state.hero.hp).toBe(100)
     run(g, 5 * rate)
@@ -108,6 +110,15 @@ describe.each(falls.map((f) => [f.id, f] as const))('%s', (_, f) => {
     expect(h.dead).toBeUndefined()
     run(g, 10)
     expect(g.space.free(0, h.x, h.y, h.z, 0.24)).toBe(true)
+  })
+  it('下敷きになって命を落とした時は、その後に開いた道を知らせない', () => {
+    stand(spot(g, f, middle(f)))
+    g.state.hero.hp = 1
+    g.set(f.when[0]!)
+    wait(f)
+    expect(g.state.hero.dead).toBeDefined()
+    expect(g.flag(done(f))).toBe(1)
+    expect(recentProgress(g)).toBeUndefined()
   })
   it('敵も下敷きになる', () => {
     stand(spot(g, f, 2, f.hit.half + 6))
@@ -182,6 +193,7 @@ describe('古戦場の攻城塔', () => {
     const log = run(g, 12 * rate + ends(f), {}, () => !!g.flag(done(f)))
     expect(g.flag(done(f))).toBe(1)
     expect(log.said).toContain(f.under!.warned)
+    expect(recentProgress(g)).toBe(f.under!.opened)
     expect(log.said).toContain(f.under!.told)
     expect(log.said).not.toContain(f.warned)
     // 天井の下にいても、下敷きにはならない。

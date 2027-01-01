@@ -66,6 +66,22 @@ it('印の条件がある部品は、印が変わると出方が変わる', () =
   }
   g.site.on = on
 })
+it('血を汲むほど鐘は大きく揺れ、やがて風だけに戻る', () => {
+  const p = pulses.find((o) => o.parts[0] === 'towerBell')!
+  const tilt = (n: number, t: number) => {
+    g.set('tapDrawn', n)
+    return shown(p, 0, t)[0]!.tilt!
+  }
+  const quiet = tilt(1, 30)
+  g.set('bellAt', 18)
+  const second = tilt(2, 30)
+  expect(second).toBeGreaterThan(quiet)
+  expect(tilt(3, 30)).toBeGreaterThan(second)
+  expect(tilt(4, 30)).toBeGreaterThan(tilt(3, 30))
+  const settled = tilt(4, 300)
+  g.set('bellAt', 0)
+  expect(tilt(0, 300)).toBe(settled)
+})
 it('家の中では、外で動く物を出さない', () => {
   const p = pulses.find((o) => o.parts[0] === 'towerSac')!,
     h = g.state.hero

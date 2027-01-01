@@ -4,6 +4,7 @@ import { collapses } from '../world/regions/collapses.ts'
 import { falls } from '../world/regions/falls.ts'
 import type { Pos } from '../world/site.ts'
 import { runner } from './events.ts'
+import { recordProgress } from './cause.ts'
 import type { Game } from './game.ts'
 import { harmHero } from './hurt.ts'
 import { rate } from './state.ts'
@@ -132,7 +133,10 @@ function settle(g: Game, f: Fall) {
   const { hero } = g.state
   g.set(done(f), 1)
   const under = below(g, f)
-  if (under || away(g, f) < 60) g.say((under ?? f).told)
+  if (under || away(g, f) < 60) {
+    g.say((under ?? f).told)
+    recordProgress(g, (under ?? f).opened)
+  }
   if (caught(f, hero) !== undefined) {
     // 足場ごと落ちた分は下敷きの傷に含める。落下の傷を重ねると、傷のない体でも死ぬ。
     hero.z = g.space.stand(0, hero.x, hero.y, g.space.ground(0, hero.x, hero.y) + 0.6)

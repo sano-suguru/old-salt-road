@@ -31,7 +31,14 @@ const drifts = (p: Pulse) =>
   p.parts.length === 1 &&
   !(p.tilt || p.roll || p.twist || p.swell) &&
   (p.lift ?? 0) < 0.1
-// 鼓動で動く施設の部品。
+// 汲むたびに強く引かれ、手が離れても吊り元を中心にしばらく振れる。
+function swingBell(g: Game, tick: number) {
+  const at = g.flag('bellAt'),
+    t = (tick - at) / rate
+  if (!at || t < 0 || t > 6) return 0
+  return 0.18 * (g.flag('tapDrawn') - 1) * Math.sin(t * 3.6) * Math.exp(-0.7 * t)
+}
+
 function pump(g: Game, out: Thing[], tick: number, beat: number) {
   const h = g.state.hero,
     swell = clamp(beat, 0, 1),
@@ -54,7 +61,10 @@ function pump(g: Game, out: Thing[], tick: number, beat: number) {
       sway = [sx * big, sy * big] as const
     const { hang = 0 } = p,
       turn = p.turn + (p.twist ?? 0) * q,
-      tilt = (p.tilt ?? 0) * q + sway[0] * Math.sin(tick * 0.043 + turn),
+      tilt =
+        (p.tilt ?? 0) * q +
+        sway[0] * Math.sin(tick * 0.043 + turn) +
+        (p.parts[0] === 'towerBell' ? swingBell(g, tick) : 0),
       roll = (p.roll ?? 0) * q + sway[1] * Math.sin(tick * 0.031 + 1 + turn),
       lean = Math.sin(tilt) * Math.cos(roll),
       side = Math.sin(roll)

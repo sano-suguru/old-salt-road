@@ -9,6 +9,7 @@ import type { Seat } from '../../world/site.ts'
 import { bossBrains } from '../bosses/index.ts'
 import { hourOf, hourTicks, isNight, nightOf, rate, type Foe } from '../state.ts'
 import { follow } from '../tracks.ts'
+import { dusk, quellLeft } from '../quell.ts'
 import { lay } from '../lay.ts'
 import { fell, hurtFoe, ignite } from '../strike.ts'
 import { ceiling } from './ceiling.ts'
@@ -161,6 +162,7 @@ function settleDown(g: Game, f: Foe) {
 export function think(g: Game) {
   const { state } = g,
     watching = vigil(g)
+  let nearest: Foe | undefined
   g.router.spent = 0
   g.shown = exposure(g)
   // 途中で敵が増減するので、写しを回す。
@@ -188,6 +190,15 @@ export function think(g: Game) {
     f.poise = Math.max(0, f.poise - (d.poise * 0.22) / rate)
     if (f.form['pain']) f.form['pain'] *= 0.9
     const v = sense(g, f, d)
+    const released = f.layer === state.hero.layer && quellLeft(g, f, g.tick - 1) === 1
+    // 水底に潜んでいるうちは、いつもの泡だけが手がかりになる。
+    if (
+      released &&
+      !f.form['hidden'] &&
+      (!nearest || dist(f, state.hero) < dist(nearest, state.hero))
+    )
+      nearest = f
+    const before = g.cues.length
     delete f.form['heed']
     // 天井でよろめいた者は、手を離して落ちる。
     if (f.stagger > 0 && !f.form['up']) {
@@ -195,7 +206,11 @@ export function think(g: Game) {
       f.vx *= 0.86
       f.vy *= 0.86
       f.running = false
-    } else if (isDead(f.kind) && g.tick - state.beat.first < 130 && g.tick - state.beat.first > 8) {
+    } else if (
+      isDead(f.kind) &&
+      g.tick - state.beat.first < dusk.end &&
+      g.tick - state.beat.first >= dusk.start
+    ) {
       // 夕方の最初の鼓動で、死者は手を止めて胸の方角を向く。
       halt(f)
       delete f.act
@@ -235,8 +250,20 @@ export function think(g: Game) {
         bang(g, f, d)
     }
     if (f.kind === 'bowel') giants.writhe(g, f)
-    if (d.size === 'human' && isDead(f.kind)) tread(g, f)
+    if (d.size === 'human' && isDead(f.kind) && !quellLeft(g, f)) tread(g, f)
     follow(g, f)
+    if (released) {
+      // 昼の死者が同時にこちらに気づいても、動き出す合図と息が重ならないようにする。
+      for (let i = g.cues.length - 1; i >= before; i--) {
+        const c = g.cues[i]!
+        if (c.name === 'breath' && c.source === f.id) g.cues.splice(i, 1)
+      }
+    }
+  }
+  // 真上で息を止めているなら、落ちる前の静けさを優先する。
+  if (nearest && !nearest.form['still']) {
+    const p = nearest.aloft ? { ...nearest, z: nearest.z + nearest.aloft } : nearest
+    g.sound('breath', p, 0, { who: nearest.kind, far: 10, vary: trait(nearest.seed, 3) })
   }
   part(g)
   runBand(g)

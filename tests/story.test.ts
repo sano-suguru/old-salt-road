@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { recentProgress } from '../src/sim/cause.ts'
 import { gapOf } from '../src/sim/clock.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -79,6 +80,51 @@ describe('楔', () => {
       n++
     }
     expect(n).toBe(strokes - 2)
+  })
+  it('倒れた時は打ち終えた分だけを振り返り、起きた後には持ち越さない', () => {
+    let g = land()
+    const target = walkTo(g, 'field')
+    expect(recentProgress(g)).toBeUndefined()
+    for (let i = 1; i < strokes; i++) {
+      use(g, 'drive', target)
+      expect(recentProgress(g)).toBe(
+        i === strokes - 1 ? '楔は、あと一打で沈む' : `楔は、あと${strokes - i}回で沈む`,
+      )
+    }
+    order(g, { do: 'use', act: 'drive', target }, 20)
+    die(g, { by: 'bleed' })
+    g = reload(g)
+    expect(g.state.hero.cause).toBe('傷の血が止まらず、倒れた')
+    expect(recentProgress(g)).toBe('楔は、あと一打で沈む')
+    rise(g)
+    expect(recentProgress(g)).toBeUndefined()
+    delete g.state.hero.act
+    use(g, 'drive', walkTo(g, 'field'))
+    expect(recentProgress(g)).toBe('楔を打ち込んだ。残り3本')
+  })
+  it('暗転中に時間が過ぎたり倒れた場所から滑ったりしても、倒れた時に見届けた進捗は残る', () => {
+    const g = land()
+    use(g, 'drive', walkTo(g, 'mine'))
+    g.state.time += 0.97
+    die(g, { by: 'bleed' })
+    run(g, 170)
+    g.state.hero.y += 45
+    expect(reload(g).state.hero.progress?.text).toBe('楔は、あと4回で沈む')
+  })
+  it('楔から離れた後や時間が経ってからは、打った回数を出さない', () => {
+    const g = land()
+    use(g, 'drive', walkTo(g, 'mine'))
+    const h = g.state.hero
+    h.layer++
+    expect(recentProgress(g)).toBeUndefined()
+    h.layer--
+    h.y += 50
+    expect(recentProgress(g)).toBeUndefined()
+    h.y -= 50
+    g.state.time += 2
+    expect(recentProgress(g)).toBeUndefined()
+    die(g, { by: 'bleed' })
+    expect(reload(g).state.hero.progress).toBeUndefined()
   })
   it('打ち終えた楔は、もう打てない', () => {
     const g = land()

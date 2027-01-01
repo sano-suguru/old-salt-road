@@ -1,8 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import { Air } from '../src/render/air.ts'
 import { Effects } from '../src/view/effects.ts'
+import { tap } from '../src/world/regions/village/tower.ts'
 import { arena, dummy, put, run } from './sim-arena.ts'
 
+it('塔の血は、最後の一瓶を汲む前だけ、汲み口から噴き出す', () => {
+  const g = arena(),
+    air = new Air(),
+    effects = new Effects()
+  Object.assign(g.state.hero, tap)
+  const drops = (n: number, open: number) => {
+    g.set('tapDrawn', n)
+    g.set('tapOpen', open)
+    effects.clear()
+    for (let i = 0; i < 30; i++) {
+      g.state.tick++
+      effects.react(g, [])
+      effects.step(1 / 30, 0)
+    }
+    air.clear()
+    const offsets: number[] = []
+    effects.draw(air, (x) => {
+      offsets.push(x - tap.x)
+      return true
+    })
+    return offsets
+  }
+  expect(drops(2, 1)).toEqual([])
+  const spray = drops(3, 1)
+  // 鉢の前に立った主人公の体の左右まで飛ぶ。
+  expect(Math.min(...spray)).toBeLessThan(-1.4)
+  expect(Math.max(...spray)).toBeGreaterThan(1.4)
+  expect(drops(3, 0)).toEqual([])
+  expect(drops(4, 0)).toEqual([])
+})
 // 斬りつけた一撃から出た粒の数。
 const grains = (kind: string, guard: boolean) => {
   const g = arena({ time: 12 }),

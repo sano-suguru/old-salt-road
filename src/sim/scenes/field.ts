@@ -27,7 +27,7 @@ runner((g) => {
     else if (f.form['march']) march(g, f)
     else if (own(f, 'clerk') && f.mind === 'work' && every(g, f, 110))
       // 上の階の役人は、まだ硬貨を数えている。戸口からでも居ると分かる。
-      g.sound('coins', f, 0, { far: 14, vary: 0.3 })
+      g.sound('coins', f, 0, { source: f.id, far: 14, vary: 0.3 })
     else if (f.kind === 'charger' && f.mind !== 'chase' && every(g, f, 420) && dist(f, h) < 50)
       g.sound('whinny', f, 0, { who: f.kind, far: 46 })
   }

@@ -130,6 +130,7 @@ export type Hero = Pos & {
   // 倒れた向きと理由。
   fell?: number
   cause?: string
+  progress?: { x: number; y: number; layer: number; time: number; text: string }
   bag: Stack[]
   right?: Stack
   left?: Stack
