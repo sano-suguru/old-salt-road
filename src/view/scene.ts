@@ -1,6 +1,7 @@
 import { clamp, dist, ease, mix } from '../core/math.ts'
 import { Cast, Volumes, type Drawn, type Subject } from '../body/index.ts'
 import { stride } from '../body/core/volume.ts'
+import { sideOf } from '../body/foe/hand.ts'
 import { Air } from '../render/air.ts'
 import { fireOf, frames, wispOf } from '../render/sprites.ts'
 import { behind, cutaway, severed } from '../render/cut.ts'
@@ -537,15 +538,17 @@ export class Scene {
       if (chokes(f)) {
         const { angle } = this.camera,
           up = ease(clamp((hero.held!.t + k) / 14)),
-          [nx, ny] = [Math.sin(angle), Math.cos(angle)]
-        s.x += (h.x + nx * 0.46 - s.x) * up
-        s.y += (h.y + ny * 0.46 - s.y) * up
-        s.z = h.z + 1.2 * up
-        s.facing = Math.atan2(-ny, -nx)
+          [nx, ny] = [Math.sin(angle), Math.cos(angle)],
+          side = sideOf(s.seed)
+        // 画面の横から腕を回す。正面からだと腕が胸の前に重なり、服の一部に見える。
+        s.x += (h.x + nx * 0.25 - ny * 0.06 * side - s.x) * up
+        s.y += (h.y + ny * 0.25 + nx * 0.06 * side - s.y) * up
+        s.z = h.z + 1.36 * up
+        s.facing = side > 0 ? -angle : Math.PI - angle
         s.form = { ...s.form, held: 1 }
-        // 白い鎧や肌に紛れないように、血を浴びた手を大きめに描く。
-        s.size = (s.size ?? 1) * (1 + 0.7 * up)
-        s.gore = 1
+        // 遠目にも指が分かるように、大きめに描く。
+        s.size = (s.size ?? 1) * (1 + 0.25 * up)
+        s.gore = 0.5
       }
       if (f.kind === 'oswald') s.ties = tied(g, f).map((m) => nape(this.place(m.id, m, k), m.rise))
       if (f.kind === 'lamplighter' && f.form['ax'] !== undefined)
