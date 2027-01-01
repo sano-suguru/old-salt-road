@@ -40,6 +40,48 @@ export const outlooks = {
     moon: { x: 150, y: 96 },
   },
 } as const satisfies Record<string, View>
+// 村の見張り台から見る夜。向きと画角は昼と同じで、村の屋根が入る低さから見る。
+export const tower = {
+  ...outlooks.village,
+  eye: { x: 436, y: 210, z: 32 },
+  horizon: 142,
+  // 都のアーチの後ろに懸かる月。r は半径（画素）。
+  moon: { x: 224, y: 104, r: 30 },
+  // 骨のアーチの、形の1が当たる長さ（m）。
+  rib: { size: 41 },
+  // 楔の高さ（画素）。
+  stake: 24,
+  // 手前の村と、その先の野を分ける距離（m）。間に霧が流れる。
+  cuts: [72, 330],
+  // 鉱山の竪穴の口。楔は地下にあり、ここから光だけが漏れる。
+  adit: { x: 1022, y: 495.2 },
+  // 手前の手すりと主人公。k は1 mの画素数、rail は手すりの行、hero は主人公の列、gaze は首の向き。
+  front: { k: 112, tilt: 0.2, rail: 298, hero: 418, gaze: -0.5 },
+  // 奥から順に、霧の中心の行、上下の幅、横のちぎれ方、濃さ、1秒に流れる画素。
+  fogs: [
+    {
+      row: 143,
+      up: 18,
+      down: 16,
+      thin: 15,
+      lump: 1.5,
+      thick: 0.9,
+      ink: [112, 117, 131],
+      drift: 1.1,
+    },
+    {
+      row: 165,
+      up: 20,
+      down: 22,
+      thin: 13,
+      lump: 1.9,
+      thick: 0.85,
+      ink: [88, 93, 110],
+      drift: 1.9,
+    },
+    { row: 205, up: 26, down: 32, thin: 17, lump: 1.6, thick: 0.7, ink: [60, 65, 82], drift: 3.1 },
+  ],
+} as const
 export type OutlookId = keyof typeof outlooks
 export const outlookOf = (post: string): OutlookId => {
   const id = post.split('/')[1] ?? ''

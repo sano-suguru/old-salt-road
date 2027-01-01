@@ -181,20 +181,23 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
       const view = new Outlook(id)
       // oxlint-disable-next-line no-await-in-loop -- 眺めを1つずつ読む。
       await view.load('/')
-      const { x, y } = view.marks.find((m) => m.id === 'city')!
+      const { x, y } = view.places(0).find((m) => m.id === 'city')!
       // 血の筋だけが変わるように、楔をすべて打った後の赤い画素を比べる。
       const shot = (seconds: number, still = false) => {
-        const far = { day: 0, driven: view.marks.map((m) => m.id), open: false, still }
-        view.draw(far, seconds, 1)
+        const far = { day: 0, driven: view.places(0).map((m) => m.id), open: false, still }
+        view.draw(far, seconds, 1, 'knight')
         return view.canvas.getContext('2d')!.getImageData(0, 0, 640, 360).data
       }
       const none = shot(0, true)
+      // 霧や鳥は止まらないので、明るさではなく赤みを比べる。
+      const redder = (d: Uint8ClampedArray, i: number) =>
+        d[i]! - d[i + 2]! - none[i]! + none[i + 2]! - 30
       const spread = (seconds: number) => {
         const now = shot(seconds)
         let sum = 0,
           all = 0
         for (let i = 0; i < now.length; i += 4) {
-          const v = Math.max(0, now[i]! - none[i]! - 60)
+          const v = Math.max(0, redder(now, i))
           sum += v * Math.hypot(((i / 4) % 640) - x, Math.floor(i / 2560) - y)
           all += v
         }
@@ -202,7 +205,7 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
       }
       const quiet = shot(0.9, true)
       let still = 0
-      for (let i = 0; i < quiet.length; i++) still = Math.max(still, quiet[i]! - none[i]!)
+      for (let i = 0; i < quiet.length; i += 4) still = Math.max(still, redder(quiet, i))
       out.push({ id, near: spread(1), far: spread(1.7), still })
     }
     return out
@@ -212,6 +215,59 @@ test('夜の眺めでは、血の筋の光が都から外へ広がり、鼓動�
     expect(v.far, v.id).toBeGreaterThan(v.near * 1.3)
     expect(v.still, v.id).toBe(0)
   }
+})
+test('村の夜の眺めでは、打つ前の楔と坑口だけが赤く、後ろ姿はクラスで変わる', async () => {
+  const seen = await page.evaluate(async () => {
+    const { Outlook } = await import('../src/view/vista.ts'),
+      { classes } = await import('../src/sim/state.ts'),
+      view = new Outlook('village')
+    await view.load('/')
+    const places = view.places(0),
+      ids = places.map((m) => m.id).filter((id) => id !== 'city')
+    const shot = (driven: readonly string[], flash = 1, seconds = 0.9, cls = classes[0]!) => {
+      view.draw({ day: 0, driven, open: false, still: false }, seconds, flash, cls)
+      return view.canvas.getContext('2d')!.getImageData(0, 0, 640, 360).data
+    }
+    // その場所の周りで、赤みの強い画素の数と、赤みの合計。
+    const red = (d: Uint8ClampedArray, id: string) => {
+      const { x, y } = places.find((m) => m.id === id)!
+      let n = 0,
+        sum = 0
+      for (let j = y - 24; j <= y; j++)
+        for (let i = x - 8; i <= x + 8; i++) {
+          const q = (j * 640 + i) * 4,
+            v = d[q]! - d[q + 2]!
+          if (v > 60) n++
+          sum += Math.max(0, v)
+        }
+      return { n, sum }
+    }
+    const before = shot([]),
+      after = shot(ids),
+      // 鼓動の強い時と弱い時の、赤みの差。
+      swing = (flash: number) =>
+        Math.abs(red(shot([], flash, 0.9), 'mine').sum - red(shot([], flash, 2), 'mine').sum)
+    const backs = classes.map((cls) =>
+      shot(ids, 1, 0.9, cls)
+        .slice(200 * 2560, 290 * 2560)
+        .join(),
+    )
+    return {
+      ids,
+      before: ids.map((id) => red(before, id).n),
+      after: ids.map((id) => red(after, id).n),
+      swing: [swing(1), swing(0)] as const,
+      backs: new Set(backs).size,
+      classes: classes.length,
+    }
+  })
+  expect(seen.ids.toSorted()).toEqual(['field', 'fortress', 'marsh', 'mine'])
+  for (const [i, id] of seen.ids.entries()) {
+    expect(seen.before[i], id).toBeGreaterThan(5)
+    expect(seen.after[i], id).toBe(0)
+  }
+  expect(seen.swing[1]).toBeLessThan(seen.swing[0] * 0.5)
+  expect(seen.backs).toBe(seen.classes)
 })
 test('タイトルの岩では、血管の光が根元から左右の先へ順に届く', async () => {
   // 血管のある画素を20画素ごとの列に分け、光が届く時間の平均を根元から順に並べる。

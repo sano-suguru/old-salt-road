@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { marksOf, outlookOf, outlooks, pictureSize } from '../src/world/outlooks.ts'
+import { build } from '../src/world/build.ts'
+import { marksOf, outlookOf, outlooks, pictureSize, tower } from '../src/world/outlooks.ts'
 import { gleam } from '../src/view/vista.ts'
 import { villageSite } from './village.ts'
 
@@ -49,6 +50,38 @@ describe('眺め', () => {
   it('古戦場の丘では、足元の楔だけを大きく描く', () => {
     const near = marksOf(outlooks.field, () => 0).filter((m) => m.near)
     expect(near.map((m) => m.id)).toEqual(['field'])
+  })
+  it('村の夜の絵は、見張り台から昼と同じ向きを見て、坑口を実際の竪穴に置く', () => {
+    const post = posts.find((p) => outlookOf(p.id) === 'village')!,
+      shaft = site.items.find((i) => !i.layer && i.part === 'headframe')!
+    expect(Math.hypot(tower.eye.x - post.x, tower.eye.y - post.y)).toBeLessThan(12)
+    expect([tower.turn, tower.focal]).toEqual([outlooks.village.turn, outlooks.village.focal])
+    expect(Math.hypot(tower.adit.x - shaft.x, tower.adit.y - shaft.y)).toBeLessThan(2)
+  })
+  it('種が違っても、村の夜の絵に写る建物と木は同じ所に立つ', () => {
+    const { eye, turn, focal, cuts } = tower
+    const inView = (of: typeof site, part: RegExp) =>
+      of.items.filter((i) => {
+        const dx = i.x - eye.x,
+          dy = i.y - eye.y,
+          d = dx * Math.cos(turn) + dy * Math.sin(turn),
+          l = dy * Math.cos(turn) - dx * Math.sin(turn)
+        return (
+          !i.layer && part.test(i.part) && d > 7 && d < cuts[1] && Math.abs(l / d) < 320 / focal
+        )
+      })
+    const other = build(7)
+    const kept = (part: RegExp, gap: number) => {
+      const mine = inView(site, part),
+        theirs = inView(other, part)
+      expect(mine.length).toBeGreaterThan(3)
+      return (
+        mine.filter((a) => theirs.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < gap)).length /
+        mine.length
+      )
+    }
+    expect(kept(/^(house|barn|chapel)/, 0.1)).toBe(1)
+    expect(kept(/^(pine|birch|oak|maple|willow|alder)/, 3)).toBeGreaterThan(0.9)
   })
   it('血の筋の光は都から外へ伝わり、画面の点滅を抑えると弱まる', () => {
     expect(peak(420).when - peak(0).when).toBeCloseTo(1, 1)

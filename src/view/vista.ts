@@ -2,7 +2,9 @@ import { cloud } from '../art/grain.ts'
 import { isRecord } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
 import { heartbeat, surge } from '../render/sky.ts'
+import type { ClassId } from '../sim/state.ts'
 import { spread, type OutlookId } from '../world/outlooks.ts'
+import { Tower } from './tower.ts'
 
 const W = 640,
   H = 360
@@ -46,12 +48,15 @@ export const gleam = (far: number, seconds: number, flash: number) =>
 // 高い所からの眺め。抜けた楔は血の色に光り、打ち直した楔は暗く立つ。
 export class Outlook extends Picture {
   readonly id: OutlookId
-  marks: readonly Mark[] = []
+  private marks: readonly Mark[] = []
+  // 村の夜だけは、見張り台からの絵に替える。
+  private tower: Tower | undefined
   private day: ImageBitmap | undefined
   private night: ImageBitmap | undefined
   constructor(id: OutlookId) {
     super()
     this.id = id
+    if (id === 'village') this.tower = new Tower()
   }
   async load(base: string) {
     if (this.day) return
@@ -60,6 +65,7 @@ export class Outlook extends Picture {
       fetchPicture(`${base}packs/outlook-${this.id}-Night.png`),
       fetch(`${base}packs/outlook.json`).then((r): Promise<unknown> => r.json()),
       fetch(`${base}packs/outlook-${this.id}.bin`).then((r) => r.arrayBuffer()),
+      this.tower?.load(base),
     ])
     const mine = isRecord(marks) ? marks[this.id] : undefined
     if (!Array.isArray(mine) || !mine.every(isMark)) throw Error('眺めを読めない')
@@ -68,15 +74,29 @@ export class Outlook extends Picture {
     this.marks = mine
     this.veins = new Uint8Array(veins)
   }
-  draw(far: Far, seconds: number, flash: number) {
+  // その明るさの絵で、楔と都が立つ位置。
+  places(day: number): readonly { id: string; x: number; y: number; near?: boolean }[] {
+    return this.nightly(day)?.marks ?? this.marks
+  }
+  private nightly(day: number) {
+    return day < 0.5 ? this.tower : undefined
+  }
+  draw(far: Far, seconds: number, flash: number, hero: ClassId) {
     const { pen, day, night } = this
     if (!day || !night) return
     pen.globalAlpha = 1
+    const tower = this.nightly(far.day)
+    if (tower) {
+      tower.draw(pen, far, seconds, flash, hero, () => {
+        if (!far.still) this.course(tower.veins, seconds, flash, 0.5)
+      })
+      return
+    }
     pen.drawImage(night, 0, 0)
     pen.globalAlpha = far.day
     pen.drawImage(day, 0, 0)
     pen.globalAlpha = 1
-    if (far.day < 1 && !far.still) this.course(seconds, flash, 1 - far.day)
+    if (far.day < 1 && !far.still) this.course(this.veins, seconds, flash, 1 - far.day)
     const beat = far.still ? 0 : heartbeat(seconds),
       dim = 0.4 + 0.6 * far.day
     for (const m of this.marks) {
@@ -117,8 +137,8 @@ export class Outlook extends Picture {
   private veins = new Uint8Array(0)
   private stream = new Picture()
   private light: ImageData | undefined
-  private course(seconds: number, flash: number, dark: number) {
-    const { veins, stream } = this,
+  private course(veins: Uint8Array, seconds: number, flash: number, dark: number) {
+    const { stream } = this,
       light = (this.light ??= new ImageData(W, H)),
       { data } = light,
       // 遠さごとの明るさ。

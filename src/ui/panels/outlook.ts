@@ -26,6 +26,13 @@ const words = {
     leave: '戻る',
   },
 } as const
+const driven = (left: number) => `赤い光は、残り${left}つ。打ち直した楔は、暗く立っている。`
+// 村の夜の絵では、地下にある鉱山の楔を描かず、坑口の光だけを見せる。
+const night = {
+  fresh: '地平に、赤く光る太い杭が3本と、赤い穴が1つ。どれも同じ間隔で明滅する。',
+  known: '抜けかけた楔が3本と、坑口の赤い光。どこから行ってもいい。',
+  driven: (left: number) => `赤い光は、残り${left}つ。楔を打ち直した所は、もう光らない。`,
+}
 export function outlookPanel(g: Game, target: string, flash: number, close: () => void) {
   const id = outlookOf(target),
     picture = pictures[id],
@@ -34,11 +41,13 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
     open = !!state.flags['heartOpen'],
     n = state.stakes.length
   const frame = el('div', 'far', picture.canvas)
+  const day = daylight(hourOf(state))
+  const say = { driven, ...words[id], ...(id === 'village' && day < 0.5 ? night : {}) }
   void picture
     .load(import.meta.env.BASE_URL)
     .then(() => {
       if (known)
-        for (const m of picture.marks) {
+        for (const m of picture.places(day)) {
           if (m.id === 'city' && !open) continue
           const tag = el('span', '', regionNames[m.id] ?? '')
           tag.style.left = `${(m.x / 640) * 100}%`
@@ -48,13 +57,14 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
       const paint = (t: number) => {
         picture.draw(
           {
-            day: daylight(hourOf(state)),
+            day,
             driven: state.stakes,
             open,
             still: state.ending === 'stop',
           },
           t / 1000,
           flash,
+          state.hero.cls,
         )
         if (frame.isConnected) requestAnimationFrame(paint)
       }
@@ -64,10 +74,10 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
   const text = open
     ? '4つの光は消えた。代わりに、都の足元が赤く光っている。'
     : n
-      ? `赤い光は、残り${4 - n}つ。打ち直した楔は、暗く立っている。`
+      ? say.driven(4 - n)
       : known
-        ? words[id].known
-        : words[id].fresh
+        ? say.known
+        : say.fresh
   return el(
     'div',
     'outlook',
