@@ -180,6 +180,7 @@ export class Hud {
     const { hero } = g.state
     // 掴まれている間は振りほどくキーを、時間のかかる行動の間はその名を、進み具合と一緒に頭の上へ出す。
     const caught = hero.held,
+      choked = caught && g.foe(caught.by)?.kind === 'hand',
       { task } = hero,
       doing = !caught && task && task.need > 8 && task.need <= 6000 ? task : undefined
     // 取り付いた虫は小さくて見えにくいので、払い落とすまで操作を出しておく。
@@ -206,7 +207,7 @@ export class Hud {
               'p',
               caught ? 'on mash' : 'on',
               el('kbd', '', keyName(this.settings.keys.shove)),
-              caught ? '振りほどく' : '血吸い虫を払い落とす',
+              choked ? '首を絞める手を振りほどく' : caught ? '振りほどく' : '血吸い虫を払い落とす',
             )
           : '',
         doing ? el('p', '', doing.name) : '',
