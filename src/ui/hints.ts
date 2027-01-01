@@ -2,6 +2,7 @@ import type { Action } from '../app/settings.ts'
 import type { Game } from '../sim/game.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { count, twoHands } from '../sim/bag.ts'
+import { pressed } from '../sim/body.ts'
 import { bleeding } from '../sim/hurt.ts'
 import { canThrow } from '../sim/gear.ts'
 import { isDead } from '../sim/data/foes.ts'
@@ -71,6 +72,18 @@ export const hints: readonly Hint[] = [
     text: '{quick2} で手当てをする',
     by: ['quick2'],
     long: 9,
+  },
+  {
+    id: 'press',
+    text: '包帯がなくても、{quick2} で傷を押さえ、血の勢いを弱められる',
+    quiet: true,
+    // by は書かない。最後の包帯を巻いた {quick2} で、出す前に済んだことになる。
+    when: ({ state: { hero } }) =>
+      bleeding(hero) > pressed &&
+      !hero.task &&
+      hero.quick[1] === 'bandage' &&
+      !count(hero.bag, 'bandage'),
+    long: 10,
   },
   {
     id: 'choose',

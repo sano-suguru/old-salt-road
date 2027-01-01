@@ -5,10 +5,11 @@ import { allItems, isItem, itemOf } from '../src/sim/data/items.ts'
 import { recipes } from '../src/sim/data/recipes.ts'
 import type { Game } from '../src/sim/game.ts'
 import { mendWith } from '../src/sim/gear.ts'
-import { harmHero } from '../src/sim/hurt.ts'
+import { bleeding, harmHero, wound } from '../src/sim/hurt.ts'
 import type { Command } from '../src/sim/input.ts'
 import { apply } from '../src/sim/step.ts'
 import type { Stack } from '../src/sim/state.ts'
+import { hints } from '../src/ui/hints.ts'
 import type { Site } from '../src/world/site.ts'
 import { arena, at, bagAt, calm, carry, mid, order, run, use, type Arena } from './sim-arena.ts'
 
@@ -176,6 +177,23 @@ describe('製作と修理', () => {
       make(g, r.id)
       expect(bagAt(g, r.needs[0]![0]), r.id).toBeGreaterThanOrEqual(0)
     }
+  })
+  it('最後の包帯を巻いても血が残れば、手で押さえられることと、その鍵を知らせる', () => {
+    const g = arena(),
+      { hero } = g.state,
+      told = () => hints.filter((h) => h.id === 'press' && h.when!(g)).length
+    for (const part of ['arm', 'body', 'leg'] as const) wound(g, 'cut', part, 0.6)
+    carry(g, 'bandage*2')
+    const dress = () => order(g, { do: 'quick', slot: 1 }, 100).said
+    expect(dress()).toContain('血が止まった。ほかの傷からは、まだ流れている')
+    expect(told()).toBe(0)
+    expect(dress()).toContain('血が止まった。ほかの傷は、手で押さえるしかない')
+    expect(told()).toBe(1)
+    // 包帯を巻いた時の鍵では、済んだことにしない。
+    expect(hints.find((h) => h.id === 'press')!.by).toBeUndefined()
+    const before = bleeding(hero)
+    order(g, { do: 'quick', slot: 1 }, 130)
+    expect(bleeding(hero)).toBeLessThan(before * 0.5)
   })
   it('作っている途中でやめると、材料は残る', () => {
     const g = arena()
