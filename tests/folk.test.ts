@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { closeUp } from '../src/sim/folk.ts'
 import { doorState, middle, touchDoor } from '../src/sim/doors.ts'
-import { topics, wares } from '../src/sim/data/talk.ts'
+import { packs, topics, wares } from '../src/sim/data/talk.ts'
 import { residents, returned } from '../src/sim/data/people.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, folkIds, type SpeakerId } from '../src/sim/state.ts'
 import { stock, tell, toldBy, topicsFor, words, worth } from '../src/sim/story.ts'
 import { rng } from '../src/core/rng.ts'
-import { wound } from '../src/sim/hurt.ts'
+import { die, wound } from '../src/sim/hurt.ts'
 import { lose } from '../src/sim/night.ts'
-import { at, carry, hunting, order, put, run, use, village } from './sim-arena.ts'
+import { rise } from '../src/sim/rise.ts'
+import { at, carry, hunting, order, put, reload, run, use, village } from './sim-arena.ts'
 
 // 住民との会話と交易。居場所は配置のデータに任せ、本人のそばへ行って話す。
 // 本人の隣に立つ。まだ住む所のない住民は、主人公のそばへ連れて来る。
@@ -176,6 +177,68 @@ describe('住民の会話', () => {
     for (const w of ['手が止まって', '背中側', 'しゃがんで']) expect(said).toContain(w)
     tell(g, 'till', t.id)
     expect(topicsFor(g, 'till').some((v) => v.id === 'till/tell')).toBe(false)
+  })
+})
+
+const choices = (g: Game) => topicsFor(g, 'liese').filter((t) => packs.includes(t))
+const morning = () => {
+  const g = visit('liese')
+  g.state.time = 30
+  talk(g, 'liese', 'first')
+  carry(g)
+  return g
+}
+describe('リーゼとの旅支度', () => {
+  it('最初の夜が明けるまでは選べず、見送っても楔の話を聞ける', () => {
+    const g = visit('liese')
+    talk(g, 'liese', 'first')
+    carry(g)
+    g.state.time = 29.59
+    expect(choices(g)).toEqual([])
+    for (const t of packs) talk(g, 'liese', t.id)
+    run(g, 40)
+    expect(choices(g)).toHaveLength(3)
+    talk(g, 'liese', 'liese/stakes')
+    expect(g.flag('stakesKnown')).toBe(1)
+    expect(g.state.hero.bag).toEqual([])
+    expect(choices(reload(g))).toHaveLength(3)
+  })
+  it.each([
+    { id: 'hunt', name: '狩り', items: { lure: 2, snare: 1, arrow: 4 } },
+    { id: 'carpentry', name: '大工', items: { hammer: 1, plank: 2, nails: 4 } },
+    { id: 'aid', name: '手当て', items: { bandage: 2, splint: 1, salve: 1 } },
+  ])('$nameの包みを選ぶと、保存して読み直しても他の包みはもらえない', ({ id, items }) => {
+    const g = morning()
+    talk(g, 'liese', `liese/${id}`)
+    expect(total(g)).toEqual(items)
+    expect(choices(g)).toEqual([])
+    const next = reload(g)
+    for (const t of packs) talk(next, 'liese', t.id)
+    expect(total(next)).toEqual(items)
+    expect(
+      toldBy(next, 'liese')
+        .filter((t) => packs.includes(t))
+        .map((t) => t.id),
+    ).toEqual([`liese/${id}`])
+  })
+  it('倒れた所に道具を残しても、もう一度は受け取れない', () => {
+    const g = morning()
+    talk(g, 'liese', 'liese/carpentry')
+    die(g, { by: 'walker' })
+    rise(g)
+    expect(g.state.sacks[0]!.load.map((s) => s.id)).toContain('hammer')
+    visit('liese', g)
+    for (const t of packs) talk(g, 'liese', t.id)
+    expect(choices(g)).toEqual([])
+    expect(g.state.hero.bag).toEqual([])
+  })
+  it('村から逃げる時も、避難先でも旅支度はできない', () => {
+    const g = morning()
+    g.set('closing')
+    expect(choices(g)).toEqual([])
+    g.set('saved/liese')
+    g.state.folk.liese.place = 'refuge'
+    expect(choices(g)).toEqual([])
   })
 })
 
