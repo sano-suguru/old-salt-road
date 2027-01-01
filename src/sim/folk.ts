@@ -53,7 +53,7 @@ export function runFolk(g: Game) {
     const f = state.folk[id]
     if (!f.alive || f.place === 'band') continue
     if (f.follow) {
-      trail(g, f)
+      trail(g, f, id)
       continue
     }
     if (f.place === 'refuge') {
@@ -152,7 +152,7 @@ function arrive(g: Game, f: Folk, place: string) {
 const stay = (_g: Game, f: Folk) => {
   f.vx = f.vy = 0
 }
-function trail(g: Game, f: Folk) {
+function trail(g: Game, f: Folk, id: FolkId) {
   const h = g.state.hero
   // 主人公が離れすぎると、最後に見た所で待つ。
   if (f.layer !== h.layer) {
@@ -165,8 +165,8 @@ function trail(g: Game, f: Folk) {
   else stay(g, f)
   // 五つの岩の外へ出れば助かる。
   if (g.flag('closing') && Math.hypot(f.x - 431, f.y - 233) > 72) {
-    save(g, f.id)
-    g.say(`${people[f.id].name}は都へ向かった`)
+    save(g, id)
+    g.say(`${people[id].name}は都へ向かった`)
   }
 }
 export function walk(g: Game, f: Folk, to: Pos, speed: number) {

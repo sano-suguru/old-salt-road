@@ -1,10 +1,10 @@
-import type { FolkId } from '../state.ts'
+import type { SpeakerId } from '../state.ts'
 
 // 住民の会話。if は全部を満たした時だけ出す条件で、story.ts の holds が読む。
 // 一度聞いた話は、again がない限り一覧から消える。
 export type Topic = {
   id: string
-  who: FolkId
+  who: SpeakerId
   ask: string
   lines: readonly string[]
   if?: readonly string[]
@@ -26,7 +26,7 @@ export type Topic = {
   day?: string
 }
 export const t = (
-  who: FolkId,
+  who: SpeakerId,
   id: string,
   ask: string,
   lines: readonly string[],

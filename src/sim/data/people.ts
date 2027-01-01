@@ -6,7 +6,10 @@ export const strangers = ['sergeant'] as const
 export type Resident = (typeof residents)[number]
 export type Traveller = (typeof travellers)[number]
 export type Stranger = (typeof strangers)[number]
-export const people: Record<Resident | Traveller | Stranger, { name: string; role: string }> = {
+export const people: Record<
+  Resident | Traveller | Stranger | 'elsa',
+  { name: string; role: string }
+> = {
   liese: { name: 'リーゼ', role: '薬師' },
   till: { name: 'ティル', role: '少年' },
   jost: { name: 'ヨースト', role: '坑夫' },
@@ -17,6 +20,7 @@ export const people: Record<Resident | Traveller | Stranger, { name: string; rol
   buyer: { name: 'ハーゲン', role: '血の買い付け人' },
   clerk: { name: 'エッカート', role: '役人' },
   sergeant: { name: 'ロルフ', role: '脱走兵' },
+  elsa: { name: 'エルゼ', role: '先に島へ来た人' },
 }
 // 夜に起き上がった住民を倒し、遺体を調べた時に見つかる物。ティルは起き上がらない。
 export const remains: Partial<Record<string, string>> = {
@@ -189,7 +193,7 @@ export const returned: Record<
   ],
 }
 // 始めにいる所。村に住むのは二人だけで、旅の人は野営地を移る。
-export const firstPlace: Readonly<Record<Resident | Traveller | Stranger, string>> = {
+export const firstPlace: Readonly<Record<Resident | Traveller | Stranger | 'elsa', string>> = {
   liese: 'home',
   till: 'home',
   jost: 'mine',
@@ -200,4 +204,5 @@ export const firstPlace: Readonly<Record<Resident | Traveller | Stranger, string
   buyer: 'road',
   clerk: 'road',
   sergeant: 'away',
+  elsa: 'away',
 }

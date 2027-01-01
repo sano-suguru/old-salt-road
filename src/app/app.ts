@@ -5,7 +5,7 @@ import { least } from '../core/math.ts'
 import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
 import { maroon } from '../sim/ashore.ts'
 import { Game, type News } from '../sim/game.ts'
-import { classes, isFolk, newState, type ClassId, type State } from '../sim/state.ts'
+import { classes, isSpeaker, newState, type ClassId, type State } from '../sim/state.ts'
 import { begin } from '../sim/step.ts'
 import { rise } from '../sim/rise.ts'
 import { endingText, words, type Ending } from '../sim/story.ts'
@@ -657,7 +657,7 @@ export class App {
         storePanel(game, target, (c) => play.send(c), redraw, this.closed),
       )
     else if (panel === 'talk') {
-      if (!isFolk(target)) return
+      if (!isSpeaker(target)) return
       const v: TalkView = { who: target, lines: [], at: 0 }
       const say = this.panel('talk', (redraw) =>
         talkPanel(

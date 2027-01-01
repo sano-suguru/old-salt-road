@@ -1,6 +1,7 @@
 import { clamp } from '../core/math.ts'
 import type { Pos } from '../world/site.ts'
 import { itemOf } from './data/items.ts'
+import { carrier } from './elsa.ts'
 import type { Game, Lamp } from './game.ts'
 import { hourOf, type Stack } from './state.ts'
 
@@ -115,8 +116,8 @@ export function gather(g: Game) {
         by: `drop${d.id}`,
       })
   }
-  const { elsa } = g.state
-  if (elsa && !elsa.dark && elsa.layer === hero.layer)
+  const elsa = carrier(g)
+  if (elsa && elsa.layer === hero.layer)
     out.push({
       layer: elsa.layer,
       x: elsa.x - Math.cos(elsa.facing) * 0.3,

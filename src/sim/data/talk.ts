@@ -1,4 +1,5 @@
 import type { FolkId } from '../state.ts'
+import { elsaTopics } from './elsa-talk.ts'
 import { roadTopics } from './road-talk.ts'
 import { t, type Topic } from './topic.ts'
 
@@ -711,6 +712,7 @@ export const topics: readonly Topic[] = [
     { if: ['heartOpen'] },
   ),
   ...roadTopics,
+  ...elsaTopics,
 ]
 // 交易の品ぞろえ。信頼と日数で増える。
 export const wares: Record<FolkId, readonly (readonly [string, number])[]> = {

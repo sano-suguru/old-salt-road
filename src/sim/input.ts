@@ -1,4 +1,4 @@
-import type { Built, FolkId, State } from './state.ts'
+import type { Built, FolkId, SpeakerId, State } from './state.ts'
 
 // 1 tick 分の操作。画面側は、この形に直して渡すだけにする。
 export type Command =
@@ -22,7 +22,7 @@ export type Command =
   | { do: 'ground' }
   | { do: 'throw'; index: number }
   | { do: 'build'; kind: Built['kind']; x: number; y: number; turn: number }
-  | { do: 'talk'; who: FolkId; topic: string }
+  | { do: 'talk'; who: SpeakerId; topic: string }
   | { do: 'trade'; who: FolkId; give: [number, number][]; get: [string, number][] }
   | { do: 'guard'; who: FolkId }
   | { do: 'sleep'; hours: number; bed?: string }

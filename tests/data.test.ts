@@ -6,7 +6,7 @@ import { notes } from '../src/sim/data/notes.ts'
 import { recipes } from '../src/sim/data/recipes.ts'
 import { cropYield, tables } from '../src/sim/data/tables.ts'
 import { topics, wares } from '../src/sim/data/talk.ts'
-import { crops, folkIds, isFolk } from '../src/sim/state.ts'
+import { crops, isFolk, isSpeaker, speakerIds } from '../src/sim/state.ts'
 import { plans } from '../src/sim/works.ts'
 import { textOf } from '../src/world/site.ts'
 import { places } from '../src/world/chart.ts'
@@ -114,13 +114,13 @@ describe('敵のデータ', () => {
 describe('会話と書き置きのデータ', () => {
   it('会話の番号は重ならず、どの住民にも初対面の話が1つだけある', () => {
     expect(new Set(topics.map((t) => t.id)).size).toBe(topics.length)
-    for (const id of folkIds)
+    for (const id of speakerIds)
       expect(
         topics.filter((t) => t.who === id && t.first),
         id,
       ).toHaveLength(1)
     for (const t of topics) {
-      expect(isFolk(t.who), t.id).toBe(true)
+      expect(isSpeaker(t.who), t.id).toBe(true)
       expect(t.lines.length, t.id).toBeGreaterThan(0)
       if (!t.first) expect(t.ask, t.id).toBeTruthy()
     }
