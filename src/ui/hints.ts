@@ -24,6 +24,8 @@ export type Hint = {
   long?: number
   // 敵が迫っている間は出さない。
   quiet?: boolean
+  // いつ読んでもよい操作の説明。今の状況に合う案内があれば、そちらを先に出す。
+  lesson?: boolean
 }
 const foeNear = (g: Game, r: number) =>
   g.active.some(
@@ -90,6 +92,7 @@ export const hints: readonly Hint[] = [
     text: 'ホイールで行動を選び、{use} で決める',
     by: ['choose'],
     quiet: true,
+    lesson: true,
     long: 8,
   },
   {
@@ -121,6 +124,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'watched',
     text: '死者がこちらを見ている。離れれば仕事に戻る',
+    quiet: true,
     when: (g) =>
       g.active.some((f) => f.mind === 'watch' && isDead(f.kind) && dist(f, g.state.hero) < 11),
     long: 8,
@@ -128,6 +132,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'sneak',
     text: '{crouch} でしゃがみ、死者の真後ろから打つと、一撃で倒せる',
+    quiet: true,
     when: (g) => g.active.some((f) => isDead(f.kind) && unaware(g, f) && dist(f, g.state.hero) < 5),
     long: 9,
   },
@@ -135,6 +140,7 @@ export const hints: readonly Hint[] = [
     id: 'smash',
     text: '樽や木箱は、打てば壊れる',
     quiet: true,
+    lesson: true,
     when: (g) => {
       const h = g.state.hero
       return !!h.right && !foeNear(g, 20) && !!inReach(g, h, h.facing, 1.3, 0.7)
@@ -170,6 +176,7 @@ export const hints: readonly Hint[] = [
     id: 'move',
     text: '{up} {left} {down} {right} で歩く。マウスの方を向く',
     quiet: true,
+    lesson: true,
     when: (g) => g.tick > 60,
     by: ['move'],
     long: 12,
@@ -192,6 +199,7 @@ export const hints: readonly Hint[] = [
     id: 'aim',
     text: '頭、腕、脚は、狙って打てる',
     quiet: true,
+    lesson: true,
     when: (g) => g.state.used.kills > 0,
     long: 9,
   },
@@ -250,6 +258,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'light',
     text: '{light} で灯りをつける。敵にも見つかりやすい',
+    quiet: true,
     when: (g) =>
       isNight(g.state) &&
       !g.state.hero.left &&
@@ -262,6 +271,7 @@ export const hints: readonly Hint[] = [
     id: 'throw',
     text: '石や壺は、{quick1}〜{quick4} に入れると投げられる',
     quiet: true,
+    lesson: true,
     when: (g) =>
       g.state.hero.bag.some((s) => s.id !== 'torch' && canThrow(s.id)) && !foeNear(g, 20),
     by: ['quick1', 'quick2', 'quick3', 'quick4'],
@@ -271,6 +281,7 @@ export const hints: readonly Hint[] = [
     id: 'crouch',
     text: '{crouch} でしゃがむ。足音が小さくなる',
     quiet: true,
+    lesson: true,
     when: (g) => g.state.hero.layer === 0 && g.tick > 900 && !foeNear(g, 20),
     by: ['crouch'],
     long: 8,
@@ -279,6 +290,7 @@ export const hints: readonly Hint[] = [
     id: 'run',
     text: '{run} を押している間は走る。足音が響く',
     quiet: true,
+    lesson: true,
     when: (g) => g.tick > 300 && !foeNear(g, 20),
     by: ['run'],
     long: 7,
@@ -287,6 +299,7 @@ export const hints: readonly Hint[] = [
     id: 'map',
     text: '{map} で地図を開く',
     quiet: true,
+    lesson: true,
     when: (g) => g.tick > 1400 && !foeNear(g, 20),
     by: ['map'],
     long: 7,
@@ -295,6 +308,7 @@ export const hints: readonly Hint[] = [
     id: 'bag',
     text: '{bag} で持ち物を開く',
     quiet: true,
+    lesson: true,
     when: (g) => g.tick > 1900 && !foeNear(g, 20),
     by: ['bag'],
     long: 7,
@@ -303,6 +317,7 @@ export const hints: readonly Hint[] = [
     id: 'turn',
     text: '{turnLeft} {turnRight} で画面を回す',
     quiet: true,
+    lesson: true,
     when: (g) => (g.tick > 2400 || g.state.hero.layer > 0) && !foeNear(g, 20),
     by: ['turnLeft', 'turnRight'],
     long: 7,
@@ -311,8 +326,30 @@ export const hints: readonly Hint[] = [
     id: 'build',
     text: '{build} で壁や戸を建てる',
     quiet: true,
+    lesson: true,
     when: (g) => count(g.state.hero.bag, 'plank') > 3 && !foeNear(g, 20),
     by: ['build'],
     long: 8,
   },
 ]
+
+export const urgent = (h: Hint | undefined) => !!h && !h.lesson
+// 次に出す案内。asked は計算側と画面が知らせた案内、rested は前の案内から間を置いたか。
+export function nextHint(
+  g: Game,
+  calm: boolean,
+  asked: readonly string[],
+  rested = true,
+): Hint | undefined {
+  // 起き上がるまでは操作できず、読んでも試せない。
+  if (g.state.hero.act?.name === 'rise') return undefined
+  const open = hints.filter((h) => !g.state.hints.includes(h.id) && (calm || !h.quiet)),
+    told = asked.flatMap((id) => open.find((h) => h.id === id) ?? []),
+    fits = (h: Hint) => rested && !!h.when?.(g)
+  return (
+    told.find(urgent) ??
+    open.find((h) => urgent(h) && fits(h)) ??
+    told[0] ??
+    open.find((h) => !!h.lesson && fits(h))
+  )
+}

@@ -58,6 +58,16 @@ describe('リーゼの家へ逃げ込む', () => {
     Object.assign(f!, { x: middle(front).x, y: middle(front).y + 5 })
     expect(call()).toEqual(['リーゼ「戸を閉めて。早く」'])
   })
+  it('別の階にいる時は、声のする階も伝える', () => {
+    const { g, front, chase } = flee(),
+      { liese } = g.state.folk,
+      { rooms } = front.house!
+    const up = rooms.find((r) => r.name === '寝室')!
+    Object.assign(liese, { x: up.cx, y: up.cy, z: up.z })
+    setDoor(g, front, true)
+    chase(1, 5)
+    expect(run(g, 8).said).toEqual(['上の階から、薬師「戸を閉めて。早く」'])
+  })
   it('追われていない時と、リーゼがいない時は黙っている', () => {
     const calm = flee()
     setDoor(calm.g, calm.front, true)

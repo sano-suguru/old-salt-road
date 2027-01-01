@@ -141,6 +141,29 @@ test('這う手に掴まれると、首を絞める手だと分かり、キー�
   }).toPass({ timeout: 20000, intervals: [50] })
   expect(await page.evaluate(() => window.app.play!.game.state.hero.held)).toBeUndefined()
 })
+test('追われたまま住民のそばへ来ると、話せない理由が戸の操作とは別の行に出る', async () => {
+  const no = page.locator('.prompt div.no')
+  await expect(async () => {
+    await page.evaluate(() => {
+      const { game } = window.app.play!,
+        { hero: h, folk, foes } = game.state,
+        f = folk.liese
+      Object.assign(h, { layer: f.layer, x: f.x + 0.5, y: f.y, z: f.z, hp: 100 })
+      const near = foes.find((v) => v.kind === 'walker' && v.dead === undefined)!
+      Object.assign(near, { layer: f.layer, x: f.x + 9, y: f.y, mind: 'chase', target: 'hero' })
+      Object.assign(near, {
+        aware: 1,
+        seen: { layer: h.layer, x: h.x, y: h.y, z: h.z, t: game.tick },
+      })
+    })
+    await expect(no).toContainText('敵が迫っていて、話していられない', { timeout: 1500 })
+  }).toPass({ timeout: 30000 })
+  await expect(page.locator('.prompt p')).not.toContainText(['話しかける'])
+  await page.evaluate(() => {
+    for (const f of window.app.play!.game.state.foes)
+      if (f.mind === 'chase') Object.assign(f, { mind: 'idle', aware: 0, x: 0, y: 0 })
+  })
+})
 async function visitLiese() {
   const talk = screen(page, 'talk')
   // リーゼは家の中を歩いているので、離れてしまったらもう一度そばへ寄る。
