@@ -27,6 +27,7 @@ uniform float keep;
 // 風と、踏み分けた跡。画面の画素から地面の位置を求める原点と、右と奥へ1画素進んだ時の動き。
 uniform sampler2D breeze;
 uniform vec2 rooted;
+uniform vec2 quiver;
 uniform mat2 across;
 // 世界の向きから、画面の画素への変換。
 uniform mat2 pushed;
@@ -42,7 +43,7 @@ ivec2 swayed(ivec2 at,out float sheen){
  vec4 f=texture(breeze,g);
  vec2 push=(f.xy*255.-128.)/100.;
  // 葉先の細かな震え。
- push+=vec2(.9,.4)*f.z*.3*sin(dot(g,vec2(1130.,790.))+seconds*7.);
+ push+=vec2(.9,.4)*f.z*.3*sin(dot(quiver+across*gl_FragCoord.xy,vec2(1130.,790.))+seconds*7.);
  sheen=f.z;
  vec2 d=pushed*push;
  float far=length(d);

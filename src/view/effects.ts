@@ -4,6 +4,7 @@ import type { Air, Puff } from '../render/air.ts'
 import type { Sprite } from '../render/sprites.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
+import { warmth } from '../sim/elsa.ts'
 import { spray } from '../sim/bosses/eye.ts'
 import { crossing, ring } from '../sim/bosses/sexton.ts'
 import { jolt } from '../sim/story.ts'
@@ -811,6 +812,29 @@ export class Effects {
             light,
           },
         )
+    }
+  }
+  // 消したばかりの蝋燭。芯の赤い間は、細い煙が立つ。
+  wick(g: Game, dt: number) {
+    const left = (g.flag('elsaWarm') - g.state.time) / warmth
+    if (left <= 0) return
+    const h = g.state.hero
+    for (const i of g.glowsNear(h, 24)) {
+      const l = g.site.glows[i]!
+      if (!l.when?.startsWith('elsa/') || l.layer !== h.layer || !g.space.alive(l)) continue
+      if ((g.state.fires[l.item] ?? 0) > g.state.time) continue
+      for (let n = this.due(`wick${i}`, 0.6 + left * 1.1, dt); n > 0; n--)
+        this.add('smoke', l, {
+          vx: this.spread(0.03),
+          vy: this.spread(0.03),
+          vz: 0.4 + this.r() * 0.15,
+          life: 1.6 + left * 1.2,
+          tint: [0.72, 0.72, 0.8],
+          alpha: 0.2 + left * 0.25,
+          light: 0.25,
+        })
+      if (this.due(`coal${i}`, 9, dt))
+        this.add('dot', l, { life: 0.16, tint: [1.4, 0.42, 0.12], alpha: left, glow: 1 })
     }
   }
   // 炉に火のある家は、煙突の煙で遠くからも分かる。

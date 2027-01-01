@@ -12,11 +12,12 @@ import {
   type Stranger,
   type Traveller,
 } from './data/people.ts'
+import type { Passer } from './elsa.ts'
 import type { Shade } from './shade.ts'
 
 // 保存する世界の状態。配置から作り直せる物は入れない。JSON にそのまま書ける形だけを使う。
 // 生成の結果が変わる変更をした時は edition を上げる。古い保存は読み込まない。
-export const edition = 22
+export const edition = 23
 export const rate = 30
 // 1ゲーム時間にかける tick。
 export const hourTicks = 80 * rate
@@ -379,6 +380,8 @@ export type State = {
   used: { blood: number; kills: number; deaths: number }
   // 今見えている影。
   shade?: Shade
+  // 夜の道で休んでいるか、去っていくところのエルゼ。
+  elsa?: Passer
   // 戸口を通って追ってくる途中の敵。
   followers: { foe: string; pass: string; side: 'a' | 'b'; at: number }[]
 }

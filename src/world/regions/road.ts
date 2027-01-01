@@ -26,6 +26,7 @@ export const road: Region = {
     camps(s)
     wear(s)
     seep(s)
+    rests(s)
   },
 }
 // 目を覚ます所のすぐ脇で、地面の下を通る神の血が土の上へ浮いている。
@@ -593,4 +594,46 @@ function toFlower(s: Site) {
     text: '下の石は雨で冷えている。一番上の石だけが、握っていたように温かい。',
     reach: 2,
   })
+}
+// エルゼが夜に休む所。道から外れて去る先に、木や水のない所を選んである。
+function rests(s: Site) {
+  for (const [id, u, side] of [
+    ['village-field', 0.63, 1],
+    ['village-city', 0.3, 1],
+    ['field-marsh', 0.35, 1],
+    ['marsh-mine', 0.25, 1],
+    ['mine-forest', 0.6, 1],
+    ['city-fortress', 0.47, -1],
+    ['fortress-forest', 0.57, -1],
+    ['mine-flower', 0.58, 1],
+    ['field-flower', 0.46, -1],
+  ] as const) {
+    const v = verge(s, id, u),
+      b = 3.6 * side,
+      p = v.at(0, b)
+    s.post(id, 'elsa', '', p, { turn: v.turn + q * side, data: { at: id } })
+    s.during(`elsa/${id}`, () => {
+      v.put('candles', 0, b, 0, { lit: true })
+      // 遠くの灯りと人影が、画面に入る広さで見せる。
+      s.zone(`elsa/${id}`, p.x, p.y, 24, { wide: true, when: 'elsaHere' })
+      const sign = (k: string, when: string, text: string) =>
+        s.post(`elsa/${id}/${k}`, 'sign', '蝋燭', p, { when, text, reach: 2 })
+      const mark = 'そばの土に、刃の先を突いた深い跡がある。'
+      sign(
+        'warm',
+        `elsaWarm&!elsaKept/${id}`,
+        `芯がまだ赤く、細い煙が立っている。消したのは、たった今だ。${mark}`,
+      )
+      sign(
+        'cold',
+        `!elsaWarm&!elsaHere&!elsaKept/${id}`,
+        `蝋は冷えて固まっている。芯は、短く摘んである。${mark}`,
+      )
+      sign(
+        'kept',
+        `elsaKept/${id}`,
+        `蝋燭はまだ長い。ここにいた人は、消さずに置いていった。${mark}`,
+      )
+    })
+  }
 }

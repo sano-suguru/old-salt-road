@@ -621,8 +621,16 @@ export class Stage {
       far = supplest * camera.k,
       right = 1 / (camera.k * b.metres),
       up = right / down,
-      corner = unproject(camera, -W / 2, H / 2, hero.z)
-    gl.uniform2f(p.at('rooted'), corner.x / b.metres, corner.y / b.metres)
+      // 景色は画素に丸めて写す。端数のある隅から求めると、歩くたびに揺れの模様が草木とずれてちらつく。
+      at = Backdrop.origin(camera),
+      from = project(camera, 0, 0, 0),
+      corner = (z: number) => {
+        const c = unproject(camera, at.x + from.x - W / 2, at.y + from.y + H / 2, z)
+        return [c.x / b.metres, c.y / b.metres] as const
+      }
+    gl.uniform2f(p.at('rooted'), ...corner(hero.z))
+    // 細かな震えは高さの違いでも模様がずれるので、主人公の高さによらない位置で決める。
+    gl.uniform2f(p.at('quiver'), ...corner(0))
     gl.uniformMatrix2fv(p.at('across'), false, [ca * right, -sa * right, -sa * up, -ca * up])
     gl.uniformMatrix2fv(p.at('pushed'), false, [
       ca * far,

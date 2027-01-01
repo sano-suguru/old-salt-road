@@ -8,6 +8,7 @@ import { runner, walker } from './dead/walker.ts'
 import { beasts } from './foe/beasts.ts'
 import { giants } from './foe/giants.ts'
 import { people } from './foe/people.ts'
+import { elsa } from './folk/elsa.ts'
 import { folk, resident } from './folk/index.ts'
 import { hero, heroes } from './hero/index.ts'
 import type { Drawn } from './motion/human.ts'
@@ -42,6 +43,7 @@ export const bodies: Record<string, Body> = {
       { draw: resident, models: () => [{}, { form: { risen: 1 } }] },
     ]),
   ),
+  elsa: { draw: elsa, models: () => [{}, { guard: true }, { form: { dark: 1 } }] },
   walker: { draw: walker },
   runner: { draw: runner },
   crawler: { draw: crawler },

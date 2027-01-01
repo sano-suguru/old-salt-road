@@ -51,6 +51,18 @@ const workingHands = (routine: string, scared = false) => {
   if (scared) s.act = { name: 'cower', t: 1, wind: 0.2, hit: 10, rest: 0.2, power: 0 }
   return cast.draw(new Volumes(), s, 4).hands
 }
+// エルゼが進む間の、両手の間の距離。
+const handGap = (speed: number) => {
+  const cast = new Cast()
+  let gap = 0
+  for (let i = 0; i < 60; i++) {
+    const out = new Volumes()
+    const { hands } = cast.draw(out, subject('elsa', { x: (i * speed) / 30 }), i / 30)
+    sound(out)
+    gap = Math.hypot(...hands[0].map((v, j) => v - hands[1][j]!))
+  }
+  return gap
+}
 const expectPoint = (p: Vec, q: Vec) => p.forEach((v, i) => expect(v).toBeCloseTo(q[i]!, 12))
 describe('体の姿', () => {
   test('姿勢を合成しても、手足と道具の付け根や先端がずれない', () => {
@@ -99,6 +111,10 @@ describe('体の姿', () => {
     expect(workingHands('wash')).not.toEqual(workingHands('tend'))
     expect(workingHands('tend', true)).toEqual(workingHands('', true))
   })
+  test('エルゼは立ち止まると大剣に両手を重ね、歩く間は手を放す', () => {
+    expect(handGap(0)).toBeLessThan(0.12)
+    expect(handGap(1.2)).toBeGreaterThan(0.3)
+  })
   test('住民は、死後の姿も先に彫る', () => {
     const keys = Cast.models('berta', 3).map(([key]) => key)
     // 前の試験で彫り終えていれば、新しく彫る断面はない。
@@ -128,6 +144,7 @@ describe('歩み', () => {
     ['liese', 1.2, {}],
     ['till', 1.1, {}],
     ['mathis', 1, {}],
+    ['elsa', 1.2, {}],
     ['berta', 0.7, { form: { risen: 1 } }],
     ['walker', 0.7, {}],
     ['bearer', 0.7, {}],

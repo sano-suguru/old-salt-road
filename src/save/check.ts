@@ -109,6 +109,10 @@ function verify(v: unknown): asserts v is State {
   }
   if (s['ashore'] !== undefined)
     list(place(s['ashore'], '渡し場')['arms'], 2, '渡し場の武器').forEach(stack)
+  if (s['elsa'] !== undefined) {
+    const e = place(s['elsa'], 'エルゼ')
+    for (const k of ['facing', 'way', 'gone']) num(e[k], -1e3, 1e3, 'エルゼ')
+  }
   const own = new Set<number>()
   for (const d of list(s['drops'], 6000, '落とし物')) {
     const o = place(d, '落とし物')
