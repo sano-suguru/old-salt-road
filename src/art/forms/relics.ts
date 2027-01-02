@@ -530,12 +530,11 @@ export function wedge(o: Wedge): Form {
       if (fract(q * 311) > 0.5 && Math.abs(fr + 0.13) < 0.026 && Math.abs(fu) < 0.1) mark = 1
     }
     const core = Math.max(Math.max(a, b) - w + 0.1 + chips, (a + b) * Math.SQRT1_2 - w * 1.3, top)
-    // 二打目から頭の割れ目が鉄帯の下へ伸び、打ち終えると冷える。
-    const split =
-      o.blows >= 2 &&
-      r > o.tall - 2.5 * (o.blows - 1) &&
-      Math.abs(u - (cloud(r * 1.6, side, 1) - 0.5) * 1.4) < 0.04 * o.blows
-    if (split && o.glow) crust(core + 0.08, stuff.amber, 0, 0, o.glow * 0.78)
+    // 打つごとに、頭から赤い割れ目が次の鉄帯の下へ伸びる。打ち終えると冷える。
+    const gap = Math.abs(u - (cloud(r * 1.6, side, 1) - 0.5) * 1.4),
+      width = 0.09 + 0.05 * o.blows,
+      split = o.blows > 0 && r > o.tall - 2.5 * o.blows && gap < width
+    if (split && o.glow) crust(core + 0.08, stuff.amber, 0, 0, o.glow * 0.54 * (1 - gap / width))
     else if (split) crust(core + 0.08, stuff.dark)
     else if (lit && o.glow) crust(core + 0.05, stuff.amber, 0, 0, o.glow)
     else

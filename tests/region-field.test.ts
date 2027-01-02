@@ -11,6 +11,7 @@ import { rate, type Foe } from '../src/sim/state.ts'
 import { open } from '../src/sim/stores.ts'
 import { ignite } from '../src/sim/strike.ts'
 import { marks } from '../src/view/marks.ts'
+import { foeSubject } from '../src/view/poses.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
 import { flanks, mast, stake, trenches } from '../src/world/regions/field/land.ts'
 import { arena, carry, hunting, order, put, reload, run, use, village, dummy } from './sim-arena.ts'
@@ -286,6 +287,42 @@ describe('徴兵官オズヴァルトを倒さずに楔を打つ', () => {
     use(g, 'drive', 'stake/field/hill')
     run(g, 5)
     expect(alive(far)).toBe(true)
+  })
+  it('二打目と四打目だけ、反応した一番近い死者が声を上げて身を起こす', () => {
+    const g = field(583, 802.6)
+    const far = put(g, 'armored', -9, 0, hunting(g)),
+      near = put(g, 'walker', -4, 0, hunting(g))
+    const strike = (n: number) => {
+      g.set('stroke/field', n)
+      return run(g, 1).cues.filter((c) => c.name === 'moan')
+    }
+    expect(strike(1)).toEqual([])
+    expect(strike(2)).toMatchObject([{ source: near.id, x: near.x, y: near.y }])
+    const pose = () => foeSubject(g, near, { ...near, aloft: 0 }, 1, 0, 1)
+    g.state.tick += 8
+    expect(pose().beat).toBe(1)
+    expect(pose().look).toBeDefined()
+    g.state.tick += rate
+    expect(pose().beat).toBe(0)
+    expect(strike(3)).toEqual([])
+    near.form['quelled'] = g.tick + 4 * rate
+    expect(strike(4)).toMatchObject([{ source: far.id, who: 'armored' }])
+    expect(near.form['quelled']).toBe(g.tick - 1 + 4 * rate)
+  })
+  it('丘に応える者がいない時、楔そのものから声はしない', () => {
+    const g = field(583, 802.6)
+    for (const n of [2, 4]) {
+      g.set('stroke/field', n)
+      expect(run(g, 1).cues.some((c) => c.name === 'moan')).toBe(false)
+    }
+  })
+  it('楔を打った瞬間に主人公に気づいた兵は、元の声を一度だけ上げる', () => {
+    const g = field(583, 802.6, { time: 46 }),
+      f = put(g, 'walker', -1.1, 0, { aware: 1 })
+    g.set('stroke/field', 2)
+    const voices = run(g, 1).cues.filter((c) => c.name === 'moan')
+    expect(f.form['answerAt']).toBe(g.tick)
+    expect(voices).toMatchObject([{ source: f.id, loud: 9 }])
   })
 })
 

@@ -51,6 +51,26 @@ const grains = (kind: string, guard: boolean) => {
   return { metal, grains: air.count }
 }
 describe('当たりの見え方', () => {
+  it('楔に応えた時だけ、声を上げた死者の足元から土が舞う', () => {
+    const g = arena(),
+      f = put(g, 'walker', 6),
+      air = new Air(),
+      effects = new Effects()
+    g.sound('moan', f, 0, { who: f.kind })
+    const particles = (seen: boolean) => {
+      effects.clear()
+      air.clear()
+      effects.react(g, g.cues)
+      effects.draw(air, (x, y) => seen && Math.hypot(x - f.x, y - f.y) < 0.7)
+      return air.count
+    }
+    expect(particles(true)).toBe(0)
+    f.form['answerAt'] = g.tick
+    expect(particles(false)).toBe(0)
+    expect(particles(true)).toBeGreaterThan(0)
+    g.state.tick++
+    expect(particles(true)).toBe(0)
+  })
   it('盾で弾かれた一撃は、火花で分かる', () => {
     const { metal, grains: n } = grains('armored', true)
     expect(metal).toBeGreaterThan(0)

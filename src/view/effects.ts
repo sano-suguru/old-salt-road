@@ -651,6 +651,12 @@ export class Effects {
         case 'ignite':
           this.sparks({ ...p, z: p.z + 0.9 }, 4, 0.5)
           break
+        case 'moan':
+          if (c.source && g.foe(c.source)?.form['answerAt'] === g.tick) {
+            this.crumbs({ ...p, z: p.z + 1.25 }, 9)
+            this.dust(p, 8, 0.35, [0.87, 0.66, 0.45])
+          }
+          break
         case 'stake':
           this.sparks({ ...p, z: p.z + 1.4 }, 26)
           this.dust(p, 20, 1.6)
