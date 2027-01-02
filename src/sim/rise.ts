@@ -23,6 +23,7 @@ export function rise(g: Game) {
   const { state } = g,
     old = state.hero
   if (old.dead === undefined) return
+  state.flags['roseAt'] = g.tick
   const at = wakeOf(g.site, regionAt(g), old)
   at.z = g.space.stand(at.layer, at.x, at.y, at.z)
   regain(g, old)

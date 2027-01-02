@@ -1,3 +1,4 @@
+import type { Game } from '../game.ts'
 import type { FolkId } from '../state.ts'
 import { elsaTopics } from './elsa-talk.ts'
 import { roadTopics } from './road-talk.ts'
@@ -9,6 +10,7 @@ const pack = (id: string, ask: string, gives: string[], line: string) =>
     sets: ['packed'],
     gives,
   })
+const door = 'これで壊れた戸を一つ直せるわ。'
 export const packs: readonly Topic[] = [
   pack(
     'hunt',
@@ -20,7 +22,7 @@ export const packs: readonly Topic[] = [
     'carpentry',
     '大工道具　戸を直す',
     ['hammer', 'plank*2', 'nails*4'],
-    'これで壊れた戸を一つ直せるわ。板と釘をもっと集めれば、沼の板道も直せるはずよ。',
+    door + '板と釘をもっと集めれば、沼の板道も直せるはずよ。',
   ),
   pack(
     'aid',
@@ -29,6 +31,20 @@ export const packs: readonly Topic[] = [
     '血を止めるのは包帯。傷が熱を持ったら、こっちの軟膏を塗って。',
   ),
 ]
+
+// 一言目は道具の使い方。包みを渡す時に、まだ確かめていない景色の話を添える。
+export function packWords(g: Game, { id, lines }: Topic) {
+  const line = lines[0]!
+  if (id === 'liese/hunt' && !g.flag('read/sign/road/ram'))
+    return [line, '南の街道、馬の骨のそばの破城槌。……どうして村を向いてるのかしら。']
+  if (id === 'liese/carpentry')
+    return g.flag('marshWalk')
+      ? [door]
+      : [line, '南東の沼の板道、切れた先にも板が続いてるの。葦の奥まで。']
+  if (id === 'liese/aid' && !g.state.stores['store/road/scout'])
+    return [line, '南の街道、槍のそばに布を掛けた遺体があるわ。……二人いたはずよ。']
+  return [line]
+}
 
 export const topics: readonly Topic[] = [
   // リーゼ

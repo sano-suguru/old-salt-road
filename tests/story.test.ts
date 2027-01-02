@@ -85,8 +85,13 @@ describe('楔', () => {
     let g = land()
     const target = walkTo(g, 'field')
     expect(recentProgress(g)).toBeUndefined()
+    const prompt = () => offers(g).find((o) => o.act === 'drive')!.text
+    expect(prompt()).toBe('大槌で楔を打つ（1回押して待つ・あと5打）')
     for (let i = 1; i < strokes; i++) {
       use(g, 'drive', target)
+      expect(prompt()).toBe(
+        i === strokes - 1 ? '大槌で楔を打つ（あと一打）' : `大槌で楔を打つ（あと${strokes - i}打）`,
+      )
       expect(recentProgress(g)).toBe(
         i === strokes - 1
           ? '打ち込んだ楔は戻っていない。あと一打だ'
@@ -113,6 +118,31 @@ describe('楔', () => {
     recordProgress(g, '壁が崩れた')
     expect(recentProgress(g)).toBe('壁が崩れた')
   })
+  it('再挑戦で一打も振れずに倒れた時は、そばの楔に残った打数だけを思い出す', () => {
+    const g = land()
+    use(g, 'drive', walkTo(g, 'mine'))
+    const target = walkTo(g, 'field')
+    for (let i = 1; i < strokes; i++) use(g, 'drive', target)
+    die(g, { by: 'walker' })
+    rise(g)
+    const again = (id: string, away = 0) => {
+      const next = reload(g)
+      walkTo(next, id)
+      next.state.hero.x -= away
+      die(next, { by: 'walker' })
+      return next.state.hero.progress?.text
+    }
+    expect(again('field', 2)).toContain('あと一打')
+    expect(again('mine')).toContain('あと4打')
+    postOf(g, 'mine').layer = 1
+    expect(again('mine')).toBeUndefined()
+    expect(again('field', 15)).toBeUndefined()
+    expect(again('marsh')).toBeUndefined()
+    walkTo(g, 'field')
+    recordProgress(g, '塔が倒れた')
+    die(g, { by: 'walker' })
+    expect(g.state.hero.progress?.text).toBe('塔が倒れた')
+  })
   it('暗転中に時間が過ぎたり倒れた場所から滑ったりしても、倒れた時に見届けた進捗は残る', () => {
     const g = land()
     use(g, 'drive', walkTo(g, 'mine'))
@@ -134,6 +164,13 @@ describe('楔', () => {
     h.y -= 50
     g.state.time += 2
     expect(recentProgress(g)).toBeUndefined()
+    die(g, { by: 'bleed' })
+    expect(reload(g).state.hero.progress).toBeUndefined()
+    rise(g)
+    run(g, 120)
+    use(g, 'drive', walkTo(g, 'mine'))
+    expect(recentProgress(g)).toContain('あと3打')
+    g.state.time += 2
     die(g, { by: 'bleed' })
     expect(reload(g).state.hero.progress).toBeUndefined()
   })

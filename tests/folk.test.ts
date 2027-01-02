@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { closeUp } from '../src/sim/folk.ts'
 import { doorState, middle, touchDoor } from '../src/sim/doors.ts'
-import { packs, topics, wares } from '../src/sim/data/talk.ts'
+import { packs, packWords, topics, wares } from '../src/sim/data/talk.ts'
 import { residents, returned } from '../src/sim/data/people.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
@@ -190,6 +190,26 @@ const morning = () => {
   return g
 }
 describe('リーゼとの旅支度', () => {
+  it('包みによって南の街道と沼の違う景色を語り、確かめた所へは誘わない', () => {
+    const g = morning(),
+      ram = g.site.posts.find((p) => p.name === '破城槌')!,
+      scout = g.site.stores.find((s) => s.id === 'store/road/scout')!,
+      say = (id: string) =>
+        packWords(
+          g,
+          choices(g).find((t) => t.id === `liese/${id}`)!,
+        )
+    expect(ram.text).toContain('村へ向けて')
+    expect(say('hunt')[1]).toMatch(/南の街道.*破城槌.*村を向いて/)
+    expect(say('aid')[1]).toContain(scout.name)
+    expect(say('carpentry')[1]).toMatch(/南東の沼.*板道.*切れた先/)
+    g.set(`read/${ram.id}`)
+    g.state.stores[scout.id] = []
+    g.set('marshWalk')
+    expect(say('hunt')).toEqual([expect.stringContaining('匂い袋')])
+    expect(say('aid')).toEqual([expect.stringContaining('包帯')])
+    expect(say('carpentry')).toEqual(['これで壊れた戸を一つ直せるわ。'])
+  })
   it('朝の挨拶では一度だけ包みを勧め、見送っても選び直せる', () => {
     const g = morning()
     expect(words(g, 'liese', 'greet').join()).toContain('旅支度')

@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
-import { aims, aimsOf, cluesOf } from '../src/sim/data/aims.ts'
+import { aims, aimsOf, cluesOf, markedStakes } from '../src/sim/data/aims.ts'
 import { places } from '../src/world/chart.ts'
-import { arena, village } from './sim-arena.ts'
+import { aimWord } from '../src/ui/words.ts'
+import { arena, reload, village } from './sim-arena.ts'
 
 const texts = (flags: Record<string, number>, stakes: string[] = []) => {
   const g = arena()
-  Object.assign(g.state.flags, flags)
+  Object.assign(g.state.flags, { stakesKnown: 1 }, flags)
   g.state.stakes = stakes
   return Object.fromEntries(aimsOf(g).map((a) => [a.id, a.text]))
 }
@@ -18,6 +19,26 @@ it('地図の手掛かりは、行った所と済ませた仕掛けで変わり�
   expect(texts({ 'been/marsh': 1, marshLow: 1 })['marsh']).toContain('水が引くまで待つ')
   expect(texts({ 'been/marsh': 1, marshLow: 1, marshDry: 1 })['marsh']).toContain('水が引いた')
   expect(Object.keys(texts({}, ['marsh', 'mine']))).toEqual(['field', 'fortress'])
+})
+it('話を聞く前は自分が打った楔だけを記し、残りの本数と各地の打数を分ける', () => {
+  const g = arena()
+  g.set('stroke/field', 4)
+  g.set('been/field')
+  const next = reload(g)
+  expect(markedStakes(next)).toEqual(['field'])
+  expect(aimsOf(next).map((a) => a.text)).toEqual([expect.stringMatching(/楔はあと一打。.*丘の頂/)])
+  expect(aimWord(next.state)).not.toContain('残り4本')
+  next.set('stroke/mine', 2)
+  next.set('stakesKnown')
+  expect(aimWord(next.state)).toContain('残り4本')
+  const rows = aimsOf(next)
+  expect(rows.find((a) => a.id === 'mine')!.text).toContain('楔はあと3打')
+  expect(rows.find((a) => a.id === 'field')!.text).toContain('楔はあと一打')
+  expect(rows.find((a) => a.id === 'marsh')!.text).not.toContain('あと')
+  next.state.stakes.push('field')
+  next.set('stroke/field', 0)
+  expect(aimWord(next.state)).toContain('残り3本')
+  expect(aimsOf(next).some((a) => a.id === 'field')).toBe(false)
 })
 it('地図の手掛かりは、仕掛けの動かし方と、楔までの道順を書かない', () => {
   for (const { name, steps } of Object.values(aims))

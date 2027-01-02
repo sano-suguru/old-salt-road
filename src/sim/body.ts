@@ -320,7 +320,12 @@ export function treat(g: Game, i: number, at: number): boolean {
   h.task = {
     act: 'treat',
     target: String(at),
-    name: how === 'splint' ? '骨を継ぐ' : '手当てをする',
+    name:
+      how === 'splint'
+        ? '添え木を当てている'
+        : how === 'salve'
+          ? '軟膏を塗っている'
+          : '包帯を巻いている',
     t: 0,
     need: how === 'splint' ? 150 : 84,
     data: s.id,
@@ -333,7 +338,7 @@ export const pressed = 0.1
 export function press(g: Game): boolean {
   const h = g.state.hero
   if (bleeding(h) <= pressed) return refuse(g, '押さえるほどの血は出ていない')
-  h.task = { act: 'press', target: '', name: '傷を押さえる', t: 0, need: 110 }
+  h.task = { act: 'press', target: '', name: '傷を押さえている', t: 0, need: 110 }
   return true
 }
 export function stanch(g: Game) {

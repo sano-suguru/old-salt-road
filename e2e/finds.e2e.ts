@@ -1,5 +1,82 @@
 import { expect, test } from '@playwright/test'
-import { hero, startUI, watch } from './play.ts'
+import { hero, pass, startUI, watch } from './play.ts'
+
+test('弓を構え損ねたり殴ったりしても、矢を放つまで射撃の案内を残す', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page, 'hunter')
+  const shot = () => page.evaluate(() => window.app.play!.game.state.hints.includes('shoot'))
+  await page.evaluate(() => {
+    const h = window.app.play!.game.state.hero
+    h.right = { id: 'bow', n: 1, wear: 1 }
+    h.bag = []
+  })
+  await page.mouse.down()
+  await pass(page, 5)
+  await page.mouse.up()
+  expect(await shot()).toBe(false)
+  await page.evaluate(() => {
+    window.app.play!.game.state.hero.bag = [{ id: 'arrow', n: 1 }]
+  })
+  await page.keyboard.press('KeyV')
+  await pass(page, 36)
+  expect(await shot()).toBe(false)
+  await page.mouse.down()
+  await pass(page, 23)
+  expect(await shot()).toBe(false)
+  await page.mouse.up()
+  await expect.poll(shot).toBe(true)
+  expect((await hero(page)).bag).toEqual([])
+  expect(bad).toEqual([])
+})
+
+test('軍の釜の前で、選べる行動と追われてできない行動を区別する', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page)
+  await page.evaluate(() => {
+    const { game } = window.app.play!,
+      { state } = game,
+      { x, y, z, layer } = game.site.stores.find((s) => s.id === 'store/road/kitchen')!
+    for (const s of game.site.seats) state.spent[s.id] = 1
+    state.foes = []
+    game.active = []
+    Object.assign(state.hero, { layer, x, y, z })
+    state.drops.push({
+      id: game.nextId(),
+      layer,
+      x,
+      y,
+      z,
+      stack: { id: 'cloth', n: 1 },
+      since: state.time,
+    })
+    window.app.hud.reset(game)
+  })
+  const hint = page.locator('.hint.on'),
+    prompt = page.locator('.prompt'),
+    says = page.locator('.says')
+  await expect(prompt).toContainText('軍の釜を調べる')
+  await expect(hint).toContainText('ホイール')
+  await page.evaluate(() => {
+    window.app.play!.game.state.drops = []
+  })
+  await expect(prompt.locator('p')).toHaveCount(1)
+  await expect(hint.filter({ hasText: 'ホイール' })).toHaveCount(0)
+  await page.evaluate(async (file) => {
+    const { spawn }: typeof import('../src/sim/foes/spawn.ts') = await import(file)
+    const { game } = window.app.play!,
+      { x, y, z, layer } = game.state.hero
+    spawn(game, 'rat', { layer, x: x + 3, y, z }, { mind: 'chase', target: 'hero', stagger: 1000 })
+  }, '/src/sim/foes/spawn.ts')
+  await expect(prompt).toBeHidden()
+  await expect(says).not.toContainText('今は漁れない')
+  await page.keyboard.press('KeyE')
+  await expect(says).toContainText('今は漁れない')
+  await pass(page, 4)
+  expect(
+    await page.evaluate(() => window.app.play!.game.state.stores['store/road/kitchen']),
+  ).toBeUndefined()
+  expect(bad).toEqual([])
+})
 
 test('焼けた家と古戦場で、手がかりを最後まで調べると初めて中身が分かる', async ({ page }) => {
   const bad = watch(page)
