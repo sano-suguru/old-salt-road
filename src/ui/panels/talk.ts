@@ -34,7 +34,7 @@ export function talkPanel(
 ) {
   const { who } = v,
     f = g.state.folk[who]
-  const root = el('div', 'panel talk scroll')
+  const root = el('div', 'panel talk')
   root.append(
     el(
       'header',
@@ -55,20 +55,23 @@ export function talkPanel(
     send({ do: 'talk', who, topic: id })
     v.at = received ? received.length - 1 : 0
     delete v.packing
-    redraw()
+    redraw('first')
   }
   const choices = topics.filter((t) => packs.includes(t))
   if (v.packing) {
-    const list = el('div', 'asks')
+    const list = el('div', 'asks packs')
     const pack = choices.find((t) => t.id === v.packing)
     if (pack) {
       const names = contents(gifts(pack, g.state.time)),
         [line, ...rumor] = packWords(g, pack)
-      root.append(el('div', 'lines', el('p', 'new', pack.ask), el('p', 'new', line)), list)
+      root.append(
+        el('div', 'lines', el('div', '', el('p', '', pack.ask), el('p', 'new', line))),
+        list,
+      )
       list.append(
         button('ほかの包みを見る', () => {
           v.packing = true
-          redraw()
+          redraw('first')
         }),
         button(
           'この包みを受け取る',
@@ -105,7 +108,7 @@ export function talkPanel(
     list.append(
       button('今は見送る', () => {
         delete v.packing
-        redraw()
+        redraw('first')
       }),
     )
     root.append(
@@ -126,7 +129,11 @@ export function talkPanel(
     el(
       'div',
       'lines',
-      ...v.lines.slice(0, v.at + 1).map((t, i) => el('p', i === v.at ? 'new' : '', t)),
+      el(
+        'div',
+        '',
+        ...v.lines.slice(0, v.at + 1).map((t, i) => el('p', i === v.at ? 'new' : '', t)),
+      ),
     ),
   )
   const asks = el('div', 'asks')
@@ -136,25 +143,26 @@ export function talkPanel(
         el('span', '', el('kbd', '', key), '続きを聞く'),
         () => {
           v.at++
-          redraw()
+          redraw('first')
         },
         'main',
       ),
     )
   else if (v.past) {
+    asks.append(el('p', 'past', '前に聞いた話'))
     for (const t of toldBy(g, who))
       asks.append(
         button(t.ask, () => {
           v.lines = packs.includes(t) ? packWords(g, t) : [...words(g, who, t.id)]
           v.at = 0
           delete v.past
-          redraw()
+          redraw('first')
         }),
       )
     asks.append(
       button('戻る', () => {
         delete v.past
-        redraw()
+        redraw('first')
       }),
     )
   } else {
@@ -183,14 +191,14 @@ export function talkPanel(
       asks.append(
         button('前に聞いた話', () => {
           v.past = true
-          redraw()
+          redraw('first')
         }),
       )
     if (f.met && isFolk(who))
       asks.append(
         button('物を交換する', () => {
           v.trade = { give: new Map(), get: new Map() }
-          redraw()
+          redraw('first')
         }),
       )
   }
@@ -215,13 +223,25 @@ const row = (id: string, text: string, chosen: number, most: number, set: (n: nu
     () => set(chosen >= most ? 0 : chosen + 1),
     chosen ? 'on' : '',
   )
+  b.setAttribute('aria-pressed', String(chosen > 0))
+  b.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.shiftKey) return
+    e.preventDefault()
+    if (!e.repeat) set(chosen ? 0 : most)
+  })
   b.addEventListener('contextmenu', (e) => {
     e.preventDefault()
     set(chosen ? 0 : most)
   })
   return b
 }
-function tradeView(g: Game, who: FolkId, v: TalkView, send: Send, redraw: () => void) {
+function tradeView(
+  g: Game,
+  who: FolkId,
+  v: TalkView,
+  send: Send,
+  redraw: (focus?: 'first') => void,
+) {
   const { trade } = v,
     { give, get } = trade!,
     h = g.state.hero,
@@ -244,6 +264,7 @@ function tradeView(g: Game, who: FolkId, v: TalkView, send: Send, redraw: () => 
       }),
     )
   })
+  if (!left.childElementCount) left.append(el('p', 'dim', '渡せる物がない'))
   const right = el('div', 'list scroll')
   for (const s of shop)
     right.append(
@@ -273,19 +294,25 @@ function tradeView(g: Game, who: FolkId, v: TalkView, send: Send, redraw: () => 
       el('section', '', el('h3', '', 'もらう物'), right),
     ),
     el(
+      'p',
+      'tip',
+      el('span', 'keys', 'Enter で一つずつ選ぶ　　Shift ＋ Enter で全部選ぶ・取り消す'),
+      el('span', 'mouse', 'クリックで一つずつ選ぶ　　右クリックで全部選ぶ・取り消す'),
+    ),
+    el(
       'footer',
       '',
       el('span', 'grow', say),
       button('やめる', () => {
         delete v.trade
-        redraw()
+        redraw('first')
       }),
       button(
         '交換する',
         () => {
           send({ do: 'trade', who, give: [...give], get: [...get] })
           v.trade = { give: new Map(), get: new Map() }
-          redraw()
+          redraw('first')
         },
         'main',
         fair ? false : theirs ? '値打ちが足りない' : '欲しい物を選んでいない',

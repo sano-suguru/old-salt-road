@@ -12,9 +12,9 @@ import { rise } from '../sim/rise.ts'
 import { endingText, words, type Ending } from '../sim/story.ts'
 import { screenAir } from '../sound/ambience.ts'
 import { Sound } from '../sound/index.ts'
-import { button, el } from '../ui/dom.ts'
+import { button, el, scrollPaper } from '../ui/dom.ts'
 import { Hud } from '../ui/hud.ts'
-import { bagPanel, paper, scrollPaper, type BagView } from '../ui/panels/bag.ts'
+import { bagPanel, paper, type BagView } from '../ui/panels/bag.ts'
 import { buildPanel, makePanel } from '../ui/panels/make.ts'
 import { mapPanel } from '../ui/panels/map.ts'
 import {
@@ -84,7 +84,6 @@ export class App {
   private writing: Promise<unknown> = Promise.resolve()
   private full = false
   private bag: BagView = { tab: 'bag', at: 'slot:right' }
-  private made = { at: '' }
   private options: OptionsView = { tab: 'screen' }
   private started = 0
   // 暗幕が上がりきるまでの残り（秒）。見えない間は、敵も時も進めない。
@@ -826,8 +825,7 @@ export class App {
       key: (e, root) => {
         const { keys } = this.settings
         const choose = e.code === keys.use || e.key === 'Enter' || e.code === 'Space'
-        if ((name === 'bag' || name === 'note') && e.code !== key && scrollPaper(e, root))
-          return true
+        if (e.code !== key && scrollPaper(e, root)) return true
         // 会話の次の選択肢を、押したままのキーで決定させない。
         if (e.repeat) return name === 'talk' && choose
         if (e.target instanceof HTMLInputElement) return false
@@ -878,7 +876,7 @@ export class App {
     if (!play) return
     this.panel(
       'make',
-      (redraw) => makePanel(play.game, this.made, (c) => play.send(c), redraw, this.closed),
+      () => makePanel(play.game, (c) => play.send(c), this.closed),
       this.settings.keys.make,
     )
   }

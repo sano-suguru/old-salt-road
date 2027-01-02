@@ -227,6 +227,16 @@ test('住民に話しかけて話を聞き、物を交換し、立ち去れる',
     'aria-disabled',
     'true',
   )
+  const bandage = talk.locator('.trade section').last().getByRole('button', { name: /^包帯/ })
+  await bandage.focus()
+  await page.keyboard.press('Enter')
+  await expect(bandage.locator('em')).toHaveText('1つ')
+  await page.keyboard.press('Shift+Enter')
+  await expect(bandage).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('Shift+Enter')
+  await expect(bandage.locator('em')).toHaveText('4つ')
+  await bandage.click({ button: 'right' })
+  await expect(bandage).toHaveAttribute('aria-pressed', 'false')
   await pressIn(page, 'やめる')
   await pressIn(page, '立ち去る')
   await expect(talk).toHaveCount(0)
@@ -255,12 +265,16 @@ test('夜明けに旅支度を見送り、もう一度頼んで大工道具だ�
   const size = page.viewportSize()!
   const ui = await page.evaluate(() => window.app.settings.ui)
   try {
-    const tools = talk.getByRole('button', { name: /^大工/ })
-    await tools.focus()
+    const tools = talk.getByRole('button', { name: /^手当て/ })
+    await talk.getByRole('button', { name: /^大工/ }).focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(tools).toBeFocused()
     await page.evaluate(() => (window.app.settings.ui = 2))
     await page.setViewportSize({ width: 800, height: 450 })
     await expect(talk.locator('.panel')).toBeInViewport({ ratio: 0.99 })
-    // 枠からはみ出した包みは、まず中身だけを見せる。
+    // 画面を縮めた後で上の包みを見返し、枠からはみ出した包みは、まず中身だけを見せる。
+    await talk.locator('.asks').evaluate((list) => (list.scrollTop = 0))
+    await expect(tools).not.toBeInViewport({ ratio: 0.99 })
     await page.keyboard.press('KeyE')
     expect((await hero(page)).bag).toEqual(before)
     await expect(tools).toBeInViewport({ ratio: 0.99 })
@@ -634,4 +648,124 @@ test('タイトルの岩では、血管の光が根元から左右の先へ順�
     expect(times[0]!).toBeLessThan(0.35)
     expect(times.at(-1)!).toBeGreaterThan(0.6)
   }
+})
+
+test('舟の荷を一つずつ移し、空になったら反対の列へ移らず、閉じるを選ぶ', async () => {
+  await page.evaluate(() => {
+    const { game } = window.app.play!,
+      { state } = game,
+      { id, x, y, z, layer } = game.site.stores.find((s) => s.id === 'store/road/boat')!
+    for (const s of game.site.seats) state.spent[s.id] = 1
+    state.foes = []
+    game.active = []
+    Object.assign(state.hero, { x, y, z, layer, bag: [{ id: 'rope', n: 2 }] })
+    state.stores[id] = [{ id: 'cloth', n: 3 }]
+    window.app.hud.reset(game)
+  })
+  const prompt = page.locator('.prompt .on')
+  await expect(page.locator('.prompt')).toContainText('舟の荷')
+  if (!(await prompt.innerText()).includes('舟の荷')) await page.mouse.wheel(0, 100)
+  await expect(prompt).toContainText('舟の荷')
+  await page.keyboard.press('KeyE')
+  const store = screen(page, 'store'),
+    cloth = store.locator('.take button'),
+    rope = store.locator('.put button').first()
+  await expect(store.locator('.panel.boat')).toBeVisible()
+  await expect(cloth).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(rope).toBeFocused()
+  await page.keyboard.press('KeyA')
+  await expect(cloth).toBeFocused()
+  await page.keyboard.press('Shift+Enter')
+  await expect(cloth).toContainText('布 ×2')
+  await rope.click({ button: 'right' })
+  await expect(rope).toBeFocused()
+  await expect(store.locator('.take')).toContainText('縄')
+  await store.locator('.take button').last().click()
+  await expect(cloth).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(store.getByRole('button', { name: '閉じる' })).toBeFocused()
+  await expect(store.locator('.main')).toBeDisabled()
+  await expect(store.locator('.put')).toContainText('布 ×3')
+  await page.keyboard.press('Escape')
+  await expect(store).toHaveCount(0)
+})
+
+test('建築で材料と金槌の不足を見分け、場所を確かめてから取りやめられる', async () => {
+  await page.evaluate(() => {
+    const h = window.app.play!.game.state.hero
+    h.bag = [
+      { id: 'plank', n: 3 },
+      { id: 'nails', n: 6 },
+    ]
+    delete h.right
+    delete h.left
+    delete h.back
+  })
+  const build = screen(page, 'build'),
+    detail = build.locator('.detail')
+  await page.keyboard.press('KeyB')
+  await expect(detail.locator('.bad')).toContainText('薪')
+  await expect(detail.locator('.needs')).toContainText('0 / 2')
+  await page.keyboard.press('ArrowDown')
+  await expect(build.locator('.builds .on')).toContainText('金槌がない')
+  await expect(detail.locator('h3')).toHaveText('板壁')
+  await expect(detail.locator('.needs .bad')).toHaveCount(0)
+  await expect(detail.locator('p.bad')).toContainText('金槌')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => window.app.play!.placing?.kind === 'wall')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !window.app.play!.placing)
+  await page.evaluate(() => {
+    window.app.play!.game.state.hero.right = { id: 'mace', n: 1 }
+  })
+  await page.keyboard.press('KeyB')
+  await build.locator('.builds button').nth(1).hover()
+  await expect(detail.locator('h3')).toHaveText('板壁')
+  await expect(detail.locator('.bad')).toHaveCount(0)
+  await expect(detail.locator('.main')).toHaveText('置き場所を選ぶ')
+  await page.keyboard.press('Escape')
+})
+
+test('寝床で起きる時分を確かめ、見回る家を選んでも眠る長さが変わらない', async () => {
+  await page.evaluate(() => {
+    const { game } = window.app.play!,
+      { state } = game
+    const { x, y, z, layer } = game.site.posts.find(
+      (p) => p.use === 'bed' && !p.layer && p.id.includes('/village/'),
+    )!
+    for (const seat of game.site.seats) state.spent[seat.id] = 1
+    state.foes = []
+    game.active = []
+    Object.assign(state.hero, { layer, x, y, z })
+    state.time = 20
+    state.region = 'village'
+    for (const who of ['liese', 'jost'] as const)
+      Object.assign(state.folk[who], { met: true, alive: true, place: 'home' })
+    window.app.hud.reset(game)
+  })
+  const prompt = page.locator('.prompt .on')
+  await expect(page.locator('.prompt')).toContainText('眠る')
+  await expect(async () => {
+    const now = await prompt.innerText()
+    if (now.includes('眠る')) return
+    await page.mouse.wheel(0, 100)
+    await expect(prompt).toContainText('眠る', { timeout: 1000 })
+  }).toPass({ timeout: 20000 })
+  await page.keyboard.press('KeyE')
+  const rest = screen(page, 'rest'),
+    slider = rest.getByRole('slider', { name: '眠る長さ' })
+  await expect(slider).toBeFocused()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight')
+  await expect(rest.locator('.until')).toContainText('2時間')
+  await expect(rest.locator('.until')).toContainText('夜に起きる')
+  await rest.locator('.guard button').first().click()
+  await expect(rest.locator('.guard .on')).toHaveAttribute('aria-pressed', 'true')
+  await expect(rest.locator('.guard button').nth(1)).toBeDisabled()
+  await expect(slider).toHaveValue('2')
+  await rest.locator('.guard .on').click()
+  await expect(rest.locator('.guard button').nth(1)).toBeEnabled()
+  await pressIn(page, 'やめる')
+  await expect(rest).toHaveCount(0)
 })
