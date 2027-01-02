@@ -540,7 +540,7 @@ void main(){
   +(texture(aura,vec2(h0.x,h1.y)).rgb*g0.x+texture(aura,h1).rgb*g1.x)*g1.y)*(1.-.58*smoothstep(.34,.78,length(from*vec2(1.,.92))))+grain/255.,1.);
 }
 `
-// 画素の絵を整数倍に拡大し、にじみと光の帯だけを画面の解像度で滑らかに重ねる。写してから重ねるより、1回で描く方が速い。
+// 元の画素の色を混ぜずに拡大し、にじみと光の帯だけを画面の解像度で滑らかに重ねる。写してから重ねるより、1回で描く方が速い。
 export const show =
   version +
   `
@@ -550,7 +550,7 @@ uniform float mood;
 out vec4 outputColor;
 void main(){
  vec2 to=gl_FragCoord.xy-view.xy,uv=to/view.zw;
- vec3 c=texelFetch(picture,ivec2(to*(${W}./view.z)),0).rgb;
+ vec3 c=texelFetch(picture,ivec2(uv*vec2(${W}.,${H}.)),0).rgb;
  if(mood>0.){
   // 隣の画素とずらした細かな差で、暗い所に段を出さない。
   float grain=fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
