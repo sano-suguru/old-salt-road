@@ -419,12 +419,12 @@ describe('歩いて行ける所', () => {
   beforeAll(() => {
     g = village()
   })
-  it('塔を倒さずに、左右の踏み跡をたどって車輪と柵の間を通れる', () => {
+  it('踏み跡をたどって砲座の脇へ上がり、塔を倒さずに左右の車輪と柵の間を通れる', () => {
     const here = village(),
       out = new Scuffs(),
       steps = flanks.flat()
     here.state.region = 'field'
-    Object.assign(here.state.hero, { x: 552.6, y: 719.4 })
+    Object.assign(here.state.hero, { x: 553.5, y: 708.25 })
     marks(here, out, 0)
     expect(out.count).toBe(steps.length)
     for (const [i, p] of steps.entries()) {
@@ -440,10 +440,10 @@ describe('歩いて行ける所', () => {
           n = Math.ceil(dist(a, b) / 0.08)
         for (let j = 0; j <= n; j++) {
           const x = a.x + ((b.x - a.x) * j) / n,
-            y = a.y + ((b.y - a.y) * j) / n
-          expect(here.space.free(0, x, y, here.space.ground(0, x, y), 0.27), `${x}, ${y}`).toBe(
-            true,
-          )
+            y = a.y + ((b.y - a.y) * j) / n,
+            z = here.space.ground(0, x, y)
+          expect(here.space.free(0, x, y, z, 0.27), `${x}, ${y}`).toBe(true)
+          expect(here.space.sheer({ layer: 0, x, y, z }), `${x}, ${y}`).toBe(false)
         }
       }
   })

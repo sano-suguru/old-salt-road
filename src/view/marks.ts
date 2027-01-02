@@ -118,7 +118,7 @@ export function marks(g: Game, out: Scuffs, gore: number) {
     Math.abs(p.x - h.x) < r &&
     Math.abs(p.y - h.y) < r &&
     Math.abs(p.z - h.z) < 8
-  // 車輪の脇の踏み跡は地面に重ねるだけ。足音や草に隠れられる場所を変えない。
+  // 土手や車輪の脇の踏み跡は地面に重ねるだけ。足音や草に隠れられる場所を変えない。
   if (!h.layer && state.region === 'field') {
     for (const path of flanks)
       for (const [i, p] of path.entries()) {
