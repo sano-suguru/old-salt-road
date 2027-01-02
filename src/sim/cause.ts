@@ -5,7 +5,7 @@ import { strokes } from '../world/lay/outside.ts'
 import { foeOf, foes } from './data/foes.ts'
 import type { Game } from './game.ts'
 import type { Blow } from './hurt.ts'
-import type { ProgressKind } from './state.ts'
+import { welling, type ProgressKind } from './state.ts'
 
 // 倒れるまでに本人が見届けた変化だけを残す。起き上がれば次の命へは持ち越さない。
 export function recordProgress(g: Game, text: string, kind: ProgressKind = 'way') {
@@ -51,7 +51,7 @@ export function recallProgress(g: Game) {
   if (!post) return
   const id = String(post.data?.['id']),
     n = g.flag(`stroke/${id}`)
-  if (n && g.flag(`well/${id}`) <= rose) recordStroke(g, n)
+  if (n && g.flag(welling(id)) <= rose) recordStroke(g, n)
 }
 
 const verbs: Record<Blow['how'], string> = {

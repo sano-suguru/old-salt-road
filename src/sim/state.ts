@@ -65,6 +65,8 @@ export type Wound = {
 }
 // 途中で止められても、続きから始められる行動。
 export const lasting = new Set(['drive', 'deed'])
+// 最後に打った tick。楔の根元から血が広がる時と、再起前の一打を振り返る時に使う。
+export const welling = (id: string) => `well/${id}`
 type Task = {
   act: string
   target: string

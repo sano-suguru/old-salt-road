@@ -26,6 +26,7 @@ import {
   nightOf,
   rate,
   stageOf,
+  welling,
   type ClassId,
   type Foe,
   type FolkId,
@@ -58,8 +59,6 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
     ...(why ? { why } : {}),
   })
 }
-// 最後に打った tick。根元から血が広がる様子を、ここから数える。
-export const welling = (id: string) => `well/${id}`
 export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (act !== 'drive') return false
   const p = g.site.posts.find((o) => o.id === target)
