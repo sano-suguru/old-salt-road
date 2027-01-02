@@ -140,12 +140,12 @@ export function aimWord({ ending, flags, stakes, folk, notes, time }: State) {
         flags['read/sign/city/gate'] && !notes.includes('refuge')
           ? '。都の大聖堂に、楔のある土地から逃げて来た人の話が残っている'
           : ''
-    return `地鳴りを止めるため、抜かれた4本の楔を打ち直す。${left > 1 ? `残り${left}本。どれから行ってもいい` : '残りは、あと1本'}。大槌は楔の根元にある${told}`
+    return `死者を起き上がらせる地の底の鼓動を止めるため、抜かれた4本の楔を打ち直す。${left > 1 ? `残り${left}本。どれから行ってもいい` : '残りは、あと1本'}。大槌は楔の根元にある${told}`
   }
-  if (flags['lost/liese']) return '地鳴りの手掛かりを、五つ岩の村の空き家で探す'
-  if (folk.liese.met && time > 24 + 5.6) return '薬師のリーゼに、地鳴りの話を聞く'
+  if (flags['lost/liese']) return '死者が歩き出すわけを、五つ岩の村の空き家で調べる'
+  if (folk.liese.met && time > 24 + 5.6) return '死者が歩き出すわけを、薬師のリーゼに聞く'
   if (folk.liese.met)
-    return `最初の夜を、五つ岩の村で越す。${flags['tapOpen'] ? '塔の血を汲めるのは、夜明けまで。' : ''}朝になったら、薬師のリーゼに地鳴りの話を聞く`
+    return `最初の夜を、五つ岩の村で越す。${flags['tapOpen'] ? '塔の血を汲めるのは、夜明けまで。' : ''}朝になったら、死者が歩き出すわけを薬師のリーゼに聞く`
   return flags['been/village']
     ? `${time < 19 ? '日が落ちる前に、' : ''}五つ岩の村の、薬師のリーゼを訪ねる。広場の北、戸口に薬草を干し、夜も窓に灯りが残る家だ`
     : `石畳の道を東へたどり、五つ岩の村${time < 24 + 5.6 ? 'で最初の夜を越す' : 'へ行く'}。道の両側に灯りが続いている`
