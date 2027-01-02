@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { dist, toward, type Spot } from '../src/core/math.ts'
-import { chalkFrame, flowFrame, Scuffs, scuffStride } from '../src/render/scuffs.ts'
+import { chalkFrame, flowFrame, footFrame, Scuffs, scuffStride } from '../src/render/scuffs.ts'
 import { unwind } from '../src/sim/bosses/oswald.ts'
 import { sever } from '../src/sim/tendon.ts'
 import { isItem } from '../src/sim/data/items.ts'
@@ -420,9 +420,10 @@ describe('歩いて行ける所', () => {
   beforeAll(() => {
     g = village()
   })
-  it('塹壕から上がる跡だけに白い岩が覗き、砲座や攻城塔の両脇にも踏み跡が見える', () => {
+  it('塹壕の上り口と縁に白い岩が覗き、間に泥を引きずった筋が見える', () => {
     const here = field(553.5, 708.25),
-      out = new Scuffs()
+      out = new Scuffs(),
+      drag = footFrame('drag')
     const seen = (p: Spot, frame: Spot) => {
       const z = here.space.ground(0, p.x, p.y)
       for (let i = 0; i < out.count * scuffStride; i += scuffStride)
@@ -431,16 +432,21 @@ describe('歩いて行ける所', () => {
           out.data[i + 1] === Math.fround(p.y) &&
           out.data[i + 2] === Math.fround(z) &&
           out.data[i + 4] === frame.x &&
-          out.data[i + 5] === frame.y
+          out.data[i + 5] === frame.y &&
+          out.data[i + 11]! > 0 &&
+          out.data[i + 12]! > 0
         )
           return true
       return false
     }
+    expect(banks).toHaveLength(11)
     for (const path of [...flanks, ...banks]) {
       const bank = banks.includes(path)
       if (bank) Object.assign(here.state.hero, path[0])
       marks(here, out, 0)
       for (const [i, p] of path.entries()) expect(seen(p, flowFrame(i))).toBe(true)
+      expect(path.slice(0, 3).some((p) => seen(p, chalkFrame))).toBe(bank)
+      expect(path.slice(3, -1).some((p) => seen(p, drag))).toBe(bank)
       expect(seen(path.at(-1)!, chalkFrame)).toBe(bank)
     }
     // 東の曲がり角を過ぎても、元からあった草は踏み跡の下に残る。
