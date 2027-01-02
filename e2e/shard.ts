@@ -2,14 +2,16 @@ import type { FullConfig, Reporter, Suite, TestRun } from '@playwright/test/repo
 
 // CI での1件あたりの秒数。画面を共有するテストは軽く、毎回ブラウザを起動する試遊は重い。
 const seconds: Record<string, number> = {
-  'playtest.e2e.ts': 61,
-  'boardwalk.e2e.ts': 28,
+  'playtest.e2e.ts': 48,
+  'boardwalk.e2e.ts': 27,
+  'tower.e2e.ts': 27,
   'fate.e2e.ts': 25,
-  'broken.e2e.ts': 24,
+  'broken.e2e.ts': 22,
   // FFmpeg を入れる時間を含む。
   'director.e2e.ts': 22,
-  'start.e2e.ts': 22,
-  'save.e2e.ts': 20,
+  'save.e2e.ts': 21,
+  'steady.e2e.ts': 21,
+  'photos.e2e.ts': 11,
   'loading.e2e.ts': 10,
   'panels.e2e.ts': 1.2,
   'light.e2e.ts': 0.3,
