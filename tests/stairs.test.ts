@@ -61,7 +61,7 @@ it('上の階のどの部屋からも、窓を越えずに下の階へ下りら�
 })
 
 // 口の近くで行動を選べば、手を離していても反対の端まで歩く。
-it('どの家の階段も、選べば下りきり、上りきる', { timeout: 200_000 }, () => {
+it('どの家でも階段は壁越しに選べず、口からは上り下りできる', { timeout: 200_000 }, () => {
   const g = village(),
     h = g.state.hero
   for (const s of g.site.seats) g.state.spent[s.id] = 1
@@ -78,25 +78,22 @@ it('どの家の階段も、選べば下りきり、上りきる', { timeout: 20
         const z = item.z + f.z + (end * f.rise) / 2,
           u = f.x + (Math.cos(t) * end * f.w) / 2,
           v = f.y + (Math.sin(t) * end * f.w) / 2
-        // 口のそばの、立てる所から始める。
-        const from = [0.4, 0.7, 1, 1.4]
+        const lip = { layer: 0, x: item.x + u * c - v * s, y: item.y + u * s + v * c, z }
+        const near = [0.4, 0.7, 1, 1.4, 2, 2.4]
           .flatMap((far) => Array.from({ length: 12 }, (_, k) => ({ far, a: (k * Math.PI) / 6 })))
           .map(({ far, a }) => {
-            const x = item.x + u * c - v * s + Math.cos(a) * far,
-              y = item.y + u * s + v * c + Math.sin(a) * far
+            const x = lip.x + Math.cos(a) * far,
+              y = lip.y + Math.sin(a) * far
             return { layer: 0, x, y, z: g.space.stand(0, x, y, z + 0.1) }
           })
-          .find(
-            (p) =>
-              Math.abs(p.z - z) < 0.2 &&
-              g.space.free(0, p.x, p.y, p.z, 0.28) &&
-              g.space.touch(p, {
-                layer: 0,
-                x: item.x + u * c - v * s,
-                y: item.y + u * s + v * c,
-                z,
-              }),
-          )
+          .filter((p) => Math.abs(p.z - z) < 0.2 && g.space.free(0, p.x, p.y, p.z, 0.28))
+        for (const p of near) {
+          Object.assign(h, p)
+          const offered = stairs(g)
+          if (offered && !g.space.touch(h, offered.p))
+            bad.push(`${name} 壁越し (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`)
+        }
+        const from = near.find((p) => g.space.touch(p, lip))
         if (!from) continue
         Object.assign(h, from, { vx: 0, vy: 0, vz: 0, hp: 100 })
         const way = stairs(g)
