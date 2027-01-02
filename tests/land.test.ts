@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { build } from '../src/world/build.ts'
 import { Land, tileSide } from '../src/world/land.ts'
 import { places } from '../src/world/chart.ts'
 import { kinds } from '../src/world/soil.ts'
@@ -30,6 +31,13 @@ describe('地形の升', () => {
   })
 })
 
+it('睡蓮は、どの水辺でも水面に浮いている', () => {
+  const site = build(1)
+  const lilies = site.items.filter((p) => p.part === 'lily'),
+    off = lilies.filter((p) => Math.abs(site.survey.land.water(p.x, p.y) - p.z) > 0.05)
+  expect(lilies.length).toBeGreaterThan(3)
+  expect(off.map(({ x, y, z }) => ({ x, y, z }))).toEqual([])
+})
 // 水面が隣で急に無くなると、切り口が半透明の三角に見える。
 it('水面は、水門を除いて、低い地面の上で途切れない', { timeout: 300_000 }, () => {
   const { land } = makeSurvey(1),

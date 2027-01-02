@@ -1,7 +1,7 @@
 import { furnish } from '../../lay/inside.ts'
 import { fence, grove, things } from '../../lay/outside.ts'
 import type { Site } from '../../site.ts'
-import { gap, shrine } from './land.ts'
+import { gap, pond, shrine } from './land.ts'
 
 const quarter = Math.PI / 2
 // 花の丘。何も襲ってこない。怖い物は、岩の隙間の奥の音だけにする。
@@ -196,9 +196,9 @@ function blooms(s: Site) {
     ['reeds', 1154.8, 840.6, 0],
     ['reedsB', 1155.8, 842.2, 1],
     ['cattail', 1145.4, 841.4, 0.4],
-    ['lily', 1149, 843, 0],
-    ['lily', 1151.6, 845.6, 1.4],
-    ['lily', 1148.4, 846.4, 2.2],
+    ['lily', 1149, 843, 0, { z: pond - 0.02 }],
+    ['lily', 1151.6, 845.6, 1.4, { z: pond - 0.02 }],
+    ['lily', 1148.4, 846.4, 2.2, { z: pond - 0.02 }],
     ['rockA', 1156, 846.6, 0.3],
     ['bench', 1172.4, 845.4, -0.6],
     ['ribbonPole', 1174.6, 843.8, 0.6],
