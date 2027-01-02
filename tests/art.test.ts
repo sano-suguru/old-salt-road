@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { drawViews } from '../tools/art.ts'
 import { generated } from '../tools/stale.ts'
@@ -32,6 +33,36 @@ it.each(['フォルダー', '画像'])(
     }
   },
 )
+
+it('別のフォルダーに置いた同じコードと絵は、作り直さない', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'packs-'))
+  try {
+    const first = join(dir, 'first')
+    for (const f of ['tools/stale.ts', 'tools/director/cache.ts', 'tools/png.ts', 'src/core']) {
+      mkdirSync(dirname(join(first, f)), { recursive: true })
+      cpSync(f, join(first, f), { recursive: true })
+    }
+    writeFileSync(join(first, 'icons.png'), 'drawn')
+    const run = (cwd: string, after: string) =>
+      execFileSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `import { stale } from './tools/stale.ts'
+const job = stale('icons', ['tools/png.ts'], ['icons.png'])
+${after}`,
+        ],
+        { cwd, encoding: 'utf8' },
+      )
+    run(first, 'job.done()')
+    const second = join(dir, 'second')
+    cpSync(first, second, { recursive: true })
+    expect(run(second, 'console.log(job.same)').trim()).toBe('true')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 it.each([true, false])('遠景を各1回描く（並列描画 %s）', async (parallel) => {
   const names: string[] = []
