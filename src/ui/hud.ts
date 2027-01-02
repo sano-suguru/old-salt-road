@@ -9,7 +9,7 @@ import type { Offer } from '../sim/offers.ts'
 import { heaved } from '../sim/story.ts'
 import type { Line } from '../sound/index.ts'
 import { el } from './dom.ts'
-import { hints, nextHint, urgent, type Hint } from './hints.ts'
+import { canShoot, hints, nextHint, urgent, type Hint } from './hints.ts'
 import { icon } from './icons.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
@@ -74,6 +74,7 @@ export class Hud {
   private clock = 0
   private hint: { h: Hint; until: number } | undefined
   private rest = 0
+  private lessonAfter = 0
   private quickKey = ''
   private quickUntil = 0
   private placeUntil = 0
@@ -114,6 +115,7 @@ export class Hud {
     this.quick.classList.remove('on')
     this.quickKey = this.quickOf(g)
     this.rest = 0
+    this.lessonAfter = 0
   }
   say(text: string, now: number) {
     if (this.list.some((s) => s.e.textContent === text)) return
@@ -136,6 +138,7 @@ export class Hud {
   did(g: Game, a: Action | 'attack' | 'guard' | 'move' | 'choose') {
     for (const h of hints)
       if (h.by?.includes(a) && !g.state.hints.includes(h.id)) {
+        if (h.id === 'shoot' && !canShoot(g)) continue
         if (this.hint?.h === h) this.hint.until = Math.min(this.hint.until, this.clock + 0.5)
         g.state.hints.push(h.id)
       }
@@ -198,8 +201,8 @@ export class Hud {
       : cling
         ? 'cling'
         : doing
-          ? doing.name
-          : `${most}${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}/${boarded}/${denied?.text}${denied?.why}`
+          ? `${doing.name}/${this.settings.keys.use}`
+          : `${most}/${this.settings.keys.use}/${offers.map((o) => `${o.text}${o.why ?? ''}`).join('|')}/${pick}/${boarded}/${denied?.text}${denied?.why}`
     if (key !== this.promptKey) {
       this.promptKey = key
       const first = clamp(pick - most + 1, 0, Math.max(0, offers.length - most))
@@ -216,7 +219,13 @@ export class Hud {
                   : '血吸い虫を払い落とす',
             )
           : '',
-        doing ? el('p', '', doing.name) : '',
+        doing
+          ? el(
+              'p',
+              '',
+              doing.act === 'drive' ? this.write('振り下ろすまで待つ　{use}で中断') : doing.name,
+            )
+          : '',
         ...offers
           .map((o, i) =>
             i === pick && boarded
@@ -279,6 +288,17 @@ export class Hud {
       this.placeBox.className = 'place'
       this.placeUntil = 0
     }
+    // 槌を振るう間と、打った直後の変化を見る間は、急がない説明を後に回す。
+    if (doing?.act === 'drive' || (next?.act === 'drive' && !next.why)) this.lessonAfter = now + 4
+    const h = this.hint?.h
+    if (
+      (h?.id === 'choose' && offers.length < 2) ||
+      (h?.id === 'shoot' && !canShoot(g)) ||
+      (h?.lesson && now < this.lessonAfter)
+    ) {
+      this.hint = undefined
+      this.hintBox.classList.remove('on')
+    }
     // 倒れた後は、それまでの知らせを片付け、倒れた体だけを見せる。
     if (hero.dead !== undefined) {
       for (const v of this.list.splice(0)) v.e.remove()
@@ -294,7 +314,7 @@ export class Hud {
       this.check = now + 0.5
     } else if (now >= this.check) {
       this.check = now + 0.5
-      this.guide(g, now, calm)
+      this.guide(g, now, calm, offers.length > 1)
     }
     const q = this.quickOf(g)
     if (q !== this.quickKey) {
@@ -320,7 +340,7 @@ export class Hud {
     this.quick.classList.toggle('on', showing)
     this.captions(lines)
   }
-  private guide(g: Game, now: number, calm: boolean) {
+  private guide(g: Game, now: number, calm: boolean, many: boolean) {
     this.clock = now
     // 大きな敵がいる間は、頭や振り上げた腕に案内を重ねない。
     this.hintBox.classList.toggle('aside', g.active.some(looming))
@@ -349,8 +369,9 @@ export class Hud {
       this.rest = now + 6
       return
     }
-    const next = nextHint(g, calm, this.queue, now > this.rest)
-    if (!next) return
+    const asked = many ? [...this.queue, 'choose'] : this.queue
+    const next = nextHint(g, calm, asked, now > this.rest)
+    if (!next || (next.lesson && now < this.lessonAfter)) return
     this.queue = this.queue.filter((id) => id !== next.id)
     this.hint = { h: next, until: now + (next.long ?? 7) }
     this.hintBox.replaceChildren(this.write(next.text))

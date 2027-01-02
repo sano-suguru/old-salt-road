@@ -159,7 +159,15 @@ export class Play {
         target: o.target,
         ...(o.data === undefined ? {} : { data: o.data }),
       })
-    }
+    } else if (
+      this.pressed &&
+      !task &&
+      !this.placing &&
+      !this.denied &&
+      !this.list.length &&
+      offers(this.game).some((v) => v.act === 'store' && !v.why)
+    )
+      this.hud.say('今は漁れない', this.seconds)
   }
   private chose = -9
   private picked = false
@@ -230,7 +238,6 @@ export class Play {
         this.pinned = ''
         this.picked = false
       }
-      if (this.list.length > 1) this.hud.ask(this.game, 'choose')
       // 掴まれた場合も、残り時間を次の操作に持ち越さない。
       if (pass && hero.task !== pass) {
         this.late = 0

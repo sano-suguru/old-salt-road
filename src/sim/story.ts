@@ -5,7 +5,7 @@ import { dist } from '../core/math.ts'
 import { textOf, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
-import { recordProgress, recordStroke } from './cause.ts'
+import { blowsLeft, recordProgress, recordStroke } from './cause.ts'
 import { calmed } from './foes/spawn.ts'
 import { nextDawn } from './rise.ts'
 import { call } from './bosses/wolfram.ts'
@@ -49,7 +49,7 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
   out.push({
     act: 'drive',
     target: p.id,
-    text: `${n ? '大槌を振り下ろす' : '大槌を取り、楔を打つ'}（あと${strokes - n}回）`,
+    text: `楔を打つ（${!n && !g.state.stakes.length ? '1回押して待つ・' : ''}${blowsLeft(n)}）`,
     p,
     // 自分の大槌があれば、少し早い。
     time: has(g.state.hero, 'greatHammer') ? 62 : 84,

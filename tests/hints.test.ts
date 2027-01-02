@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { die } from '../src/sim/hurt.ts'
 import { rise } from '../src/sim/rise.ts'
 import { hints, nextHint } from '../src/ui/hints.ts'
-import { arena, hunting, put, run, village } from './sim-arena.ts'
+import { arena, carry, hunting, put, run, village } from './sim-arena.ts'
 
 describe('初めての時だけ出す案内', () => {
   it('倒れて起き上がると、操作の説明より先に、袋の在りかを知らせる', () => {
@@ -41,5 +41,19 @@ describe('初めての時だけ出す案内', () => {
   })
   it('敵が迫っている間に出す案内には、操作の説明を混ぜない', () => {
     for (const h of hints) if (h.lesson) expect(h.quiet, h.id).toBe(true)
+  })
+  it.each([
+    ['bow', 'arrow', 'bolt'],
+    ['crossbow', 'bolt', 'arrow'],
+  ])('%s の案内は、手にした弓に合う矢がある時だけ出す', (id, ammo, wrong) => {
+    const g = arena()
+    g.state.hero.right = { id, n: 1, wear: 1 }
+    put(g, 'walker', 10, 0, hunting(g))
+    carry(g, wrong)
+    expect(nextHint(g, false, [])?.id).not.toBe('shoot')
+    carry(g, ammo)
+    expect(nextHint(g, false, [])?.id).toBe('shoot')
+    carry(g)
+    expect(nextHint(g, false, [])?.id).not.toBe('shoot')
   })
 })

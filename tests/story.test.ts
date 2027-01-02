@@ -85,8 +85,13 @@ describe('楔', () => {
     let g = land()
     const target = walkTo(g, 'field')
     expect(recentProgress(g)).toBeUndefined()
+    const prompt = () => offers(g).find((o) => o.act === 'drive')!.text
+    expect(prompt()).toBe('楔を打つ（1回押して待つ・あと5打）')
     for (let i = 1; i < strokes; i++) {
       use(g, 'drive', target)
+      expect(prompt()).toBe(
+        i === strokes - 1 ? '楔を打つ（あと一打）' : `楔を打つ（あと${strokes - i}打）`,
+      )
       expect(recentProgress(g)).toBe(
         i === strokes - 1
           ? '打ち込んだ楔は戻っていない。あと一打だ'

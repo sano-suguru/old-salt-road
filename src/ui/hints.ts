@@ -48,6 +48,10 @@ const behind = (g: Game, r: number) => {
   )
 }
 const right = (g: Game) => g.state.hero.right && itemOf(g.state.hero.right.id).weapon
+export function canShoot(g: Game) {
+  const shot = right(g)?.shot
+  return !!shot && count(g.state.hero.bag, shot.ammo) > 0
+}
 export const hints: readonly Hint[] = [
   {
     id: 'breath',
@@ -191,7 +195,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'shoot',
     text: '左ボタンを押している間、弓を引く。離すと放つ',
-    when: (g) => foeNear(g, 14) && !!right(g)?.shot,
+    when: (g) => canShoot(g) && foeNear(g, 14),
     by: ['attack'],
     long: 9,
   },

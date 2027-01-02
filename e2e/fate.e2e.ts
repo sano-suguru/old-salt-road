@@ -115,9 +115,21 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
     game.set('stroke/field', 3)
     game.set('sunk/field/3')
   })
-  await expect(page.locator('.prompt')).toContainText('あと2回', { timeout: 30000 })
+  const prompt = page.locator('.prompt')
+  await expect(prompt).toContainText('あと2打', { timeout: 30000 })
   await page.keyboard.press('KeyE')
+  await expect(prompt).toContainText('振り下ろすまで待つ')
+  await expect(prompt.locator('kbd')).toHaveText('E')
+  await page.evaluate(() => {
+    window.app.settings.keys.use = 'KeyU'
+  })
+  await expect(prompt.locator('kbd')).toHaveText('U')
+  await page.keyboard.press('KeyU')
+  await expect(prompt).toContainText('あと2打')
+  await expect(page.locator('.doing')).toBeVisible()
+  await page.keyboard.press('KeyU')
   await page.waitForFunction(() => window.app.play!.game.flag('stroke/field') === 4)
+  await expect(prompt).toContainText('あと一打')
   await page.evaluate(() => {
     const h = window.app.play!.game.state.hero
     h.wounds.push({ kind: 'cut', part: 'body', grade: 1.5, since: 0, rot: 0 })
@@ -138,6 +150,8 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
   await playing(page)
   await expect(lines).toHaveCount(0)
   expect(await page.evaluate(() => window.app.play!.game.flag('stroke/field'))).toBe(4)
+  await page.keyboard.press('KeyM')
+  await expect(screen(page, 'map')).toContainText('あと一打')
   expect(bad).toEqual([])
 })
 test('心臓を止めた後は同じ世界を歩け、選ぶ前のセーブからもやり直せる', async ({ page }) => {
