@@ -676,3 +676,39 @@ test('舟の荷を一つずつ移し、空になったら反対の列へ移ら�
   await page.keyboard.press('Escape')
   await expect(store).toHaveCount(0)
 })
+
+test('建築で材料と金槌の不足を見分け、場所を確かめてから取りやめられる', async () => {
+  await page.evaluate(() => {
+    const h = window.app.play!.game.state.hero
+    h.bag = [
+      { id: 'plank', n: 3 },
+      { id: 'nails', n: 6 },
+    ]
+    delete h.right
+    delete h.left
+    delete h.back
+  })
+  const build = screen(page, 'build'),
+    detail = build.locator('.detail')
+  await page.keyboard.press('KeyB')
+  await expect(detail.locator('.bad')).toContainText('薪')
+  await expect(detail.locator('.needs')).toContainText('0 / 2')
+  await page.keyboard.press('ArrowDown')
+  await expect(build.locator('.builds .on')).toContainText('金槌がない')
+  await expect(detail.locator('h3')).toHaveText('板壁')
+  await expect(detail.locator('.needs .bad')).toHaveCount(0)
+  await expect(detail.locator('p.bad')).toContainText('金槌')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => window.app.play!.placing?.kind === 'wall')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !window.app.play!.placing)
+  await page.evaluate(() => {
+    window.app.play!.game.state.hero.right = { id: 'mace', n: 1 }
+  })
+  await page.keyboard.press('KeyB')
+  await build.locator('.builds button').nth(1).hover()
+  await expect(detail.locator('h3')).toHaveText('板壁')
+  await expect(detail.locator('.bad')).toHaveCount(0)
+  await expect(detail.locator('.main')).toHaveText('置き場所を選ぶ')
+  await page.keyboard.press('Escape')
+})

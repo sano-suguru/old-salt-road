@@ -11,7 +11,7 @@ import { harmHero } from './hurt.ts'
 import { hurtFoe } from './strike.ts'
 import { foeOf } from './data/foes.ts'
 import { tumble } from './foes/move.ts'
-import { rate, type Built, type Vehicle } from './state.ts'
+import { rate, type Built, type Hero, type Vehicle } from './state.ts'
 
 // 荷車とボート、罠、建てた物。
 export type Plan = {
@@ -190,6 +190,13 @@ const supports = (g: Game, b: { layer: number; x: number; y: number; z: number }
       Math.hypot(o.x - b.x, o.y - b.y) < 1.7 &&
       Math.abs(o.z - b.z) < 0.8,
   )
+export const needsHammer = (p: Plan) => p.needs.some(([id]) => id === 'nails')
+export const holdsHammer = (h: Hero) => has(h, 'hammer') || h.right?.id === 'mace'
+export function missingForPlan(h: Hero, p: Plan) {
+  if (p.needs.some(([id, n]) => count(h.bag, id) < n)) return '材料が足りない'
+  if (needsHammer(p) && !holdsHammer(h)) return '金槌がない'
+  return undefined
+}
 export function canBuild(g: Game, kind: Built['kind'], x: number, y: number): string | undefined {
   const h = g.state.hero,
     p = plans[kind],
@@ -200,11 +207,7 @@ export function canBuild(g: Game, kind: Built['kind'], x: number, y: number): st
   if (Math.abs(z - h.z) > 1) return '段差がある'
   if (g.space.depth({ layer: h.layer, x, y, z }) > 0.3) return '水の中には建てられない'
   if (p.up && !supports(g, { layer: h.layer, x, y, z }).length) return '近くに柱か壁が要る'
-  const lack = p.needs.filter(([id, n]) => count(h.bag, id) < n)
-  if (lack.length) return '材料が足りない'
-  if (p.needs.some(([id]) => id === 'nails') && !has(h, 'hammer') && h.right?.id !== 'mace')
-    return '金槌がない'
-  return undefined
+  return missingForPlan(h, p)
 }
 // 建てるには時間がかかる。終わった時に、もう一度確かめてから材料を使う。
 export function startBuild(g: Game, kind: Built['kind'], x: number, y: number, turn: number) {
