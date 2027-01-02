@@ -13,7 +13,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # mainの内容が、PRのCIで通った内容と完全に同じなら、同じテストを繰り返さない。調べられない時はテストする。
+  tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - id: find
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          tree=$(gh api "$repo/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          runs=$(gh api "$repo/actions/artifacts?name=tree-$tree&per_page=100" \
+            --jq '.artifacts[].workflow_run | select(.head_repository_id == .repository_id) | .id')
+          for id in $runs; do
+            url=$(gh api "$repo/actions/runs/$id" --jq 'select(.event == "pull_request"
+              and .conclusion == "success" and .path == ".github/workflows/ci.yml") | .html_url')
+            if [[ "$url" ]]; then
+              echo "run=$url" >> "$GITHUB_OUTPUT"
+              echo "PRで同じ内容のテストが通っています: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit
+            fi
+          done
+          echo '同じ内容で通ったPRのCIがないので、すべてテストします。' | tee -a "$GITHUB_STEP_SUMMARY"
+
   check:
+    needs: tested
+    # PRでは tested を飛ばす。!cancelled() がないと、このジョブも一緒に飛ばされる。
+    if: ${{ !cancelled() && !needs.tested.outputs.run }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,6 +79,18 @@ jobs:
       - *node
       - *pnpm
       - *install
+      # マージ後に tested が探せるよう、調べた内容を成果物の名前に残す。中身は使わない。
+      - id: tree
+        if: github.event_name == 'pull_request'
+        run: echo "id=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - if: steps.tree.outputs.id
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: tree-${{ steps.tree.outputs.id }}
+          path: package.json
+          retention-days: 7
+          overwrite: true
       # 部品は形の式が変わった物だけ焼き直す。途中で失敗しても、焼けた分は次に使う。
       - id: parts
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
@@ -89,7 +135,8 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    needs: build
+    needs: [tested, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && !needs.tested.outputs.run }}
     strategy:
       fail-fast: false
       matrix:
