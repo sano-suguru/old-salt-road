@@ -260,13 +260,16 @@ export class Hud {
     }
     this.prompt.style.display =
       (offers.length || denied || caught || doing || cling) && at ? '' : 'none'
-    let top = at?.y ?? 0
+    let x = at?.x ?? 0,
+      top = at?.y ?? 0
     if (at) {
-      let width = this.prompt.firstElementChild?.clientWidth ?? 0
-      if (nearby.some((p) => p.folk))
-        for (const row of this.prompt.children) width = Math.max(width, row.clientWidth)
+      // 文字を大きくしても、行の両端にあるキーと残り打数を画面内に収める。
+      let width = 0
+      for (const row of this.prompt.children) width = Math.max(width, row.clientWidth)
+      const edge = Math.min(innerWidth / 2, Math.ceil(width / 2) + 4)
+      x = Math.round(clamp(at.x, edge, innerWidth - edge))
       top = this.spot.top(
-        at,
+        { x, y: at.y },
         own,
         nearby,
         width / 2,
@@ -275,7 +278,7 @@ export class Hud {
         now,
         offers[pick]?.target,
       )
-      this.prompt.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(top)}px)`
+      this.prompt.style.transform = `translate(${x}px, ${Math.round(top)}px)`
     } else this.spot.reset()
     // 時間のかかる行動。途中で止められた行動は、続きがどこからかを出しておく。
     const next = offers[pick],
@@ -288,7 +291,7 @@ export class Hud {
     this.bar.style.display = done === undefined ? 'none' : ''
     if (done !== undefined) {
       this.fill.style.width = `${clamp(done) * 100}%`
-      this.bar.style.transform = `translate(${Math.round(at!.x)}px, ${Math.round(top - 8)}px)`
+      this.bar.style.transform = `translate(${x}px, ${Math.round(top - 8)}px)`
     }
     // 言葉。
     this.list = this.list.filter((s) => {
