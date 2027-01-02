@@ -394,3 +394,85 @@ void main(){
   expect(result.near!).toBeLessThan(result.dry! * 0.85)
   expect(result.shallow!).toBeGreaterThan(result.deep! * 1.5)
 })
+
+test('夜の屋外では、火の届かない暗い所だけが青く沈み、血の赤と地下は変わらない', async ({
+  page,
+}) => {
+  const result = await page.evaluate(
+    async ({ file, vertex, fragment, rows, columns, sin }) => {
+      const { Kit }: typeof import('../src/render/gl.ts') = await import(file)
+      // 暗い灰色、明るい灰色、暗い赤の地面を並べる。
+      const tones = [
+          [20, 20, 20, 1],
+          [255, 255, 255, 1],
+          [60, 8, 8, 1],
+        ],
+        w = tones.length,
+        gl = document.createElement('canvas').getContext('webgl2', { antialias: false })!,
+        kit = new Kit(gl)
+      gl.getExtension('EXT_color_buffer_float')
+      for (const name of ['albedo', 'bearing'] as const) {
+        kit.plane(name, gl.RGBA8, w, 1)
+        const texels = new Uint8Array(
+          name === 'albedo' ? tones.flat() : tones.flatMap(() => [128, 128, 255, 0]),
+        )
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, texels)
+      }
+      kit.plane('depth', gl.R32F, w, 1)
+      const depth = new Float32Array(w).fill(0.5)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, 1, gl.RED, gl.FLOAT, depth)
+      kit.plane('reach', gl.R32F, columns, rows)
+      const reach = new Float32Array(columns * rows).fill(99)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, columns, rows, gl.RED, gl.FLOAT, reach)
+      for (const key of ['memory', 'cluttered', 'moving'] as const) kit.plane(key, gl.RGBA8, 1, 1)
+      kit.target([kit.plane('picture', gl.RGBA32F, w, 1)])
+      gl.viewport(0, 0, w, 1)
+      const p = kit.program('照明', vertex, fragment)
+      gl.useProgram(p.p)
+      gl.uniform4f(p.at('projection'), 1, 0, 24, 24 * sin)
+      gl.uniform2f(p.at('extent'), w, 1)
+      // 目が慣れる足元の明るさが混じらないように、6 m離れて見る。
+      gl.uniform4f(p.at('eye'), -6, 0, 0, 1)
+      gl.uniform4f(p.at('gaze'), 1, 0, 0.6, 18)
+      gl.uniform4f(p.at('chart'), -32, -32, 64, 0)
+      gl.uniform3f(p.at('moveAt'), 999, 999, 1)
+      gl.uniform3f(p.at('skyColor'), 0.5, 0.5, 0.5)
+      gl.uniform4f(p.at('lamps'), 0, 0.5, 1, 1)
+      gl.uniform4f(p.at('hues'), 1, 1, 1, 5)
+      gl.uniform3f(p.at('storeys'), -3, 3, 0)
+      // 青が赤の何倍かを返す。
+      const draw = (day: number, cave: number, lamps: number) => {
+        gl.uniform1f(p.at('day'), day)
+        gl.uniform1i(p.at('cave'), cave)
+        gl.uniform1i(p.at('lampCount'), lamps)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        const pixels = new Float32Array(w * 4)
+        gl.readPixels(0, 0, w, 1, gl.RGBA, gl.FLOAT, pixels)
+        return tones.map((_, i) => pixels[i * 4 + 2]! / pixels[i * 4]!)
+      }
+      return {
+        night: draw(0, 0, 0),
+        fire: draw(0, 0, 1),
+        day: draw(1, 0, 0),
+        cave: draw(0, 1, 0),
+        error: gl.getError(),
+      }
+    },
+    {
+      file: '/src/render/gl.ts',
+      vertex: screen,
+      fragment: light('light'),
+      rows: lampLimit + 2,
+      columns: rays * 4,
+      sin: sinB,
+    },
+  )
+  const { night, fire, day, cave, error } = result
+  expect(error).toBe(0)
+  expect(night[0]).toBeGreaterThan(1.6)
+  expect(night[1]).toBeCloseTo(1, 2)
+  expect(night[2]).toBeCloseTo(day[2]!, 2)
+  // 火は黒い地面も明るい地面も同じ色に照らす。
+  expect(fire[0]).toBeCloseTo(fire[1]!, 2)
+  for (const grey of [day[0], day[1], cave[0], cave[1]]) expect(grey).toBeCloseTo(1, 2)
+})

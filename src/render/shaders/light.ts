@@ -601,7 +601,14 @@ void main(){
  }
  // 靄の濃さは画面上の遠さで決め、手前の高い屋根だけが霞まないようにする。
  float far=min(r,distance(p.xy-toEye.xy*(max(tall,0.)/toEye.z),eye.xy));
- outputColor=vec4(mix(mix(past,c,view),beyond,eye.w*smoothstep(22.,31.,far)),1.);
+ vec3 shown=mix(mix(past,c,view),beyond,eye.w*smoothstep(22.,31.,far));
+ // 夜の屋外では、火の届かない暗い所を青へ寄せ、黒い塊にしない。血の赤は残す。
+ if(cave==0){
+  float red=smoothstep(.1,.45,(shown.r-max(shown.g,shown.b))/max(shown.r,.001));
+  float gloom=eye.w*dark*(1.-red)*smoothstep(.15,.015,dot(shown,vec3(.35,.5,.15)));
+  shown=mix(shown,shown*vec3(.84,1.03,1.9)+vec3(.0002,.001,.005),gloom);
+ }
+ outputColor=vec4(shown,1.);
 }
 `
   )
