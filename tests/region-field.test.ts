@@ -425,7 +425,7 @@ describe('歩いて行ける所', () => {
       out = new Scuffs(),
       boot = footFrame('boot'),
       drag = footFrame('drag')
-    const seen = (p: Spot, frame: Spot) => {
+    const mark = (p: Spot, frame: Spot) => {
       const z = here.space.ground(0, p.x, p.y)
       for (let i = 0; i < out.count * scuffStride; i += scuffStride)
         if (
@@ -437,19 +437,29 @@ describe('歩いて行ける所', () => {
           out.data[i + 11]! > 0 &&
           out.data[i + 12]! > 0
         )
-          return true
-      return false
+          return { order: i, light: out.data[i + 8]! + out.data[i + 9]! + out.data[i + 10]! }
+      return undefined
     }
     expect(banks).toHaveLength(11)
     for (const path of [...flanks, ...banks]) {
       const bank = banks.includes(path)
       if (bank) Object.assign(here.state.hero, path[0])
       marks(here, out, 0)
-      for (const [i, p] of path.entries()) expect(seen(p, flowFrame(i))).toBe(true)
-      expect(path.slice(0, 3).some((p) => seen(p, chalkFrame))).toBe(bank)
-      expect(path.slice(3, -1).some((p) => seen(p, boot))).toBe(bank)
-      expect(path.slice(3, -1).some((p) => seen(p, drag))).toBe(bank)
-      expect(seen(path.at(-1)!, chalkFrame)).toBe(bank)
+      for (const [i, p] of path.entries()) expect(mark(p, flowFrame(i))).toBeDefined()
+      expect(path.slice(0, 3).some((p) => mark(p, chalkFrame))).toBe(bank)
+      expect(!!mark(path.at(-1)!, chalkFrame)).toBe(bank)
+      let steps = 0
+      for (const p of path.slice(3, -1)) {
+        const mud = mark(p, drag),
+          sole = mark(p, boot)
+        if (!mud && !sole) continue
+        expect(mud).toBeDefined()
+        expect(sole).toBeDefined()
+        expect(sole!.order).toBeGreaterThan(mud!.order)
+        expect(sole!.light).toBeGreaterThan(mud!.light)
+        steps++
+      }
+      expect(steps > 0).toBe(bank)
     }
     // 東の曲がり角を過ぎても、元からあった草は踏み跡の下に残る。
     expect(here.space.soil(0, 556, 721)).toBe('grass')
