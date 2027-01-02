@@ -92,6 +92,10 @@ it('どの家でも階段は壁越しに選べず、口からは上り下りで�
           const offered = stairs(g)
           if (offered && !g.space.touch(h, offered.p))
             bad.push(`${name} 壁越し (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`)
+          if (!offered && g.site.room(h)?.house.item === item && g.space.touch(h, lip))
+            bad.push(
+              `${name} ${end < 0 ? '上り' : '下り'}が出ない (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`,
+            )
         }
         const from = near.find((p) => g.space.touch(p, lip))
         if (!from) continue
