@@ -8,7 +8,8 @@ import { offers, perform } from '../src/sim/offers.ts'
 import { classes, folkIds } from '../src/sim/state.ts'
 import { mallet, spike, strokes } from '../src/world/lay/outside.ts'
 import { rise } from '../src/sim/rise.ts'
-import { stakeOrder } from '../src/sim/story.ts'
+import { recoilTicks, stakeOrder } from '../src/sim/story.ts'
+import { heroSubject } from '../src/view/poses.ts'
 import type { Site } from '../src/world/site.ts'
 import { arena, calm, mid, order, put, reload, run, use, village } from './sim-arena.ts'
 
@@ -230,7 +231,15 @@ describe('楔', () => {
     run(g, 30)
     expect(count()).toBe(1)
     drive(g, 'field')
+    const inHand = () => heroSubject(g, { ...g.state.hero, aloft: 0 }, 0, 0).act?.name === 'drive'
+    expect(count()).toBe(0)
+    expect(inHand()).toBe(true)
+    run(g, recoilTicks - 1)
+    expect(count()).toBe(0)
+    expect(inHand()).toBe(true)
+    run(g, 1)
     expect(count()).toBe(1)
+    expect(inHand()).toBe(false)
   })
   it('楔は一打ごとに沈み、いつも1本だけ見えている', () => {
     const g = arena({
@@ -424,6 +433,26 @@ describe('五つの岩が閉じる時', () => {
   })
 })
 describe('楔の根元の大槌', () => {
+  it('寸前でやめた一打には反動がなく、打ち直した直後でも歩き出せる', () => {
+    const g = land(),
+      h = g.state.hero
+    const c = { do: 'use', act: 'drive', target: walkTo(g, 'field') } as const
+    const pose = () => heroSubject(g, { ...h, aloft: 0 }, 1, 0).act?.name
+    order(g, c, 82)
+    expect(h.task?.t).toBe(83)
+    const cancel = order(g, { do: 'stop' })
+    expect(cancel.cues.some((sound) => sound.name === 'stake')).toBe(false)
+    expect(pose()).not.toBe('drive')
+    expect(g.flag('stroke/field')).toBe(0)
+    order(g, c)
+    expect(g.flag('stroke/field')).toBe(1)
+    expect(pose()).toBe('drive')
+    const x = h.x
+    run(g, 1, { mx: -1 })
+    expect(h.x).toBeLessThan(x)
+    expect(pose()).not.toBe('drive')
+    expect(g.flag('maulUp')).toBe(0)
+  })
   it('4本とも足元に置いてあり、振る間は消え、打ち終えた後もある', () => {
     const g = village()
     for (const id of stakeOrder) {

@@ -314,7 +314,8 @@ export class Play {
       ...this.page(p.x, p.y, p.z + tall),
       foot: this.page(p.x, p.y, p.z).y,
     })
-    const own = body(hero, 2),
+    // 振り上げた大槌の先まで、操作案内の下に空けておく。
+    const own = body(hero, game.flag('maulUp') ? 3.2 : 2),
       foes = game.active.filter(
         (f) =>
           f.dead === undefined &&

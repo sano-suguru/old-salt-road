@@ -141,6 +141,12 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
   await expect(prompt).toContainText('拾う')
   await page.keyboard.press('KeyE')
   await expect(prompt).toContainText('振り下ろすまで待つ')
+  const above = await prompt.evaluate((el) => {
+    const play = window.app.play!,
+      { x, y, z } = play.game.state.hero
+    return el.getBoundingClientRect().bottom < play.page(x, y, z + 3).y
+  })
+  expect(above).toBe(true)
   await expect(prompt.locator('kbd')).toHaveText('E')
   await page.mouse.wheel(0, 100)
   await page.evaluate(() => {
