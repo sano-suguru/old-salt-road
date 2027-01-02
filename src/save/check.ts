@@ -119,6 +119,7 @@ function verify(v: unknown): asserts v is State {
     if (own.has(Number(o['id']))) throw new Broken('落とし物の番号の重なり')
     own.add(Number(o['id']))
     stack(o['stack'])
+    if (o['turn'] !== undefined) num(o['turn'], -1e3, 1e3, '落とし物の向き')
   }
   for (const v2 of list(s['sacks'], 6000, '袋')) {
     const o = place(v2, '袋')

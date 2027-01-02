@@ -232,7 +232,8 @@ export type Foe = Pos & {
   passing?: boolean
 }
 export type Sack = Pos & { id: number; load: Stack[] }
-export type Drop = Pos & { id: number; stack: Stack; lit?: boolean; since: number }
+// turn は、落とした時に決めた向き。
+export type Drop = Pos & { id: number; stack: Stack; lit?: boolean; since: number; turn?: number }
 export type Shot = Pos & {
   id: number
   kind: 'arrow' | 'bolt' | 'stone' | 'pot' | 'firepot' | 'lure' | 'rock' | 'body' | 'head' | 'hook'

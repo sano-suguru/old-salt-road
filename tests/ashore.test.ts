@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { cast, maroon } from '../src/sim/ashore.ts'
 import { classes, newState, rate } from '../src/sim/state.ts'
-import { arena, reload, run } from './sim-arena.ts'
+import { arena, reload, run, use } from './sim-arena.ts'
 
 // 島へ降ろされた直後。武器は後から投げられ、拾って始まる。
 it.each(classes)('%s の武器は足元へ投げられ、拾うと初めの持ち方に戻る', (cls) => {
@@ -16,8 +16,7 @@ it.each(classes)('%s の武器は足元へ投げられ、拾うと初めの持�
   const ids = g.state.drops.map((d) => d.stack.id)
   expect(ids).toContain(first.right!.id)
   for (const d of g.state.drops) expect(Math.hypot(d.x - hero.x, d.y - hero.y)).toBeLessThan(1.35)
-  while (g.state.drops.length)
-    run(g, 2, { commands: [{ do: 'use', act: 'pick', target: String(g.state.drops[0]!.id) }] })
+  while (g.state.drops.length) use(g, 'pick', String(g.state.drops[0]!.id))
   expect(hero.right?.id).toBe(first.right!.id)
   expect(hero.left?.id).toBe(first.left?.id)
 })

@@ -18,6 +18,7 @@ import {
 } from '../sim/doors.ts'
 import type { Game } from '../sim/game.ts'
 import type { Offer } from '../sim/offers.ts'
+import { turnOf } from '../sim/pick.ts'
 import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
@@ -411,7 +412,7 @@ export function objects(
       x: d.x,
       y: d.y,
       z: d.z,
-      turn: chance(d.id, 3, 1) * 6.28,
+      turn: turnOf(d),
       lit: !!d.lit,
       cold: !!def.light && !d.lit,
     })

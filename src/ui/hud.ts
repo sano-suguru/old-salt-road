@@ -198,7 +198,10 @@ export class Hud {
     const caught = hero.held,
       choked = caught && g.foe(caught.by)?.kind === 'hand',
       { task } = hero,
-      doing = !caught && task && task.need > 8 && task.need <= 6000 ? task : undefined
+      doing =
+        !caught && task && task.act !== 'pick' && task.need > 8 && task.need <= 6000
+          ? task
+          : undefined
     // 取り付いた虫は小さくて見えにくいので、払い落とすまで操作を出しておく。
     const cling = !caught && !doing && hero.dead === undefined && clinging(g)
     if (caught || doing || cling) {

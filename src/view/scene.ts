@@ -37,7 +37,15 @@ import { builtThings, objects } from './objects.ts'
 import { cracks, marks, shadows } from './marks.ts'
 import { hush, pulses, taint, wedges, wells } from './welling.ts'
 import { airs, evening } from './airs.ts'
-import { between, elsaSubject, folkSubject, foeSubject, heroSubject, type Was } from './poses.ts'
+import {
+  armed,
+  between,
+  elsaSubject,
+  folkSubject,
+  foeSubject,
+  heroSubject,
+  type Was,
+} from './poses.ts'
 import { burrowing, pressure, shows, upstairs } from './shows.ts'
 import { moths } from './moths.ts'
 import { settle, swarmed, veiled } from './swarm.ts'
@@ -442,6 +450,7 @@ export class Scene {
     this.air.clear()
     const heroBody = heroSubject(g, h, k, beat)
     const flameAt = this.person(heroBody, seconds)
+    for (const s of armed(g, heroBody)) this.carver.ready(s)
     bodies.front = bodies.close = bodies.count
     for (const l of g.lamps) {
       const key = l.by ?? `${l.item ?? 0}/${l.x.toFixed(2)}/${l.y.toFixed(2)}`

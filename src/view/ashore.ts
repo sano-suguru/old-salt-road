@@ -3,7 +3,7 @@ import type { Pose } from '../body/core/figure.ts'
 import { clamp, mix, smooth } from '../core/math.ts'
 import type { Lamp } from '../render/sight.ts'
 import type { Thing } from '../render/stage.ts'
-import { bow, cast, landingOf, skiffAt, stroke } from '../sim/ashore.ts'
+import { bow, cast, landingOf, restOf, skiffAt, stroke } from '../sim/ashore.ts'
 import { itemOf } from '../sim/data/items.ts'
 import type { Game } from '../sim/game.ts'
 import { classes, rate } from '../sim/state.ts'
@@ -100,7 +100,8 @@ export function leaving(g: Game, k: number, beat: number): Leaving | undefined {
           x: mix(from.x, to.x, way),
           y: mix(from.y, to.y, way),
           z: mix(1.25, a.z, way) + 1.5 * way * (1 - way) * 2,
-          turn: 0.6 + i + way * 5,
+          turn: restOf(s, i) - (1 - way) * 5,
+          flying: true,
         }
       })
     : []
