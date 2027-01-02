@@ -6,7 +6,7 @@ export type Screen = {
   root: HTMLElement
   // Esc で閉じるか。閉じられない画面では back を省く。
   back?: () => void
-  key?: (e: KeyboardEvent) => boolean
+  key?: (e: KeyboardEvent, root: HTMLElement) => boolean
   // 開いたり内容が変わったりした時に、最初に選ぶ所。
   first?: string
 }
@@ -112,7 +112,7 @@ export class Screens {
     if (!top) return
     // 何もない所を押して選択が外れていても、キーで続けられるようにする。
     if (!top.root.contains(document.activeElement)) this.focus(top)
-    if (top.key?.(e)) {
+    if (top.key?.(e, top.root)) {
       e.preventDefault()
       e.stopImmediatePropagation()
       return

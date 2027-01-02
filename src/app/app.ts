@@ -17,7 +17,13 @@ import { Hud } from '../ui/hud.ts'
 import { bagPanel, paper, type BagView } from '../ui/panels/bag.ts'
 import { buildPanel, makePanel } from '../ui/panels/make.ts'
 import { mapPanel } from '../ui/panels/map.ts'
-import { fullscreenLabel, optionsPanel, type OptionsView } from '../ui/panels/options.ts'
+import {
+  fullscreenLabel,
+  guidePanel,
+  menuKey,
+  optionsPanel,
+  type OptionsView,
+} from '../ui/panels/options.ts'
 import {
   endingPanel,
   fatePanel,
@@ -903,10 +909,11 @@ export class App {
     this.screens.push({
       name: 'options',
       root: draw(),
+      first: '.tab.on',
       back: () => this.screens.pop(),
-      key: (e) => {
+      key: (e, root) => {
         const { wait } = this.options
-        if (!wait) return false
+        if (!wait) return menuKey(e, root)
         if (e.code !== 'Escape') this.settings.keys[wait] = e.code
         delete this.options.wait
         this.changed()
@@ -975,25 +982,15 @@ export class App {
       this.ask('セーブできていない', ['このまま戻ると、最後にセーブした所からになる'], '戻る', go)
   }
   private keys() {
-    const rows = keyGuide(this.settings.keys, this.play?.game.state.hero.cls === 'robber')
-    this.panel('keys', () =>
-      el(
-        'div',
-        'panel wide',
-        el(
-          'header',
-          '',
-          el('h2', '', '操作'),
-          el('span', 'grow'),
-          button('閉じる', () => this.screens.pop(), 'plain'),
-        ),
-        el(
-          'div',
-          'keys scroll',
-          ...rows.flatMap(([a, b]) => [el('kbd', '', a), el('span', '', b)]),
-        ),
-      ),
-    )
+    const pages = keyGuide(this.settings.keys, this.play?.game.state.hero.cls === 'robber')
+    const back = () => this.screens.pop()
+    this.screens.push({
+      name: 'keys',
+      root: guidePanel(pages, back),
+      first: '.tab.on',
+      key: menuKey,
+      back,
+    })
   }
 
   // 世界へ入る時に、暗いまま待つ最短の秒数。

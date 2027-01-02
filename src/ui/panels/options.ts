@@ -1,4 +1,4 @@
-import { actions, keyName, type Action, type Settings } from '../../app/settings.ts'
+import { actions, keyName, type Action, type GuidePage, type Settings } from '../../app/settings.ts'
 import { entriesOf, keysOf } from '../../core/keys.ts'
 import { button, el } from '../dom.ts'
 
@@ -33,8 +33,11 @@ export function optionsPanel(
     i.step = String(step)
     i.value = String(s[k])
     i.setAttribute('aria-label', name)
+    const fill = () => i.style.setProperty('--fill', `${(100 * (s[k] - lo)) / (hi - lo)}%`)
+    fill()
     i.addEventListener('input', () => {
       s[k] = Number(i.value)
+      fill()
       out.textContent = say(s[k])
       changed()
     })
@@ -122,27 +125,91 @@ export function optionsPanel(
     )
   }
   const tab = (id: OptionsView['tab'], name: string) =>
-    button(
-      name,
-      () => {
-        view.tab = id
-        delete view.wait
-        redraw()
-      },
-      view.tab === id ? 'tab on' : 'tab',
-    )
+    menuTab(name, view.tab === id, () => {
+      view.tab = id
+      delete view.wait
+      redraw()
+    })
+  return menu(
+    'options',
+    '設定',
+    [tab('screen', '画面'), tab('sound', '音'), tab('keys', '操作')],
+    body,
+    close,
+  )
+}
+
+function menuTab(name: string, active: boolean, run: () => void) {
+  const tab = button(name, run, active ? 'tab on' : 'tab')
+  tab.setAttribute('aria-pressed', String(active))
+  return tab
+}
+
+function menu(
+  cls: string,
+  title: string,
+  tabs: HTMLButtonElement[],
+  body: HTMLElement,
+  close: () => void,
+) {
   return el(
     'div',
-    'panel options',
-    el(
-      'header',
-      '',
-      tab('screen', '画面'),
-      tab('sound', '音'),
-      tab('keys', '操作'),
-      el('span', 'grow'),
-      button('閉じる', close, 'plain'),
-    ),
+    `panel menu ${cls}`,
+    el('h2', 'heading', title),
+    el('header', '', ...tabs),
     body,
+    button('閉じる', close, 'plain'),
   )
+}
+
+export function guidePanel(pages: GuidePage[], close: () => void) {
+  const list = el('div', 'guide scroll')
+  const tabs = pages.map((page, i) => menuTab(page.title, i === 0, () => show(page)))
+  function show(page: GuidePage) {
+    tabs.forEach((tab, i) => {
+      const active = pages[i] === page
+      tab.classList.toggle('on', active)
+      tab.setAttribute('aria-pressed', String(active))
+    })
+    list.replaceChildren()
+    for (const [keys, action] of page.rows) {
+      const [name, ...note] = action.split('。')
+      list.append(
+        el(
+          'div',
+          'command',
+          el('span', '', name, note.length > 0 && el('small', '', note.join('。'))),
+          el('span', 'marks', ...keys.split(' ').map((key) => el('kbd', '', key))),
+        ),
+      )
+    }
+    list.scrollTop = 0
+  }
+  show(pages[0]!)
+  return menu('controls', '操作の一覧', tabs, list, close)
+}
+
+// 左右で分かれた値とスライダーを、横位置にかかわらず上から順にたどる。
+export function menuKey(e: KeyboardEvent, root: HTMLElement) {
+  const up = e.code === 'ArrowUp' || e.code === 'KeyW'
+  if (!up && e.code !== 'ArrowDown' && e.code !== 'KeyS') return false
+  const dy = up ? -1 : 1
+  const list = root.querySelector<HTMLElement>('.scroll')!
+  if (list.classList.contains('guide')) {
+    const before = list.scrollTop
+    list.scrollBy(0, dy * list.clientHeight * 0.65)
+    if (list.scrollTop !== before) return true
+  }
+  const order = [
+    root.querySelector<HTMLElement>('.tab.on')!,
+    ...list.querySelectorAll<HTMLElement>('input,button'),
+    root.querySelector<HTMLElement>('.plain')!,
+  ]
+  const active = document.activeElement
+  const index = active?.matches('.tab') ? 0 : order.findIndex((item) => item === active)
+  if (index < 0) return false
+  const next = order[(index + dy + order.length) % order.length]!
+  next.focus()
+  next.scrollIntoView({ block: 'nearest' })
+  return true
 }
