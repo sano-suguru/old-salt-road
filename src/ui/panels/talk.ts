@@ -1,7 +1,7 @@
 import { count, weigh } from '../../sim/bag.ts'
 import { itemOf } from '../../sim/data/items.ts'
 import { people } from '../../sim/data/people.ts'
-import { packs } from '../../sim/data/talk.ts'
+import { packs, packWords } from '../../sim/data/talk.ts'
 import { weightWord } from '../../sim/data/words.ts'
 import type { Game } from '../../sim/game.ts'
 import { isFolk, type FolkId, type SpeakerId } from '../../sim/state.ts'
@@ -50,10 +50,10 @@ export function talkPanel(
     return root
   }
   const topics = topicsFor(g, who)
-  const ask = (id: string, received?: string) => {
-    v.lines = received ? [received] : [...words(g, who, id)]
+  const ask = (id: string, received?: string[]) => {
+    v.lines = received ?? [...words(g, who, id)]
     send({ do: 'talk', who, topic: id })
-    v.at = 0
+    v.at = received ? received.length - 1 : 0
     delete v.packing
     redraw()
   }
@@ -62,14 +62,19 @@ export function talkPanel(
     const list = el('div', 'asks')
     const pack = choices.find((t) => t.id === v.packing)
     if (pack) {
-      const names = contents(gifts(pack, g.state.time))
-      root.append(el('div', 'lines', el('p', 'new', pack.ask), el('p', 'new', ...pack.lines)), list)
+      const names = contents(gifts(pack, g.state.time)),
+        [line, ...rumor] = packWords(g, pack)
+      root.append(el('div', 'lines', el('p', 'new', pack.ask), el('p', 'new', line)), list)
       list.append(
         button('ほかの包みを見る', () => {
           v.packing = true
           redraw()
         }),
-        button('この包みを受け取る', () => ask(pack.id, names + 'を受け取った。'), 'main'),
+        button(
+          'この包みを受け取る',
+          () => ask(pack.id, [names + 'を受け取った。', ...rumor]),
+          'main',
+        ),
       )
       return root
     }
@@ -140,7 +145,7 @@ export function talkPanel(
     for (const t of toldBy(g, who))
       asks.append(
         button(t.ask, () => {
-          v.lines = [...words(g, who, t.id)]
+          v.lines = packs.includes(t) ? packWords(g, t) : [...words(g, who, t.id)]
           v.at = 0
           delete v.past
           redraw()
