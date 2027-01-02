@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { behind, cutaway, severed, blockers, laid, poles, tighten } from '../src/render/cut.ts'
+import { hit } from '../src/art/bake.ts'
+import {
+  behind,
+  cutaway,
+  severed,
+  blockers,
+  footing,
+  laid,
+  poles,
+  tighten,
+} from '../src/render/cut.ts'
+import { partOf } from '../src/world/site.ts'
 import { village } from './sim-arena.ts'
 
 const quarter = Math.PI / 6
@@ -103,4 +114,35 @@ it('天幕を抜いても、中の地面に置いた荷と寝具は残し、背�
     expect(laid({ part, size: 1, z: 6.1 }, tent)).toBe(true)
   expect(laid({ part: 'travelPack', size: 1, z: 7.2 }, tent)).toBe(false)
   for (const part of ['barrel', 'brazier']) expect(laid({ part, size: 1, z: 6 }, tent)).toBe(false)
+})
+
+it('島中で足元を残す道具は、ぶつかる場所ごとに膝下まで形がある', () => {
+  const parts = new Set(
+    village()
+      .site.items.filter(footing)
+      .map((i) => i.part),
+  )
+  for (const name of ['gunPit', 'fieldKitchen', 'siegeStand']) expect(parts.has(name)).toBe(true)
+  for (const name of ['rockBig', 'lampBlood', 'physic']) expect(parts.has(name)).toBe(false)
+  for (const name of parts) {
+    const { solids, form } = partOf(name)
+    for (const b of solids!) {
+      if (b.z0 >= 0.7 || b.z1 <= 0.2) continue
+      const c = Math.cos(b.turn ?? 0),
+        s = Math.sin(b.turn ?? 0)
+      const visible = () => {
+        for (let i = -4; i <= 4; i++)
+          for (let j = -4; j <= 4; j++) {
+            const x = (b.w * i) / 8,
+              y = (b.d * j) / 8
+            for (let z = 0.1; z < 0.7; z += 0.06) {
+              form(b.x + x * c - y * s, b.y + x * s + y * c, z)
+              if (hit.d <= 0) return true
+            }
+          }
+        return false
+      }
+      expect(visible(), `${name}（${b.x}, ${b.y}）`).toBe(true)
+    }
+  }
 })

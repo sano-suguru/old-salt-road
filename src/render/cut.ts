@@ -24,6 +24,18 @@ export function laid(it: Pick<Item, 'part' | 'size' | 'z'>, over: Pick<Item, 'z'
   const { hi, solids } = partOf(it.part)
   return !solids && hi[2] * it.size < 0.9 && Math.abs(it.z - over.z) < 0.3
 }
+// 砲座や炊事場は、見通せる木や鉄の枠のほかに、籠や風よけにもぶつかる。
+// 丸ごと抜かず、足元にそれぞれの形を残す。
+export function footing(it: Pick<Item, 'part'>) {
+  const { solids, rooms, floors } = partOf(it.part)
+  return (
+    !rooms &&
+    !floors &&
+    !!solids &&
+    solids.length > 1 &&
+    solids.some((s) => s.z0 <= 0 && s.look === false && (s.stuff === 'wood' || s.stuff === 'metal'))
+  )
+}
 export function poles(items: readonly Pick<Item, 'part' | 'size'>[]) {
   return items.length > 0 && items.every(slender)
 }

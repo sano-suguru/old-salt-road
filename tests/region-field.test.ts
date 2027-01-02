@@ -10,7 +10,7 @@ import { rate, type Foe } from '../src/sim/state.ts'
 import { open } from '../src/sim/stores.ts'
 import { ignite } from '../src/sim/strike.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
-import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
+import { flanks, mast, stake, trenches } from '../src/world/regions/field/land.ts'
 import { arena, carry, hunting, order, put, reload, run, use, village, dummy } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
@@ -361,6 +361,19 @@ describe('歩いて行ける所', () => {
   let g: Game
   beforeAll(() => {
     g = village()
+  })
+  it('塔を倒さずに、左右の踏み跡をたどって車輪と柵の間を通れる', () => {
+    for (const path of flanks)
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1]!,
+          b = path[i]!,
+          n = Math.ceil(dist(a, b) / 0.08)
+        for (let j = 0; j <= n; j++) {
+          const x = a.x + ((b.x - a.x) * j) / n,
+            y = a.y + ((b.y - a.y) * j) / n
+          expect(g.space.free(0, x, y, g.space.ground(0, x, y), 0.27), `${x}, ${y}`).toBe(true)
+        }
+      }
   })
   it('楔を打ち、杭を倒した後も、すべての場所へ行ける', () => {
     expect(unreached(g.site, ['stake/field', 'mastDown', 'fell/mast'], 'field')).toEqual([])
