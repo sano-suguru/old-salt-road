@@ -195,13 +195,14 @@ canvas.world {
   font-size: max(16 * var(--px), 16 * var(--dot, var(--unit)));
   line-height: 1.2;
 }
-/* 題字が描けたら、その中の楔に引き継ぐ。 */
-.loading:is(:has(span:empty), :has(~ .screens :is(.wordmark canvas, .classes))) .spike {
+.loading:has(span:empty) .spike {
   display: none;
 }
-/* クラス選択では、下の文章に重ねない。 */
-.loading:has(~ .screens .classes) {
-  bottom: 36%;
+.loading :is(span, .meter) {
+  transition: opacity 0.4s;
+}
+.loading.done :is(span, .meter) {
+  opacity: 0;
 }
 .loading:has(~ .screens .panel) {
   visibility: hidden;
@@ -1135,7 +1136,7 @@ div.title {
   line-height: 1.3;
 }
 .title nav button.plain {
-  font-size: inherit;
+  font-size: calc(16 * var(--px));
 }
 :is([data-by='keys'] .title nav button:focus, [data-by='mouse'] .title nav button:hover) {
   color: #fff4d8;

@@ -27,7 +27,7 @@ import { Carver } from '../view/carver.ts'
 import { Passage, rite } from '../view/passage.ts'
 import { Scene } from '../view/scene.ts'
 import { sights } from '../view/picture.ts'
-import { build, found } from '../world/build.ts'
+import { build, building, found } from '../world/build.ts'
 import { landing, type Site } from '../world/site.ts'
 import { Space } from '../world/space.ts'
 import { Controls } from './controls.ts'
@@ -56,8 +56,8 @@ export class App {
   private still = false
   private struck = false
   private passage: Passage
-  private site: Site
-  private space: Space
+  private site!: Site
+  private space!: Space
   mode: Mode = 'title'
   play: Play | undefined
   private last = 0
@@ -90,8 +90,6 @@ export class App {
     root.append(this.canvas, this.cover, this.hud.root, this.veil, this.loading, layer)
     this.screens = new Screens(layer)
     this.controls = new Controls(this.canvas, this.settings)
-    this.site = build(1)
-    this.space = new Space(this.site)
     // 遠景を受け取れなくても、題名と項目は使える。
     void sights(import.meta.env.BASE_URL)
       .then((v) => this.stage.view(v))
@@ -100,7 +98,21 @@ export class App {
     this.style()
     this.bind()
     this.fit()
-    void this.refresh().then(() => this.title())
+    void this.begin()
+  }
+  // 島を組み立てる間も、読み込み中の画面を動かし続ける。
+  private async begin() {
+    const steps = building(1)
+    let step = steps.next()
+    while (!step.done) {
+      // oxlint-disable-next-line no-await-in-loop -- 区切りごとに画面を更新させる。
+      await new Promise((ok) => setTimeout(ok))
+      step = steps.next()
+    }
+    this.site = step.value
+    this.space = new Space(this.site)
+    await this.refresh()
+    this.title()
     requestAnimationFrame((t) => this.frame(t))
   }
   private bind() {
@@ -112,9 +124,15 @@ export class App {
       controls.live = live
       if (this.play) this.play.paused = !live
       document.body.classList.toggle('playing', live)
+      this.fitMenu()
     }
     screens.onsound = (name) =>
-      this.sound.frame(this.quiet(), [{ name, x: 0, y: 0, z: 0, loud: 1 }], 0)
+      // 遊んでいる間は、今いる所の音を鳴らしたまま重ねる。
+      this.sound.frame(
+        this.play ? this.scene.hearing(this.play.game, this.play.paused) : this.quiet(),
+        [{ name, x: 0, y: 0, z: 0, loud: 1 }],
+        0,
+      )
     for (const e of ['pointerdown', 'keydown'] as const)
       addEventListener(e, () => {
         this.sound.start()
@@ -202,6 +220,24 @@ export class App {
         Math.round(Math.min(innerWidth / 1280, innerHeight / 720) ** 0.6 * this.settings.ui * k),
       )
     document.documentElement.style.setProperty('--px', `${size / k}px`)
+    this.dots = size
+    this.fitMenu()
+  }
+  private dots = 1
+  // 文字を大きくしても、タイトルの項目を題字に重ねない。重なる時は、項目だけを小さくする。
+  private fitMenu() {
+    const nav = this.screens.layer.querySelector<HTMLElement>('.title nav')
+    // 上に別の画面がある間は、高さを測れない。
+    if (!nav?.offsetHeight) return
+    const { style } = document.documentElement,
+      // 題字の文字の下端。
+      foot =
+        parseFloat(style.getPropertyValue('--top')) +
+        100 * parseFloat(style.getPropertyValue('--dot'))
+    for (let size = this.dots; size > 0; size--) {
+      nav.style.setProperty('--px', `${size / (devicePixelRatio || 1)}px`)
+      if (nav.getBoundingClientRect().top >= foot) return
+    }
   }
   private changed = () => {
     saveSettings(this.settings)
@@ -214,7 +250,7 @@ export class App {
       y: 0,
       z: 0,
       right: 0,
-      region: 'road' as const,
+      region: 'title' as const,
       indoors: false,
       under: false,
       day: 0,
@@ -240,7 +276,7 @@ export class App {
       this.full = true
     }
   }
-  title() {
+  title(then?: () => void) {
     this.mode = 'title'
     this.play = undefined
     this.showLoad('読み込み中')
@@ -255,7 +291,7 @@ export class App {
       (s) => -s.now!.saved,
     )
     this.still = newest?.now?.ending === 'stop'
-    this.screens.push({
+    const s: Screen = {
       name: 'title',
       root: titlePanel({
         ...(newest?.now
@@ -266,8 +302,14 @@ export class App {
         settings: () => this.openOptions(),
         about: () => this.about(),
       }),
-    })
+    }
+    this.entry = () => {
+      this.screens.push(s)
+      then?.()
+    }
   }
+  // 背景の絵と同時に出す画面。絵が描けるまで待たせる。
+  private entry: (() => void) | undefined
   // 護送の舟を描く世界を渡し、舟の部品を頼む。
   private board(site: Site, space: Space) {
     const p = landing(site, 'parade')
@@ -313,8 +355,7 @@ export class App {
           start: (slot) =>
             // 一覧から来たので、そこへ戻す。
             void this.choose(slot, () => {
-              this.title()
-              this.saves()
+              this.title(() => this.saves())
             }),
           open: (slot, kind) => {
             const go = () => void this.open(slot, kind)
@@ -433,7 +474,7 @@ export class App {
       void this.enter(newState(seed, cls, landing(this.site)), true)
     }
     this.screens.clear()
-    this.loading.hidden = true
+    this.showLoad('読み込み中')
     this.mode = 'classes'
     this.cover.className = 'cover'
     this.veil.className = 'veil on brisk'
@@ -492,7 +533,7 @@ export class App {
       },
       back,
     }
-    this.screens.push(s)
+    this.entry = () => this.screens.push(s)
   }
 
   // 最後の記録が壊れていて、一つ前から始めたか。
@@ -532,8 +573,9 @@ export class App {
     } catch (e) {
       // セーブデータには触れず、タイトルへ戻る。
       console.warn(e)
-      this.title()
-      this.tell('ゲームを始められない', 'もう一度始めても直らない時は、ページを読み込み直す')
+      this.title(() =>
+        this.tell('ゲームを始められない', 'もう一度始めても直らない時は、ページを読み込み直す'),
+      )
       return
     }
     const start = landing(site)
@@ -606,6 +648,7 @@ export class App {
   private showLoad(text: string, island = false) {
     this.loading.querySelector('span')!.textContent = text
     this.loading.classList.toggle('island', island)
+    this.loading.classList.remove('done')
     this.meter.hidden = true
     this.nextMeasure = 0
     this.fetching = !this.packed()
@@ -1061,15 +1104,27 @@ export class App {
       this.cover.className = 'cover'
       this.veil.className = 'veil'
       passage.choose(this.chosen, now)
+      this.entry?.()
+      this.entry = undefined
+      // 覆いや暗幕が取れるのと同じ速さで、絵と一緒に現す。
+      this.screens.layer.animate(
+        { opacity: [0, 1] },
+        { duration: title ? 2400 : 1000, easing: 'ease-in-out' },
+      )
       // 選ぶ間に、着く岸を頼んでおく。
       const shore = landing(site)
       if (!title) stage.prepare(shore.x, shore.y, shore.layer)
     }
     this.wait += dt
-    if (!this.started) this.retry(this.need())
+    if (this.started) {
+      // 題字が現れるまで、同じ位置の楔を残す。
+      this.loading.classList.add('done')
+      if (!title || now - this.started > 2.4) this.loading.hidden = true
+    } else {
+      this.measure(at)
+      this.retry(this.need())
+    }
     if (title) {
-      if (this.started) this.loading.hidden = true
-      else this.measure(at)
       document.documentElement.style.setProperty('--beat', shot.beat.toFixed(2))
       const struck = this.started > 0 && !this.still && shot.beat > 0.5 && !this.struck
       this.struck = shot.beat > 0.5
@@ -1080,10 +1135,6 @@ export class App {
       )
       return
     }
-    if (!this.started && (this.wait > 1.5 || !this.packed())) {
-      if (this.loading.hidden) this.showLoad('読み込み中')
-      this.measure(at)
-    } else if (!this.loading.hidden) this.loading.hidden = true
     const sip = passage.passed(now),
       struck = sip >= rite.throb && sip - dt < rite.throb
     this.sound.frame(
