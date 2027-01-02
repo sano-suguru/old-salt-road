@@ -54,9 +54,28 @@ export const partOfDay = (hour: number) =>
 export const hourWords = (time: number) => {
   const h = time % 24,
     night = h >= 19 || h < 5.6,
-    left = Math.max(1, Math.round(night ? (h < 5.6 ? 5.6 - h : 29.6 - h) : 19 - h))
-  return `${Math.floor(time / 24) + 1}日目の${partOfDay(h)}　${night ? '夜が明ける' : '日が落ちる'}まで、あと${left}時間ほど`
+    left = night ? (h < 5.6 ? 5.6 - h : 29.6 - h) : 19 - h,
+    turn = night ? '夜明け' : '日暮れ',
+    until =
+      left > 7.5
+        ? `${turn}はまだ遠い`
+        : left > 3.5
+          ? `${turn}まで、まだ間がある`
+          : left > 1.5
+            ? `${turn}が近い`
+            : night
+              ? 'まもなく夜が明ける'
+              : 'まもなく日が落ちる'
+  return `${Math.floor(time / 24) + 1}日目の${partOfDay(h)}　${until}`
 }
+export const sleepWord = (hours: number) =>
+  hours <= 2
+    ? 'うたた寝をして'
+    : hours <= 5
+      ? 'しばらく眠って'
+      : hours <= 8
+        ? 'ぐっすり眠って'
+        : '長く眠って'
 export function stackWords(s: Stack, time: number): string[] {
   const d = itemOf(s.id),
     out: string[] = []

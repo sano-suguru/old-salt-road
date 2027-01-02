@@ -35,8 +35,13 @@ it('案内のとおり、渡し場から村まで石畳が続き、道を見失�
   expect(worst).toBeLessThan(9)
 })
 
-it('地図には、日暮れと夜明けまでの残りが出る', () => {
-  expect(hourWords(17)).toBe('1日目の夕方前　日が落ちるまで、あと2時間ほど')
-  expect(hourWords(19)).toMatch(/^1日目の夜　夜が明けるまで、あと11時間ほど/)
-  expect(hourWords(28)).toMatch(/夜が明けるまで、あと2時間ほど/)
+it('地図には、日暮れと夜明けまでの残りが、時間の数字を使わずに出る', () => {
+  expect(hourWords(30)).toBe('2日目の朝　日暮れはまだ遠い')
+  expect(hourWords(13)).toBe('1日目の昼　日暮れまで、まだ間がある')
+  expect(hourWords(17)).toBe('1日目の夕方前　日暮れが近い')
+  expect(hourWords(18)).toBe('1日目の夕方　まもなく日が落ちる')
+  expect(hourWords(19)).toBe('1日目の夜　夜明けはまだ遠い')
+  expect(hourWords(24)).toBe('2日目の真夜中　夜明けまで、まだ間がある')
+  expect(hourWords(27)).toBe('2日目の真夜中　夜明けが近い')
+  expect(hourWords(29)).toBe('2日目の夜明け前　まもなく夜が明ける')
 })
