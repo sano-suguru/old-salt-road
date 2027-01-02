@@ -77,6 +77,32 @@ describe('地図に出る今の目的', () => {
     expect(aimWord(state)).not.toContain('最初の夜')
     expect(aimWord(state)).toContain('リーゼ')
   })
+  it('リーゼに会った後は、死者が歩き出すわけを知ることから、鼓動を止めることへ目的がつながる', () => {
+    const { state } = village()
+    state.folk.liese.met = true
+    for (const time of [20, 24 + 7]) {
+      state.time = time
+      expect(aimWord(state), `${time}`).toMatch(/死者が歩き出すわけ.*聞く/)
+    }
+    state.flags['lost/liese'] = 1
+    expect(aimWord(state)).toMatch(/死者が歩き出すわけ.*空き家/)
+    state.flags['stakesKnown'] = 1
+    expect(aimWord(state)).toMatch(/死者を起き上がらせる.*鼓動を止めるため.*楔を打ち直す/)
+  })
+  it('楔を打つ目的を知らせる話と書き置きは、どれも地鳴りで死者が歩くことを伝える', () => {
+    const told = [
+      ...topics.filter((t) => t.sets?.includes('stakesKnown')).map((t) => t.lines.join('')),
+      ...Object.values(notes)
+        .filter((n) => n.sets?.includes('stakesKnown'))
+        .map((n) => n.text.join('')),
+    ]
+    expect(told).toHaveLength(2)
+    for (const text of told) {
+      expect(text).toMatch(/(死んだ人|死者)[^。]*歩/)
+      expect(text).toContain('地鳴り')
+      expect(text).toContain('楔')
+    }
+  })
   it('リーゼに会わないまま夜を越しても、居る村の名を出し、過ぎた刻限を残さない', () => {
     const { state } = village()
     for (const been of [0, 1]) {
