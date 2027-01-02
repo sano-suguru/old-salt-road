@@ -49,14 +49,15 @@ export async function open(state?: State) {
     page.on('pageerror', (e) => faults.push(e.message))
     await page.clock.install()
     await page.goto(server.resolvedUrls!.local[0]!)
-    const heading = page.getByRole('heading', { name: 'HERZGRAB' })
-    await heading.waitFor({ timeout: 60000 })
     if (state) {
+      // 題名は背景の絵が描けるまで出ない。記録を書くだけなら、それを待たない。
+      await page.waitForFunction(() => 'app' in window, undefined, { timeout: 60000 })
       await page.evaluate((s) => window.app.shelf.write(1, 'now', s), state)
       await page.reload()
-      await heading.waitFor({ timeout: 60000 })
     }
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await page.getByRole('heading', { name: 'HERZGRAB' }).waitFor({ timeout: 60000 })
+    // 題名の絵が出る時は画面が数秒止まる。近い時刻を指定すると、届く前に過ぎて失敗する。
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 30000)
     // ゲームは1秒に30回進むので、それより細かく描かせない。
     await page.evaluate(() => {
       window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 1000 / 30)
