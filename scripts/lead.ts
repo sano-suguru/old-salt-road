@@ -28,7 +28,7 @@ function recorded(value: string | undefined, created: string) {
 async function jobsFor(run: string, request: Query) {
   const jobs = await request(
     `actions/runs/${run}/jobs?filter=all&per_page=100`,
-    `select(.total_count == (.jobs | length)) | .jobs[] |
+    `select(.total_count == (.jobs | length)) | .jobs[] | select(.conclusion != "skipped") |
      [.name, .started_at, .completed_at, (.steps // [] | map(select(.started_at and .completed_at)) |
       max_by((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) |
       .name, .started_at, .completed_at)] | @tsv`,
@@ -129,7 +129,8 @@ export async function measure(id: string, start?: string, request: Query = api, 
 type Jobs = Awaited<ReturnType<typeof jobsFor>>
 
 // 全組が待つビルドを短縮しても、並行する check が終わるまではCIが終わらない。
-function delays(jobs: Jobs) {
+function delays(all: Jobs) {
+  const jobs = all.filter((j) => j.name !== 'tested')
   const last = jobs.at(-1)
   const checks = jobs.filter((j) => /^check\b/.test(j.name))
   const build = jobs.find((j) => j.name === 'build')
@@ -187,6 +188,7 @@ export async function recent(run?: string, request: Query = api) {
       const elapsed = seconds(end) - seconds(created)
       const ci = seconds(end) - seconds(begin)
       const cost = jobs.reduce((n, j) => n + j.time, 0)
+      const reused = !jobs.some((j) => /^(check|e2e)\b/.test(j.name))
       const hints = attempt === '1' ? delays(jobs) : []
       const review = seconds(merged) - seconds(created)
       // ブランチを使い回すため、最終コミットとPRの期間がともに一致したCIだけを引く。
@@ -203,13 +205,13 @@ export async function recent(run?: string, request: Query = api) {
       const prCI = final ? seconds(final[4]!) - seconds(final[3]!) : undefined
       if (prCI !== undefined && final?.[5] === '1' && review - prCI >= Math.max(120, prCI))
         hints.push('PR作成からマージまでの最終CI以外の時間')
-      return { pr, start, total, elapsed, ci, cost, hints, attempt, review, prCI }
+      return { pr, start, total, elapsed, ci, cost, reused, hints, attempt, review, prCI }
     }),
   )
   const valid = rows.filter((row) => row !== undefined)
   const lines = valid.map(
     (r) =>
-      `#${r.pr}　着手から ${r.total === undefined ? '不明' : duration(r.total)}　PR作成から ${duration(r.elapsed)}（マージまで ${duration(r.review)}、最終CI ${r.prCI === undefined ? '不明' : duration(r.prCI)}）\n      mainのCI ${duration(r.ci)}（${r.attempt}回、ジョブ合計 ${duration(r.cost)}）`,
+      `#${r.pr}　着手から ${r.total === undefined ? '不明' : duration(r.total)}　PR作成から ${duration(r.elapsed)}（マージまで ${duration(r.review)}、最終CI ${r.prCI === undefined ? '不明' : duration(r.prCI)}）\n      mainのCI ${duration(r.ci)}（${r.reused ? 'テストはPRで確認済み、' : ''}${r.attempt}回、ジョブ合計 ${duration(r.cost)}）`,
   )
   if (valid.length < rows.length)
     lines.push(`CI未成功またはPR不明の${rows.length - valid.length}件は集計から除きました。`)
@@ -230,6 +232,7 @@ export async function recent(run?: string, request: Query = api) {
   if (full !== undefined)
     lines.push(`着手時刻がある過去${totals.length}件の中央値は${duration(full)}です。`)
   if (
+    !current.reused &&
     current.ci < ci &&
     (current.elapsed >= elapsed ||
       current.cost > cost ||
