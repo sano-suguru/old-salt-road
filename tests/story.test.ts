@@ -113,6 +113,31 @@ describe('楔', () => {
     recordProgress(g, '壁が崩れた')
     expect(recentProgress(g)).toBe('壁が崩れた')
   })
+  it('再挑戦で一打も振れずに倒れた時は、そばの楔に残った打数だけを思い出す', () => {
+    const g = land()
+    use(g, 'drive', walkTo(g, 'mine'))
+    const target = walkTo(g, 'field')
+    for (let i = 1; i < strokes; i++) use(g, 'drive', target)
+    die(g, { by: 'walker' })
+    rise(g)
+    const again = (id: string, away = 0) => {
+      const next = reload(g)
+      walkTo(next, id)
+      next.state.hero.x -= away
+      die(next, { by: 'walker' })
+      return next.state.hero.progress?.text
+    }
+    expect(again('field', 2)).toContain('あと一打')
+    expect(again('mine')).toContain('あと4打')
+    postOf(g, 'mine').layer = 1
+    expect(again('mine')).toBeUndefined()
+    expect(again('field', 15)).toBeUndefined()
+    expect(again('marsh')).toBeUndefined()
+    walkTo(g, 'field')
+    recordProgress(g, '塔が倒れた')
+    die(g, { by: 'walker' })
+    expect(g.state.hero.progress?.text).toBe('塔が倒れた')
+  })
   it('暗転中に時間が過ぎたり倒れた場所から滑ったりしても、倒れた時に見届けた進捗は残る', () => {
     const g = land()
     use(g, 'drive', walkTo(g, 'mine'))

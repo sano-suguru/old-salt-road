@@ -5,7 +5,7 @@ import { dist } from '../core/math.ts'
 import { textOf, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
-import { recordProgress } from './cause.ts'
+import { recordProgress, recordStroke } from './cause.ts'
 import { calmed } from './foes/spawn.ts'
 import { nextDawn } from './rise.ts'
 import { call } from './bosses/wolfram.ts'
@@ -79,10 +79,7 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
     if (f.dead === undefined && f.layer === p.layer && dist(f, p) < jolt && light(f.kind))
       f.stagger = Math.max(f.stagger, 50)
   if (n >= strokes) drivenDown(g, id)
-  else {
-    const left = strokes - n === 1 ? '一打' : `${strokes - n}打`
-    recordProgress(g, `打ち込んだ楔は戻っていない。あと${left}だ`, 'stake')
-  }
+  else recordStroke(g, n)
   return true
 }
 // 何回目まで沈んだ姿を見せるか。

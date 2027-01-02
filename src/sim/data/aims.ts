@@ -1,4 +1,5 @@
 import { keysOf } from '../../core/keys.ts'
+import { blowsLeft } from '../cause.ts'
 import type { Game } from '../game.ts'
 import { stakeOrder } from '../story.ts'
 
@@ -91,11 +92,18 @@ function hillOf(g: Game) {
 }
 // 楔のほかに、聞いたり見たりして分かっている事。
 export const cluesOf = (g: Game) => [voicesOf(g), hillOf(g)].filter((v) => v !== undefined)
+// 地鳴りの話を聞く前でも、自分で打った楔の場所は分かる。
+export const markedStakes = (g: Game) =>
+  g.flag('stakesKnown')
+    ? stakeOrder
+    : stakeOrder.filter((id) => g.flag(`stroke/${id}`) || g.state.stakes.includes(id))
 export function aimsOf(g: Game) {
-  return stakeOrder
+  return markedStakes(g)
     .filter((id) => !g.state.stakes.includes(id))
     .map((id) => {
-      const { name, steps } = aims[id]
-      return { id, name, text: steps.find((s) => !s.if || g.flag(s.if) > 0)!.text }
+      const { name, steps } = aims[id],
+        text = steps.find((s) => !s.if || g.flag(s.if) > 0)!.text,
+        n = g.flag(`stroke/${id}`)
+      return { id, name, text: n ? `楔は${blowsLeft(n)}。${text}` : text }
     })
 }
