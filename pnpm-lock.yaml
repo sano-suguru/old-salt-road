@@ -188,6 +188,12 @@ importers:
       '@fontsource/dotgothic16':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource/noto-serif-jp':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource/shippori-mincho':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource/zen-antique':
         specifier: ^5.3.2
         version: 5.3.2
@@ -223,6 +229,12 @@ packages:
 
   '@fontsource/dotgothic16@5.3.2':
     resolution: {integrity: sha512-/znrDde1YLdTGgNzNqil6l1sbMrUCPTBaNK5xCP9w+GBUDbbUvnWqviQi/Zh9iARNZvI2D3Fv+YgtzoEkGI/+g==}
+
+  '@fontsource/noto-serif-jp@5.3.2':
+    resolution: {integrity: sha512-vlykINRu2R4UgPfbf/Mh5KtgV+QWsAy6C0hMnLweIJdBAk05N5kim/MWG25R4TJRMbIDW03wQ+kKl/OyiX2L4Q==}
+
+  '@fontsource/shippori-mincho@5.3.1':
+    resolution: {integrity: sha512-DaXHjE31B2TG8iuP7iW/RxwpzAa2pcPOQ6VHJDGkRIETO3gw5aLOHycL2Va1Kdft9t5TUyeBQqdrnjQK/57Ebw==}
 
   '@fontsource/zen-antique@5.3.2':
     resolution: {integrity: sha512-IsqxeUR3QRFv0hux95MynLYikg9jFCRgGuOlB/KQHqUM9LRuMR1OISTxAeaAW1XBfet3p1FdmCYDD+AX0vTXew==}
@@ -1115,6 +1127,10 @@ packages:
 snapshots:
 
   '@fontsource/dotgothic16@5.3.2': {}
+
+  '@fontsource/noto-serif-jp@5.3.2': {}
+
+  '@fontsource/shippori-mincho@5.3.1': {}
 
   '@fontsource/zen-antique@5.3.2': {}
 

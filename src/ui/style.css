@@ -1,5 +1,6 @@
 @import './pause/style.css';
 @import './menus/style.css';
+@import './journey/style.css';
 @import './inventory/style.css';
 
 @font-face {
