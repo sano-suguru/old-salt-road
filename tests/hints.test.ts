@@ -39,6 +39,14 @@ describe('初めての時だけ出す案内', () => {
     expect(nextHint(g, true, ['choose'])?.id).toBe('choose')
     expect(nextHint(g, false, ['choose'])).toBeUndefined()
   })
+  it('初めての手当ては、動くと中断することもキーと一緒に知らせる', () => {
+    const g = arena(),
+      h = g.state.hero
+    const prompt = () => nextHint(g, false, ['bleed'])?.text
+    expect(prompt()).toBe('{quick2} で手当てをする。動くと手が離れる')
+    h.quick[1] = 'torch'
+    expect(prompt()).toBeUndefined()
+  })
   it('敵が迫っている間に出す案内には、操作の説明を混ぜない', () => {
     for (const h of hints) if (h.lesson) expect(h.quiet, h.id).toBe(true)
   })

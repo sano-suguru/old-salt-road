@@ -293,6 +293,7 @@ export class Hud {
     if (
       (h?.id === 'choose' && offers.length < 2) ||
       (h?.id === 'shoot' && !canShoot(g)) ||
+      ((h?.id === 'bleed' || h?.id === 'press') && hero.quick[1] !== 'bandage') ||
       (h?.lesson && now < this.lessonAfter)
     ) {
       this.hint = undefined

@@ -3,7 +3,7 @@ import { recentProgress, recordProgress } from '../src/sim/cause.ts'
 import { gapOf } from '../src/sim/clock.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import type { Game } from '../src/sim/game.ts'
-import { die } from '../src/sim/hurt.ts'
+import { die, harmHero } from '../src/sim/hurt.ts'
 import { offers, perform } from '../src/sim/offers.ts'
 import { classes, folkIds } from '../src/sim/state.ts'
 import { mallet, spike, strokes } from '../src/world/lay/outside.ts'
@@ -108,6 +108,24 @@ describe('楔', () => {
     delete g.state.hero.act
     use(g, 'drive', walkTo(g, 'field'))
     expect(recentProgress(g)).toBe('楔を打ち込んだ。残り3本')
+  })
+  it('最後の一打を止められた時に、槌が届かなかったと分かり、続けて打ち込める', () => {
+    const g = land(),
+      target = walkTo(g, 'field')
+    g.set('stroke/field', strokes - 1)
+    order(g, { do: 'use', act: 'drive', target }, 20)
+    harmHero(g, { by: 'walker', how: 'blunt', harm: 20 })
+    expect(g.news).toContainEqual({
+      kind: 'say',
+      text: '振り下ろす前に手が止まった。続きから打てる',
+    })
+    expect(g.state.hero.task).toBeUndefined()
+    expect(g.flag('stroke/field')).toBe(strokes - 1)
+    run(g, 24)
+    order(g, { do: 'use', act: 'drive', target })
+    expect(g.state.hero.task?.t).toBeGreaterThan(1)
+    run(g, 84)
+    expect(g.state.stakes).toContain('field')
   })
   it('楔を打った衝撃で道が開いても、楔に近い間は一打を優先する', () => {
     const g = land()
