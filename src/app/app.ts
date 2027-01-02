@@ -1,5 +1,5 @@
 import { fits, Stage } from '../render/stage.ts'
-import { viewport, W, H } from '../render/screen.ts'
+import { viewport } from '../render/screen.ts'
 import { packNames } from '../art/parts/index.ts'
 import { least } from '../core/math.ts'
 import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
@@ -16,7 +16,7 @@ import { Hud } from '../ui/hud.ts'
 import { bagPanel, paper, type BagView } from '../ui/panels/bag.ts'
 import { buildPanel, makePanel } from '../ui/panels/make.ts'
 import { mapPanel } from '../ui/panels/map.ts'
-import { optionsPanel, type OptionsView } from '../ui/panels/options.ts'
+import { fullscreenLabel, optionsPanel, type OptionsView } from '../ui/panels/options.ts'
 import { endingPanel, fatePanel, finales, plainPanel, type Choice } from '../ui/panels/plain.ts'
 import { outlookPanel } from '../ui/panels/outlook.ts'
 import { restPanel } from '../ui/panels/rest.ts'
@@ -96,7 +96,6 @@ export class App {
       .then((v) => this.stage.view(v))
       .catch(() => undefined)
     this.fetch(this.need())
-    this.style()
     this.bind()
     this.fit()
     void this.begin()
@@ -118,6 +117,21 @@ export class App {
   }
   private bind() {
     addEventListener('resize', () => this.fit())
+    document.addEventListener('fullscreenchange', () => {
+      const b = this.screens.layer.querySelector('button.fullscreen')
+      if (b) b.textContent = fullscreenLabel()
+    })
+    addEventListener(
+      'keydown',
+      (e) => {
+        if (!e.altKey || e.key !== 'Enter' || !document.fullscreenEnabled || this.options.wait)
+          return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (!e.repeat) void this.fullscreen()
+      },
+      true,
+    )
     const { controls, screens } = this
     screens.onchange = () => {
       const live = this.mode === 'play' && !screens.open
@@ -198,23 +212,36 @@ export class App {
     const { eye } = this.scene
     eye.zoom = Math.max(0, Math.min(2, eye.zoom + by))
   }
-  // 端末の画素に合わせ、内部の画素を整数倍で映す。
+  private fullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      this.tell('表示を切り替えられない', 'ブラウザの全画面表示の設定を確認してください')
+    }
+  }
   private fit() {
-    const k = devicePixelRatio || 1,
-      w = Math.max(W, Math.floor(innerWidth * k)),
-      h = Math.max(H, Math.floor(innerHeight * k))
-    this.canvas.width = w
-    this.canvas.height = h
-    const v = viewport(w, h)!,
-      css = innerWidth / w
-    const { style } = document.documentElement
-    style.setProperty('--dot', `${(v.w * css) / W}px`)
-    style.setProperty('--top', `${v.y * css}px`)
+    if (!innerWidth || !innerHeight) return
+    const k = devicePixelRatio || 1
+    this.canvas.width = Math.max(1, Math.round(innerWidth * k))
+    this.canvas.height = Math.max(1, Math.round(innerHeight * k))
     this.style()
   }
-  // 文字は、書体の画素が崩れない16の倍数に揃える。
   private style() {
+    const { width, height } = this.canvas
+    this.stage.integer = this.settings.integer
+    const v = viewport(width, height, this.settings.integer)!,
+      css = innerWidth / width,
+      { style } = document.documentElement
+    style.setProperty('--dot', `${v.scale * css}px`)
+    style.setProperty('--top', `${(v.y * innerHeight) / height}px`)
+    // 照準の細い線は画面に合わせて拡大しても端末の画素にそろえる。
+    this.hud.reticle.style.setProperty(
+      '--dot',
+      `${Math.max(1, Math.round(v.scale)) / devicePixelRatio}px`,
+    )
     this.loading.classList.toggle('quiet', !this.settings.flash)
+    // 文字は、書体の画素が崩れない16の倍数に揃える。
     const k = devicePixelRatio || 1,
       size = Math.max(
         1,
@@ -861,7 +888,9 @@ export class App {
   }
   private openOptions() {
     const draw = () =>
-      optionsPanel(this.settings, this.options, this.changed, redraw, () => this.screens.pop())
+      optionsPanel(this.settings, this.options, this.changed, redraw, this.fullscreen, () =>
+        this.screens.pop(),
+      )
     const redraw = () => this.screens.swap('options', draw())
     this.screens.push({
       name: 'options',
