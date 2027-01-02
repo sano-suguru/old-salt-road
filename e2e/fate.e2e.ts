@@ -12,7 +12,6 @@ import {
   watch,
 } from './play.ts'
 
-// 結末ごとに別のページで始めるので、CI では同じファイルの中でも分けて実行できる。
 test.describe.configure({ mode: 'parallel' })
 
 // 最後の番人を倒した所まで進んだ事にして、心臓の前の選択を開く。

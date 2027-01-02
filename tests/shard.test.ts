@@ -1,19 +1,20 @@
 import { expect, it } from 'vitest'
 import { divide } from '../e2e/shard.ts'
 
-const file = (name: string, tests = 1) => ({ name: name + '.e2e.ts', tests })
+const unit = (name: string, tests = 1) => ({ file: name + '.e2e.ts', tests })
 
-it('新しいテストも含めて各ファイルを一度だけ割り当て、同じ画面で続けるテストを分けない', () => {
-  const files = [file('a', 2), file('b'), file('map/new'), file('c')]
+it('新しいテストも含めて、どれも一度だけ割り当てる', () => {
+  const units = [unit('a', 2), unit('b'), unit('map/new'), unit('c'), unit('b')]
   for (const count of [1, 2, 4]) {
-    const groups = divide(files, count)
+    const groups = divide(units, count)
     expect(groups).toHaveLength(count)
-    expect(groups.flat().toSorted()).toEqual(files.map((f) => f.name).toSorted())
+    expect(new Set(groups.flat())).toEqual(new Set(units))
+    expect(groups.flat()).toHaveLength(units.length)
     expect(groups).not.toContainEqual([])
   }
 })
 
 it('件数が少なくても時間のかかる試遊には、ほかのテストを重ねない', () => {
-  const files = [file('panels', 20), file('a'), file('playtest', 2), file('b')]
-  expect(divide(files, 2)).toContainEqual(['playtest.e2e.ts'])
+  const units = [unit('panels', 20), unit('a'), unit('playtest', 2), unit('b')]
+  expect(divide(units, 2)).toContainEqual([unit('playtest', 2)])
 })
