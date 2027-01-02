@@ -41,12 +41,21 @@ export async function title(page: Page) {
 }
 // 世界の画素を調べないテストだけで使う。WebGL の描画命令は送ったまま、
 // 三角形を画素に変える処理を省く。画面の文字や地図の別の canvas には触れない。
+// 題名は背景の絵を描き終えるまで出ないので、開いた時から省く。
 export async function titleUI(page: Page) {
-  await title(page)
-  await page.evaluate(() => {
-    const gl = window.app.canvas.getContext('webgl2')!
-    gl.enable(gl.RASTERIZER_DISCARD)
+  await page.addInitScript(() => {
+    const { prototype } = HTMLCanvasElement
+    // oxlint-disable-next-line unbound-method -- 呼ばれた canvas を apply で渡す。
+    prototype.getContext = new Proxy(prototype.getContext, {
+      apply(get, canvas: HTMLCanvasElement, args) {
+        const gl: unknown = Reflect.apply(get, canvas, args)
+        if (canvas.className === 'world' && gl instanceof WebGL2RenderingContext)
+          gl.enable(gl.RASTERIZER_DISCARD)
+        return gl
+      },
+    })
   })
+  await title(page)
 }
 // 選んであるクラスをもう一度押すとそのまま始まるので、選び直す時だけ押す。
 export async function pickClass(page: Page, cls: ClassId) {
