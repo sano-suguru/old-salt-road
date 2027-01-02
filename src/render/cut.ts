@@ -36,6 +36,21 @@ export function footing(it: Pick<Item, 'part'>) {
     solids.some((s) => s.z0 <= 0 && s.look === false && (s.stuff === 'wood' || s.stuff === 'metal'))
   )
 }
+// 足元を残す道具が二人の間にあっても、奥の人と、背の低い方の体が見える所まで抜く。
+export function cutLimit(
+  items: readonly Pick<Item, 'part'>[],
+  hero: { x: number; y: number; z: number },
+  rival: { x: number; y: number; z: number; tall: number } | undefined,
+  px: number,
+  py: number,
+) {
+  const deep = hero.x * px + hero.y * py,
+    low = hero.z + 0.7
+  if (!rival) return { front: deep, low }
+  const other = rival.x * px + rival.y * py
+  if (!items.some(footing)) return { front: Math.max(deep, other), low }
+  return { front: Math.min(deep, other), low: Math.min(low, rival.z + rival.tall * 0.35) }
+}
 export function poles(items: readonly Pick<Item, 'part' | 'size'>[]) {
   return items.length > 0 && items.every(slender)
 }

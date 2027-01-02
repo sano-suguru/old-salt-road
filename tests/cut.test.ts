@@ -3,6 +3,7 @@ import { hit } from '../src/art/bake.ts'
 import {
   behind,
   cutaway,
+  cutLimit,
   severed,
   blockers,
   footing,
@@ -116,6 +117,20 @@ it('天幕を抜いても、中の地面に置いた荷と寝具は残し、背�
   for (const part of ['barrel', 'brazier']) expect(laid({ part, size: 1, z: 6 }, tent)).toBe(false)
 })
 
+it('砲座や攻城塔の脚が主人公と敵の間にあっても、奥の人の手前まで抜く', () => {
+  for (const part of ['siegeStand', 'gunPit', 'fieldKitchen']) {
+    const items = [{ part: 'barrel' }, { part }]
+    for (const side of [1, -1]) {
+      const h = { x: 0, y: side, z: 10 },
+        f = { x: 0, y: -side, z: 10, tall: 0.3 }
+      const cut = cutLimit(items, h, f, 0, 1)
+      expect(cut.front).toBe(-1)
+      expect(cut.low).toBeLessThan(f.z + f.tall)
+      expect(cutLimit(items, h, undefined, 0, 1)).toEqual({ front: side, low: 10.7 })
+      expect(cutLimit([{ part: 'barrel' }], h, f, 0, 1)).toEqual({ front: 1, low: 10.7 })
+    }
+  }
+})
 it('風よけの破れと砲架の両脇の通れない隙間にも、足元に横木と土嚢が残る', () => {
   for (const [name, x, y, z] of [
     ['fieldKitchen', 1.1, -1.14, 0.2],

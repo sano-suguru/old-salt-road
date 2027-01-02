@@ -285,7 +285,7 @@ export class Play {
       }
       why = canBuild(game, kind, x, y)
     } else scene.ghost = undefined
-    const selected = this.paused || hidden || hero.task ? undefined : this.list[this.pick]
+    const selected = this.paused || hidden ? undefined : this.list[this.pick]
     const glint = selected && glintAt(game, selected)
     const shot = scene.frame(game, k, now, dt, look, glint)
     scene.stage.draw(hidden ? { ...shot, hidden } : shot)

@@ -6,6 +6,7 @@ import type { Thing } from '../render/stage.ts'
 import { brittle } from '../sim/data/brittle.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { foeOf } from '../sim/data/foes.ts'
+import { clinging } from '../sim/foes/small.ts'
 import {
   boardHard,
   doorState,
@@ -244,7 +245,11 @@ function tumble(g: Game, c: Collapse, t: number, out: Thing[], sees: Sees) {
 // 選んだ戸の取っ手か、手が届いた灯りの芯だけに光を返す。
 // 戸口の中心は動かないが、取っ手は蝶番を軸に戸板と一緒に動く。
 export function glintAt(g: Game, o: Offer): Pos | undefined {
-  if (o.act === 'door' || o.act === 'peek') {
+  const door = o.act === 'door' || o.act === 'peek'
+  if (!door && o.act !== 'douse' && o.act !== 'kindle') return undefined
+  const h = g.state.hero
+  if (h.task || h.held || h.dead !== undefined || clinging(g)) return undefined
+  if (door) {
     const d = g.doorOf.get(o.target)
     if (!d || d.kind !== 'door' || doorState(g, d).hp <= 0) return undefined
     const a = d.turn - opened(g, d) * swingMost
@@ -255,12 +260,10 @@ export function glintAt(g: Game, o: Offer): Pos | undefined {
       z: d.z + 0.98,
     }
   }
-  if (o.act === 'douse' || o.act === 'kindle') {
-    // 同じ台に蝋燭が何本あっても、選択肢を出した一本に合わせる。
-    for (const i of g.glowsNear(g.state.hero, 1.6)) {
-      const l = g.site.glows[i]!
-      if (l.item === Number(o.target) && l.x === o.p.x && l.y === o.p.y) return l
-    }
+  // 同じ台に蝋燭が何本あっても、選択肢を出した一本に合わせる。
+  for (const i of g.glowsNear(h, 1.6)) {
+    const l = g.site.glows[i]!
+    if (l.item === Number(o.target) && l.x === o.p.x && l.y === o.p.y) return l
   }
   return undefined
 }

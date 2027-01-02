@@ -9,7 +9,7 @@ import { Air, airStride } from './air.ts'
 import { Atlas } from './atlas.ts'
 import { Backdrop, bareSide, margin, Paint, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
-import { blockers, depart, footing, laid, poles, tighten, type Opened } from './cut.ts'
+import { blockers, cutLimit, depart, footing, laid, poles, tighten, type Opened } from './cut.ts'
 import { Kit, supported, unit, type Program } from './gl.ts'
 import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
@@ -1031,8 +1031,7 @@ export class Stage {
       const way = this.dig ?? v.angle,
         px = Math.sin(way),
         py = Math.cos(way),
-        deep = hero.x * px + hero.y * py,
-        front = rival ? Math.max(deep, rival.x * px + rival.y * py) : deep
+        { front, low } = cutLimit(outside ? this.hiding : [], hero, rival, px, py)
       const plane = [-px, -py, -(front + 0.12)] as const
       // 部屋の中では、切る面を主人公のすぐ手前まで寄せる。床と奥の壁は残る。
       const inner = room && {
@@ -1045,8 +1044,6 @@ export class Stage {
         low: Math.max(hero.z + 0.55, room.cut.low - 0.4),
       }
       const omit = inner ? undefined : this.omit(this.hiding, hero, camera)
-      // 足元の鼠が、残した砲架や横木の向こうに隠れない高さで切る。
-      const low = gear && rival ? Math.min(hero.z + 0.7, rival.z + rival.tall * 0.35) : hero.z + 0.7
       // 覗いている戸の上に載る、上の階の家具は残さない。
       const above = s.peep && s.cut ? s.cut.cut.ceil - 0.2 : Infinity
       backdrop.uncover(

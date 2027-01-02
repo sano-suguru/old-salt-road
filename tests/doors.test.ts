@@ -43,6 +43,9 @@ test('戸がどちらを向いても、取っ手の光は戸板を追い、敷�
     const d = g.site.doors[0]!,
       m = middle(d)
     const chosen = offers(g).find((o) => o.act === 'door' && o.target === d.id)!
+    const leech = put(g, 'leech', 0, 0, { form: { held: 1 } })
+    expect(glintAt(g, chosen)).toBeUndefined()
+    leech.dead = g.tick
     const out: Thing[] = [],
       scuffs = new Scuffs()
     for (const open of [true, false]) {
