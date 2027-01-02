@@ -6,6 +6,8 @@ import { pack } from '../src/save/shelf.ts'
 import { start } from '../tools/director/play.ts'
 import { act, pause } from '../tools/playtest/session.ts'
 
+test.describe.configure({ mode: 'parallel' })
+
 const run = promisify(execFile)
 
 // 画像の中の四角の、明るさの平均（0〜255）。
@@ -64,7 +66,9 @@ test('試遊で短く押したキーも、途中で様子を見た後の端数�
   await page.clock.install()
   await pause(page)
   const frames = await page.evaluateHandle(() => {
-    Object.assign(window, { app: { mode: 'play', started: 0 } })
+    Object.assign(window, {
+      app: { mode: 'play', started: 0, canvas: document.createElement('canvas') },
+    })
     const began = performance.now()
     const times: number[] = []
     let held = false

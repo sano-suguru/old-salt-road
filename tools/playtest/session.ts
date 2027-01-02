@@ -79,9 +79,8 @@ const busy = (page: Page) =>
       started = Number(Reflect.get(app, 'started'))
     return app.mode === 'loading' || (app.mode === 'play' ? started < 0 : !started)
   })
-// 描画が溜まると画像を返す前に時間切れになる。ゲームが一度に進む上限は端数を含めて3 tick。
-// 2 tick 以内に等分し、短く押したキーも離す直前に描く。
-async function advance(page: Page, ms: number) {
+// ゲームが一度に進む上限は端数を含めて3 tick。2 tick 以内に等分し、キーを離す直前にも描く。
+async function tick(page: Page, ms: number) {
   const frames = Math.ceil(ms / Math.floor(2000 / rate))
   let at = 0
   for (let i = 1; i <= frames; i++) {
@@ -90,10 +89,18 @@ async function advance(page: Page, ms: number) {
     await page.clock.fastForward(next - at)
     at = next
   }
+  // 命令が溜まると撮影が何十秒も待たされる。画素を1つ読み、ここまでの描画が済むのを待つ。
+  await page.evaluate(() => {
+    const gl = window.app.canvas.getContext('webgl2')!,
+      old: WebGLFramebuffer | null = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, old)
+  })
 }
 // 暗い画面に出る文は、読む時間があるので一度だけ onword で知らせる。
 export async function pass(page: Page, seconds: number, onword?: () => Promise<void>) {
-  await advance(page, Math.round(seconds * 1000))
+  await tick(page, Math.round(seconds * 1000))
   const end = Date.now() + 120000
   let told = false
   // oxlint-disable-next-line no-await-in-loop -- 1コマずつ、準備が済んだかを見る。
@@ -108,7 +115,7 @@ export async function pass(page: Page, seconds: number, onword?: () => Promise<v
     // oxlint-disable-next-line no-await-in-loop -- 読み込みは実時間で進む。
     await new Promise((resolve) => setTimeout(resolve, 50))
     // oxlint-disable-next-line no-await-in-loop -- 読めた分をゲームに受け取らせる。
-    await advance(page, 100)
+    await tick(page, 100)
   }
 }
 // 画面の中の動きは実時間で進むので、途中の姿を撮らないように終わらせる。

@@ -119,7 +119,8 @@ function history(steps: string[], retry = false) {
     const n = Number(path.split('/')[2])
     return [
       row('build', at(15), at(17), 'Run pnpm build', at(15), at(17)),
-      row('check', at(15), at(21), 'Run pnpm check', at(15), at(21)),
+      row('check (1)', at(15), at(19), 'Run pnpm test', at(15), at(19)),
+      row('check (2)', at(15), at(21), 'Run pnpm test', at(15), at(21)),
       row('e2e (1)', at(17), at(22), 'Run pnpm test:e2e', at(17), at(22)),
       row('e2e (2)', at(17), at(25), steps[n - 1]!, at(18), at(24)),
     ].join('\n')
