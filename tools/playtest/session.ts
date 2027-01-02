@@ -2,7 +2,7 @@ import { chromium, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import type { App } from '../../src/app/app.ts'
 import { actions } from '../../src/app/settings.ts'
-import type { State } from '../../src/sim/state.ts'
+import { rate, type State } from '../../src/sim/state.ts'
 import { view, type Step } from './command.ts'
 
 declare global {
@@ -56,12 +56,7 @@ export async function open(state?: State) {
       await page.reload()
     }
     await page.getByRole('heading', { name: 'HERZGRAB' }).waitFor({ timeout: 60000 })
-    // 題名の絵が出る時は画面が数秒止まる。近い時刻を指定すると、届く前に過ぎて失敗する。
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 30000)
-    // ゲームは1秒に30回進むので、それより細かく描かせない。
-    await page.evaluate(() => {
-      window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 1000 / 30)
-    })
+    await pause(page)
     return { page, faults, close }
   } catch (e) {
     await close()
@@ -69,6 +64,14 @@ export async function open(state?: State) {
   }
 }
 
+export async function pause(page: Page) {
+  // 題名の絵が出る時は画面が数秒止まる。近い時刻を指定すると、届く前に過ぎて失敗する。
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 30000)
+  // fastForward はタイマーを一度だけ動かす。命令の残りが次の描画までの16msに満たなくても描く。
+  await page.evaluate(() => {
+    window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 1)
+  })
+}
 // 読み込みと暗転の間は、プレイ時間に数えずに待つ。
 const busy = (page: Page) =>
   page.evaluate(() => {
@@ -76,9 +79,21 @@ const busy = (page: Page) =>
       started = Number(Reflect.get(app, 'started'))
     return app.mode === 'loading' || (app.mode === 'play' ? started < 0 : !started)
   })
+// 描画が溜まると画像を返す前に時間切れになる。ゲームが一度に進む上限は端数を含めて3 tick。
+// 2 tick 以内に等分し、短く押したキーも離す直前に描く。
+async function advance(page: Page, ms: number) {
+  const frames = Math.ceil(ms / Math.floor(2000 / rate))
+  let at = 0
+  for (let i = 1; i <= frames; i++) {
+    const next = Math.round((i * ms) / frames)
+    // oxlint-disable-next-line no-await-in-loop -- 前の描画からの経過時間をゲームに渡す。
+    await page.clock.fastForward(next - at)
+    at = next
+  }
+}
 // 暗い画面に出る文は、読む時間があるので一度だけ onword で知らせる。
 export async function pass(page: Page, seconds: number, onword?: () => Promise<void>) {
-  await page.clock.runFor(Math.round(seconds * 1000))
+  await advance(page, Math.round(seconds * 1000))
   const end = Date.now() + 120000
   let told = false
   // oxlint-disable-next-line no-await-in-loop -- 1コマずつ、準備が済んだかを見る。
@@ -93,7 +108,7 @@ export async function pass(page: Page, seconds: number, onword?: () => Promise<v
     // oxlint-disable-next-line no-await-in-loop -- 読み込みは実時間で進む。
     await new Promise((resolve) => setTimeout(resolve, 50))
     // oxlint-disable-next-line no-await-in-loop -- 読めた分をゲームに受け取らせる。
-    await page.clock.runFor(100)
+    await advance(page, 100)
   }
 }
 // 画面の中の動きは実時間で進むので、途中の姿を撮らないように終わらせる。
