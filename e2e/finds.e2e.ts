@@ -36,10 +36,10 @@ test('手当ての案内を読んでいる間にキーを変えると、案内�
   await startUI(page)
   await page.evaluate(() => {
     const { game, seconds } = window.app.play!,
-      { hero, time } = game.state
-    hero.wounds = [{ kind: 'cut', part: 'arm', grade: 0.5, rot: 0, since: time }]
-    hero.bag = [{ id: 'bandage', n: 1 }]
-    hero.quick[1] = 'bandage'
+      { hero: h, time } = game.state
+    h.wounds = [{ kind: 'cut', part: 'arm', grade: 0.5, rot: 0, since: time }]
+    h.bag = [{ id: 'bandage', n: 1 }]
+    h.quick[1] = 'bandage'
     window.app.hud.reset(game)
     window.app.hud.ask(game, 'bleed')
     window.app.hud.showQuick(seconds)
