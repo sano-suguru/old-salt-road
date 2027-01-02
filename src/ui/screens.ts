@@ -75,13 +75,13 @@ export class Screens {
       from = s.root.parentElement!.getBoundingClientRect()
     s.root.replaceWith(root)
     s.root = root
-    if (!fresh && root.matches('.panel')) {
+    if (!fresh && root.matches('.panel:not(.talk)')) {
       const pad = parseFloat(getComputedStyle(root.parentElement!).paddingTop),
         room = from.height - pad * 2 - root.offsetHeight
       root.style.alignSelf = 'start'
       root.style.marginTop = `${Math.max(0, Math.min(edge - from.top - pad, room))}px`
     }
-    root.querySelectorAll('.scroll').forEach((e, i) => (e.scrollTop = scrolls[i] ?? 0))
+    if (!fresh) root.querySelectorAll('.scroll').forEach((e, i) => (e.scrollTop = scrolls[i] ?? 0))
     if (s !== this.top) return
     if (fresh) {
       this.focus(s)

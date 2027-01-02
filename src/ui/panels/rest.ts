@@ -27,7 +27,10 @@ export function restPanel(
   slide.value = String(view.hours)
   slide.setAttribute('aria-label', '眠る長さ')
   const until = el('p', 'until')
-  const tell = () => (until.textContent = `${partOfDay((hour + view.hours) % 24)}に起きる`)
+  const tell = () => {
+    until.textContent = `${view.hours}時間　${partOfDay((hour + view.hours) % 24)}に起きる`
+    slide.setAttribute('aria-valuetext', until.textContent)
+  }
   slide.addEventListener('input', () => {
     view.hours = Number(slide.value)
     tell()
@@ -40,7 +43,7 @@ export function restPanel(
   const root = el(
     'div',
     'panel small',
-    el('header', '', el('h2', '', '眠る'), el('span', 'grow'), button('やめる', close, 'plain')),
+    el('header', '', el('h2', '', '眠る')),
     slide,
     until,
     isNight(state) && el('p', 'warn', '夜の間は、眠りが浅い。物音がすれば目を覚ます'),
@@ -52,7 +55,7 @@ export function restPanel(
       morning !== undefined && button('朝まで眠る', () => lie(morning), 'main'),
     ),
   )
-  root.append(guardView(g, send, redraw))
+  root.append(guardView(g, send, redraw), button('やめる', close, 'plain'))
   return root
 }
 function guardView(g: Game, send: Send, redraw: () => void) {
@@ -71,6 +74,8 @@ function guardView(g: Game, send: Send, redraw: () => void) {
       `選んだ家を、寝る前に見回る。ひと晩に${guardMost}軒。戸や窓に板を打った家は、破られにくい`,
     ),
   )
+  const list = el('div', 'scroll')
+  box.append(list)
   for (const id of home) {
     const on = state.night.guard.includes(id),
       boards = boardsOf(g, id)
@@ -79,6 +84,7 @@ function guardView(g: Game, send: Send, redraw: () => void) {
         'span',
         'row',
         el('b', '', people[id].name),
+        on && el('em', '', '見回る'),
         el(
           'small',
           '',
@@ -96,7 +102,8 @@ function guardView(g: Game, send: Send, redraw: () => void) {
       on ? 'on' : '',
       !on && state.night.guard.length >= guardMost ? '手が足りない' : false,
     )
-    box.append(b)
+    b.setAttribute('aria-pressed', String(on))
+    list.append(b)
   }
   return box
 }

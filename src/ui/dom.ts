@@ -70,7 +70,7 @@ export function scrollPaper(e: KeyboardEvent, root: HTMLElement) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return false
   const page = e.code === 'PageDown' ? 1 : e.code === 'PageUp' ? -1 : 0
   if (!page) return false
-  const text = root.querySelector('.paper, .instructions')
+  const text = root.querySelector('.paper, .instructions, .lines')
   if (!text) return false
   text.scrollBy(0, page * text.clientHeight * 0.8)
   return true
