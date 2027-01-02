@@ -131,26 +131,26 @@ type Jobs = Awaited<ReturnType<typeof jobsFor>>
 // 全組が待つビルドを短縮しても、並行する check が終わるまではCIが終わらない。
 function delays(jobs: Jobs) {
   const last = jobs.at(-1)
-  const check = jobs.find((j) => j.name === 'check')
+  const checks = jobs.filter((j) => /^check\b/.test(j.name))
   const build = jobs.find((j) => j.name === 'build')
   const tests = jobs.filter((j) => /^e2e \(\d+\)$/.test(j.name))
   if (
     !last ||
-    !check ||
+    !checks.length ||
     !build ||
-    jobs.length !== tests.length + 2 ||
+    jobs.length !== tests.length + checks.length + 1 ||
     !tests.length ||
     tests.some((j) => j.start < build.end)
   )
     return []
   const gap = last.end - jobs.at(-2)!.end
   const candidates = []
-  if (tests.includes(last) && Math.min(build.longest, last.end - check.end) >= 60)
+  if (
+    tests.includes(last) &&
+    Math.min(build.longest, last.end - Math.max(...checks.map((j) => j.end))) >= 60
+  )
     candidates.push(`ブラウザテスト開始前の ${build.step}`)
-  if (gap >= 60 && last.longest >= 60) {
-    if (last === check) candidates.push(`check の ${last.step}`)
-    if (tests.includes(last)) candidates.push(`${last.name} の ${last.step}`)
-  }
+  if (gap >= 60 && last.longest >= 60) candidates.push(`${last.name} の ${last.step}`)
   return candidates
 }
 

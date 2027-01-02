@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { leave, pickClass, playing, pressIn, resume, titleUI, tracks, watch } from './play.ts'
 
+test.describe.configure({ mode: 'parallel' })
+
 test('本編が届く前から楔と読み込み中の文字を出す', async ({ page }) => {
   await page.route('**/*.js', (route) => route.abort())
   await page.goto('/')

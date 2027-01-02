@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { halted, hero, playing, pressIn, screen, start, startUI, walk, watch } from './play.ts'
 
+test.describe.configure({ mode: 'parallel' })
+
 declare global {
   interface Window {
     mend: () => void

@@ -5,6 +5,8 @@ import { expect, test } from '@playwright/test'
 import { pack } from '../src/save/shelf.ts'
 import { start } from '../tools/director/play.ts'
 
+test.describe.configure({ mode: 'parallel' })
+
 const run = promisify(execFile)
 
 // 画像の中の四角の、明るさの平均（0〜255）。

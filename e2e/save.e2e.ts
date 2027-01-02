@@ -13,6 +13,8 @@ import {
   watch,
 } from './play.ts'
 
+test.describe.configure({ mode: 'parallel' })
+
 test('題名へ戻り、開き直しても、同じ所から同じ持ち物で続けられる', async ({ page }) => {
   const bad = watch(page)
   await startUI(page, 'hunter')

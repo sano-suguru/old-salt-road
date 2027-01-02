@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import type { Camera } from '../src/render/screen.ts'
 import { start, startUI } from './play.ts'
 
+test.describe.configure({ mode: 'parallel' })
+
 const ready = (page: Page) =>
   page.waitForFunction(
     () => {

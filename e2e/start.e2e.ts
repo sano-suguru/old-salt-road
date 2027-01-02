@@ -12,6 +12,8 @@ import {
   watch,
 } from './play.ts'
 
+test.describe.configure({ mode: 'parallel' })
+
 const colours = (page: Page) =>
   page.evaluate(() => {
     const from = window.app.canvas

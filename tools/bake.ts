@@ -85,7 +85,11 @@ if (isMainThread) {
   // 個別に焼くと部品の索引だけが変わり、地域のファイルはまだ更新できないことがある。
   const batch =
     !only.length &&
-    stale('parts', ['tools/bake.ts', 'src/art'], [...packFiles, path.relative(root, list)])
+    stale(
+      'parts',
+      ['tools/bake.ts', 'tools/packed.ts', 'src/art'],
+      [...packFiles, path.relative(root, list)],
+    )
   if (batch && batch.same && !force) process.exit()
   fs.mkdirSync(cache, { recursive: true })
   fs.mkdirSync(out, { recursive: true })
