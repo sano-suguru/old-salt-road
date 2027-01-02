@@ -70,8 +70,11 @@ test('クラス選択の左右のキーは、「この人で始める」を選�
 test('マウスを止めたまま歩いた後も、重い一撃は照準へ振る', async ({ page }) => {
   await start(page, 'headsman')
   await page.mouse.move(640, 60)
+  // 止めてから2.5秒たつと、歩く向きを向く。照準と逆へ歩き、向きが照準とずれた状態から振らせる。
+  await page.evaluate(() => {
+    window.app.controls.mouse.at -= 2500
+  })
   await walk(page, 'KeyS')
-  await page.waitForTimeout(2700)
   await page.keyboard.press('KeyV')
   await page.waitForFunction(() => window.app.play!.game.state.hero.act?.name === 'heavy')
   const off = await page.evaluate(() => {
@@ -88,11 +91,8 @@ test('題名からクラスを選んで始め、歩いて攻撃できる', async
   await start(page, 'headsman')
   expect((await hero(page)).cls).toBe('headsman')
   expect(await walk(page, 'KeyD')).toBeGreaterThan(0.6)
-  await page.mouse.move(800, 300)
-  await page.mouse.down()
-  await page.waitForTimeout(40)
-  await page.mouse.up()
-  await expect.poll(async () => (await hero(page)).act).toBeTruthy()
+  await page.mouse.click(800, 300)
+  await page.waitForFunction(() => window.app.play!.game.state.hero.act)
   // 世界が映っている。真っ黒でも単色でもない。
   expect(await colours(page)).toBeGreaterThan(20)
   expect(bad).toEqual([])

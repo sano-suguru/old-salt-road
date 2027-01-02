@@ -1,5 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
-import { halted, hero, playing, pressIn, screen, start, startUI, walk, watch } from './play.ts'
+import {
+  halted,
+  hero,
+  pass,
+  playing,
+  pressIn,
+  screen,
+  start,
+  startUI,
+  walk,
+  watch,
+} from './play.ts'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -83,7 +94,7 @@ for (const [name, how] of [
   test(`${name}と止まり、押したままのキーで勝手に歩かない`, async ({ page }) => {
     await startUI(page)
     await page.keyboard.down('KeyD')
-    await page.waitForTimeout(300)
+    await pass(page, 9)
     await page.evaluate((away) => {
       if (away === 'blur') dispatchEvent(new Event('blur'))
       else {
@@ -97,7 +108,7 @@ for (const [name, how] of [
     await pressIn(page, '続ける')
     await playing(page)
     const old = await hero(page)
-    await page.waitForTimeout(700)
+    await pass(page, 21)
     const now = await hero(page)
     expect(Math.hypot(now.x - old.x, now.y - old.y)).toBeLessThan(0.2)
   })
