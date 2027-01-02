@@ -76,6 +76,24 @@ float value(vec3 p){
  float i=floor(p.z),f=p.z-i;f=f*f*(3.-2.*f);
  return mix(value(p.xy+i*17.3),value(p.xy+(i+1.)*17.3),f);
 }
+// 水際の地面の濡れ具合。水面に近い高さほど濡れ、境は入り組む。
+// 水位は岸のすぐ先で途切れるので、1 m 先の点まで見て、水からの近さを升の間でつなぐ。
+float damp(vec2 p,float z){
+ ivec2 n=ivec2(floor(p));
+ vec2 f=p-vec2(n);
+ float level=-99.;
+ vec4 by=vec4(0.);
+ for(int j=-1;j<3;j++)for(int i=-1;i<3;i++){
+  float l=texelFetch(base,(n+ivec2(i,j))&${ringMetres - 1},0).g;
+  if(l<-90.)continue;
+  level=max(level,l);
+  bvec4 side=bvec4(i<2&&j<2,i>-1&&j<2,i<2&&j>-1,i>-1&&j>-1);
+  by=max(by,vec4(side));
+ }
+ if(level<-90.)return 0.;
+ float near=mix(mix(by.x,by.y,f.x),mix(by.z,by.w,f.x),f.y);
+ return near*smoothstep(.3,.02,z-level+.16*(value(p*2.3)-.5)+.07*(value(p*9.)-.5));
+}
 // 岩壁の面。u は壁に沿う向き。曲がった壁では向きが途中で切り替わるので、
 // 継ぎ目が目立つ肉と骨は、壁の中の位置 w から模様を作る。
 int wall(int kind,vec3 w,float u,out float push){
@@ -247,7 +265,7 @@ void main(){
   vec3 over=world+v*wet;
   float deep=max(0.,got?(over.z-hit.z):2.);
   vec3 murk=mix(vec3(.075,.105,.13),texelFetch(swatch,ivec2(${tone.moss}+3,row),0).rgb*.6,.35);
-  c.rgb=mix(c.rgb*.62,murk,clamp(1.-exp(-deep*3.4),.12,.97));
+  c.rgb=mix(c.rgb*.72,murk,clamp(1.-exp(-deep*deep*9.),.04,.97));
   deepen(over);
   surface=vec4(c.rgb,1.);
   // 向きの代わりに深さを渡し、波を岸に寄せるのに使う。
@@ -259,6 +277,10 @@ void main(){
   surface=vec4(c.rgb,0.);
   facing=vec4(.5,.5,1.,ink>=${special.ember}&&ink<=${special.spark}?.35:.25);
   return;
+ }
+ if(kind==0&&!cut){
+  float soak=floor(damp(p,hit.z)*3.+.5)/3.;
+  c.rgb=mix(c.rgb,c.rgb*mix(vec3(.5),c.rgb/max(dot(c.rgb,vec3(.35,.5,.15)),.01)*.55,.5),soak);
  }
 // 草の葉だけが、伸びた分だけしなる。
  int band=ink/${steps}*${steps}+1;
