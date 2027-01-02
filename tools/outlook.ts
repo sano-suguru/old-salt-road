@@ -999,8 +999,9 @@ const vivid = ([r, g, b]: Rgb, k: number): Rgb => {
 const shine = [0, 0.5, 0.78, 1.12]
 const out = path.resolve(import.meta.dirname, '../public/packs')
 fs.mkdirSync(out, { recursive: true })
-// 層ごとに決まった数の色へ寄せる。
-function settle(page: Float32Array, n: number, much: number) {
+// 層ごとに決まった数の色へ寄せる。tint は、明るさに加えて色味の差を見る重さ。
+// 0 だと、花のように狭くて明るさが周りに近い色は、絵が少し変わるだけで消えることがある。
+function settle(page: Float32Array, n: number, much: number, tint = 0) {
   const seenAt: number[] = []
   for (let i = 0; i < page.length; i += 4) if (page[i + 3]) seenAt.push(i)
   const lum = (i: number) => page[i]! * 0.3 + page[i + 1]! * 0.55 + page[i + 2]! * 0.15
@@ -1020,10 +1021,10 @@ function settle(page: Float32Array, n: number, much: number) {
     let best = 0,
       least = Infinity
     for (const [j, p] of pal.entries()) {
-      const e =
-        (p[0]! - page[i]! - off) ** 2 +
-        (p[1]! - page[i + 1]! - off) ** 2 +
-        (p[2]! - page[i + 2]! - off) ** 2
+      const r = p[0]! - page[i]!,
+        g = p[1]! - page[i + 1]!,
+        b = p[2]! - page[i + 2]!,
+        e = (r - off) ** 2 + (g - off) ** 2 + (b - off) ** 2 + tint * ((r - g) ** 2 + (g - b) ** 2)
       if (e < least) {
         least = e
         best = j
@@ -1293,7 +1294,9 @@ for (const sky of skies) {
       put(d < view.cuts[0] ? 3 : d < view.cuts[1] ? 2 : 1, at, c)
     }
 
-  layers.forEach((page, n) => settle(page, sky.few[n]!, n ? 0 : 4))
+  layers.forEach((page, n) =>
+    settle(page, sky.few[n]!, n ? 0 : 4, name === 'flower' && n === 3 ? 1 : 0),
+  )
   // 炉に火のある家の、こちらを向いた窓と、東の門の焚き火だけに灯りをともす。
   if (sky.name !== 'Day') {
     const warm: readonly Rgb[] = [
