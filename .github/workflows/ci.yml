@@ -90,13 +90,30 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with: *parts
       - run: pnpm art
-      - name: 動画の結合テストがあるときだけ FFmpeg を準備する
+      - id: video
+        name: 動画の結合テストがある組かを調べる
         run: |
           tests=$(pnpm exec playwright test --list --shard="$SHARD")
           if [[ "$tests" == *director.e2e.ts* ]]; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
+            echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
           fi
+      # 配信元が遅い日は、取り寄せるだけで10分近くかかる。足りない物は実行環境ごとに違うので、その番号で分けて残す。
+      - id: debs
+        if: steps.video.outputs.image
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/debs
+          key: ffmpeg-${{ steps.video.outputs.image }}
+      - name: FFmpeg を取り寄せる
+        if: steps.video.outputs.image && steps.debs.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends --download-only ffmpeg
+          mkdir -p ~/debs
+          cp /var/cache/apt/archives/*.deb ~/debs/
+      - name: FFmpeg を入れる
+        if: steps.video.outputs.image
+        run: sudo apt-get install -y --no-install-recommends ~/debs/*.deb
       - name: ブラウザを準備する
         timeout-minutes: 8
         # 必要なライブラリは実行環境に入っている。--with-deps は使わない書体を遅い配信元から取り、時間切れになる。
