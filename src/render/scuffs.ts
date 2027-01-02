@@ -115,6 +115,8 @@ export const flowFrame = (which: number): Frame => ({
 })
 // その上を走る、細く光る筋。絵の右が流れる向き。
 export const threadFrame: Frame = { ...flowFrame(0), y: 224, h: 16, oy: -8 }
+// 戸の幅いっぱいに擦れた敷居。出入りで付いた縦の傷は奥と手前に薄れていく。
+export const sillFrame: Frame = { x: 288, y: 192, w: 24, h: 40, ox: -12, oy: -20 }
 function cracks(thick: number, set: (x: number, y: number) => void) {
   const dig = (x: number, y: number, a: number, long: number, wide: number, seed: number) => {
     let way = a
@@ -142,6 +144,14 @@ function cracks(thick: number, set: (x: number, y: number) => void) {
     }
 }
 export function scuffs(set: (x: number, y: number, c: number, a?: number) => void) {
+  for (let x = 0; x < sillFrame.w; x++)
+    for (let y = 0; y < sillFrame.h; y++) {
+      const u = Math.abs(x + 0.5 + sillFrame.ox),
+        v = Math.abs(y + 0.5 + sillFrame.oy),
+        wear = grain(x * 1.7, y * 0.17, 76)
+      const a = v < 3 ? 0.55 + wear * 0.45 : 1 - (u / 10) ** 2 - v / 20 + (wear - 0.5) * 0.8
+      if (a > 0) set(sillFrame.x + x, sillFrame.y + y, 0xffffff, Math.round(Math.min(1, a) * 255))
+    }
   for (const foot of feet) {
     const at = footFrame(foot),
       lines = shapes[foot],

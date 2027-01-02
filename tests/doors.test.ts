@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest'
 import { stackOf } from '../src/sim/bag.ts'
-import { batter, board, doorState, inDoorway, touchDoor } from '../src/sim/doors.ts'
+import {
+  batter,
+  board,
+  doorState,
+  inDoorway,
+  middle,
+  setDoor,
+  swing,
+  touchDoor,
+} from '../src/sim/doors.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { part as spread, pound } from '../src/sim/foes/move.ts'
 import { jolt } from '../src/sim/foes/doorstep.ts'
@@ -9,7 +18,8 @@ import { offers } from '../src/sim/offers.ts'
 import type { Input } from '../src/sim/input.ts'
 import { Effects } from '../src/view/effects.ts'
 import { describe as caption } from '../src/sound/captions.ts'
-import { objects } from '../src/view/objects.ts'
+import { glintAt, objects } from '../src/view/objects.ts'
+import { Scuffs } from '../src/render/scuffs.ts'
 import type { Thing } from '../src/render/stage.ts'
 import { arena, mid, put, run, wall } from './sim-arena.ts'
 
@@ -22,6 +32,42 @@ const shut = (far = 0.9) => {
   run(g, 1)
   return { g, d: g.site.doors[0]! }
 }
+test('戸がどちらを向いても、取っ手の光は戸板を追い、敷居は通れる間だけ戸口に残る', () => {
+  for (const turn of [0, 0.75, Math.PI / 2, Math.PI]) {
+    const g = arena({
+      lay(s) {
+        s.door('sill', mid.x + 0.85, mid.y, turn)
+        s.door('window', mid.x - 0.85, mid.y, turn, { kind: 'window', part: 'shutter', open: true })
+      },
+    })
+    const d = g.site.doors[0]!,
+      m = middle(d)
+    const chosen = offers(g).find((o) => o.act === 'door' && o.target === d.id)!
+    const out: Thing[] = [],
+      scuffs = new Scuffs()
+    for (const open of [true, false]) {
+      setDoor(g, d, open)
+      for (let i = 0; i < 21; i++) {
+        swing(g)
+        scuffs.clear()
+        objects(g, out, () => true, 0, 0, undefined, scuffs)
+        const leaf = out.find((t) => t.part === d.part)!,
+          glint = glintAt(g, chosen)!
+        expect(glint.x).toBeCloseTo(leaf.x + Math.cos(leaf.turn) * 0.86)
+        expect(glint.y).toBeCloseTo(leaf.y + Math.sin(leaf.turn) * 0.86)
+        expect(scuffs.count).toBe(g.space.free(m.layer, m.x, m.y, m.z, 0.27) ? 1 : 0)
+        if (scuffs.count)
+          expect(scuffs.data.slice(0, 4)).toEqual(new Float32Array([m.x, m.y, m.z, d.turn]))
+      }
+    }
+    batter(g, d, 1000)
+    expect(glintAt(g, chosen)).toBeUndefined()
+    board(g, d)
+    scuffs.clear()
+    objects(g, out, () => true, 0, 0, undefined, scuffs)
+    expect(scuffs.count).toBe(0)
+  }
+})
 const says = (news: { kind: string }[]) =>
   news.flatMap((n) => (n.kind === 'say' && 'text' in n ? [String(n.text)] : []))
 // 押しては離す。

@@ -322,11 +322,11 @@ export const furniture: Parts = {
     2.17,
     (x, y, z) => {
       tool.herbRack(x, y, z)
-      fit.lamp(x + 0.68, y - 0.21, z - 1.45)
+      fit.lamp(x - 0.68, y - 0.21, z - 1.45)
     },
     {
       ...one(1.7, 0.4, 1.6, { look: false, open: true }),
-      glows: [{ x: -0.68, y: 0.21, z: 1.58, kind: 'fire', power: 0.72, reach: 4, flame: 0 }],
+      glows: [{ x: 0.68, y: 0.21, z: 1.58, kind: 'fire', power: 0.72, reach: 4, flame: 0 }],
     },
   ),
   herbShelf: thing(1.42, 0.67, 1.75, tool.herbShelf, one(1.1, 0.36, 1.7)),

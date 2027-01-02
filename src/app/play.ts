@@ -10,6 +10,7 @@ import { apply, step } from '../sim/step.ts'
 import { canBuild, plans } from '../sim/works.ts'
 import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
+import { glintAt } from '../view/objects.ts'
 import type { Look, Scene } from '../view/scene.ts'
 import type { Aim, Controls } from './controls.ts'
 import { denied, keyOf, Order } from './order.ts'
@@ -277,7 +278,9 @@ export class Play {
       }
       why = canBuild(game, kind, x, y)
     } else scene.ghost = undefined
-    const shot = scene.frame(game, k, now, dt, look)
+    const selected = this.paused || hidden || hero.task ? undefined : this.list[this.pick]
+    const glint = selected && glintAt(game, selected)
+    const shot = scene.frame(game, k, now, dt, look, glint)
     scene.stage.draw(hidden ? { ...shot, hidden } : shot)
     this.sound.frame(scene.hearing(game, this.paused), [...this.cues, ...scene.extra.splice(0)], dt)
     this.cues = []
@@ -312,6 +315,8 @@ export class Play {
       const hung = f.kind === 'lodger' && !!f.aloft
       return body({ ...f, z: f.z + (hung ? 1.7 : 0) }, hung ? f.aloft! - 1.7 : foeOf(f.kind).tall)
     })
+    // 戸の取っ手や、選んだ火の芯に操作の文字を重ねない。
+    if (glint) nearby.push(body({ ...glint, z: glint.z - 0.2 }, 0.4))
     // 棚などを選んでいる時も、そばで作業する人の顔と手を隠さない。
     for (const offer of this.denied ? [...this.list, this.denied] : this.list)
       if (offer.act === 'talk' && scene.seen(`folk/${offer.target}`))
