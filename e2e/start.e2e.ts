@@ -123,6 +123,8 @@ test('姿を押すとその人が話し、指しただけでは変わらず、�
   await one('hunter').hover()
   await expect(one('knight')).toHaveClass(/on/)
   await one('hunter').click()
+  await expect(one('hunter')).toHaveAttribute('aria-pressed', 'true')
+  await expect(one('knight')).toHaveAttribute('aria-pressed', 'false')
   await expect(told).toContainText('領主の息子を射殺した')
   // 話している人をもう一度押しても、始まらない。
   await one('hunter').click()
@@ -131,6 +133,10 @@ test('姿を押すとその人が話し、指しただけでは変わらず、�
   await expect(told).toContainText('墓荒らし')
   await pressIn(page, '戻る')
   await expect(page.locator('[data-screen="title"]')).toBeVisible()
+  await pressIn(page, 'クレジット')
+  await expect(page.locator('.screen.about')).toContainText('Noto Serif JP')
+  await expect(page.locator('.screen.about')).toContainText('Shippori Mincho')
+  await pressIn(page, '閉じる')
   expect(bad).toEqual([])
 })
 test('手ぶらで降ろされ、足元へ投げられた武器を拾って始める', async ({ page }) => {

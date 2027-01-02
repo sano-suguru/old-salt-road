@@ -3,9 +3,11 @@ export const credits: readonly (readonly [string, readonly string[]])[] = [
   [
     '書体',
     [
-      '本文　DotGothic16（The DotGothic16 Project Authors）',
+      '本文　Noto Serif JP（Google Inc.）',
+      '見出し　Shippori Mincho（The Shippori Mincho Project Authors）',
+      '補助書体　DotGothic16（The DotGothic16 Project Authors）',
       '題名　Zen Antique（The Zen Antique Project Authors）',
-      'どちらも SIL Open Font License 1.1',
+      '書体の利用条件　SIL Open Font License 1.1',
     ],
   ],
   [
