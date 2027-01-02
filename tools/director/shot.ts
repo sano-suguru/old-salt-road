@@ -101,7 +101,8 @@ async function run() {
         continue
       }
       if (!browser) {
-        prepareArt(source)
+        // oxlint-disable-next-line no-await-in-loop -- 最初の撮影の直前に1回だけ準備する。
+        await prepareArt(source)
         // oxlint-disable-next-line no-await-in-loop -- 未撮影の場面がある時だけ開く。
         browser = await open(software)
       }

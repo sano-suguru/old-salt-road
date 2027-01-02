@@ -73,7 +73,7 @@ function prepared() {
   return game.state
 }
 const initial = prepared()
-prepareArt()
+await prepareArt()
 const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '')
 const out = resolve('coverage/playtest', values.name ?? `${stamp}-${type}`),
   log = join(out, 'log.md')
