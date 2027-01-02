@@ -199,7 +199,7 @@ export function foeSubject(
       answer !== undefined && g.tick - answer < rate && f.dead === undefined && !f.act && !left
   if (answering) {
     const t = (g.tick - answer - 1 + k) / rate
-    s.beat = Math.max(s.beat, clamp(t * 6) * clamp((0.95 - t) * 2))
+    s.beat = Math.max(s.beat ?? 0, clamp(t * 6) * clamp((0.95 - t) * 2))
   }
   if (f.kind === 'deserter') bandLook(s, f, form)
   else if (who) form['risen'] = 1
