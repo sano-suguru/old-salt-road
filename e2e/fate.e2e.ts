@@ -59,6 +59,9 @@ test('最後の選択は、マウスがどこにあっても、印と説明と�
   const same = async (name: string, text: string) => {
     await expect(list.locator('button:focus')).toHaveText(name)
     await expect(then).toContainText(text)
+    await expect(list.locator('button:focus')).toHaveAccessibleDescription(
+      (await then.textContent())!,
+    )
     const marked = await list
       .locator('nav button')
       .evaluateAll((all) =>
@@ -77,6 +80,27 @@ test('最後の選択は、マウスがどこにあっても、印と説明と�
   await same('4本の楔を、すべて抜く', '眠っていたものが起きる。')
   await page.keyboard.press('ArrowDown')
   await same('両手を当てて、ここに残る', '当て続けている間だけ')
+  // 保存を待つ間に選び直しても、前の操作で結末が決まらない。
+  const submissions = await page.evaluate(async () => {
+    const { app } = window,
+      save = app.save.bind(app)
+    const choices = app.screens.top!.root.querySelectorAll('button')
+    let count = 0
+    app.save = () => {
+      count++
+      return Promise.resolve(true)
+    }
+    choices[2]!.click()
+    choices[0]!.click()
+    choices[3]!.click()
+    await Promise.resolve()
+    app.save = save
+    return count
+  })
+  expect(submissions).toBe(1)
+  await frames(page)
+  expect(await page.evaluate(() => window.app.play!.game.state.ending)).toBeUndefined()
+  await expect(list).toHaveCount(0)
   expect(bad).toEqual([])
 })
 test('倒れると、同じ人が土地の入口で起き上がり、袋を取り戻せる', async ({ page }) => {
@@ -90,6 +114,7 @@ test('倒れると、同じ人が土地の入口で起き上がり、袋を取�
   })
   // 暗い画面には、何に倒されたかだけを出す。
   await expect(page.locator('.veil p')).toHaveText(/倒れた/, { timeout: 60000 })
+  await expect(page.locator('.veil p')).toBeInViewport({ ratio: 1 })
   await playing(page)
   await expect(page.locator('.veil p')).toHaveCount(0)
   await page.waitForFunction(() => !window.app.play!.game.state.hero.act, undefined, {
@@ -215,6 +240,8 @@ test('心臓を止めた後は同じ世界を歩け、選ぶ前のセーブか�
   await startUI(page)
   await choose(page, '4本の楔を、心臓まで打ち込む')
   await expect.poll(() => heard, { timeout: 30000 }).toContain('endStop')
+  await expect(screen(page, 'ending').locator('.verse')).toBeInViewport({ ratio: 1 })
+  await expect(screen(page, 'ending').getByRole('button').last()).toBeInViewport({ ratio: 1 })
   await pressIn(page, '静かになった島を歩く')
   await playing(page)
   // 歩き始めたら、その場所の音に戻る。
@@ -265,6 +292,14 @@ test('神が目を覚ました後の世界は、続きから歩けない。選�
   await startUI(page)
   await choose(page, '4本の楔を、すべて抜く')
   await expect.poll(() => heard, { timeout: 30000 }).toContain('endWake')
+  // 最後に出る二文が一行に収まらなくても、先の文の途中で切らない。
+  const verse = screen(page, 'ending').locator('.verse')
+  await expect(verse.locator('span')).toHaveCount(2)
+  const lines = await verse
+    .locator('span')
+    .evaluateAll((parts) => parts.map((e) => e.getBoundingClientRect().top))
+  expect(lines[1]).toBeGreaterThan(lines[0]!)
+  await expect(verse).toBeInViewport({ ratio: 1 })
   await pressIn(page, 'タイトルへ戻る')
   await expect(page.getByRole('button', { name: 'セーブデータ' })).toBeVisible({ timeout: 20000 })
   const go = page.getByRole('button', { name: /^続きから/ }).first()

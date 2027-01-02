@@ -1,0 +1,202 @@
+/* 倒れた後は死因と、そこまでに成し遂げたことだけを残す。 */
+.veil:has(p),
+.screen:is(.choose, .ending) {
+  --u: min(0.139vh, 0.092vw);
+  --type: max(14px, 18 * var(--u) + 4 * max(0px, var(--px) - var(--u)));
+  font:
+    500 var(--type)/1.65 Logbook,
+    'Text',
+    serif;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 0.55em #090609;
+  -webkit-font-smoothing: antialiased;
+}
+.veil:has(p) {
+  padding-inline: 7vw;
+  gap: 1.35em;
+  background: radial-gradient(ellipse 40vw 52vh at 50% 55%, #2a0a0d 0%, #120609 33%, #060407 83%);
+}
+.veil p {
+  position: relative;
+  color: #f6dfbb;
+  letter-spacing: 0.15em;
+  text-indent: 0.15em;
+  font-size: 1.46em;
+  text-wrap: balance;
+  animation: told 1.3s both;
+}
+.veil p:first-child::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.83em);
+  width: 1em;
+  height: 2.58em;
+  transform: translateX(-50%);
+  background: url('./drop.svg') center/contain no-repeat;
+}
+.veil p + p {
+  font-size: 1em;
+  letter-spacing: 0.09em;
+  color: #d5b596;
+  animation-delay: 0.4s;
+}
+@keyframes told {
+  from {
+    opacity: 0;
+  }
+}
+.screens .screen.choose {
+  place-items: end start;
+  padding: 0 6vw 6vh;
+  background: linear-gradient(transparent 39%, #060509bf 65%, #060509f7);
+}
+.fate .then {
+  color: #fff1d7;
+  margin-bottom: 0.88em;
+  font-size: 1.35em;
+  line-height: 1.62;
+  letter-spacing: 0.06em;
+  text-wrap: balance;
+  animation: tell 0.28s both;
+}
+.fate nav {
+  display: grid;
+  justify-items: start;
+  gap: 0.14em;
+}
+.screens .screen:is(.choose, .ending) nav button {
+  padding: 0.21em 0.6em 0.21em 1.65em;
+  letter-spacing: 0.075em;
+  color: #e4d5bf;
+  text-shadow: inherit;
+  box-shadow: none;
+  background: none;
+}
+.screens .screen.choose button:focus,
+.screens[data-by='keys'] .screen.ending button:focus,
+.screens[data-by='mouse'] .screen.ending button:hover {
+  color: #ffdf9e;
+  text-shadow: 0 0 0.54em #f28136a6;
+  background: url('../pause/wedge.svg') left center / 1.08em 0.54em no-repeat;
+}
+.fate nav button:last-child {
+  margin-top: 0.55em;
+}
+/* 絵を読み進めても、最後の選択肢が字幕を押し上げないように場所を取っておく。 */
+.sight {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  animation:
+    dawn 3s both,
+    sink 22s cubic-bezier(0.4, 0, 0.3, 1) both;
+}
+.sight.wake {
+  animation-name: dawn, rise;
+}
+@keyframes dawn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sink {
+  from {
+    object-position: 50% 0;
+  }
+  to {
+    object-position: 50% 100%;
+  }
+}
+@keyframes rise {
+  from {
+    object-position: 50% 100%;
+  }
+  to {
+    object-position: 50% 14%;
+  }
+}
+.screens .screen.ending {
+  place-items: stretch;
+  padding: 0;
+  background: none;
+}
+div.ending {
+  display: grid;
+  grid-template-rows: 1fr 2.07em;
+  align-items: end;
+  gap: max(1.12em, 2.8vh);
+  padding: 0 6vw 4.7vh;
+  background: linear-gradient(transparent 49%, #06050966 69%, #060509cf 84%, #070409f5);
+}
+.verse {
+  max-width: min(82vw, 36em);
+  font-size: 1.41em;
+  line-height: 1.65;
+  color: #fff0d7;
+  letter-spacing: 0.045em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.verse span {
+  display: inline-block;
+  max-width: 100%;
+  line-break: strict;
+  animation: tell 0.72s both;
+}
+.ending nav {
+  display: flex;
+  align-items: center;
+  gap: 2.2em;
+  flex-wrap: wrap;
+  min-height: 2.07em;
+  animation: tell 0.64s 0.26s both;
+}
+.ending nav[hidden] {
+  display: none;
+}
+@media (max-height: 505px), (max-width: 810px) {
+  .screens .screen:is(.choose, .ending) {
+    --type: clamp(13px, 18 * var(--u) + 4 * max(0px, var(--px) - var(--u)), 2.22vw);
+  }
+  .screens .screen.choose {
+    padding-bottom: 3.3vh;
+    background: linear-gradient(transparent 27%, #060509d9 63%, #060509f7);
+  }
+  .fate .then,
+  .verse {
+    font-size: 1.22em;
+  }
+  .fate .then {
+    margin-bottom: 0.42em;
+  }
+  .fate nav {
+    gap: 0;
+  }
+  .fate nav button:last-child {
+    margin-top: 0.17em;
+  }
+  .ending nav {
+    gap: 0.45em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fate .then,
+  .veil p,
+  .verse span,
+  .ending nav,
+  .sight {
+    animation: none;
+  }
+  .sight {
+    object-position: 50% 100%;
+  }
+  .sight.wake {
+    object-position: 50% 14%;
+  }
+}

@@ -31,6 +31,7 @@ export function pausePanel(region: string, lines: readonly string[], choices: re
 // 心臓の前の選択。心臓を見せたまま、下の字幕に、選んでいる物の結果を出す。
 export function fatePanel(choices: readonly (Choice & { after: string })[]) {
   const then = el('p', 'then', choices[0]!.after)
+  then.setAttribute('role', 'status')
   let on: HTMLElement | undefined
   const nav = el(
     'nav',
@@ -45,6 +46,7 @@ export function fatePanel(choices: readonly (Choice & { after: string })[]) {
             a.play()
           })
         }
+      b.setAttribute('aria-description', c.after)
       b.addEventListener('focus', () => {
         on = b
         tell()
@@ -74,6 +76,7 @@ export function endingPanel(e: Ending, lines: readonly string[], choices: readon
     root = el('div', 'ending', sight, verse, nav)
   sight.src = `${import.meta.env.BASE_URL}packs/${finales[e]}.png`
   sight.alt = ''
+  verse.setAttribute('role', 'status')
   nav.hidden = true
   let at = -1,
     wait = 0,
@@ -83,7 +86,8 @@ export function endingPanel(e: Ending, lines: readonly string[], choices: readon
     clearTimeout(wait)
     if (done()) return
     const text = lines[++at]!
-    verse.replaceChildren(el('span', '', text))
+    // 二文が一行に収まらない時は、まず句点で分ける。
+    verse.replaceChildren(...text.split(/(?<=。)/).map((part) => el('span', '', part)))
     if (done()) {
       nav.hidden = false
       shown = performance.now()
@@ -97,7 +101,7 @@ export function endingPanel(e: Ending, lines: readonly string[], choices: readon
     key: (k: KeyboardEvent) => {
       if (!['Enter', 'Space', 'KeyE'].includes(k.code)) return false
       // 文を送っていた手の続きで、最後の選択まで決めさせない。
-      if (done()) return performance.now() - shown < 900
+      if (done()) return k.repeat || performance.now() - shown < 900
       if (!k.repeat) next()
       return true
     },
