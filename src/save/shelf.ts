@@ -17,6 +17,7 @@ type Row = { key: string; text: string; sum: string; brief: Brief }
 export type Slot = { id: number; now?: Brief; mark?: Brief; why?: string }
 export const slots = 3
 const store = 'saves'
+const slotLock = (slot: number) => `herzgrab/${slot}`
 const sum = (s: string) => {
   let a = 0x811c9dc5
   for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 0x01000193)
@@ -68,7 +69,7 @@ export class Shelf {
       return true
     }
     return new Promise((ok) => {
-      void navigator.locks.request(`herzgrab/${slot}`, { ifAvailable: true }, (l) => {
+      void navigator.locks.request(slotLock(slot), { ifAvailable: true }, (l) => {
         if (!l) {
           ok(false)
           return undefined
@@ -140,6 +141,22 @@ export class Shelf {
   async copy(slot: number, from: Kind, to: Kind) {
     const { state } = await this.read(slot, from)
     await this.write(slot, to, state)
+  }
+  // 確認やファイル選択の間に、別のタブで始めた旅を消さない。
+  async changed(slot: Slot) {
+    const current = (await this.list()).find((s) => s.id === slot.id)
+    return current?.now?.saved !== slot.now?.saved || current?.mark?.saved !== slot.mark?.saved
+  }
+  async edit(slot: Slot, change: () => Promise<void>): Promise<'busy' | 'changed' | 'done'> {
+    const apply = async () => {
+      if (await this.changed(slot)) return 'changed' as const
+      await change()
+      return 'done' as const
+    }
+    if (!navigator.locks) return apply()
+    return navigator.locks.request(slotLock(slot.id), { ifAvailable: true }, (lock) =>
+      lock ? apply() : ('busy' as const),
+    )
   }
   async remove(slot: number) {
     const db = await this.open(),

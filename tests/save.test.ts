@@ -34,6 +34,21 @@ const spoil = (key: string) => {
 }
 
 describe('世界の保存', () => {
+  it('ファイルを選ぶ間や削除を確かめる間にほかで保存した旅は残る', async () => {
+    const slot = (await shelf.list())[0]!
+    const { state } = played()
+    await shelf.write(slot.id, 'now', state)
+    expect(
+      await shelf.edit(slot, () => shelf.write(slot.id, 'now', played({ cls: 'hunter' }).state)),
+    ).toBe('changed')
+    const marked = (await shelf.list())[0]!
+    await shelf.write(slot.id, 'mark', state)
+    expect(await shelf.edit(marked, () => shelf.remove(slot.id))).toBe('changed')
+    expect((await shelf.read(slot.id, 'now')).state).toEqual(state)
+    const current = (await shelf.list())[0]!
+    expect(await shelf.edit(current, () => shelf.remove(slot.id))).toBe('done')
+    expect((await shelf.list())[0]?.now).toBeUndefined()
+  })
   it('着いてすぐに保存しても、居る土地の名を見せられる', async () => {
     const g = new Game(newState(1, 'knight', { layer: 0, x: 0, y: 0, z: 0, turn: 0 }), plain())
     begin(g, true)

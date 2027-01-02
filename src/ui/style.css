@@ -5,6 +5,7 @@
 @import './journey/chart.css';
 @import './journey/hud.css';
 @import './journey/final.css';
+@import './journey/notice.css';
 @import './menus/entry.css';
 @import './inventory/style.css';
 
@@ -128,7 +129,12 @@ canvas.world {
   pointer-events: none;
   text-align: center;
   image-rendering: pixelated;
-  font-family: 'Text', sans-serif;
+  font:
+    500 max(14px, 9.5 * var(--unit) + 4 * max(0px, var(--px) - var(--unit) * 0.5)) / 1.55 Logbook,
+    'Text',
+    serif;
+  color: #e3ceb0;
+  -webkit-font-smoothing: antialiased;
 }
 .loading .spike,
 .loading .spike::after,
@@ -188,9 +194,9 @@ canvas.world {
   bottom: 18%;
   left: 0;
   right: 0;
-  letter-spacing: 0.1em;
-  font-size: max(16 * var(--px), 16 * var(--dot, var(--unit)));
-  line-height: 1.2;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  text-shadow: 0 1px 2px #030104;
 }
 .loading:has(span:empty) .spike {
   display: none;
@@ -210,13 +216,19 @@ canvas.world {
   bottom: 12%;
   transform: translateX(-50%);
   width: min(60vw, calc(180 * var(--unit)));
-  height: max(2px, calc(2 * var(--unit)));
-  background: #352322;
+  height: max(2px, calc(1.35 * var(--unit)));
+  background: linear-gradient(90deg, #241512, #49332c, #241512);
 }
 .meter i {
   display: block;
   height: 100%;
-  background: var(--blood);
+  background: linear-gradient(90deg, #782216, #bf4124 62%, #ef8942 95%, #ffe0a2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading.island::after,
+  .loading :is(span, .meter) {
+    transition: none;
+  }
 }
 
 /* ボタン */
@@ -506,10 +518,4 @@ button.off .icon {
 }
 .letter button {
   align-self: center;
-}
-
-.refuse {
-  margin: 30vh auto;
-  max-width: 34em;
-  text-align: center;
 }

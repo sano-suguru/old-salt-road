@@ -1,0 +1,119 @@
+/* 短い確認。選択肢より先に、何が起きるかを読めるようにする。 */
+.screens .screen:is(.ask, .tell),
+#app .refuse {
+  --u: min(0.139vh, 0.091vw);
+  --type: max(14px, 18 * var(--u) + 5 * max(0px, var(--px) - var(--u)));
+  font:
+    500 var(--type)/1.8 Logbook,
+    'Text',
+    serif;
+  color: #e5d8c1;
+  -webkit-font-smoothing: antialiased;
+  text-shadow:
+    0 1px 2px #030106,
+    0 0 0.55em #070409;
+  background:
+    radial-gradient(ellipse 43vw 52vh at 50% 50%, #070509fa 15%, #09050ac9 49%, transparent),
+    #070408a3;
+}
+.screens .panel.notice,
+#app .refuse {
+  gap: 1.06em;
+  width: min(87vw, 34em);
+  text-align: center;
+  align-items: center;
+  padding: 0.6em;
+  box-shadow: none;
+  background: none;
+  border: none;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #926740 transparent;
+}
+.screens .notice h2,
+#app .refuse h2 {
+  color: #f6e4c5;
+  font-size: 1.68em;
+  line-height: 1.42;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  text-wrap: balance;
+}
+.screens .notice h2::before,
+#app .refuse h2::before {
+  display: block;
+  content: '';
+  width: 7em;
+  height: 1.04em;
+  margin: 0 auto 0.64em;
+  background: url('./thorn.svg') center / contain no-repeat;
+}
+.notice p,
+#app .refuse p {
+  white-space: pre-line;
+  text-wrap: balance;
+  letter-spacing: 0.04em;
+  max-width: 25em;
+  color: #dfcfba;
+  overflow-wrap: anywhere;
+}
+.screens .notice nav {
+  display: grid;
+  margin-top: 0.53em;
+  justify-items: center;
+  gap: 0.24em;
+}
+.screens .notice button {
+  background: none;
+  color: #ebd7bc;
+  padding: 0.2em 1.8em;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  text-align: center;
+  box-shadow: none;
+  text-shadow: inherit;
+}
+.screens .ask .notice button:last-child {
+  color: #ecae8e;
+}
+.screens[data-by='keys'] .notice button:focus,
+.screens[data-by='mouse'] .notice button:hover {
+  color: #ffda92;
+  background: none;
+}
+.screens[data-by='keys'] .notice button:focus::before,
+.screens[data-by='mouse'] .notice button:hover::before {
+  content: '';
+  position: absolute;
+  left: 0.1em;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.12em;
+  height: 0.48em;
+  background: url('../pause/wedge.svg') center/contain no-repeat;
+}
+#app .refuse {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-height: 90vh;
+  display: flex;
+  justify-content: safe center;
+  flex-direction: column;
+}
+@media (max-width: 800px), (max-height: 540px) {
+  .screens .screen:is(.ask, .tell),
+  #app .refuse {
+    --type: clamp(14px, 18 * var(--u) + 5 * max(0px, var(--px) - var(--u)), 2.5vw);
+  }
+  .screens .panel.notice {
+    gap: 0.66em;
+  }
+  .screens .notice h2,
+  #app .refuse h2 {
+    font-size: 1.5em;
+  }
+  .screens .notice nav {
+    gap: 0.1em;
+  }
+}

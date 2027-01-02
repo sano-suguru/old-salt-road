@@ -10,6 +10,25 @@ test('本編が届く前から楔と読み込み中の文字を出す', async ({
   await expect(loading).toHaveText('読み込み中')
   await expect(loading.locator('.spike')).toBeVisible()
   await expect(loading.locator('.meter')).toBeHidden()
+  await expect(loading.locator('span')).toBeInViewport({ ratio: 1 })
+})
+test('WebGL 2 を使えない端末では、遊ぶための設定を読める', async ({ page }) => {
+  await page.addInitScript(() => {
+    const proto = HTMLCanvasElement.prototype
+    // oxlint-disable-next-line unbound-method -- 元の getContext を apply で呼び出す。
+    proto.getContext = new Proxy(proto.getContext, {
+      apply(get, canvas: HTMLCanvasElement, args) {
+        return args[0] === 'webgl2' ? null : Reflect.apply(get, canvas, args)
+      },
+    })
+  })
+  await page.setViewportSize({ width: 640, height: 360 })
+  await page.goto('/')
+  const message = page.getByRole('alert')
+  await expect(message).toContainText('WebGL 2')
+  await expect(message).toContainText('グラフィック アクセラレーション')
+  await expect(message.locator('p')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.loading')).toHaveCount(0)
 })
 
 // 短い表示も取りこぼさないよう、操作の前から画面の変化を記録する。
@@ -143,6 +162,10 @@ test('題名は背景の絵と同時に出し、待つ間は進み具合を示�
   release!()
   // 途切れた時も、待たせたままにせず、やり直せるようにする。
   await expect(page.locator('[data-screen="tell"]')).toContainText('通信が途切れて')
+  const retry = page.getByRole('alertdialog', { name: '読み込めない' })
+  await expect(retry.getByRole('button', { name: 'もう一度読み込む' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(retry).toBeVisible()
   await pressIn(page, 'もう一度読み込む')
   await expect(menu).toBeVisible({ timeout: 60000 })
   await expect(loading).toBeHidden({ timeout: 60000 })
