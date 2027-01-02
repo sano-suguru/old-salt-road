@@ -248,7 +248,7 @@ export function reel(s: Subject, m: Puppet, pose: Pose) {
 // 見ている先へ顔を向ける。生きた人は滑らかに追い、首の回る範囲を超えたら前へ戻す。
 export function glance(s: Subject, m: Puppet, pose: Pose) {
   const goal = s.look ? wrap(Math.atan2(s.look.y - s.y, s.look.x - s.x) - m.angle) : 0
-  const want = Math.abs(goal) > 2 ? 0 : clamp(goal, -1.1, 1.1)
+  const want = Math.abs(goal) > 2 && s.act?.name !== 'drive' ? 0 : clamp(goal, -1.1, 1.1)
   m.look = approach(m.look, want, 7, m.dt)
   pose.neck = add(pose.neck, [0, 0, m.look * 0.75])
   pose.spine = add(pose.spine, [0, 0, m.look * 0.2])

@@ -129,6 +129,8 @@ jobs:
           path: |
             public/packs
             packs.stamp
+            node_modules/.cache/parts
+          include-hidden-files: true
           compression-level: 0
           retention-days: 1
           overwrite: true

@@ -40,20 +40,26 @@ export const stakeOrder = ['field', 'marsh', 'mine', 'fortress'] as const
 export const jolt = 7
 const light = (kind: Foe['kind']) => ['human', 'small'].includes(foeOf(kind).size)
 export const driven = (g: Game, id: string) => g.state.stakes.includes(id)
+export const driveTicks = (g: Game) => (has(g.state.hero, 'greatHammer') ? 62 : 84)
 export function stakeOffers(g: Game, p: Post, out: Offer[]) {
   const id = String(p.data?.['id'])
   // 戸口の外からは振るえない。
   if (driven(g, id) || g.site.room(g.state.hero) !== g.site.room(p)) return
   const n = g.flag(`stroke/${id}`),
+    resume = heaved(g, p.id) > 0,
+    action = resume ? '続きから楔を打つ' : n ? 'もう一度楔を打つ' : '大槌で楔を打つ',
+    first = !resume && !n && !g.state.stakes.length,
+    time = driveTicks(g),
+    hint = first ? `1回押して約${Math.round(time / rate)}秒待つ・` : '',
     need = textOf(p, 'if'),
     why = need && !g.space.on(need) ? (textOf(p, 'deny') ?? '近づけない') : undefined
   out.push({
     act: 'drive',
     target: p.id,
-    text: `大槌で楔を打つ（${!n && !g.state.stakes.length ? '1回押して待つ・' : ''}${blowsLeft(n)}）`,
+    text: `${action}（${hint}${blowsLeft(n)}）`,
     p,
     // 自分の大槌があれば、少し早い。
-    time: has(g.state.hero, 'greatHammer') ? 62 : 84,
+    time,
     rank: 6,
     main: true,
     ...(why ? { why } : {}),
@@ -69,6 +75,8 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   g.set(`stroke/${id}`, n)
   g.set(welling(id), g.tick)
   delete g.state.hero.heave
+  // 残り一瞬で打ち直した時も、反動を受けるまで槌は手の中にある。
+  g.set('maulUp')
   sink(g, id, n)
   // 地の底まで響き、辺りの者を呼び寄せる。
   g.sound('stake', p, 72, { by: 'hero', vary: n / strokes })
@@ -92,13 +100,32 @@ export function heaved(g: Game, target: string) {
   if (!heave || heave.target !== target || g.tick - heave.at > spell) return 0
   return heave.t
 }
-// 振っている間は、根元の大槌を手に取っている。
+export const recoilTicks = 12
+// 一打の直後だけ、腕で跳ね返りを受ける。操作を止める硬直は付けない。
+export function recoil(g: Game) {
+  const h = g.state.hero
+  if (
+    !g.flag('maulUp') ||
+    h.act ||
+    h.held ||
+    h.guard ||
+    h.dead !== undefined ||
+    h.stagger > 0 ||
+    (h.task ? h.task.act !== 'drive' : h.heave || h.speed > 0.05)
+  )
+    return undefined
+  for (const id of stakeOrder) {
+    const at = g.flag(welling(id))
+    if (at && g.tick - at < recoilTicks) return g.tick - at
+  }
+  return undefined
+}
 export function grasp(g: Game) {
   const h = g.state.hero,
-    { task } = h,
-    up = task?.act === 'drive' ? 1 : 0
+    { task } = h
   if (task && lasting.has(task.act)) h.heave = { target: task.target, t: task.t, at: g.tick }
-  if (g.flag('maulUp') !== up) g.set('maulUp', up)
+  if (task?.act === 'drive') g.set('maulUp')
+  else if (g.flag('maulUp') && recoil(g) === undefined) g.set('maulUp', 0)
 }
 // 大きな場面の後は、しばらく流れ込みを止め、近くの死者をよろめかせる。
 export function lull(g: Game) {

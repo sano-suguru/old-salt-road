@@ -41,7 +41,7 @@ export function spike(s: Site, id: string, x: number, y: number, o: Lay = {}) {
 export function mallet(s: Site, id: string, x: number, y: number, z?: number) {
   const o = { up: 0.04, size: 1.7, ...(z === undefined ? {} : { z }) }
   s.put('hammerGreat', x, y, { ...o, turn: 0.4, when: `!maulUp&!stake/${id}` })
-  s.put('hammerGreat', x, y, { ...o, turn: 1.3, when: `stake/${id}` })
+  s.put('hammerGreat', x, y, { ...o, turn: 1.3, when: `!maulUp&stake/${id}` })
 }
 const reached = new Set<Item>()
 // ほかの物、道、水、床から pad 以上離れているか。
