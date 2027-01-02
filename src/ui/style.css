@@ -781,43 +781,6 @@ button.off {
 button.off .icon {
   filter: brightness(0.6);
 }
-.groups {
-  width: 46%;
-  height: calc(440 * var(--px));
-}
-.groups button {
-  display: block;
-  width: 100%;
-  padding: 0 calc(8 * var(--px));
-}
-.needs li,
-.needs > span {
-  display: flex;
-  align-items: center;
-  gap: calc(8 * var(--px));
-}
-.needs li .icon {
-  --size: calc(40 * var(--px));
-}
-.about .needs {
-  margin: calc(10 * var(--px)) 0;
-}
-.builds {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(270 * var(--px)), 1fr));
-  gap: calc(6 * var(--px));
-}
-.builds button {
-  background: #191419;
-}
-.plan {
-  display: flex;
-  flex-direction: column;
-}
-.plan .needs {
-  display: flex;
-  gap: calc(12 * var(--px));
-}
 .paper {
   background: #c4b28a;
   color: #2a2018;

@@ -65,3 +65,13 @@ export function roam(root: HTMLElement, dx: number, dy: number) {
   best?.focus()
   best?.scrollIntoView({ block: 'nearest' })
 }
+
+export function scrollPaper(e: KeyboardEvent, root: HTMLElement) {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return false
+  const page = e.code === 'PageDown' ? 1 : e.code === 'PageUp' ? -1 : 0
+  if (!page) return false
+  const text = root.querySelector('.paper, .instructions')
+  if (!text) return false
+  text.scrollBy(0, page * text.clientHeight * 0.8)
+  return true
+}
