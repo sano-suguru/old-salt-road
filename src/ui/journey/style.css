@@ -145,17 +145,60 @@
   }
 }
 .screens .screen.store {
-  .cellar {
-    --scene: url('./cellar.png');
+  .panel::before {
+    display: none;
   }
-  .boat {
-    --scene: url('./boat.png');
+  /* 背景と物を同じ大きさの画素で描く。 */
+  .view {
+    --dot: calc((var(--head) + 4) * var(--u) / 106);
+    position: absolute;
+    inset: calc(-3 * var(--u)) 0 auto;
+    height: calc(106 * var(--dot));
+    overflow: hidden;
+    pointer-events: none;
   }
-  .cart {
-    --scene: url('./cart.png');
+  .view img {
+    position: absolute;
+    left: 50%;
+    bottom: calc(-2 * var(--dot));
+    height: calc(118 * var(--dot));
+    transform: translateX(-50%);
+    image-rendering: pixelated;
+    filter: brightness(0.72);
   }
-  .fallen {
-    --scene: url('./fallen.png');
+  .view::after,
+  .roofed::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .view::after {
+    background: radial-gradient(
+      ellipse calc(74 * var(--dot)) calc(13 * var(--dot)) at 50% 88%,
+      #050306e6 35%,
+      transparent
+    );
+  }
+  .roofed::before {
+    background: radial-gradient(
+      ellipse calc(160 * var(--dot)) calc(48 * var(--dot)) at 50% 54%,
+      #a8622c66,
+      #59301b3d 45%,
+      transparent
+    );
+  }
+  .prop {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    bottom: calc(3 * var(--dot));
+    width: calc(112 * var(--dot));
+    height: calc(80 * var(--dot));
+    transform: translateX(-50%);
+    background: url('/packs/props.png') calc(var(--ix) * -112 * var(--dot))
+      calc(var(--iy) * -80 * var(--dot)) / calc(896 * var(--dot)) auto no-repeat;
+    image-rendering: pixelated;
+    filter: sepia(0.25) brightness(0.88);
   }
 }
 .screens .screen:is(.store, .talk:has(.trade)) {
