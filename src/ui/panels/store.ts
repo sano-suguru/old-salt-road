@@ -5,20 +5,28 @@ import { open, storeOf } from '../../sim/stores.ts'
 import { vehicle } from '../../sim/works.ts'
 import { button, el } from '../dom.ts'
 import { icon } from '../icons.ts'
+import { prop, propOf } from '../props.ts'
 import { burden, stackWords } from '../words.ts'
 import type { Send } from './bag.ts'
+import { landscape } from './plain.ts'
 
 function storeName(g: Game, id: string) {
   if (id.startsWith('body/')) return '遺体'
   if (id.startsWith('v/')) return vehicle(g, id.slice(2))?.kind === 'boat' ? '舟の荷' : '荷台'
   return storeOf(g, id)?.name ?? '箱'
 }
-// 島に初めからある置き場には、舟や倒れた人も含まれる。
-function scene(name: string) {
-  if (/遺体|棺|(?:兵|坑夫|男|薬売り|隊長)$/.test(name)) return 'fallen'
-  if (name.includes('舟')) return 'boat'
-  if (/荷台|車/.test(name)) return 'cart'
-  return 'cellar'
+// 屋根の下と地下では空を見せず、手元の灯りだけで照らす。
+function view(g: Game, id: string) {
+  const { hero, region } = g.state,
+    outside = !hero.layer && !g.site.room({ ...hero, z: hero.z + 0.2 })
+  const e = el(
+    'div',
+    outside ? 'view' : 'view roofed',
+    outside && landscape(region),
+    prop(propOf(g, id)),
+  )
+  e.setAttribute('aria-hidden', 'true')
+  return e
 }
 export function storePanel(g: Game, id: string, send: Send, redraw: () => void, close: () => void) {
   const h = g.state.hero,
@@ -86,7 +94,8 @@ export function storePanel(g: Game, id: string, send: Send, redraw: () => void, 
   )
   return el(
     'div',
-    `panel wide store ${scene(name)}`,
+    'panel wide store',
+    view(g, id),
     el('header', '', el('h2', '', name)),
     el('div', 'cols even', side(list, 'take'), side(h.bag, 'put')),
     el(

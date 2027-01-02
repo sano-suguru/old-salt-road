@@ -749,7 +749,7 @@ test('舟の荷を一つずつ移し、空になったら反対の列へ移ら�
   const store = screen(page, 'store'),
     cloth = store.locator('.take button'),
     rope = store.locator('.put button').first()
-  await expect(store.locator('.panel.boat')).toBeVisible()
+  await expect(store.locator('.view .boatWreck')).toBeVisible()
   await expect(cloth).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(rope).toBeFocused()
