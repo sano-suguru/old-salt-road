@@ -1,0 +1,41 @@
+name: 撮影が固まる原因の調査
+on:
+  push:
+    branches: [claude/screenshot-hang-check]
+permissions:
+  contents: read
+jobs:
+  hang:
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [7242944530778f202a8aa3873fbae9835e51e873, main]
+        kind: [loop, test]
+        n: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 60
+      - run: cp loop.ts /tmp/loop.ts && git checkout -q "$CODE" && cp /tmp/loop.ts loop.ts && git log --oneline -1
+        env:
+          CODE: ${{ matrix.code == 'main' && github.sha || matrix.code }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: node_modules/.cache/parts
+          key: parts-${{ hashFiles('src/art/**') }}
+          restore-keys: parts-
+      - run: pnpm art
+      - run: pnpm exec playwright install --only-shell chromium
+      - if: matrix.kind == 'loop'
+        run: node loop.ts 720 ${{ matrix.code }}-${{ matrix.n }}
+      - if: matrix.kind == 'test'
+        continue-on-error: true
+        run: timeout 840 pnpm exec playwright test --trace off playtest -g '掴まれると' --repeat-each=14
