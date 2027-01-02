@@ -35,6 +35,7 @@ ${keyGuide(
   tableOf(keysOf(actions), (k) => actions[k][1]),
   false,
 )
+  .flatMap((page) => page.rows)
   .map(([key, text]) => `- ${key}: ${text}`)
   .join('\n')}
 - Esc: 一時停止、画面を閉じる`

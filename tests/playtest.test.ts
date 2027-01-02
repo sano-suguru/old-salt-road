@@ -33,7 +33,7 @@ it('試遊の命令を読み、間違いがあれば一つも実行せずに断�
 })
 it('操作マニュアルに載せたキーは、そのまま命令に使える', () => {
   const keys = tableOf(keysOf(actions), (k) => actions[k][1])
-  for (const [names] of keyGuide(keys, true))
+  for (const [names] of keyGuide(keys, true).flatMap((page) => page.rows))
     for (const name of names.split(/[ 〜]/))
       if (!/マウス|クリック|ホイール/.test(name))
         expect(() => parse(`key ${name}`), name).not.toThrow()
@@ -71,4 +71,14 @@ it('壁に止められるか横へ流されて、押した向きへ進めない�
   expect(moved(0, 0, { place: '都の地下水路' })).toBe(false)
   expect(blocked(other!, 0.5, was, was)).toBe(false)
   expect(blocked(walk!, 0.1, was, was)).toBe(false)
+})
+it('操作の一覧は墓荒らしの戦闘にだけ鉤を載せ、変更したショートカットを順に示す', () => {
+  const keys = tableOf(keysOf(actions), (k) => actions[k][1])
+  const ordinary = keyGuide(keys, false)
+  expect(ordinary.flatMap((page) => page.rows)).not.toContainEqual(['H', '鉤を投げる'])
+  const pages = keyGuide({ ...keys, quick2: 'KeyP' }, true)
+  expect(pages.find((page) => page.title === '戦闘')?.rows).toContainEqual(['H', '鉤を投げる'])
+  expect(pages.find((page) => page.title === '道具')?.rows.map(([name]) => name)).toContain(
+    '1 P 3 4',
+  )
 })
