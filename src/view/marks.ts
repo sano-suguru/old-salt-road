@@ -122,8 +122,8 @@ function worn(g: Game, out: Scuffs, path: readonly Spot[], bank: boolean) {
       {
         size: 0.95 + chance(i, 3, 6) * 0.24,
         flip: false,
-        tint: [0.31, 0.2, 0.11],
-        alpha: 0.43,
+        tint: bank ? [0.28, 0.16, 0.08] : [0.31, 0.2, 0.11],
+        alpha: bank ? 0.55 : 0.43,
         rim: 0,
         far: 15,
       },
@@ -133,26 +133,26 @@ function worn(g: Game, out: Scuffs, path: readonly Spot[], bank: boolean) {
     if (i === 2 || p === lip)
       out.put(
         chalkFrame,
-        { ...p, z, turn: turn - Math.PI / 2 },
+        { ...p, z, turn: turn - Math.PI / 2 + 0.4 * (chance(p.x, p.y, 2) - 0.5) },
         {
-          size: p === lip ? 1.75 : 0.94,
+          size: p === lip ? 2.05 : 1.3,
           flip: p !== lip,
-          tint: [0.68, 0.59, 0.44],
-          alpha: 0.85,
-          rim: 0,
+          tint: [0.84, 0.8, 0.69],
+          alpha: 0.92,
+          rim: 0.08,
           far: 15,
         },
       )
     else if (i % 2)
       out.put(
         footFrame('drag'),
-        { ...p, z, turn },
+        { ...p, z, turn: turn + (i % 4 === 1 ? 0.15 : -0.15) },
         {
-          size: 1.25,
+          size: 1.58,
           flip: i % 4 === 1,
           tint: [0.06, 0.04, 0.025],
-          alpha: 0.64,
-          rim: 0.06,
+          alpha: 0.78,
+          rim: 0.12,
           far: 15,
         },
       )
