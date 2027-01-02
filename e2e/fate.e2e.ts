@@ -1,5 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
-import { hero, leave, pass, playing, pressIn, screen, startUI, titleUI, watch } from './play.ts'
+import {
+  hero,
+  leave,
+  pass,
+  playing,
+  pressIn,
+  screen,
+  startUI,
+  titleUI,
+  tracks,
+  watch,
+} from './play.ts'
 
 // 結末ごとに別のページで始めるので、CI では同じファイルの中でも分けて実行できる。
 test.describe.configure({ mode: 'parallel' })
@@ -168,10 +179,14 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
 })
 test('心臓を止めた後は同じ世界を歩け、選ぶ前のセーブからもやり直せる', async ({ page }) => {
   const bad = watch(page)
+  const heard = tracks(page)
   await startUI(page)
   await choose(page, '4本の楔を、心臓まで打ち込む')
+  await expect.poll(() => heard, { timeout: 30000 }).toContain('endStop')
   await pressIn(page, '静かになった島を歩く')
   await playing(page)
+  // 歩き始めたら、その場所の音に戻る。
+  expect(await page.evaluate(() => window.app.play!.hearing().region)).toBe('ferry')
   await leave(page)
   await pressIn(page, 'セーブデータ')
   await pressIn(page, 'セーブした所から再開')
@@ -184,8 +199,10 @@ test('心臓を止めた後は同じ世界を歩け、選ぶ前のセーブか�
 })
 test('番人になると、そこで終わる。開き直しても、結末の画面だけが出る', async ({ page }) => {
   const bad = watch(page)
+  const heard = tracks(page)
   await startUI(page)
   await choose(page, '両手を当てて、ここに残る')
+  await expect.poll(() => heard, { timeout: 30000 }).toContain('endGuard')
   await expect(screen(page, 'ending').getByRole('button')).toHaveText(['タイトルへ戻る'])
   await pressIn(page, 'タイトルへ戻る')
   await page
@@ -212,8 +229,10 @@ test('心臓を止めた後に倒れると、もう目を覚まさず、倒れ�
   expect([kept.ending, kept.hero.dead]).toEqual(['stop', undefined])
 })
 test('神が目を覚ました後の世界は、続きから歩けない。選ぶ前へは戻れる', async ({ page }) => {
+  const heard = tracks(page)
   await startUI(page)
   await choose(page, '4本の楔を、すべて抜く')
+  await expect.poll(() => heard, { timeout: 30000 }).toContain('endWake')
   await pressIn(page, 'タイトルへ戻る')
   await expect(page.getByRole('button', { name: 'セーブデータ' })).toBeVisible({ timeout: 20000 })
   const go = page.getByRole('button', { name: /^続きから/ }).first()

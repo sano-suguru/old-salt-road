@@ -50,13 +50,18 @@ export function fatePanel(choices: readonly (Choice & { after: string })[]) {
   return el('div', 'fate', then, nav)
 }
 // 結末。絵をゆっくり見せながら、下の字幕に一文ずつ出す。押すと次の文へ進む。
-const pictures: Record<Ending, string> = { stop: 'endStop', wake: 'endWake', guard: 'endGuard' }
+// 絵と音は、同じ名前で用意してある。
+export const finales = {
+  stop: 'endStop',
+  wake: 'endWake',
+  guard: 'endGuard',
+} as const satisfies Record<Ending, string>
 export function endingPanel(e: Ending, lines: readonly string[], choices: readonly Choice[]) {
   const sight = el('img', `sight ${e}`),
     verse = el('p', 'verse'),
     nav = el('nav', '', ...choices.map((c) => button(c.text, c.run, c.main ? 'main' : '', c.off))),
     root = el('div', 'ending', sight, verse, nav)
-  sight.src = `${import.meta.env.BASE_URL}packs/${pictures[e]}.png`
+  sight.src = `${import.meta.env.BASE_URL}packs/${finales[e]}.png`
   sight.alt = ''
   nav.hidden = true
   let at = -1,

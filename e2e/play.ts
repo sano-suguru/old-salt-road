@@ -19,6 +19,15 @@ export function watch(page: Page, all = false) {
   })
   return bad
 }
+// 受け取った音のファイルの名前を、頼んだ順に集める。
+export function tracks(page: Page) {
+  const list: string[] = []
+  page.on('request', (r) => {
+    const name = /\/([a-zA-Z]+)(?:-[\w-]+)?\.mp3/.exec(r.url())?.[1]
+    if (name) list.push(name)
+  })
+  return list
+}
 export const pressIn = (page: Page, name: string) =>
   page.locator('.screen:not([inert])').getByRole('button', { name, exact: true }).first().click()
 export const screen = (page: Page, name: string) => page.locator(`[data-screen="${name}"]`)

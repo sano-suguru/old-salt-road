@@ -8,6 +8,7 @@ import { rate, type Built } from '../sim/state.ts'
 import { apply, step } from '../sim/step.ts'
 import { armOf } from '../sim/strike.ts'
 import { canBuild, plans } from '../sim/works.ts'
+import { screenAir, type ScreenName } from '../sound/ambience.ts'
 import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
 import { glintAt } from '../view/objects.ts'
@@ -42,6 +43,8 @@ export class Play {
   // すぐそばまで追われているか。
   private pressed = false
   onnews: (n: Game['news'][number]) => void = () => {}
+  // 流している結末。世界は止まっていても、結末の音は鳴らす。
+  finale: ScreenName | undefined
   constructor(
     game: Game,
     scene: Scene,
@@ -58,6 +61,9 @@ export class Play {
     this.settings = settings
     scene.enter(game)
     hud.reset(game)
+  }
+  hearing() {
+    return this.finale ? screenAir(this.finale) : this.scene.hearing(this.game, this.paused)
   }
   view(): View {
     const c = this.scene.stage.canvas
@@ -289,7 +295,7 @@ export class Play {
     const glint = selected && glintAt(game, selected)
     const shot = scene.frame(game, k, now, dt, look, glint)
     scene.stage.draw(hidden ? { ...shot, hidden } : shot)
-    this.sound.frame(scene.hearing(game, this.paused), [...this.cues, ...scene.extra.splice(0)], dt)
+    this.sound.frame(this.hearing(), [...this.cues, ...scene.extra.splice(0)], dt)
     this.cues = []
     if (hidden) return
     const o = this.list[this.pick] ?? this.denied
