@@ -64,7 +64,8 @@ async function run() {
       console.log(`[${i + 1}/${parts.length}] ${cut.id} を${reuse ? '再利用' : '撮影'}します。`)
       if (reuse) continue
       if (!session) {
-        prepareArt(source)
+        // oxlint-disable-next-line no-await-in-loop -- 最初の撮影の直前に1回だけ準備する。
+        await prepareArt(source)
         // oxlint-disable-next-line no-await-in-loop -- 未撮影のカットがある時だけ開く。
         session = await open(software)
       }
