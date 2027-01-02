@@ -76,11 +76,11 @@ export const moods: NonNullable<Nature['moods']> = {
       },
     )
   },
-  // 気づくと体を固め、頭だけを低く突き出す。
+  // 草を嗅いでいた鼻を上げ、唸りながら歯を剝く。
   notice: (p) =>
-    nudge(posed(p, { neck: [-0.12, 0, 0], crest: [0, 0, 0], head: [0.08, 0, 0] }), {
+    nudge(posed(p, { neck: [-0.68, 0, 0], crest: [-0.38, 0, 0], head: [0.08, 0, 0] }), {
       at: [-0.03, 0, -0.05],
-      jaw: 0.18,
+      jaw: 0.48,
       tail: [-0.7, 0, 0],
     }),
   chase: (p, { gallop }) =>
@@ -194,13 +194,18 @@ export function hound(out: Volumes, s: Subject, seconds: number, m: Puppet): Dra
     moods,
     // 片方の後ろ脚をかばい、着くたびに腰が落ちる。
     habit: (p, o) => {
+      // 唸る時はかばう脚と反対の肩を張り出し、飛び出す前に顎を攻撃の軸へ戻す。
       const dip =
-        Math.max(0, Math.sin(o.m.phase + (lame === 2 ? 0 : Math.PI))) * o.go * (1 - o.gallop)
+          Math.max(0, Math.sin(o.m.phase + (lame === 2 ? 0 : Math.PI))) * o.go * (1 - o.gallop),
+        brace = o.act.name === 'bite' ? 1 - o.act.w : s.mind === 'notice' ? 1 : 0,
+        side = (v ? -1 : 1) * brace
       return nudge(p, {
-        at: [0, 0, -0.018 * dip],
-        waist: [0.1 * dip, 0.16 * dip * (lame === 2 ? -1 : 1), 0],
-        neck: [0, (q(7) - 0.5) * 0.3, 0],
-        head: [0.1 * o.tic, 0.6 * o.tic, 0.5 * o.tic + (q(8) - 0.5) * 0.3],
+        at: [0, 0.3 * side, 0.12 * brace - 0.018 * dip],
+        turn: [0, 0, 0.56 * side],
+        waist: [0.1 * dip, 0.16 * dip * (lame === 2 ? -1 : 1), -0.34 * side],
+        neck: [0, (q(7) - 0.5) * 0.3, 0.62 * side],
+        crest: [0, 0, 0.21 * side],
+        head: [0.1 * o.tic, 0.6 * o.tic, 0.5 * o.tic + (q(8) - 0.5) * 0.3 - 0.6 * side],
         jaw: 0.2 + 0.05 * Math.sin(o.t * 9),
       })
     },
