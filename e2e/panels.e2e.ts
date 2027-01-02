@@ -349,6 +349,21 @@ test('花の丘の池は、奥の岸の影を水際に映す', async () => {
   expect(bank).toBeLessThan(open! * 0.85)
 })
 type Box = readonly [x: number, y: number, w: number, h: number]
+test('古戦場の丘の眺めでは、城塞の楔のすぐ左に空が見え、都の骨と重ならない', async () => {
+  const [gap, sky] = await page.evaluate(async () => {
+    const { Outlook } = await import('../src/view/outlook.ts'),
+      view = new Outlook('field')
+    await view.load('/')
+    view.draw({ day: 1, dawn: false, driven: [], open: false, still: true }, 0.6, 1, 'knight')
+    return ([408, 440] as const).map((x) => {
+      const d = view.canvas.getContext('2d')!.getImageData(x, 88, 6, 10).data
+      let sum = 0
+      for (let i = 0; i < d.length; i += 4) sum += d[i]! + d[i + 1]! + d[i + 2]!
+      return sum
+    })
+  })
+  expect(gap).toBeGreaterThan(sky! * 0.9)
+})
 // 隣と同じ色の画素の割合で、広い塗り面が残っていないかを見る。
 for (const [id, label, box] of [
   ['village', '村', [60, 190, 190, 70]],

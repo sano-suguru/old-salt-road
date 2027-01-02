@@ -19,7 +19,18 @@ import { shapes as limbs } from './lineup.ts'
 import { packed, packFiles } from './packed.ts'
 import { png } from './png.ts'
 import { facing as faceOf, shaped, trace, type Shape } from './preview.ts'
-import { arches, cloud2, develop, heaven, hash2, spires, unit, type V } from './sculpt.ts'
+import {
+  cloud2,
+  develop,
+  heaven,
+  hash2,
+  ribBig,
+  ribLean,
+  ribX,
+  spires,
+  unit,
+  type V,
+} from './sculpt.ts'
 import { stale } from './stale.ts'
 import { usage } from './usage.ts'
 
@@ -882,7 +893,7 @@ const skies: readonly Sky[] = [
     gleam: [150, 154, 162],
     rim: [72, 79, 98],
     near: { fill: [0.44, 0.45, 0.58], key: [0.74, 0.74, 0.9], hue: 0.5 },
-    few: [26, 12, 32, 64],
+    few: [36, 12, 32, 64],
     front: { fill: [0.36, 0.42, 0.58], key: [0.62, 0.7, 0.9], body: 0.5, dull: 0, sink: 0.45 },
   },
   {
@@ -913,7 +924,7 @@ const skies: readonly Sky[] = [
     gleam: [206, 176, 172],
     rim: [122, 110, 118],
     near: { fill: [0.76, 0.74, 0.84], key: [0.66, 0.56, 0.56], hue: 0.68 },
-    few: [24, 14, 32, 64],
+    few: [36, 14, 32, 64],
     front: { fill: [0.42, 0.44, 0.54], key: [0.84, 0.74, 0.78], body: 0.62, dull: 0.3, sink: 0.4 },
   },
   {
@@ -944,7 +955,7 @@ const skies: readonly Sky[] = [
     gleam: [244, 228, 184],
     rim: [196, 178, 128],
     near: { fill: [1.2, 1.2, 1.2], key: [1.42, 1.2, 1.04], hue: 0.72 },
-    few: [26, 16, 32, 64],
+    few: [36, 16, 32, 64],
     front: { fill: [0.48, 0.5, 0.54], key: [1.06, 0.94, 0.7], body: 0.8, dull: 0.5, sink: 0.35 },
   },
   {
@@ -975,7 +986,7 @@ const skies: readonly Sky[] = [
     gleam: [210, 156, 112],
     rim: [136, 104, 82],
     near: { fill: [0.74, 0.65, 0.7], key: [1, 0.68, 0.46], hue: 0.72 },
-    few: [24, 14, 32, 64],
+    few: [36, 14, 32, 64],
     front: { fill: [0.44, 0.42, 0.48], key: [0.92, 0.7, 0.52], body: 0.62, dull: 0.25, sink: 0.4 },
   },
 ]
@@ -1035,31 +1046,81 @@ function settle(page: Float32Array, n: number, much: number) {
     page.set(pal[nearest(i, off)]!.map(Math.round), i)
   }
 }
-// 霧に浮かぶ骨のアーチと、間に立つ塔。fade は、後ろの空へ溶ける割合。
-const ribs: { at: number; kind: 'bone' | 'edge' | 'spire'; fade: number }[] = []
+// 都を囲む骨の、手前と奥の腕がどこまで回り込むか（rad）と、先が折れているか。輪に閉じる物を少なくする。
+const arms = [
+  { fore: 1.7, back: 0.9, snapped: 0 },
+  { fore: 2.3, back: 0.6, snapped: 2 },
+  { fore: 2.56, back: 1.2, snapped: 0 },
+  { fore: 1.2, back: 1.62, snapped: 1 },
+  { fore: 2.48, back: 1.1, snapped: 0 },
+  { fore: 2.1, back: 0.66, snapped: 2 },
+  { fore: 1.5, back: 1, snapped: 0 },
+] as const
+// 根元が太く先の細い骨。遠くから影だけで読めるように、タイトルの骨より太さの差を強める。
+function cage(x: number, y: number, z: number) {
+  let least = 9
+  const qy = y - 0.05
+  for (const [i, arm] of arms.entries()) {
+    const big = ribBig(i),
+      px = x - ribX(i) - ribLean(i) * Math.max(qy, 0) - 0.16 * Math.sin(qy * 1.5 + i * 1.7)
+    if (Math.abs(px) - 0.4 > least) continue
+    const a = Math.atan2(qy / 1.2, z / 0.86),
+      b = Math.PI - (a < 0 && z < 0 ? a + Math.PI * 2 : a)
+    for (const [side, round, end, root] of [
+      [1, a, arm.fore, 0.19],
+      [-1, b, arm.back, 0.14],
+    ] as const) {
+      const t = clamp(round, -0.2, end),
+        u = clamp(t / end),
+        // 折れた骨は、太いまま斜めに断ち切れる。
+        thin = arm.snapped === (side > 0 ? 1 : 2) ? 0.6 : 0.13,
+        thick = root * mix(1, thin, u ** 0.9) * (1 + 0.16 * Math.sin(t * 5 + i * 2.3))
+      least = Math.min(
+        least,
+        (Math.hypot(px, qy - Math.sin(t) * big * 1.2, z - side * Math.cos(t) * big * 0.86) -
+          thick) *
+          0.7,
+      )
+    }
+  }
+  return least
+}
+// 霧に浮かぶ骨と、間に立つ塔。lit は月の側の面の明るさ、far は霞の色へ寄る割合、fade は後ろの空へ溶ける割合、ember は都の光を受ける割合。
+const ribs: {
+  at: number
+  kind: 'bone' | 'edge' | 'spire'
+  lit: number
+  far: number
+  fade: number
+  ember: number
+}[] = []
 {
   const at = place(places.city),
     low = rowOf(land.height(places.city.x, places.city.y), at.d),
     size = rib.size,
-    ex = places.city.x - places.fortress.x,
-    ey = places.city.y - places.fortress.y,
-    el = Math.hypot(ex, ey)
+    course =
+      Math.atan2(places.city.y - places.fortress.y, places.city.x - places.fortress.x) + rib.turn,
+    ex = Math.cos(course),
+    ey = Math.sin(course)
   const into = (x: number, y: number, z: number): V => [
-    (x * ex + y * ey) / el / size,
+    (x * ex + y * ey) / size,
     z / size,
-    (x * ey - y * ex) / el / size,
+    (x * ey - y * ex) / size,
   ]
   const from = into(eye.x - places.city.x, eye.y - places.city.y, ((low - horizon) / focal) * at.d)
   from[0] -= 1.2
   const middle = W / 2 + (at.l / at.d) * focal + rib.aside,
     wide = Math.ceil((3.9 * size * focal) / at.d)
+  // 月は骨の後ろの高い所にあり、上と月の側の面を照らす。
+  const side = (moon.x - W / 2) / focal,
+    glow = unit(...into(ca - sa * side, sa + ca * side, 1.1))
   const march = (sx: number, sy: number, map: (p: V) => number) => {
     const l = (sx - W / 2 - rib.aside) / focal,
       d = unit(...into(ca - sa * l, sa + ca * l, (horizon - sy) / focal))
     for (let k = at.d / size - 4, i = 0; i < 150 && k < at.d / size + 4.5; i++) {
       const p: V = [from[0] + d[0] * k, from[1] + d[1] * k, from[2] + d[2] * k],
         r = map(p)
-      if (r < 0.01) return p
+      if (r < 0.01) return { p, k: k - at.d / size }
       k += r * 0.85
     }
     return undefined
@@ -1069,22 +1130,48 @@ const ribs: { at: number; kind: 'bone' | 'edge' | 'spire'; fade: number }[] = []
       let bone = 0,
         spire = 0,
         edge = 0,
-        up = 0
+        up = 0,
+        deep = 0,
+        lit = 0
       for (let i = 0; i < 4; i++) {
         const sx = x + 0.25 + (i & 1) * 0.5,
           sy = y + 0.25 + (i >> 1) * 0.5,
-          p = march(sx, sy, (v) => arches(...v, 9))
-        if (p) {
+          hit = march(sx, sy, (v) => cage(...v))
+        if (hit) {
           bone++
-          up = p[1]
-          // 月の側の縁。
-          if (!march(sx + Math.sign(moon.x - x) * 1.4, sy - 1.4, (v) => arches(...v, 9))) edge++
+          const [px, py, pz] = hit.p,
+            here = cage(px, py, pz),
+            n = unit(
+              cage(px + 0.02, py, pz) - here,
+              cage(px, py + 0.02, pz) - here,
+              cage(px, py, pz + 0.02) - here,
+            ),
+            // 月の側の縁。奥の骨に重なる所にも引く。
+            next = march(sx + Math.sign(moon.x - x) * 1.4, sy - 1.4, (v) => cage(...v))
+          up += py
+          deep += hit.k
+          lit += Math.max(0, n[0] * glow[0] + n[1] * glow[1] + n[2] * glow[2])
+          if (!next || next.k > hit.k + 0.3) edge++
         } else if (march(sx, sy, (v) => Math.min(spires(...v), 0.4))) spire++
       }
       if (bone + spire < 2) continue
-      // 足元は霧に消え、上だけが浮かぶ。
-      const fade = terrace(smooth(1.05, 0.1, bone < 2 ? (low - y) / 24 : up) * 0.95, 5, x, y, 0.8)
-      ribs.push({ at: y * W + x, kind: bone < 2 ? 'spire' : edge > 1 ? 'edge' : 'bone', fade })
+      const only = bone < 2
+      if (bone) {
+        up /= bone
+        deep /= bone
+        lit /= bone
+      }
+      // 足元は霧に消え、上だけが浮かぶ。奥の骨ほど、空の色に近づく。
+      const mist = smooth(1, 0.1, only ? (low - y) / 24 : up) * 0.95,
+        far = only ? 0 : 0.45 * terrace(smooth(-0.7, 1.8, deep), 5, x, y, 0)
+      ribs.push({
+        at: y * W + x,
+        kind: only ? 'spire' : edge > 1 ? 'edge' : 'bone',
+        lit: only ? 0 : terrace(lit, 3, x, y, 0),
+        far,
+        fade: terrace(mist, 5, x, y, 0.8),
+        ember: only ? 0 : terrace(smooth(1.15, 0.35, up) * (1 - lit), 3, x, y, 0.8),
+      })
     }
 }
 // 手前の池は、さざ波で崩れた空を映し、岸の近くだけ底の土が透ける。
@@ -1122,8 +1209,20 @@ for (const sky of skies) {
         blend(sky.of(x, Math.min(y, horizon)), haze(x, y), terrace(melt * 0.9, 5, x, y)),
       )
     }
-  for (const { at, kind, fade } of ribs)
-    put(0, at, blend(sky[kind], triple(layers[0]!, at * 4), fade))
+  for (const { at, kind, lit, far, fade, ember } of ribs) {
+    const own = kind === 'bone' ? blend(sky.bone, sky.edge, 0.22 * lit) : sky[kind],
+      [r, g, b] = own,
+      warm: Rgb = [r * 1.5 + 12, g * 0.84, b * 0.8]
+    put(
+      0,
+      at,
+      blend(
+        blend(blend(own, warm, ember * 0.6), sky.haze[0], far),
+        triple(layers[0]!, at * 4),
+        fade,
+      ),
+    )
+  }
   // 陸。遠いほど霞へ寄せる。霞の境は、土地のうねりに沿って入り組ませる。
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
