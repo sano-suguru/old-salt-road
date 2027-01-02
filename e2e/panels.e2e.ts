@@ -349,6 +349,30 @@ test('花の丘の池は、奥の岸の影を水際に映す', async () => {
   expect(bank).toBeLessThan(open! * 0.85)
 })
 type Box = readonly [x: number, y: number, w: number, h: number]
+// 隣と同じ色の画素の割合で、広い塗り面が残っていないかを見る。
+for (const [id, label, box] of [
+  ['village', '村', [60, 190, 190, 70]],
+  ['field', '古戦場の丘', [330, 190, 300, 110]],
+  ['flower', '花の丘', [200, 220, 300, 70]],
+] as const satisfies readonly (readonly [string, string, Box])[])
+  test(`${label}の眺めでは、手前の地面が昼も夜もゲーム中と同じ細かさで見える`, async () => {
+    const flat = await page.evaluate(
+      async ([post, [x, y, w, h]]) => {
+        const { Outlook } = await import('../src/view/outlook.ts'),
+          view = new Outlook(post)
+        await view.load('/')
+        return [0, 1].map((day) => {
+          view.draw({ day, dawn: false, driven: [], open: false, still: true }, 0.6, 1, 'knight')
+          const d = new Uint32Array(
+            view.canvas.getContext('2d')!.getImageData(x, y, w, h).data.buffer,
+          )
+          return d.reduce((n, v, i) => n + (i % w && v === d[i - 1] ? 1 : 0), 0) / d.length
+        })
+      },
+      [id, box] as const,
+    )
+    for (const v of flat) expect(v).toBeLessThan(0.45)
+  })
 // 眺めごとの、光が都に近い野と手前へ届く時、地平の近くの空、月とその隣の空。
 const lookouts = [
   {
