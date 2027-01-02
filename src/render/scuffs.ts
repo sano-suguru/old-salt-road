@@ -115,6 +115,21 @@ export const flowFrame = (which: number): Frame => ({
 })
 // その上を走る、細く光る筋。絵の右が流れる向き。
 export const threadFrame: Frame = { ...flowFrame(0), y: 224, h: 16, oy: -8 }
+// 土手の泥が削れて顔を出した白い岩。よく踏まれる真ん中は砕けている。
+export const chalkFrame: Frame = { ...threadFrame, x: 256 }
+const chalk = [
+  '......o................ox.....',
+  '.........oo..........oxxxo....',
+  '...ox..oxxxx...o.....oxxoo..o.',
+  '..xxxx.xxxxxo..x..oo...o.xxo..',
+  '..oxx.ooxxxoo....oxx...oxxxoo.',
+  'o.oo.oxxxo...o...oo...oxxxo...',
+  '...oxxxoo..xx......o..ooo..xx.',
+  '.oxxooo....oo..o.....xx....oo.',
+  '..oo..x............oxxo..o....',
+  '......o...o.......ooo.........',
+  '.......................x......',
+]
 // 戸の幅いっぱいに擦れた敷居。出入りで付いた縦の傷は奥と手前に薄れていく。
 export const sillFrame: Frame = { x: 288, y: 192, w: 24, h: 40, ox: -12, oy: -20 }
 function cracks(thick: number, set: (x: number, y: number) => void) {
@@ -152,17 +167,17 @@ export function scuffs(set: (x: number, y: number, c: number, a?: number) => voi
       const a = v < 3 ? 0.55 + wear * 0.45 : 1 - (u / 10) ** 2 - v / 20 + (wear - 0.5) * 0.8
       if (a > 0) set(sillFrame.x + x, sillFrame.y + y, 0xffffff, Math.round(Math.min(1, a) * 255))
     }
-  for (const foot of feet) {
-    const at = footFrame(foot),
-      lines = shapes[foot],
-      wide = Math.max(...lines.map((l) => l.length))
-    const x0 = at.x + ((tile.w - wide) >> 1),
-      y0 = at.y + ((tile.h - lines.length) >> 1)
+  const stamp = (at: Frame, lines: readonly string[]) => {
+    const wide = Math.max(...lines.map((l) => l.length))
+    const x0 = at.x + ((at.w - wide) >> 1),
+      y0 = at.y + ((at.h - lines.length) >> 1)
     lines.forEach((l, j) => {
       for (let i = 0; i < l.length; i++)
         if (l[i] !== '.') set(x0 + i, y0 + j, 0xffffff, l[i] === 'x' ? 255 : 130)
     })
   }
+  for (const foot of feet) stamp(footFrame(foot), shapes[foot])
+  stamp(chalkFrame, chalk)
   for (let y = 0; y < wingFrame.h; y++)
     for (let x = 0; x < wingFrame.w; x++)
       if (winged(x + 0.5 + wingFrame.ox, y + 0.5 + wingFrame.oy))

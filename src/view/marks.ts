@@ -1,7 +1,8 @@
 import { chance } from '../art/grain.ts'
-import { clamp, mix } from '../core/math.ts'
+import { clamp, mix, toward, type Spot } from '../core/math.ts'
 import {
   blotFrame,
+  chalkFrame,
   crackFrame,
   seamFrame,
   flowFrame,
@@ -14,7 +15,7 @@ import type { Game } from '../sim/game.ts'
 import { burst } from '../sim/foes/giants.ts'
 import { lightAt } from '../sim/lamps.ts'
 import type { Foe, Mark, Print } from '../sim/state.ts'
-import { flanks } from '../world/regions/field/land.ts'
+import { banks, flanks } from '../world/regions/field/land.ts'
 import { ways, type Soil } from '../world/soil.ts'
 
 // 足跡と血痕の色を、古さと地面の材から決める。
@@ -106,6 +107,65 @@ export function cracks(g: Game, out: Scuffs) {
   }
 }
 type Place = { x: number; y: number; facing: number; aloft: number }
+// 土手や車輪の脇の踏み跡は地面に重ねるだけ。足音や草に隠れられる場所を変えない。
+function worn(g: Game, out: Scuffs, path: readonly Spot[], bank: boolean) {
+  const h = g.state.hero,
+    lip = path.at(-1)!,
+    turn = toward(path[0]!, lip)
+  for (let i = 0; i < path.length; i++) {
+    const p = path[i]!
+    if (Math.abs(p.x - h.x) > 16 || Math.abs(p.y - h.y) > 16) continue
+    const z = g.space.ground(0, p.x, p.y)
+    out.put(
+      flowFrame(i),
+      { ...p, z, turn: i * 1.5 },
+      {
+        size: 0.95 + chance(i, 3, 6) * 0.24,
+        flip: false,
+        tint: bank ? [0.28, 0.16, 0.08] : [0.31, 0.2, 0.11],
+        alpha: bank ? 0.55 : 0.43,
+        rim: 0,
+        far: 15,
+      },
+    )
+    if (!bank) continue
+    // 上り口の小片から、泥を引きずった筋が、縁に覗く白い岩まで続く。
+    if (i === 2 || p === lip)
+      out.put(
+        chalkFrame,
+        { ...p, z, turn: turn - Math.PI / 2 + 0.4 * (chance(p.x, p.y, 2) - 0.5) },
+        {
+          size: p === lip ? 2.05 : 1.3,
+          flip: p !== lip,
+          tint: [0.84, 0.8, 0.69],
+          alpha: 0.92,
+          rim: 0.08,
+          far: 15,
+        },
+      )
+    else if (i % 2) {
+      // 滑って泥を引いた溝に、石の粉が付いた靴底の跡が左右交互に残る。
+      const left = i % 4 === 1,
+        step = { ...p, z, turn: turn + (left ? 0.2 : -0.15) }
+      out.put(footFrame('drag'), step, {
+        size: 1.68,
+        flip: left,
+        tint: [0.06, 0.04, 0.025],
+        alpha: 0.82,
+        rim: 0.12,
+        far: 15,
+      })
+      out.put(footFrame('boot'), step, {
+        size: 1.25,
+        flip: left,
+        tint: [0.77, 0.67, 0.5],
+        alpha: 0.68 + 0.22 * chance(p.x, p.y, 3),
+        rim: 0,
+        far: 15,
+      })
+    }
+  }
+}
 export const range = { hunter: 26, other: 11 } as const
 export function marks(g: Game, out: Scuffs, gore: number) {
   out.clear()
@@ -118,24 +178,9 @@ export function marks(g: Game, out: Scuffs, gore: number) {
     Math.abs(p.x - h.x) < r &&
     Math.abs(p.y - h.y) < r &&
     Math.abs(p.z - h.z) < 8
-  // 土手や車輪の脇の踏み跡は地面に重ねるだけ。足音や草に隠れられる場所を変えない。
   if (!h.layer && state.region === 'field') {
-    for (const path of flanks)
-      for (const [i, p] of path.entries()) {
-        if (Math.abs(p.x - h.x) > 16 || Math.abs(p.y - h.y) > 16) continue
-        out.put(
-          flowFrame(i),
-          { ...p, z: g.space.ground(0, p.x, p.y), turn: i * 1.5 },
-          {
-            size: 0.95 + chance(i, 3, 6) * 0.24,
-            flip: false,
-            tint: [0.31, 0.2, 0.11],
-            alpha: 0.43,
-            rim: 0,
-            far: 15,
-          },
-        )
-      }
+    for (const path of flanks) worn(g, out, path, false)
+    for (const path of banks) worn(g, out, path, true)
   }
   for (const p of state.prints) {
     if (!close(p, far)) continue
