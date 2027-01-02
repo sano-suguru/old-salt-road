@@ -295,8 +295,10 @@ void main(){
    crest=step(.42,roll(w*2.7+t*.15)*.6+roll(w*7.)*.4)*rough;
   tile.rgb*=.62+band*.95;
   // 空の青をそのまま映すと、水が人物より鮮やかになる。
-  tile.rgb+=mix(vec3(dot(skyColor,vec3(.35,.5,.15))),skyColor,.45)*(.05+.13*band*band);
-  tile.rgb=mix(vec3(dot(tile.rgb,vec3(.35,.5,.15))),tile.rgb,.7);
+  // 静かな水の浅い所では空を弱く映し、底の土を見せる。深さは数段に分ける。
+  float bed=mix(floor(smoothstep(.0,.6,deep*.9+.2*(roll(w*1.7)-.5))*4.+.5)/4.,1.,rough);
+  tile.rgb+=mix(vec3(dot(skyColor,vec3(.35,.5,.15))),skyColor,mix(.9,.45,rough))*mix(vec3(1.,1.55,2.1),vec3(1.),rough)*(.05+.13*band*band)*mix(.1,1.,bed);
+  tile.rgb=mix(vec3(dot(tile.rgb,vec3(.35,.5,.15))),tile.rgb,mix(.9,.7,rough));
   // 静かな水には、画面と平行な短い照り返しだけを、まばらに走らせる。
   if(rough<1.){
    vec2 s=vec2(dot(p.xy,projection.xy),dot(p.xy,vec2(-projection.y,projection.x)));
@@ -304,9 +306,9 @@ void main(){
    float way=s.x*1.5+dust(vec2(row,3.))*40.+t*.1;
    float dash=smoothstep(.74,.9,roll(vec2(way,row*7.3)))*step(.62,roll(w*.3+9.))*step(abs(fract(s.y*4.)-.5),.13)*step(.3,dust(floor(vec2(way*9.,row))));
    tile.rgb+=calm*dash*vec3(dot(skyColor,vec3(.35,.5,.15)))*.2;
-   // 岸の近くと、浮いた滓の帯。広い面が一色の霧に見えないようにする。
-   float scum=step(.6,roll(p.xy*.55+vec2(4.,t*.02))*.6+roll(p.xy*2.3)*.4);
-   tile.rgb*=1.-calm*(.16*scum+.1*step(.55,roll(p.xy*4.+t*.05))*scum);
+   // さざ波の陰。画面と平行に伸ばし、広い面が一色の霧に見えないようにする。
+   float scum=step(.6,roll(vec2(s.x*.4+t*.02,s.y*1.5))*.6+roll(vec2(s.x*1.5,s.y*5.))*.4);
+   tile.rgb*=1.-calm*.14*scum;
   }
   // 岸へ寄せて砕ける波。
   float foam=0.;

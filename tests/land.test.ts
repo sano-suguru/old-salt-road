@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { build } from '../src/world/build.ts'
 import { Land, tileSide } from '../src/world/land.ts'
 import { places } from '../src/world/chart.ts'
-import { kinds } from '../src/world/soil.ts'
+import { kinds, soil } from '../src/world/soil.ts'
 import { survey as makeSurvey, washes } from '../src/world/survey.ts'
 
 // 高さと水面は、掛かる部品を升ごとに絞って計算する。絞り方を誤ると、升の境で段差ができる。
@@ -37,6 +37,22 @@ it('睡蓮は、どの水辺でも水面に浮いている', () => {
     off = lilies.filter((p) => Math.abs(site.survey.land.water(p.x, p.y) - p.z) > 0.05)
   expect(lilies.length).toBeGreaterThan(3)
   expect(off.map(({ x, y, z }) => ({ x, y, z }))).toEqual([])
+})
+// 花畑の土と砂が水の底で混じると、水の中に濃い境目が見える。
+it('丘の池の底は、砂でそろっている', () => {
+  const { land } = makeSurvey(1),
+    w = new Float32Array(kinds),
+    off: string[] = []
+  let wet = 0
+  for (let y = 836; y <= 852; y += 0.5)
+    for (let x = 1142; x <= 1158; x += 0.5) {
+      if (land.water(x, y) - land.height(x, y) < 0.05) continue
+      wet++
+      land.weigh(x, y, w)
+      if (w.indexOf(Math.max(...w)) !== soil.sand) off.push(`${x},${y}`)
+    }
+  expect(wet).toBeGreaterThan(100)
+  expect(off).toEqual([])
 })
 // 水面が隣で急に無くなると、切り口が半透明の三角に見える。
 it('水面は、水門を除いて、低い地面の上で途切れない', { timeout: 300_000 }, () => {
