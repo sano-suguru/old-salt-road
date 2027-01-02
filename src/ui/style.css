@@ -78,7 +78,8 @@ canvas.world {
   background: #060509;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 2.4s;
+  /* 初めの変化を緩め、待った後に絵が急に現れたように見せない。 */
+  transition: opacity 2.4s ease-in-out;
 }
 .cover.on {
   opacity: 1;
@@ -194,8 +195,16 @@ canvas.world {
   font-size: max(16 * var(--px), 16 * var(--dot, var(--unit)));
   line-height: 1.2;
 }
-.loading:has(span:empty) .spike {
+/* 題字が描けたら、その中の楔に引き継ぐ。 */
+.loading:is(:has(span:empty), :has(~ .screens :is(.wordmark canvas, .classes))) .spike {
   display: none;
+}
+/* クラス選択では、下の文章に重ねない。 */
+.loading:has(~ .screens .classes) {
+  bottom: 36%;
+}
+.loading:has(~ .screens .panel) {
+  visibility: hidden;
 }
 .meter {
   position: absolute;

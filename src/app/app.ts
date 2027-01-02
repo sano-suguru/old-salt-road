@@ -96,8 +96,7 @@ export class App {
     void sights(import.meta.env.BASE_URL)
       .then((v) => this.stage.view(v))
       .catch(() => undefined)
-    // 近くの地域から順に、部品を後ろで読み込んでおく。
-    for (const p of packNames) this.stage.quarry.pack(p)
+    this.fetch(this.need())
     this.style()
     this.bind()
     this.fit()
@@ -242,9 +241,9 @@ export class App {
     }
   }
   title() {
-    this.loading.hidden = true
     this.mode = 'title'
     this.play = undefined
+    this.showLoad('読み込み中')
     this.board(this.site, this.space)
     this.shelf.release()
     this.screens.clear()
@@ -434,6 +433,7 @@ export class App {
       void this.enter(newState(seed, cls, landing(this.site)), true)
     }
     this.screens.clear()
+    this.loading.hidden = true
     this.mode = 'classes'
     this.cover.className = 'cover'
     this.veil.className = 'veil on brisk'
@@ -561,29 +561,68 @@ export class App {
     this.play = new Play(game, this.scene, this.hud, this.controls, this.sound, this.settings)
     this.play.onnews = (n) => this.news(n)
     this.hud.root.style.display = ''
+    this.fetch(this.need())
   }
-  // 今いる地域を描くのに要る束が届いたか。残りは、遊んでいる間に後ろで受け取る。
-  private packed(region: string) {
-    return packNames.every(
-      (p, i) => (i > 5 && p !== region) || this.stage.quarry.packed(p) === 'ready',
-    )
+  // 今いる地域を描くのに要る束。タイトルでは、舟と岸の束。
+  private need() {
+    const region = this.play?.game.state.region
+    return packNames.filter((p, i) => i < 6 || p === region)
+  }
+  private packed() {
+    return this.need().every((p) => this.stage.quarry.packed(p) === 'ready')
+  }
+  private fetch(names: readonly string[]) {
+    for (const p of names) this.stage.quarry.pack(p)
+  }
+  // 残りの束は、要る束が届いてから頼む。一度に頼むと回線を分け合い、最初の画面が遅れる。
+  private stock() {
+    if (this.stocked || !this.packed()) return
+    this.stocked = true
+    this.fetch(packNames)
+  }
+  private stocked = false
+  // 受け取れなかった束があれば知らせ、もう一度頼めるようにする。
+  private retry(names: readonly string[]) {
+    const failed = names.filter((p) => this.stage.quarry.packed(p) === 'failed')
+    if (!failed.length || this.screens.has('tell')) return
+    this.screens.push({
+      name: 'tell',
+      root: plainPanel(
+        '読み込めない',
+        ['通信が途切れて、データの一部を受け取れなかった'],
+        [
+          {
+            text: 'もう一度読み込む',
+            main: true,
+            run: () => {
+              this.fetch(failed)
+              this.screens.pop()
+            },
+          },
+        ],
+      ),
+    })
   }
   private showLoad(text: string, island = false) {
     this.loading.querySelector('span')!.textContent = text
     this.loading.classList.toggle('island', island)
     this.meter.hidden = true
     this.nextMeasure = 0
+    this.fetching = !this.packed()
     this.loading.hidden = false
   }
   // 進み具合のために、毎コマ周囲の部品を数え直さない。
   private measure(p: { x: number; y: number }) {
     if (this.last < this.nextMeasure) return
     this.nextMeasure = this.last + 150
-    const { left, all } = this.stage.progress(p.x, p.y)
+    const { left, all } = this.stage.progress(p.x, p.y),
+      near = 1 - left / Math.max(1, all)
+    // 通信を待つ時は、その方がずっと長い。
+    const share = this.fetching ? this.stage.quarry.received(this.need()) * 0.8 + near * 0.2 : near
     this.meter.hidden = false
-    this.meter.querySelector('i')!.style.width =
-      `${Math.round((1 - left / Math.max(1, all)) * 100)}%`
+    this.meter.querySelector('i')!.style.width = `${Math.round(share * 100)}%`
   }
+  private fetching = true
   private ready() {
     const { state } = this.play!.game
     this.mode = 'play'
@@ -1016,7 +1055,7 @@ export class App {
     // 覆いが不透明な間も背景と部品を準備し、最初の絵を描いてから覆いを取る。
     const hidden = !this.started && (title || getComputedStyle(this.veil).opacity === '1')
     stage.draw(hidden ? { ...shot, hidden } : shot)
-    if (!this.started && this.packed('') && stage.ready(at.x, at.y) && passage.ready) {
+    if (!this.started && this.packed() && stage.ready(at.x, at.y) && passage.ready) {
       if (hidden) stage.draw(shot)
       this.started = now
       this.cover.className = 'cover'
@@ -1027,7 +1066,10 @@ export class App {
       if (!title) stage.prepare(shore.x, shore.y, shore.layer)
     }
     this.wait += dt
+    if (!this.started) this.retry(this.need())
     if (title) {
+      if (this.started) this.loading.hidden = true
+      else this.measure(at)
       document.documentElement.style.setProperty('--beat', shot.beat.toFixed(2))
       const struck = this.started > 0 && !this.still && shot.beat > 0.5 && !this.struck
       this.struck = shot.beat > 0.5
@@ -1038,8 +1080,8 @@ export class App {
       )
       return
     }
-    if (!this.started && this.wait > 1.5) {
-      if (this.loading.hidden) this.showLoad('')
+    if (!this.started && (this.wait > 1.5 || !this.packed())) {
+      if (this.loading.hidden) this.showLoad('読み込み中')
       this.measure(at)
     } else if (!this.loading.hidden) this.loading.hidden = true
     const sip = passage.passed(now),
@@ -1057,6 +1099,7 @@ export class App {
       dt = Math.min(0.1, elapsed),
       now = ms / 1000
     this.last = ms
+    this.stock()
     if (document.hidden) return
     const { play, stage } = this
     if (this.mode === 'title' || this.mode === 'classes') {
@@ -1070,35 +1113,17 @@ export class App {
       const { hero } = play.game.state
       // 覆いの下では地面と部品だけを準備し、最初の絵を描いてから明ける。
       const ready =
-        this.scene.carve(play.game) && this.wait > this.hold && stage.ready(hero.x, hero.y)
+        this.scene.carve(play.game) &&
+        this.wait > this.hold &&
+        this.packed() &&
+        stage.ready(hero.x, hero.y)
       play.draw(dt, now, !ready)
       if (!ready && (this.hold === brief || this.wait > this.hold + 0.3)) {
         if (this.loading.hidden) this.showLoad('')
         this.measure(hero)
       }
       if (ready) this.ready()
-      else if (
-        packNames.some((p) => stage.quarry.packed(p) === 'failed') &&
-        !this.screens.has('tell')
-      ) {
-        this.screens.push({
-          name: 'tell',
-          root: plainPanel(
-            '読み込めない',
-            ['通信が途切れて、データの一部を受け取れなかった'],
-            [
-              {
-                text: 'もう一度読み込む',
-                main: true,
-                run: () => {
-                  for (const p of packNames) stage.quarry.pack(p)
-                  this.screens.pop()
-                },
-              },
-            ],
-          ),
-        })
-      }
+      else this.retry(packNames)
       return
     }
     if (this.mode === 'play') {

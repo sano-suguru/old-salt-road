@@ -37,7 +37,7 @@ test('開始と再開では島を映し、通路では楔だけで待ち、操�
   const bad = watch(page)
   await titleUI(page)
   const loading = page.locator('.loading')
-  await expect(loading).toBeHidden()
+  await expect(loading).toBeHidden({ timeout: 60000 })
   const log = await record(page)
   await pressIn(page, 'はじめから')
   await pickClass(page, 'knight')
@@ -97,4 +97,45 @@ test('開始と再開では島を映し、通路では楔だけで待ち、操�
   expect(phases).toContain('移動中 楔 なし')
   expect(phases).toContain('記録を復元中 島 なし')
   expect(bad).toEqual([])
+})
+
+test('背景の絵を待つ間も題名に進み具合を出し、残りの地域は後から受け取る', async ({ page }) => {
+  const bad = watch(page)
+  const asked: string[] = []
+  let release: (() => void) | undefined
+  const held = new Promise<void>((ok) => {
+    release = ok
+  })
+  let cut = true
+  await page.route('**/packs/*.bin', async (route) => {
+    const name = route.request().url().split('/').pop()!
+    asked.push(name)
+    if (name === 'village.bin') await held
+    if (name === 'village.bin' && cut) {
+      cut = false
+      await route.abort()
+    } else await route.continue()
+  })
+  await titleUI(page)
+  const loading = page.locator('.loading')
+  await expect(page.getByRole('button', { name: 'はじめから' })).toBeVisible()
+  await expect(loading).toContainText('読み込み中')
+  await expect(loading.locator('.meter')).toBeVisible()
+  await expect(loading.locator('.spike')).toBeHidden()
+  expect(asked).not.toContain('city.bin')
+  // 待たずにクラス選択へ進んでも、進み具合を文章に重ねずに出す。
+  await pressIn(page, 'はじめから')
+  await expect(loading).toContainText('読み込み中')
+  const bar = (await loading.locator('.meter').boundingBox())!,
+    told = (await page.locator('.told').boundingBox())!
+  expect(bar.y + bar.height).toBeLessThan(told.y)
+  await pressIn(page, '戻る')
+  await expect(loading.locator('.meter')).toBeVisible()
+  release!()
+  // 途切れた時も、待たせたままにせず、やり直せるようにする。
+  await expect(page.locator('[data-screen="tell"]')).toContainText('通信が途切れて')
+  await pressIn(page, 'もう一度読み込む')
+  await expect(loading).toBeHidden({ timeout: 60000 })
+  await expect.poll(() => asked).toContain('city.bin')
+  expect(bad.filter((b) => !b.includes('village.bin'))).toEqual([])
 })
