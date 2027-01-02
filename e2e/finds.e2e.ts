@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { hero, pass, playing, pressIn, screen, startUI, watch } from './play.ts'
 
+test.describe.configure({ mode: 'parallel' })
+
 test('弓を構え損ねたり殴ったりしても、矢を放つまで射撃の案内を残す', async ({ page }) => {
   const bad = watch(page)
   await startUI(page, 'hunter')
