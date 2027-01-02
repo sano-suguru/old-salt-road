@@ -2,6 +2,8 @@ import { ground, type Op } from '../../land.ts'
 
 // 花の丘。閉じた岩の拳を背に、白い花の斜面が南へ開く。
 export const shrine = { x: 1130, y: 807.4, turn: -0.32 }
+// 池の水面の高さ。
+export const pond = 12.45
 export const gap = { x: 1101.6, y: 803 }
 // 誰も襲わない範囲。地名が出る所と、岩の裏の裂け目までを覆う。
 export const hush = [
@@ -24,7 +26,7 @@ export const land: Op[] = [
   ground.shelf(1163.4, 811, 11, 9.5, 13.4, 3),
   ground.mound(1171, 846, 10, 1.6, 1.4),
   ground.mound(1150, 844, 7.5, -1.3, 2),
-  ground.pool(1150, 844, 6.4, 12.45, '丘の池'),
+  ground.pool(1150, 844, 6.4, pond, '丘の池'),
   ground.mound(gap.x, gap.y + 1, 6, -1.4, 1.6),
   // 一面を同じ濃さにせず、花の濃い所と、草の見える所を分ける。
   ground.patch(1150, 829, 25, 'flower', 1.35, 9),
