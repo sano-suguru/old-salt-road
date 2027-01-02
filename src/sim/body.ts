@@ -330,6 +330,7 @@ export function treat(g: Game, i: number, at: number): boolean {
     need: how === 'splint' ? 150 : 84,
     data: s.id,
   }
+  if (s.id === 'bandage') g.news.push({ kind: 'resume', act: 'stanch' })
   return true
 }
 // これより少ない血は、手で押さえても変わらない。
@@ -339,6 +340,7 @@ export function press(g: Game): boolean {
   const h = g.state.hero
   if (bleeding(h) <= pressed) return refuse(g, '押さえるほどの血は出ていない')
   h.task = { act: 'press', target: '', name: '傷を押さえている', t: 0, need: 110 }
+  g.news.push({ kind: 'resume', act: 'stanch' })
   return true
 }
 export function stanch(g: Game) {

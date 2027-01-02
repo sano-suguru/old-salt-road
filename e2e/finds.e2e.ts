@@ -29,6 +29,34 @@ test('弓を構え損ねたり殴ったりしても、矢を放つまで射撃�
   expect(bad).toEqual([])
 })
 
+test('傷から手を離した後、包帯を巻き始めると中断の知らせだけが消える', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page)
+  await page.evaluate(() => {
+    const { hero: h, time } = window.app.play!.game.state
+    h.wounds = [{ kind: 'cut', part: 'arm', grade: 0.5, rot: 0, since: time }]
+    h.bag = []
+    h.quick[1] = 'bandage'
+  })
+  const prompt = page.locator('.prompt'),
+    says = page.locator('.says')
+  await page.keyboard.press('Digit2')
+  await expect(prompt).toContainText('傷を押さえている')
+  await page.keyboard.down('KeyW')
+  await expect(says).toContainText('手が離れた')
+  await page.keyboard.up('KeyW')
+  await page.evaluate(() => {
+    const p = window.app.play!
+    p.game.state.hero.bag.push({ id: 'bandage', n: 1 })
+    window.app.hud.say('別の知らせ', p.seconds)
+  })
+  await page.keyboard.press('Digit2')
+  await expect(prompt).toContainText('包帯を巻いている')
+  await expect(says).not.toContainText('手が離れた')
+  await expect(says).toContainText('別の知らせ')
+  expect(bad).toEqual([])
+})
+
 test('軍の釜の前で、選べる行動と追われてできない行動を区別する', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)

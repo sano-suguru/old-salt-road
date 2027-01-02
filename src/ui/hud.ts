@@ -18,7 +18,7 @@ const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
 const rows = 5
 // 追われている間は、敵を隠さないように行を減らす。
 const fewer = 3
-type Say = { e: HTMLElement; until: number }
+type Say = { e: HTMLElement; until: number; stopped: string | undefined }
 // 画面の上での体の位置。y は頭、foot は足元。
 type Body = { x: number; y: number; foot: number; folk?: boolean }
 // 案内で相手を隠す時はすぐ移し、同じ対象のままなら一瞬空いただけでは戻さない。
@@ -117,12 +117,19 @@ export class Hud {
     this.rest = 0
     this.lessonAfter = 0
   }
-  say(text: string, now: number) {
+  say(text: string, now: number, stopped?: string) {
     if (this.list.some((s) => s.e.textContent === text)) return
     const e = el('p', '', text)
     this.says.append(e)
-    this.list.push({ e, until: now + 2.2 + text.length * 0.09 })
+    this.list.push({ e, until: now + 2.2 + text.length * 0.09, stopped })
     while (this.list.length > 3) this.list.shift()!.e.remove()
+  }
+  resume(act: string) {
+    this.list = this.list.filter((s) => {
+      if (s.stopped !== act) return true
+      s.e.remove()
+      return false
+    })
   }
   place(name: string, now: number) {
     this.placeBox.textContent = name

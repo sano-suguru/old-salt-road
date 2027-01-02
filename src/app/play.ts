@@ -136,7 +136,8 @@ export class Play {
     this.cues.push(...game.cues)
     for (const c of game.cues) if (c.name === 'nail' && c.door) this.order.boarded(c.door)
     for (const n of game.news) {
-      if (n.kind === 'say') this.hud.say(n.text, this.seconds)
+      if (n.kind === 'say') this.hud.say(n.text, this.seconds, n.stopped)
+      else if (n.kind === 'resume') this.hud.resume(n.act)
       else if (n.kind === 'hint') this.hud.ask(game, n.id)
       else if (n.kind === 'freeze') this.freeze = Math.max(this.freeze, n.ticks)
       this.onnews(n)

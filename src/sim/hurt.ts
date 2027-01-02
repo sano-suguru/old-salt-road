@@ -116,6 +116,7 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
             : h.task.act === 'drive'
               ? '振り下ろす前に手が止まった。続きから打てる'
               : '手が止まった。続きから始められる',
+          h.task.act,
         )
       // 逃げ込む動作は、掴まれるまで続ける。
       if (h.task?.act !== 'pass') delete h.task

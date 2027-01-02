@@ -109,6 +109,20 @@ describe('楔', () => {
     use(g, 'drive', walkTo(g, 'field'))
     expect(recentProgress(g)).toBe('楔を打ち込んだ。残り3本')
   })
+  it('残り1 tickから再開してその場で楔が沈んでも、中断の知らせを取り消す', () => {
+    const g = land(),
+      target = walkTo(g, 'field')
+    g.set('stroke/field', strokes - 1)
+    order(g, { do: 'use', act: 'drive', target })
+    const t = g.state.hero.task!
+    run(g, t.need - t.t - 1)
+    harmHero(g, { by: 'walker', how: 'blunt', harm: 20 })
+    run(g, 24)
+    order(g, { do: 'use', act: 'drive', target })
+    expect(g.state.hero.task).toBeUndefined()
+    expect(g.state.stakes).toContain('field')
+    expect(g.news).toContainEqual({ kind: 'resume', act: 'drive' })
+  })
   it('最後の一打を止められた時に、槌が届かなかったと分かり、続けて打ち込める', () => {
     const g = land(),
       target = walkTo(g, 'field')
@@ -118,6 +132,7 @@ describe('楔', () => {
     expect(g.news).toContainEqual({
       kind: 'say',
       text: '振り下ろす前に手が止まった。続きから打てる',
+      stopped: 'drive',
     })
     expect(g.state.hero.task).toBeUndefined()
     expect(g.flag('stroke/field')).toBe(strokes - 1)
