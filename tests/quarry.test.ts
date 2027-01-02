@@ -57,6 +57,30 @@ it('部品の担当には地面を頼まず、前の世界から遅れて届い�
   expect(next).toHaveBeenCalledOnce()
   expect(quarry.room).toBe(4)
 })
+it('束を受け取った割合は、大きさがすべて分かるまで進めず、届くまで後戻りしない', () => {
+  let give!: (a: Answer) => void
+  vi.stubGlobal(
+    'Worker',
+    class {
+      postMessage = vi.fn()
+      set onmessage(f: (e: { data: Answer }) => void) {
+        give ??= (data) => f({ data })
+      }
+    },
+  )
+  const quarry = new Quarry('/', 2)
+  const names = ['a', 'b']
+  for (const n of names) quarry.pack(n)
+  expect(quarry.received(names)).toBe(0)
+  give({ kind: 'got', pack: 'a', got: 50, all: 100 })
+  expect(quarry.received(names)).toBe(0)
+  give({ kind: 'got', pack: 'b', got: 0, all: 300 })
+  expect(quarry.received(names)).toBe(0.125)
+  give({ kind: 'got', pack: 'b', got: 900, all: 300 })
+  expect(quarry.received(names)).toBe(0.875)
+  for (const pack of names) give({ kind: 'pack', pack, names: [] })
+  expect(quarry.received(names)).toBe(1)
+})
 it('床を渡した後も、旗で隠れる草と水門を開けた岸を本編と同じ色と高さで描く', async () => {
   // 実際のスレッドと同じようにメッセージを複製する。
   const receive = vi.fn<(data: Answer) => void>()

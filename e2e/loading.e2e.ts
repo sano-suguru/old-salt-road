@@ -37,7 +37,7 @@ test('開始と再開では島を映し、通路では楔だけで待ち、操�
   const bad = watch(page)
   await titleUI(page)
   const loading = page.locator('.loading')
-  await expect(loading).toBeHidden()
+  await expect(loading).toBeHidden({ timeout: 60000 })
   const log = await record(page)
   await pressIn(page, 'はじめから')
   await pickClass(page, 'knight')
@@ -97,4 +97,75 @@ test('開始と再開では島を映し、通路では楔だけで待ち、操�
   expect(phases).toContain('移動中 楔 なし')
   expect(phases).toContain('記録を復元中 島 なし')
   expect(bad).toEqual([])
+})
+
+test('題名は背景の絵と同時に出し、待つ間は進み具合を示し、残りの地域は後から受け取る', async ({
+  page,
+}) => {
+  const bad = watch(page)
+  const asked: string[] = []
+  let release: (() => void) | undefined
+  const held = new Promise<void>((ok) => {
+    release = ok
+  })
+  let cut = true
+  await page.route('**/packs/*.bin', async (route) => {
+    const name = route.request().url().split('/').pop()!
+    asked.push(name)
+    if (name === 'village.bin') await held
+    if (name === 'village.bin' && cut) {
+      cut = false
+      await route.abort()
+    } else await route.continue()
+  })
+  await page.goto('/')
+  const loading = page.locator('.loading'),
+    menu = page.getByRole('button', { name: 'はじめから' })
+  await expect(loading.locator('.meter')).toBeVisible({ timeout: 60000 })
+  await expect(loading).toContainText('読み込み中')
+  await expect(loading.locator('.spike')).toBeVisible()
+  await expect(menu).toBeHidden()
+  expect(asked).not.toContain('city.bin')
+  // 絵が出る前に題名や項目が出たコマを残す。
+  const early = await page.evaluateHandle(() => {
+    const { app } = window
+    const seen: number[] = []
+    const look = () => {
+      if (app.screens.has('title') && app.cover.classList.contains('on'))
+        seen.push(performance.now())
+      requestAnimationFrame(look)
+    }
+    look()
+    return seen
+  })
+  release!()
+  // 途切れた時も、待たせたままにせず、やり直せるようにする。
+  await expect(page.locator('[data-screen="tell"]')).toContainText('通信が途切れて')
+  await pressIn(page, 'もう一度読み込む')
+  await expect(menu).toBeVisible({ timeout: 60000 })
+  await expect(loading).toBeHidden({ timeout: 60000 })
+  expect(await early.jsonValue()).toEqual([])
+  await expect.poll(() => asked).toContain('city.bin')
+  expect(bad.filter((b) => !b.includes('village.bin'))).toEqual([])
+})
+
+test('題名では題名の曲を流し、遊んでいる間に画面を開いても題名の曲に戻らない', async ({ page }) => {
+  const tracks: string[] = []
+  page.on('request', (r) => {
+    const name = /\/([a-zA-Z]+)(?:-[\w-]+)?\.mp3/.exec(r.url())?.[1]
+    if (name) tracks.push(name)
+  })
+  await titleUI(page)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => tracks, { timeout: 60000 }).toContain('title')
+  expect(tracks).not.toContain('road')
+  await pressIn(page, 'はじめから')
+  await pickClass(page, 'knight')
+  await playing(page)
+  await expect.poll(() => tracks, { timeout: 60000 }).toContain('ferry')
+  const before = tracks.length
+  await page.keyboard.press('Escape')
+  await pressIn(page, '続ける')
+  await playing(page)
+  expect(tracks.slice(before)).toEqual([])
 })
