@@ -34,6 +34,19 @@ it.each(['フォルダー', '画像'])(
   },
 )
 
+const inFolder = (cwd: string, code: string) =>
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { stale } from './tools/stale.ts'
+const job = stale('icons', ['tools/png.ts'], ['icons.png'])
+${code}`,
+    ],
+    { cwd, encoding: 'utf8' },
+  )
+
 it('別のフォルダーに置いた同じコードと絵は、作り直さない', () => {
   const dir = mkdtempSync(join(tmpdir(), 'packs-'))
   try {
@@ -43,22 +56,10 @@ it('別のフォルダーに置いた同じコードと絵は、作り直さな�
       cpSync(f, join(first, f), { recursive: true })
     }
     writeFileSync(join(first, 'icons.png'), 'drawn')
-    const run = (cwd: string, after: string) =>
-      execFileSync(
-        process.execPath,
-        [
-          '--input-type=module',
-          '-e',
-          `import { stale } from './tools/stale.ts'
-const job = stale('icons', ['tools/png.ts'], ['icons.png'])
-${after}`,
-        ],
-        { cwd, encoding: 'utf8' },
-      )
-    run(first, 'job.done()')
+    inFolder(first, 'job.done()')
     const second = join(dir, 'second')
     cpSync(first, second, { recursive: true })
-    expect(run(second, 'console.log(job.same)').trim()).toBe('true')
+    expect(inFolder(second, 'console.log(job.same)').trim()).toBe('true')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
