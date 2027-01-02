@@ -1028,12 +1028,21 @@ export class App {
   private decide() {
     const { play } = this
     if (!play) return
+    let saving = false
     const pick = (e: Ending) => async () => {
-      if (!(await this.save('mark')))
+      if (saving) return
+      saving = true
+      const panel = this.screens.top
+      const ok = await this.save('mark')
+      saving = false
+      // 書き込み中に「まだ決めない」で戻った時は、先に押した選択を実行しない。
+      if (panel !== this.screens.top) return
+      if (!ok) {
         return this.tell(
           '選べない',
           '選ぶ前の状態をセーブできない。セーブデータを置く場所を空けてから、もう一度選ぶ',
         )
+      }
       this.screens.clear()
       play.send({ do: 'choose', id: e })
       return undefined
