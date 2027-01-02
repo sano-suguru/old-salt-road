@@ -1,5 +1,5 @@
 import { convict } from '../sim/convict.ts'
-import { clamp, mix, wrap } from '../core/math.ts'
+import { clamp, dist, mix, toward, wrap } from '../core/math.ts'
 import type { Act, Held, Mind, Subject } from '../body/index.ts'
 import { bandArms, foeOf } from '../sim/data/foes.ts'
 import { itemOf } from '../sim/data/items.ts'
@@ -8,6 +8,8 @@ import type { Game } from '../sim/game.ts'
 import { count } from '../sim/bag.ts'
 import { broken } from '../sim/hurt.ts'
 import { quellLeft } from '../sim/quell.ts'
+import { driveTicks, recoil, recoilTicks } from '../sim/story.ts'
+import { wedges } from './welling.ts'
 import { pulse } from '../sim/foes/move.ts'
 import { dry } from '../world/land.ts'
 import { soil } from '../world/regions/field/land.ts'
@@ -57,7 +59,6 @@ const held = (s: Stack | undefined, o: Partial<Held> = {}): Held | undefined => 
 // 時間のかかる行動の姿。終わりの決まらない動きとして渡す。
 // 手元の作業と同じ姿で見せる動作。
 const tasks: Record<string, [string, number?]> = {
-  drive: ['drive'],
   drink: ['drink'],
   eat: ['eat'],
   consume: ['eat'],
@@ -122,7 +123,8 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
     s.guard = false
     return s
   }
-  const { act, task } = h
+  const { act, task } = h,
+    after = recoil(g)
   if (h.held) s.act = { ...loop('caught', now), power: 1 - h.held.pull / h.held.full }
   else if (h.climbing) s.act = loop('climb', now)
   else if (h.asleep) s.act = loop('sleep', now)
@@ -133,6 +135,24 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
     if (act.item && act.name !== 'throw' && act.name !== 'cast') {
       const w = held({ id: act.item, n: 1, wear: 1 })
       if (w && !s.right) s.right = w
+    }
+  } else if (task?.act === 'drive' || after !== undefined) {
+    // 楔の根元に向けて振る間も、視線は照準を追う。
+    const stake = wedges(g).find((w) => w.layer === p.layer && dist(w, p) < 8)
+    if (stake) {
+      s.facing = toward(p, stake)
+      s.look = { x: p.x + Math.cos(p.facing), y: p.y + Math.sin(p.facing), z: p.z + 1.5 }
+    }
+    // 時刻を戻すと次の一打として補間が始まり、当たる瞬間の姿が抜ける。
+    const need = task?.need ?? driveTicks(g),
+      drop = 12,
+      t = after === undefined ? task!.t : need + after
+    s.act = {
+      name: 'drive',
+      t: (t + k) / rate,
+      wind: (need - drop) / rate,
+      hit: drop / rate,
+      rest: recoilTicks / rate,
     }
   } else if (task) {
     const [name] = tasks[task.act] ?? ['work']
