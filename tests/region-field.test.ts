@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { dist } from '../src/core/math.ts'
-import { Scuffs, scuffStride } from '../src/render/scuffs.ts'
+import { dist, toward, type Spot } from '../src/core/math.ts'
+import { chalkFrame, flowFrame, Scuffs, scuffStride } from '../src/render/scuffs.ts'
 import { unwind } from '../src/sim/bosses/oswald.ts'
 import { sever } from '../src/sim/tendon.ts'
 import { isItem } from '../src/sim/data/items.ts'
@@ -14,7 +14,8 @@ import { ignite } from '../src/sim/strike.ts'
 import { marks } from '../src/view/marks.ts'
 import { foeSubject } from '../src/view/poses.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
-import { flanks, mast, stake, trenches } from '../src/world/regions/field/land.ts'
+import { beside, curved, trail } from '../src/world/land.ts'
+import { banks, flanks, mast, stake, trenches } from '../src/world/regions/field/land.ts'
 import { arena, carry, hunting, order, put, reload, run, use, village, dummy } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
@@ -419,21 +420,34 @@ describe('歩いて行ける所', () => {
   beforeAll(() => {
     g = village()
   })
-  it('踏み跡をたどって砲座の脇へ上がり、塔を倒さずに左右の車輪と柵の間を通れる', () => {
-    const here = village(),
-      out = new Scuffs(),
-      steps = flanks.flat()
-    here.state.region = 'field'
-    Object.assign(here.state.hero, { x: 553.5, y: 708.25 })
-    marks(here, out, 0)
-    expect(out.count).toBe(steps.length)
-    for (const [i, p] of steps.entries()) {
-      expect(out.data[i * scuffStride]).toBeCloseTo(p.x)
-      expect(out.data[i * scuffStride + 1]).toBeCloseTo(p.y)
+  it('塹壕から上がる跡だけに白い岩が覗き、砲座や攻城塔の両脇にも踏み跡が見える', () => {
+    const here = field(553.5, 708.25),
+      out = new Scuffs()
+    const seen = (p: Spot, frame: Spot) => {
+      const z = here.space.ground(0, p.x, p.y)
+      for (let i = 0; i < out.count * scuffStride; i += scuffStride)
+        if (
+          out.data[i] === Math.fround(p.x) &&
+          out.data[i + 1] === Math.fround(p.y) &&
+          out.data[i + 2] === Math.fround(z) &&
+          out.data[i + 4] === frame.x &&
+          out.data[i + 5] === frame.y
+        )
+          return true
+      return false
+    }
+    for (const path of [...flanks, ...banks]) {
+      const bank = banks.includes(path)
+      if (bank) Object.assign(here.state.hero, path[0])
+      marks(here, out, 0)
+      for (const [i, p] of path.entries()) expect(seen(p, flowFrame(i))).toBe(true)
+      expect(seen(path.at(-1)!, chalkFrame)).toBe(bank)
     }
     // 東の曲がり角を過ぎても、元からあった草は踏み跡の下に残る。
     expect(here.space.soil(0, 556, 721)).toBe('grass')
-    for (const path of flanks)
+  })
+  it('塹壕と砲座、攻城塔の車輪と柵の間で、踏み跡が崖や障害物を横切らない', () => {
+    for (const path of [...flanks, ...banks])
       for (let i = 1; i < path.length; i++) {
         const a = path[i - 1]!,
           b = path[i]!,
@@ -441,11 +455,33 @@ describe('歩いて行ける所', () => {
         for (let j = 0; j <= n; j++) {
           const x = a.x + ((b.x - a.x) * j) / n,
             y = a.y + ((b.y - a.y) * j) / n,
-            z = here.space.ground(0, x, y)
-          expect(here.space.free(0, x, y, z, 0.27), `${x}, ${y}`).toBe(true)
-          expect(here.space.sheer({ layer: 0, x, y, z }), `${x}, ${y}`).toBe(false)
+            z = g.space.ground(0, x, y)
+          expect(g.space.free(0, x, y, z, 0.27), `${x}, ${y}`).toBe(true)
+          expect(g.space.sheer({ layer: 0, x, y, z }), `${x}, ${y}`).toBe(false)
         }
       }
+  })
+  it('南北の塹壕は東西とも、底から歩いて丘側に上がり、同じ所から戻れる', () => {
+    const { northWest, northEast, southWest, southEast } = trenches
+    for (const points of [northWest, northEast, southWest, southEast]) {
+      const ditch = trail(curved(points, 4), 3)
+      expect(banks.some(([p]) => beside(ditch, p!.x, p!.y).d < 1)).toBe(true)
+    }
+    const here = field(553.5, 708.25),
+      h = here.state.hero
+    for (const path of banks) {
+      const foot = path[0]!,
+        lip = path.at(-1)!,
+        bottom = here.space.ground(0, foot.x, foot.y)
+      Object.assign(h, foot, { z: bottom, vx: 0, vy: 0 })
+      expect(dist(lip, stake)).toBeLessThan(dist(foot, stake))
+      for (const p of [lip, foot]) {
+        const way = toward(h, p)
+        run(here, 4 * rate, { mx: Math.cos(way), my: Math.sin(way) }, () => dist(p, h) < 0.25)
+        expect(dist(p, h), `${p.x}, ${p.y}`).toBeLessThan(0.25)
+        if (p === lip) expect(h.z - bottom).toBeGreaterThan(1.25)
+      }
+    }
   })
   it('楔を打ち、杭を倒した後も、すべての場所へ行ける', () => {
     expect(unreached(g.site, ['stake/field', 'mastDown', 'fell/mast'], 'field')).toEqual([])
