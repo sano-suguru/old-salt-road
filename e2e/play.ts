@@ -36,6 +36,10 @@ export const playing = (page: Page) =>
     timeout: 60000,
   })
 export async function title(page: Page) {
+  // 「はじめから」で作る島を毎回同じにし、失敗した時に同じ島で調べられるようにする。種は1になる。
+  await page.addInitScript(() => {
+    Math.random = () => 2 ** -31
+  })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'HERZGRAB' })).toBeVisible({ timeout: 60000 })
 }
@@ -112,10 +116,21 @@ export const hero = (page: Page) =>
       tick,
     }
   })
+// 何も起きないことを確かめる前に、画面が描かれるのを待つ。
+// 秒数で待つと、遅い端末では1コマも進まず、起きるはずの誤りを見逃す。
+export const frames = (page: Page, count = 15) =>
+  page.evaluate(
+    (n) =>
+      new Promise<void>((ok) => {
+        const next = () => (n-- > 0 ? void requestAnimationFrame(next) : ok())
+        next()
+      }),
+    count,
+  )
 // 開いている間は、世界が止まる。
 export async function halted(page: Page) {
   const old = (await hero(page)).tick
-  await page.waitForTimeout(400)
+  await frames(page)
   expect((await hero(page)).tick).toBe(old)
 }
 // 描画が遅い端末では世界も遅く進むので、待つ長さは tick で数える。
