@@ -199,6 +199,7 @@ const turnover = 6
 type Slow = { key: string; x: number; y: number; age: number; boxes: Patch[] }
 export class Stage {
   readonly canvas: HTMLCanvasElement
+  integer = false
   private readonly lights = new Float32Array(4 * Math.max(lampLimit, bodyLimit))
   private kit!: Kit
   private programs!: ReturnType<typeof compile>
@@ -1438,13 +1439,13 @@ export class Stage {
     gl.uniform4fv(p.at('cones'), sight.cones)
     gl.uniform1i(p.at('lampCount'), sight.count)
   }
-  // 仕上がった絵を整数倍で写し、にじみを重ねる。
+  // 仕上がった絵を画面に写し、にじみを重ねる。
   present() {
     const { gl } = this.kit,
       { canvas } = this
     const width = gl.drawingBufferWidth,
       height = gl.drawingBufferHeight,
-      v = viewport(width, height)
+      v = viewport(width, height, this.integer)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.clearColor(0, 0, 0, 1)

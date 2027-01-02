@@ -15,7 +15,7 @@ async function arms(page: Page, x: number, y: number) {
       const p = c.getContext('2d')!
       p.drawImage(image, 0, 0)
       const k = image.width / innerWidth,
-        dot = window.app.play!.view().scale,
+        dot = Math.round(window.app.play!.view().scale),
         // 照準の中央に当たる、景色の1画素の左上。
         left = Math.round(mx * k) - Math.floor(dot / 2),
         top = Math.round(my * k) - Math.floor(dot / 2)
@@ -51,6 +51,7 @@ test('照準の4本の線は、どの画面でも同じ太さと濃さで映り�
   const cdp = await page.context().newCDPSession(page)
   for (const [width, height, deviceScaleFactor] of [
     [1280, 720, 1],
+    [1600, 900, 1],
     [1920, 1080, 1],
     [1536, 864, 1.25],
     [1280, 720, 1.5],
