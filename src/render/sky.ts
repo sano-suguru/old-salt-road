@@ -70,7 +70,7 @@ export type Climate = {
   }
 }
 const cold: Colour = [0.47, 0.51, 0.63]
-// 昼は霞んだ淡い金色、夜は青を抑えた灰色の闇に火の橙を重ねる。
+// 昼は霞んだ淡い金色、夜は青を抑えた灰色の光に火の橙を重ねる。
 export function skyOf(c: Climate): Sky {
   const { strength: s } = c
   if (c.layer)
