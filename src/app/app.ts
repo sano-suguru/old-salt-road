@@ -3,6 +3,7 @@ import { viewport } from '../render/screen.ts'
 import { packNames } from '../art/parts/index.ts'
 import { least } from '../core/math.ts'
 import { Broken, Old, pack, Shelf, unpack, type Kind, type Slot } from '../save/shelf.ts'
+import { regionAt } from '../sim/map.ts'
 import { maroon } from '../sim/ashore.ts'
 import { Game, type News } from '../sim/game.ts'
 import { classes, isSpeaker, newState, type ClassId, type State } from '../sim/state.ts'
@@ -17,7 +18,14 @@ import { bagPanel, paper, type BagView } from '../ui/panels/bag.ts'
 import { buildPanel, makePanel } from '../ui/panels/make.ts'
 import { mapPanel } from '../ui/panels/map.ts'
 import { fullscreenLabel, optionsPanel, type OptionsView } from '../ui/panels/options.ts'
-import { endingPanel, fatePanel, finales, plainPanel, type Choice } from '../ui/panels/plain.ts'
+import {
+  endingPanel,
+  fatePanel,
+  finales,
+  pausePanel,
+  plainPanel,
+  type Choice,
+} from '../ui/panels/plain.ts'
 import { outlookPanel } from '../ui/panels/outlook.ts'
 import { restPanel } from '../ui/panels/rest.ts'
 import { storePanel } from '../ui/panels/store.ts'
@@ -919,9 +927,10 @@ export class App {
     if (!this.play || this.mode !== 'play') return
     void this.save()
     const lost = this.stage.lost
+    const region = regionAt(this.play.game)
     const draw = () =>
-      plainPanel(
-        '一時停止',
+      pausePanel(
+        region,
         [
           lost
             ? why || '画面の描画が止まった'
@@ -944,7 +953,6 @@ export class App {
             run: () => void this.leave(),
           },
         ],
-        'pause',
       )
     if (this.screens.has('pause')) this.screens.swap('pause', draw())
     else
