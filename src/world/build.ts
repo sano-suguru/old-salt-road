@@ -5,20 +5,32 @@ import { regions } from './regions/index.ts'
 import { deckHeight, inBox, Site } from './site.ts'
 import { survey } from './survey.ts'
 
-// 種と閉じた道から地形を作り、建物や住民を配置する。
-export function build(seed: number, closed: readonly string[] = []): Site {
+// 種と閉じた道から地形を作り、建物や住民を配置する。画面を止めずに作れるよう、地域ごとに区切る。
+export function* building(
+  seed: number,
+  closed: readonly string[] = [],
+): Generator<undefined, Site, undefined> {
   const site = new Site(seed, survey(seed, closed))
   for (const r of regions) {
+    yield
     site.region = r.id
     site.look = r.look
     r.lay(site)
     known(site)
   }
+  yield
   exits(site)
   site.region = ''
   bunks(site)
   site.look = undefined
   return site
+}
+export function build(seed: number, closed: readonly string[] = []): Site {
+  const steps = building(seed, closed)
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
 }
 // 新しい世界を作る。家具が収まらないか、途中で失敗した種は使わず、歩いて確かめてある種に替える。
 export const proven = [1, 2, 3, 7]

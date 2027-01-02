@@ -78,7 +78,8 @@ canvas.world {
   background: #060509;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 2.4s;
+  /* 初めの変化を緩め、待った後に絵が急に現れたように見せない。 */
+  transition: opacity 2.4s ease-in-out;
 }
 .cover.on {
   opacity: 1;
@@ -196,6 +197,15 @@ canvas.world {
 }
 .loading:has(span:empty) .spike {
   display: none;
+}
+.loading :is(span, .meter) {
+  transition: opacity 0.4s;
+}
+.loading.done :is(span, .meter) {
+  opacity: 0;
+}
+.loading:has(~ .screens .panel) {
+  visibility: hidden;
 }
 .meter {
   position: absolute;
@@ -1126,7 +1136,7 @@ div.title {
   line-height: 1.3;
 }
 .title nav button.plain {
-  font-size: inherit;
+  font-size: calc(16 * var(--px));
 }
 :is([data-by='keys'] .title nav button:focus, [data-by='mouse'] .title nav button:hover) {
   color: #fff4d8;
