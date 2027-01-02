@@ -54,6 +54,7 @@ import { credits } from './credits.ts'
 type Mode = 'title' | 'classes' | 'loading' | 'play' | 'ending'
 const autosave = 40
 const brief = 0.4
+const changedSlot = '別のタブでデータが変わった。もう一度選ぶ'
 export class App {
   readonly settings = loadSettings()
   readonly canvas = el('canvas', 'world')
@@ -364,8 +365,8 @@ export class App {
     if (free) await this.choose(free.id, () => this.title())
     else this.saves('空きがない。どれかを削除すると、はじめから遊べる')
   }
-  private saves(note = '') {
-    const draw = (text = note) =>
+  private saves(note = '', fresh = false) {
+    const draw = () =>
       savesPanel(
         this.slots,
         {
@@ -379,7 +380,7 @@ export class App {
             if (kind === 'mark' && this.slots.find((s) => s.id === slot)?.now)
               this.ask(
                 'セーブした所から再開',
-                ['セーブした後に進めた分は消える。元には戻せない'],
+                ['セーブした後に進めた分は消える。\n元には戻せない'],
                 '再開する',
                 go,
               )
@@ -390,27 +391,32 @@ export class App {
           drop: (slot) =>
             this.ask(
               'セーブデータを削除',
-              [`データ${slot}の、オートセーブとセーブを両方消す。元には戻せない`],
+              [`データ${slot}のオートセーブとセーブを両方消す。\n元には戻せない`],
               '削除する',
-              async () => {
-                await this.shelf.remove(slot)
-                await this.refresh()
-                this.screens.swap('saves', draw(''), true)
-              },
+              () => this.edit(slot, '削除できない', () => this.shelf.remove(slot)),
             ),
           back: () => this.screens.pop(),
         },
-        text,
+        note,
       )
-    if (this.screens.has('saves')) this.screens.swap('saves', draw())
+    if (this.screens.has('saves')) this.screens.swap('saves', draw(), fresh)
     else this.screens.push({ name: 'saves', root: draw(), back: () => this.screens.pop() })
   }
+  // 取り消したら、確かめる前に選んでいた行へ戻す。
+  private dismiss(name: 'ask' | 'tell') {
+    const before = document.activeElement
+    return () => {
+      this.screens.pop(name)
+      if (before instanceof HTMLElement && this.screens.top?.root.contains(before)) before.focus()
+    }
+  }
   private ask(title: string, lines: string[], yes: string, run: () => void | Promise<void>) {
+    const back = this.dismiss('ask')
     this.screens.push({
       name: 'ask',
-      back: () => this.screens.pop(),
+      back,
       root: plainPanel(title, lines, [
-        { text: 'やめる', run: () => this.screens.pop() },
+        { text: 'やめる', run: back },
         {
           text: yes,
           run: () => {
@@ -437,16 +443,23 @@ export class App {
     }
   }
   private load(slot: number) {
-    const f = el('input')
+    const f = el('input'),
+      list = this.screens.top?.root
     f.type = 'file'
     f.accept = '.json,application/json'
     f.addEventListener('change', async () => {
       const file = f.files?.[0]
       if (!file) return
       try {
-        await this.shelf.write(slot, 'now', unpack(await file.text()))
-        await this.refresh()
-        this.saves('読み込んだ')
+        const text = await file.text()
+        if (this.screens.top?.root !== list) return
+        const data = unpack(text)
+        await this.edit(
+          slot,
+          '読み込めない',
+          () => this.shelf.write(slot, 'now', data),
+          '読み込んだ',
+        )
       } catch (e) {
         this.tell(
           '読み込めない',
@@ -455,6 +468,22 @@ export class App {
       }
     })
     f.click()
+  }
+  private async edit(id: number, title: string, change: () => Promise<void>, note = '') {
+    const page = this.screens.top,
+      slot = this.slots.find((s) => s.id === id)
+    if (page?.name !== 'saves' || !slot) return
+    try {
+      const result = await this.shelf.edit(slot, change)
+      if (result === 'busy') {
+        if (this.screens.top === page) this.tell(title, 'このデータは、別のタブで開いている')
+        return
+      }
+      await this.refresh()
+      if (this.screens.top === page) this.saves(result === 'changed' ? changedSlot : note, true)
+    } catch (e) {
+      this.tell(title, this.why(e))
+    }
   }
   private why(e: unknown) {
     if (e instanceof Old)
@@ -467,24 +496,41 @@ export class App {
     return 'ブラウザの保存領域を使えない'
   }
   private tell(title: string, text: string) {
+    const back = this.dismiss('tell')
     this.screens.push({
       name: 'tell',
-      back: () => this.screens.pop(),
-      root: plainPanel(
-        title,
-        [text],
-        [{ text: '閉じる', run: () => this.screens.pop(), main: true }],
-      ),
+      back,
+      root: plainPanel(title, [text], [{ text: '閉じる', run: back, main: true }]),
     })
+  }
+
+  private async claim(id: number) {
+    const page = this.screens.top,
+      slot = page?.name === 'saves' && this.slots.find((s) => s.id === id)
+    if (!(await this.shelf.claim(id))) {
+      this.tell('開けない', 'このデータは、別のタブで開いている')
+      return false
+    }
+    try {
+      // 一覧の空きに新しく始める時も、手動セーブからやり直す時も、前の続きを上書きする。
+      if (slot && (await this.shelf.changed(slot))) {
+        this.shelf.release()
+        await this.refresh()
+        if (this.screens.top === page) this.saves(changedSlot, true)
+        return false
+      }
+    } catch (e) {
+      this.shelf.release()
+      this.tell('開けない', this.why(e))
+      return false
+    }
+    this.slot = id
+    return true
   }
 
   // クラスを選ぶ。
   private async choose(slot: number, back: () => void) {
-    if (!(await this.shelf.claim(slot))) {
-      this.tell('開けない', 'このデータは、別のタブで開いている')
-      return
-    }
-    this.slot = slot
+    if (!(await this.claim(slot))) return
     this.board(this.site, this.space)
     const go = (cls: ClassId) => {
       const seed = Math.floor(Math.random() * 2 ** 31)
@@ -557,11 +603,7 @@ export class App {
   private older = false
   // 世界へ入る。
   private async open(slot: number, kind: Kind) {
-    if (!(await this.shelf.claim(slot))) {
-      this.tell('開けない', 'このデータは、別のタブで開いている')
-      return
-    }
-    this.slot = slot
+    if (!(await this.claim(slot))) return
     try {
       const { state, older } = await this.shelf.read(slot, kind)
       if (kind === 'mark') await this.shelf.write(slot, 'now', state)
@@ -934,40 +976,40 @@ export class App {
   }
   pause(why = '') {
     if (!this.play || this.mode !== 'play') return
-    void this.save()
-    const lost = this.stage.lost
-    const region = regionAt(this.play.game)
-    const draw = () =>
-      pausePanel(
-        region,
-        [
-          lost
-            ? why || '画面の描画が止まった'
-            : this.full
-              ? 'セーブできていない。ファイルへ書き出しておくと、ここから続けられる'
-              : '',
-        ].filter(Boolean),
-        [
-          {
-            text: '続ける',
-            run: () => this.screens.pop(),
-            main: true,
-            off: lost && '画面の復帰を待っている',
-          },
-          { text: '設定', run: () => this.openOptions() },
-          { text: '操作の一覧', run: () => this.keys() },
-          { text: 'ファイルへ書き出す', run: () => void this.write(this.slot) },
-          {
-            text: 'セーブしてタイトルへ戻る',
-            run: () => void this.leave(),
-          },
-        ],
-      )
-    if (this.screens.has('pause')) this.screens.swap('pause', draw())
+    const lost = this.stage.lost,
+      region = regionAt(this.play.game),
+      warning = el('p')
+    warning.setAttribute('role', 'alert')
+    const warn = () => {
+      warning.textContent = lost
+        ? why || '画面の描画が止まった'
+        : this.full
+          ? 'セーブできていない。\n「ファイルへ書き出す」で保存できる'
+          : ''
+    }
+    warn()
+    // 初めての失敗が一時停止の時でも、開いたまま知らせる。
+    void this.save().then(warn)
+    const root = pausePanel(region, warning, [
+      {
+        text: '続ける',
+        run: () => this.screens.pop(),
+        main: true,
+        off: lost && '画面の復帰を待っている',
+      },
+      { text: '設定', run: () => this.openOptions() },
+      { text: '操作の一覧', run: () => this.keys() },
+      { text: 'ファイルへ書き出す', run: () => void this.write(this.slot) },
+      {
+        text: 'セーブしてタイトルへ戻る',
+        run: () => void this.leave(),
+      },
+    ])
+    if (this.screens.has('pause')) this.screens.swap('pause', root)
     else
       this.screens.push({
         name: 'pause',
-        root: draw(),
+        root,
         back: () => {
           if (!this.stage.lost) this.screens.pop()
         },
@@ -981,7 +1023,7 @@ export class App {
     }
     if (ok) await go()
     else
-      this.ask('セーブできていない', ['このまま戻ると、最後にセーブした所からになる'], '戻る', go)
+      this.ask('セーブできていない', ['このまま戻ると、セーブできなかった分は消える'], '戻る', go)
   }
   private keys() {
     const pages = keyGuide(this.settings.keys, this.play?.game.state.hero.cls === 'robber')

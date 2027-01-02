@@ -1,21 +1,28 @@
 import type { Ending } from '../../sim/story.ts'
 import { button, el } from '../dom.ts'
 
-// 一枚の短い画面。止めている時、確かめる時、死んだ時、結末に使う。
+// 一時停止、確認、エラーの画面。
 export type Choice = { text: string; run: () => void; main?: boolean; off?: string | false }
 export function plainPanel(
   title: string,
   lines: readonly string[],
   choices: readonly Choice[],
-  cls = '',
+  cls = 'notice',
 ) {
-  return el(
+  const root = el(
     'div',
     `panel small ${cls}`,
     title && el('h2', '', title),
     ...lines.map((t) => el('p', '', t)),
     el('nav', '', ...choices.map((c) => button(c.text, c.run, c.main ? 'main' : '', c.off))),
   )
+  if (cls === 'notice') {
+    root.setAttribute('role', 'alertdialog')
+    root.setAttribute('aria-modal', 'true')
+    root.setAttribute('aria-label', title)
+    root.setAttribute('aria-description', lines.join('　'))
+  }
+  return root
 }
 export function landscape(region: string) {
   const scene = el('img', region)
@@ -23,8 +30,9 @@ export function landscape(region: string) {
   scene.src = new URL(`../pause/${region}.png`, import.meta.url).href
   return scene
 }
-export function pausePanel(region: string, lines: readonly string[], choices: readonly Choice[]) {
-  const panel = plainPanel('一時停止', lines, choices, 'pause')
+export function pausePanel(region: string, warning: HTMLElement, choices: readonly Choice[]) {
+  const panel = plainPanel('一時停止', [], choices, 'pause')
+  panel.querySelector('h2')!.after(warning)
   panel.prepend(landscape(region))
   return panel
 }

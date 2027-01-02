@@ -43,11 +43,67 @@ test('同じデータを別のタブで開くと断られ、先に開いた方�
     .first()
     .click()
   await expect(screen(other, 'tell')).toContainText('別のタブで開いている')
+  await other.keyboard.press('Escape')
+  await pressIn(other, 'セーブデータ')
+  await pressIn(other, '削除')
+  await pressIn(other, '削除する')
+  await expect(other.getByRole('alertdialog', { name: '削除できない' })).toContainText(
+    '別のタブで開いている',
+  )
+  await other.keyboard.press('Escape')
+  await expect(
+    screen(other, 'saves').getByRole('button', { name: '続きから', exact: true }),
+  ).toBeVisible()
   await other.close()
   await page.bringToFront()
   if (await screen(page, 'pause').count()) await pressIn(page, '続ける')
   await playing(page)
   expect(await walk(page, 'KeyD')).toBeGreaterThan(0.5)
+})
+test('一時停止した時に初めてセーブが失敗しても、警告を読み、記録を書き出せる', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page)
+  await page.evaluate(async () => {
+    await window.app.save()
+    window.app.shelf.write = async () => {
+      throw new DOMException('空きがありません', 'QuotaExceededError')
+    }
+  })
+  await page.keyboard.press('Escape')
+  const pause = screen(page, 'pause')
+  await expect(pause.getByRole('alert')).toContainText('セーブできていない')
+  await pressIn(page, 'セーブしてタイトルへ戻る')
+  const ask = page.getByRole('alertdialog')
+  await expect(ask).toContainText('セーブできなかった分は消える')
+  await expect(ask.getByRole('button', { name: 'やめる' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(pause.getByRole('button', { name: 'セーブしてタイトルへ戻る' })).toBeFocused()
+  const file = page.waitForEvent('download')
+  await pressIn(page, 'ファイルへ書き出す')
+  expect((await readFile(await (await file).path())).length).toBeGreaterThan(1000)
+  expect(bad).toEqual([])
+})
+test('再開を確かめている間に別の旅が保存されたら、巻き戻さずに一覧を更新する', async ({ page }) => {
+  await startUI(page)
+  await page.evaluate(() => window.app.save('mark'))
+  await leave(page)
+  await pressIn(page, 'セーブデータ')
+  await pressIn(page, 'セーブした所から再開')
+  await expect(screen(page, 'ask')).toBeVisible()
+  await page.evaluate(async () => {
+    const { shelf } = window.app
+    const { state } = await shelf.read(1, 'now')
+    state.hero.cls = 'hunter'
+    await shelf.write(1, 'now', state)
+  })
+  await pressIn(page, '再開する')
+  await expect(screen(page, 'saves')).toContainText('別のタブでデータが変わった')
+  await expect(screen(page, 'saves').locator('.save').first()).toContainText('狩人')
+  expect(await page.evaluate(() => window.app.shelf.held)).toBe(0)
+  await pressIn(page, 'セーブした所から再開')
+  await pressIn(page, '再開する')
+  await playing(page)
+  expect((await hero(page)).cls).toBe('knight')
 })
 test('最後のオートセーブが壊れていても一つ前から始まり、その事が画面に出る', async ({ page }) => {
   const bad = watch(page)
@@ -81,11 +137,29 @@ test('ファイルへ書き出し、削除した後で読み込んで続けら�
   const path = await (await file).path()
   expect((await readFile(path)).length).toBeGreaterThan(1000)
   await pressIn(page, '削除')
+  const confirm = page.getByRole('alertdialog', { name: 'セーブデータを削除' })
+  await expect(confirm).toHaveAccessibleDescription(/元には戻せない/)
+  await expect(confirm.getByRole('button', { name: 'やめる' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(confirm.getByRole('button', { name: '削除する' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(screen(page, 'saves').getByRole('button', { name: '削除' })).toBeFocused()
+  await page.keyboard.press('Enter')
   await screen(page, 'ask').getByRole('button', { name: '削除する' }).click()
   await expect(screen(page, 'saves').getByRole('button', { name: 'はじめから' })).toHaveCount(3)
   await pressIn(page, '戻る')
   await expect(screen(page, 'title').getByRole('button', { name: /^続きから/ })).toHaveCount(0)
   await pressIn(page, 'セーブデータ')
+  const invalid = page.waitForEvent('filechooser')
+  await pressIn(page, 'ファイルから読み込む')
+  await (
+    await invalid
+  ).setFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('[]') })
+  await expect(page.getByRole('alertdialog', { name: '読み込めない' })).toContainText('壊れている')
+  await page.keyboard.press('Escape')
+  await expect(
+    screen(page, 'saves').getByRole('button', { name: 'ファイルから読み込む' }).first(),
+  ).toBeFocused()
   const chooser = page.waitForEvent('filechooser')
   await pressIn(page, 'ファイルから読み込む')
   await (await chooser).setFiles(path)

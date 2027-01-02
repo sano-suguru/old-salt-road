@@ -66,11 +66,19 @@
   text-align: center;
   position: relative;
 }
+.screens .panel.pause p:empty {
+  display: none;
+}
 .screens .panel.pause p {
+  white-space: pre-line;
   font:
-    max(14px, 16 * var(--u))/1.5 'Text',
-    sans-serif;
-  margin: 0.5em 0;
+    500 max(13px, 19 * var(--u))/1.58 Logbook,
+    'Text',
+    serif;
+  color: #ffbf92;
+  text-align: center;
+  text-wrap: balance;
+  margin: 0 0 0.78em;
 }
 .screens .panel.pause nav {
   position: relative;
