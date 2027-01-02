@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { beds as bedCuts, clips as clipCuts } from '../scripts/cuts.ts'
 import sources from '../scripts/sources.json' with { type: 'json' }
-import { distant, objects, scene, tones } from '../src/sound/ambience.ts'
+import { distant, objects, scene, screenAir, tones } from '../src/sound/ambience.ts'
 import { describe as caption, Log, sounds } from '../src/sound/captions.ts'
 import { creatures } from '../src/sound/creatures.ts'
 import type { Cue, CueName, Hearing } from '../src/sound/cue.ts'
@@ -18,6 +18,8 @@ import { fall, locate, room } from '../src/sound/space.ts'
 import { spill } from '../src/sound/music.ts'
 import { pieces } from '../src/sound/pieces.ts'
 import { keysOf, tableOf } from '../src/sound/table.ts'
+import { finales } from '../src/ui/panels/plain.ts'
+import { regions as lands } from '../src/world/regions/index.ts'
 import { notes, scores, voices } from '../scripts/notes.ts'
 
 const here: Hearing = {
@@ -214,6 +216,15 @@ describe('環境音', () => {
       )
       expect(heard).toEqual(day ? [] : [0, 3])
     }
+  })
+  it('用意した曲は、島の地域か画面のどこかで必ず選ばれる', () => {
+    const places = lands.map(({ id }) => id),
+      screens = ['title' as const, ...Object.values(finales)].map(screenAir),
+      used = new Set<string>()
+    for (const region of places)
+      for (const { name } of tones({ ...here, region }, 0, 0)) used.add(name)
+    for (const air of screens) for (const { name } of tones(air, 0, 0)) used.add(name)
+    expect([...used].toSorted()).toEqual(Object.keys(pieces).toSorted())
   })
   it('追跡と楔の曲は、鳴らす前と止めている間も用意しておく', () => {
     for (const paused of [false, true])

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { leave, pickClass, playing, pressIn, resume, titleUI, watch } from './play.ts'
+import { leave, pickClass, playing, pressIn, resume, titleUI, tracks, watch } from './play.ts'
 
 test('本編が届く前から楔と読み込み中の文字を出す', async ({ page }) => {
   await page.route('**/*.js', (route) => route.abort())
@@ -150,22 +150,18 @@ test('題名は背景の絵と同時に出し、待つ間は進み具合を示�
 })
 
 test('題名では題名の曲を流し、遊んでいる間に画面を開いても題名の曲に戻らない', async ({ page }) => {
-  const tracks: string[] = []
-  page.on('request', (r) => {
-    const name = /\/([a-zA-Z]+)(?:-[\w-]+)?\.mp3/.exec(r.url())?.[1]
-    if (name) tracks.push(name)
-  })
+  const heard = tracks(page)
   await titleUI(page)
   await page.keyboard.press('ArrowDown')
-  await expect.poll(() => tracks, { timeout: 60000 }).toContain('title')
-  expect(tracks).not.toContain('road')
+  await expect.poll(() => heard, { timeout: 60000 }).toContain('title')
+  expect(heard).not.toContain('road')
   await pressIn(page, 'はじめから')
   await pickClass(page, 'knight')
   await playing(page)
-  await expect.poll(() => tracks, { timeout: 60000 }).toContain('ferry')
-  const before = tracks.length
+  await expect.poll(() => heard, { timeout: 60000 }).toContain('ferry')
+  const before = heard.length
   await page.keyboard.press('Escape')
   await pressIn(page, '続ける')
   await playing(page)
-  expect(tracks.slice(before)).toEqual([])
+  expect(heard.slice(before)).toEqual([])
 })
