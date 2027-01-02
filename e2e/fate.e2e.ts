@@ -112,20 +112,32 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
     game.state.foes = []
     game.active = []
     Object.assign(game.state.hero, { x: 583, y: 802.6, z: game.space.ground(0, 583, 802.6) })
+    const { x, y, z, layer } = game.state.hero
+    game.state.drops.push({
+      id: game.nextId(),
+      x,
+      y,
+      z,
+      layer,
+      stack: { id: 'cloth', n: 1 },
+      since: game.state.time,
+    })
     game.set('stroke/field', 3)
     game.set('sunk/field/3')
   })
   const prompt = page.locator('.prompt')
   await expect(prompt).toContainText('あと2打', { timeout: 30000 })
+  await expect(prompt).toContainText('拾う')
   await page.keyboard.press('KeyE')
   await expect(prompt).toContainText('振り下ろすまで待つ')
   await expect(prompt.locator('kbd')).toHaveText('E')
+  await page.mouse.wheel(0, 100)
   await page.evaluate(() => {
     window.app.settings.keys.use = 'KeyU'
   })
   await expect(prompt.locator('kbd')).toHaveText('U')
   await page.keyboard.press('KeyU')
-  await expect(prompt).toContainText('あと2打')
+  await expect(prompt.locator('p.on')).toContainText('あと2打')
   await expect(page.locator('.doing')).toBeVisible()
   await page.keyboard.press('KeyU')
   await page.waitForFunction(() => window.app.play!.game.flag('stroke/field') === 4)

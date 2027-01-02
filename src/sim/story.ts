@@ -49,7 +49,7 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
   out.push({
     act: 'drive',
     target: p.id,
-    text: `楔を打つ（${!n && !g.state.stakes.length ? '1回押して待つ・' : ''}${blowsLeft(n)}）`,
+    text: `大槌で楔を打つ（${!n && !g.state.stakes.length ? '1回押して待つ・' : ''}${blowsLeft(n)}）`,
     p,
     // 自分の大槌があれば、少し早い。
     time: has(g.state.hero, 'greatHammer') ? 62 : 84,

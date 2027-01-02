@@ -1,6 +1,34 @@
 import { expect, test } from '@playwright/test'
 import { hero, pass, startUI, watch } from './play.ts'
 
+test('弓を構え損ねたり殴ったりしても、矢を放つまで射撃の案内を残す', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page, 'hunter')
+  const shot = () => page.evaluate(() => window.app.play!.game.state.hints.includes('shoot'))
+  await page.evaluate(() => {
+    const h = window.app.play!.game.state.hero
+    h.right = { id: 'bow', n: 1, wear: 1 }
+    h.bag = []
+  })
+  await page.mouse.down()
+  await pass(page, 5)
+  await page.mouse.up()
+  expect(await shot()).toBe(false)
+  await page.evaluate(() => {
+    window.app.play!.game.state.hero.bag = [{ id: 'arrow', n: 1 }]
+  })
+  await page.keyboard.press('KeyV')
+  await pass(page, 36)
+  expect(await shot()).toBe(false)
+  await page.mouse.down()
+  await pass(page, 23)
+  expect(await shot()).toBe(false)
+  await page.mouse.up()
+  await expect.poll(shot).toBe(true)
+  expect((await hero(page)).bag).toEqual([])
+  expect(bad).toEqual([])
+})
+
 test('軍の釜の前で、選べる行動と追われてできない行動を区別する', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)

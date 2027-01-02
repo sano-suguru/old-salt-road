@@ -40,16 +40,18 @@ export function recentProgress(g: Game) {
 
 export function recallProgress(g: Game) {
   if (recentProgress(g)) return
-  const { hero, used } = g.state
+  const { hero } = g.state
   delete hero.progress
   // 戻った先で、次の一打を振るう前にまた倒れた時だけ、そばの楔を思い出す。
-  if (!used.deaths) return
+  const rose = g.flag('roseAt')
+  if (!rose) return
   const post = g.site.posts.find(
     (p) => p.use === 'stake' && p.layer === hero.layer && dist(p, hero) < 8,
   )
   if (!post) return
-  const n = g.flag(`stroke/${String(post.data?.['id'])}`)
-  if (n) recordStroke(g, n)
+  const id = String(post.data?.['id']),
+    n = g.flag(`stroke/${id}`)
+  if (n && g.flag(`well/${id}`) <= rose) recordStroke(g, n)
 }
 
 const verbs: Record<Blow['how'], string> = {

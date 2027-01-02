@@ -1,12 +1,12 @@
 import { clamp, dist } from '../core/math.ts'
 import { project, unproject, viewport, type View } from '../render/screen.ts'
 import { foeOf } from '../sim/data/foes.ts'
-import { itemOf } from '../sim/data/items.ts'
 import type { Game } from '../sim/game.ts'
 import type { Command } from '../sim/input.ts'
 import { offers, type Offer } from '../sim/offers.ts'
 import { rate, type Built } from '../sim/state.ts'
 import { apply, step } from '../sim/step.ts'
+import { armOf } from '../sim/strike.ts'
 import { canBuild, plans } from '../sim/works.ts'
 import type { Sound } from '../sound/index.ts'
 import type { Hud } from '../ui/hud.ts'
@@ -136,10 +136,6 @@ export class Play {
     }
   }
   private cues: Game['cues'] = []
-  private ranged() {
-    const { right } = this.game.state.hero
-    return !!right && !!itemOf(right.id).weapon?.shot
-  }
   use() {
     this.order.boarded()
     // 画面に出ている行動を、必ず始める。
@@ -174,6 +170,8 @@ export class Play {
   private gone = 0
   // ホイールで行動を選ぶ。行動が出ている間と選んだ直後は、画面の拡大に使わせない。
   choose(by: number) {
+    const { task } = this.game.state.hero
+    if (task && task.act !== 'peeking' && this.list.length) return true
     if (this.list.length) this.chose = this.seconds
     if (this.list.length < 2) return this.seconds - this.chose < 1.5
     this.order.boarded()
@@ -201,14 +199,16 @@ export class Play {
         this.freeze--
         continue
       }
-      const input = controls.take(this.scene.eye.angle, this.aim(), this.ranged())
+      const input = controls.take(this.scene.eye.angle, this.aim(), !!armOf(game.state.hero).shot)
       if (this.placing) {
         input.attack = input.heavy = input.guard = input.draw = false
       }
       if (input.mx || input.my) this.hud.did(game, 'move')
-      if (input.attack || input.heavy || input.draw) this.hud.did(game, 'attack')
+      if (input.attack || input.heavy) this.hud.did(game, 'attack')
       if (input.guard) this.hud.did(game, 'guard')
+      const drawing = game.state.hero.act?.name === 'draw'
       step(game, input)
+      if (drawing && game.state.hero.act?.name === 'loose') this.hud.did(game, 'shoot')
       this.after()
       if (game.active.some((f) => f.dead === undefined && f.mind === 'chase'))
         this.alarm = this.seconds + 5

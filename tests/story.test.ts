@@ -86,11 +86,11 @@ describe('楔', () => {
     const target = walkTo(g, 'field')
     expect(recentProgress(g)).toBeUndefined()
     const prompt = () => offers(g).find((o) => o.act === 'drive')!.text
-    expect(prompt()).toBe('楔を打つ（1回押して待つ・あと5打）')
+    expect(prompt()).toBe('大槌で楔を打つ（1回押して待つ・あと5打）')
     for (let i = 1; i < strokes; i++) {
       use(g, 'drive', target)
       expect(prompt()).toBe(
-        i === strokes - 1 ? '楔を打つ（あと一打）' : `楔を打つ（あと${strokes - i}打）`,
+        i === strokes - 1 ? '大槌で楔を打つ（あと一打）' : `大槌で楔を打つ（あと${strokes - i}打）`,
       )
       expect(recentProgress(g)).toBe(
         i === strokes - 1
@@ -164,6 +164,13 @@ describe('楔', () => {
     h.y -= 50
     g.state.time += 2
     expect(recentProgress(g)).toBeUndefined()
+    die(g, { by: 'bleed' })
+    expect(reload(g).state.hero.progress).toBeUndefined()
+    rise(g)
+    run(g, 120)
+    use(g, 'drive', walkTo(g, 'mine'))
+    expect(recentProgress(g)).toContain('あと3打')
+    g.state.time += 2
     die(g, { by: 'bleed' })
     expect(reload(g).state.hero.progress).toBeUndefined()
   })

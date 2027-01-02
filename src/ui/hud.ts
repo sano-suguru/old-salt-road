@@ -1,4 +1,4 @@
-import { actions, keyName, type Action, type Settings } from '../app/settings.ts'
+import { actions, keyName, type Settings } from '../app/settings.ts'
 import { has } from '../core/keys.ts'
 import { clamp } from '../core/math.ts'
 import { foeOf } from '../sim/data/foes.ts'
@@ -135,10 +135,9 @@ export class Hud {
   ask(g: Game, id: string) {
     if (!g.state.hints.includes(id) && !this.queue.includes(id)) this.queue.push(id)
   }
-  did(g: Game, a: Action | 'attack' | 'guard' | 'move' | 'choose') {
+  did(g: Game, a: NonNullable<Hint['by']>[number]) {
     for (const h of hints)
       if (h.by?.includes(a) && !g.state.hints.includes(h.id)) {
-        if (h.id === 'shoot' && !canShoot(g)) continue
         if (this.hint?.h === h) this.hint.until = Math.min(this.hint.until, this.clock + 0.5)
         g.state.hints.push(h.id)
       }

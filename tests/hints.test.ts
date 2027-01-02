@@ -53,6 +53,10 @@ describe('初めての時だけ出す案内', () => {
     expect(nextHint(g, false, [])?.id).not.toBe('shoot')
     carry(g, ammo)
     expect(nextHint(g, false, [])?.id).toBe('shoot')
+    g.state.hero.right.wear = 0
+    expect(nextHint(g, false, [])?.id).not.toBe('shoot')
+    g.state.hero.right.wear = 1
+    expect(nextHint(g, false, [])?.id).toBe('shoot')
     carry(g)
     expect(nextHint(g, false, [])?.id).not.toBe('shoot')
   })

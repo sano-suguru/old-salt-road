@@ -8,7 +8,7 @@ import { canThrow } from '../sim/gear.ts'
 import { isDead } from '../sim/data/foes.ts'
 import { inReach } from '../sim/smash.ts'
 import { isNight } from '../sim/state.ts'
-import { unaware } from '../sim/strike.ts'
+import { armOf, unaware } from '../sim/strike.ts'
 import { clinging } from '../sim/foes/small.ts'
 import { dist } from '../core/math.ts'
 
@@ -20,7 +20,7 @@ export type Hint = {
   // 出す場面。省くと、計算側が知らせた時だけ出す。
   when?: (g: Game) => boolean
   // 済んだと見なす操作。
-  by?: readonly (Action | 'attack' | 'guard' | 'move' | 'aim' | 'choose')[]
+  by?: readonly (Action | 'attack' | 'shoot' | 'guard' | 'move' | 'choose')[]
   long?: number
   // 敵が迫っている間は出さない。
   quiet?: boolean
@@ -47,9 +47,8 @@ const behind = (g: Game, r: number) => {
       Math.cos(Math.atan2(f.y - y, f.x - x) - facing) < -0.3,
   )
 }
-const right = (g: Game) => g.state.hero.right && itemOf(g.state.hero.right.id).weapon
 export function canShoot(g: Game) {
-  const shot = right(g)?.shot
+  const shot = armOf(g.state.hero).shot
   return !!shot && count(g.state.hero.bag, shot.ammo) > 0
 }
 export const hints: readonly Hint[] = [
@@ -188,7 +187,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'attack',
     text: '左クリックで攻撃。長く押すと、重い一撃',
-    when: (g) => foeNear(g, 9) && !right(g)?.shot,
+    when: (g) => foeNear(g, 9) && !armOf(g.state.hero).shot,
     by: ['attack'],
     long: 9,
   },
@@ -196,7 +195,7 @@ export const hints: readonly Hint[] = [
     id: 'shoot',
     text: '左ボタンを押している間、弓を引く。離すと放つ',
     when: (g) => canShoot(g) && foeNear(g, 14),
-    by: ['attack'],
+    by: ['shoot'],
     long: 9,
   },
   {
@@ -232,7 +231,7 @@ export const hints: readonly Hint[] = [
   {
     id: 'guard',
     text: '右クリックで防ぐ。{dodge} で避け、{shove} で押し返す',
-    when: (g) => foeNear(g, 8) && !right(g)?.shot,
+    when: (g) => foeNear(g, 8) && !armOf(g.state.hero).shot,
     by: ['guard', 'dodge', 'shove'],
     long: 9,
   },
