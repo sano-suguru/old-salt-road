@@ -49,15 +49,17 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
     resume = heaved(g, p.id) > 0,
     action = resume ? '続きから楔を打つ' : n ? 'もう一度楔を打つ' : '大槌で楔を打つ',
     first = !resume && !n && !g.state.stakes.length,
+    time = driveTicks(g),
+    hint = first ? `1回押して約${Math.round(time / rate)}秒待つ・` : '',
     need = textOf(p, 'if'),
     why = need && !g.space.on(need) ? (textOf(p, 'deny') ?? '近づけない') : undefined
   out.push({
     act: 'drive',
     target: p.id,
-    text: `${action}（${first ? '1回押して待つ・' : ''}${blowsLeft(n)}）`,
+    text: `${action}（${hint}${blowsLeft(n)}）`,
     p,
     // 自分の大槌があれば、少し早い。
-    time: driveTicks(g),
+    time,
     rank: 6,
     main: true,
     ...(why ? { why } : {}),

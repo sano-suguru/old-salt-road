@@ -11,7 +11,7 @@ import { rise } from '../src/sim/rise.ts'
 import { recoilTicks, stakeOrder } from '../src/sim/story.ts'
 import { heroSubject } from '../src/view/poses.ts'
 import type { Site } from '../src/world/site.ts'
-import { arena, calm, mid, order, put, reload, run, use, village } from './sim-arena.ts'
+import { arena, calm, carry, mid, order, put, reload, run, use, village } from './sim-arena.ts'
 
 // 楔を打ち、都の地下が開くまで。楔のある地域が無くても、楔だけを平地に並べて確かめる。
 const spots = { field: [12, 0], marsh: [-12, 0], mine: [0, 12], fortress: [0, -12] } as const
@@ -82,12 +82,19 @@ describe('楔', () => {
     }
     expect(n).toBe(strokes - 2)
   })
+  it('最初の一打は持っている大槌に合わせて待つ長さを知らせる', () => {
+    const g = land()
+    walkTo(g, 'field')
+    const prompt = () => offers(g).find((o) => o.act === 'drive')!.text
+    expect(prompt()).toBe('大槌で楔を打つ（1回押して約3秒待つ・あと5打）')
+    carry(g, 'greatHammer')
+    expect(prompt()).toBe('大槌で楔を打つ（1回押して約2秒待つ・あと5打）')
+  })
   it('倒れた時は打ち終えた分だけを振り返り、起きた後には持ち越さない', () => {
     let g = land()
     const target = walkTo(g, 'field')
     expect(recentProgress(g)).toBeUndefined()
     const prompt = () => offers(g).find((o) => o.act === 'drive')!.text
-    expect(prompt()).toBe('大槌で楔を打つ（1回押して待つ・あと5打）')
     for (let i = 1; i < strokes; i++) {
       use(g, 'drive', target)
       expect(prompt()).toBe(
