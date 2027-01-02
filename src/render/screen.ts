@@ -1,4 +1,4 @@
-// 描画の大きさと、画面への整数倍の写し方。
+// 描画の大きさと、画面への写し方。
 export const W = 640
 export const H = 360
 // 遊ぶ間の見下ろす角度。
@@ -10,12 +10,16 @@ const leaned = (c: Camera) => {
   return [Math.sin(a), Math.cos(a)] as const
 }
 export type View = { scale: number; x: number; y: number; w: number; h: number; glY: number }
-export function viewport(width: number, height: number): View | undefined {
-  const scale = Math.floor(Math.min(width / W, height / H))
-  if (scale < 1) return undefined
-  const x = Math.floor((width - W * scale) / 2),
-    y = Math.floor((height - H * scale) / 2)
-  return { scale, x, y, w: W * scale, h: H * scale, glY: height - y - H * scale }
+// カメラの範囲は変えず、縦横比を保って端末の画素に丸める。
+export function viewport(width: number, height: number, integer = false): View | undefined {
+  const fit = Math.min(width / W, height / H)
+  if (fit <= 0) return undefined
+  const scale = integer && fit >= 1 ? Math.floor(fit) : fit,
+    w = Math.round(W * scale),
+    h = Math.max(1, Math.round(H * scale)),
+    x = Math.floor((width - w) / 2),
+    y = Math.floor((height - h) / 2)
+  return { scale, x, y, w, h, glY: height - y - h }
 }
 // tilt は見下ろす角度。遊ぶ間は変えず、護送の舟の場面だけが低くする。
 export type Camera = { x: number; y: number; z: number; k: number; angle: number; tilt?: number }
