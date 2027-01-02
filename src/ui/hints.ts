@@ -51,6 +51,12 @@ export function canShoot(g: Game) {
   const shot = armOf(g.state.hero).shot
   return !!shot && count(g.state.hero.bag, shot.ammo) > 0
 }
+export function canTend(g: Game) {
+  const { hero } = g.state
+  if (hero.quick[1] !== 'bandage') return false
+  const flow = bleeding(hero)
+  return flow > pressed || (flow > 0 && count(hero.bag, 'bandage') > 0)
+}
 export const hints: readonly Hint[] = [
   {
     id: 'breath',
@@ -348,7 +354,7 @@ export function nextHint(
   if (g.state.hero.act?.name === 'rise') return undefined
   const open = hints.filter((h) => !g.state.hints.includes(h.id) && (calm || !h.quiet)),
     told = asked.flatMap((id) => {
-      if (id === 'bleed' && g.state.hero.quick[1] !== 'bandage') return []
+      if (id === 'bleed' && !canTend(g)) return []
       return open.find((h) => h.id === id) ?? []
     }),
     fits = (h: Hint) => rested && !!h.when?.(g)

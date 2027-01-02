@@ -9,7 +9,7 @@ import type { Offer } from '../sim/offers.ts'
 import { heaved } from '../sim/story.ts'
 import type { Line } from '../sound/index.ts'
 import { el } from './dom.ts'
-import { canShoot, hints, nextHint, urgent, type Hint } from './hints.ts'
+import { canShoot, canTend, hints, nextHint, urgent, type Hint } from './hints.ts'
 import { icon } from './icons.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
@@ -138,6 +138,7 @@ export class Hud {
   did(g: Game, a: NonNullable<Hint['by']>[number]) {
     for (const h of hints)
       if (h.by?.includes(a) && !g.state.hints.includes(h.id)) {
+        if (h.id === 'bleed' && !canTend(g)) continue
         if (this.hint?.h === h) this.hint.until = Math.min(this.hint.until, this.clock + 0.5)
         g.state.hints.push(h.id)
       }
@@ -293,7 +294,8 @@ export class Hud {
     if (
       (h?.id === 'choose' && offers.length < 2) ||
       (h?.id === 'shoot' && !canShoot(g)) ||
-      ((h?.id === 'bleed' || h?.id === 'press') && hero.quick[1] !== 'bandage') ||
+      (h?.id === 'bleed' && !canTend(g)) ||
+      (h?.id === 'press' && !h.when?.(g)) ||
       (h?.lesson && now < this.lessonAfter)
     ) {
       this.hint = undefined

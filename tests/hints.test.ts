@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { die } from '../src/sim/hurt.ts'
+import { die, wound } from '../src/sim/hurt.ts'
 import { rise } from '../src/sim/rise.ts'
 import { hints, nextHint } from '../src/ui/hints.ts'
 import { arena, carry, hunting, put, run, village } from './sim-arena.ts'
@@ -35,6 +35,7 @@ describe('初めての時だけ出す案内', () => {
     const g = arena()
     g.state.tick = 5000
     expect(nextHint(g, true, [], false)).toBeUndefined()
+    wound(g, 'cut', 'arm', 0.5)
     expect(nextHint(g, true, ['choose', 'bleed'], false)?.id).toBe('bleed')
     expect(nextHint(g, true, ['choose'])?.id).toBe('choose')
     expect(nextHint(g, false, ['choose'])).toBeUndefined()
@@ -43,8 +44,12 @@ describe('初めての時だけ出す案内', () => {
     const g = arena(),
       h = g.state.hero
     const prompt = () => nextHint(g, false, ['bleed'])?.text
+    wound(g, 'cut', 'arm', 0.5)
     expect(prompt()).toBe('{quick2} で手当てをする。動くと手が離れる')
     h.quick[1] = 'torch'
+    expect(prompt()).toBeUndefined()
+    h.wounds[0]!.dressed = true
+    h.quick[1] = 'bandage'
     expect(prompt()).toBeUndefined()
   })
   it('敵が迫っている間に出す案内には、操作の説明を混ぜない', () => {
