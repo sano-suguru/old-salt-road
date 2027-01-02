@@ -42,14 +42,28 @@ function covered(font: Uint8Array) {
   return found
 }
 export function fonts() {
+  const glyphs = written()
   const jobs = [
-    ['dotgothic16', 'body', written()],
-    ['zen-antique', 'title', wordmark],
+    ['dotgothic16', 'body', glyphs, 400],
+    ['noto-serif-jp', 'leaf', glyphs, 500],
+    [
+      'shippori-mincho',
+      'tab',
+      '持ち物書き置き装備手荷物袋の中身体調収納中身遺品製作建築睡眠炉料理鍛冶場作業台手元材料道具地図',
+      700,
+    ],
+    ['zen-antique', 'title', wordmark, 400],
   ] as const
   return Promise.all(
-    jobs.map(async ([name, use, text]) => {
+    jobs.map(async ([name, use, text, weight]) => {
       const source = readFileSync(
-        join(root, 'node_modules/@fontsource', name, 'files', name + '-japanese-400-normal.woff2'),
+        join(
+          root,
+          'node_modules/@fontsource',
+          name,
+          'files',
+          name + '-japanese-' + weight + '-normal.woff2',
+        ),
       )
       const [data, plain] = await Promise.all([
         subsetFont(source, text, { targetFormat: 'woff2' }),

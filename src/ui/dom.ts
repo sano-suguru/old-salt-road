@@ -35,10 +35,13 @@ export function roam(root: HTMLElement, dx: number, dy: number) {
   const a = now.getBoundingClientRect(),
     ax = a.left + a.width / 2,
     ay = a.top + a.height / 2
+  // 収納と交換では、左右は品物の一覧の間を移る。下の決定ボタンへは上下で進む。
+  const list = now.closest('.cols.even .list')
   let best: HTMLElement | undefined,
     score = Infinity
   for (const e of all) {
     if (e === now) continue
+    if (dx && list && !e.closest('.cols.even .list')) continue
     const b = e.getBoundingClientRect(),
       x = b.left + b.width / 2 - ax,
       y = b.top + b.height / 2 - ay

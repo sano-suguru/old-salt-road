@@ -635,3 +635,44 @@ test('タイトルの岩では、血管の光が根元から左右の先へ順�
     expect(times.at(-1)!).toBeGreaterThan(0.6)
   }
 })
+
+test('舟の荷を一つずつ移し、空になったら反対の列へ移らず、閉じるを選ぶ', async () => {
+  await page.evaluate(() => {
+    const { game } = window.app.play!,
+      { state } = game,
+      { id, x, y, z, layer } = game.site.stores.find((s) => s.id === 'store/road/boat')!
+    for (const s of game.site.seats) state.spent[s.id] = 1
+    state.foes = []
+    game.active = []
+    Object.assign(state.hero, { x, y, z, layer, bag: [{ id: 'rope', n: 2 }] })
+    state.stores[id] = [{ id: 'cloth', n: 3 }]
+    window.app.hud.reset(game)
+  })
+  const prompt = page.locator('.prompt .on')
+  await expect(page.locator('.prompt')).toContainText('舟の荷')
+  if (!(await prompt.innerText()).includes('舟の荷')) await page.mouse.wheel(0, 100)
+  await expect(prompt).toContainText('舟の荷')
+  await page.keyboard.press('KeyE')
+  const store = screen(page, 'store'),
+    cloth = store.locator('.take button'),
+    rope = store.locator('.put button').first()
+  await expect(store.locator('.panel.boat')).toBeVisible()
+  await expect(cloth).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(rope).toBeFocused()
+  await page.keyboard.press('KeyA')
+  await expect(cloth).toBeFocused()
+  await page.keyboard.press('Shift+Enter')
+  await expect(cloth).toContainText('布 ×2')
+  await rope.click({ button: 'right' })
+  await expect(rope).toBeFocused()
+  await expect(store.locator('.take')).toContainText('縄')
+  await store.locator('.take button').last().click()
+  await expect(cloth).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(store.getByRole('button', { name: '閉じる' })).toBeFocused()
+  await expect(store.locator('.main')).toBeDisabled()
+  await expect(store.locator('.put')).toContainText('布 ×3')
+  await page.keyboard.press('Escape')
+  await expect(store).toHaveCount(0)
+})
