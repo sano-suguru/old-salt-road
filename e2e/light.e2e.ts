@@ -342,3 +342,55 @@ void main(){
     error: 0,
   })
 })
+
+test('水面に近い地面ほど暗く濡れ、水は深いほど底の土の色が薄れる', async ({ page }) => {
+  const ray =
+    version +
+    `
+out vec3 world;
+void main(){
+ vec2 p=vec2(gl_VertexID%2,gl_VertexID/2)*2.;
+ world=vec3(12.3,6.3,2.4);
+ gl_Position=vec4(p*2.-1.,0.,1.);
+}`
+  const result = await page.evaluate(
+    async ({ file, vertex, fragment }) => {
+      const { Kit }: typeof import('../src/render/gl.ts') = await import(file)
+      const gl = document.createElement('canvas').getContext('webgl2', { antialias: false })!,
+        kit = new Kit(gl),
+        w = 24,
+        h = 12
+      kit.plane('swatch', gl.RGBA8, 256, 1)
+      // 底の土が分かるように、赤い地面だけを敷く。
+      const red = new Uint8Array(256 * 4)
+      for (let i = 0; i < red.length; i += 4) red.set([200, 40, 40, 64], i)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, red)
+      kit.plane('turf', gl.RGBA8, w * 24, h * 24)
+      kit.target([kit.plane('albedo', gl.RGBA8, 1, 1), kit.plane('bearing', gl.RGBA8, 1, 1)])
+      kit.plane('base', gl.RG32F, w, h)
+      const p = kit.program('水際', vertex, fragment)
+      gl.uniform4f(p.at('projection'), 0.8, -0.6, 1, 0.8)
+      gl.uniform1i(p.at('limit'), 200)
+      gl.uniform3f(p.at('plot'), 0, 0, 2)
+      gl.viewport(0, 0, 1, 1)
+      gl.disable(gl.DITHER)
+      const base = new Float32Array(w * h * 2),
+        pixel = new Uint8Array(4)
+      const [dry, far, near, shallow, deep] = [-100, -1, -0.02, 0.1, 1.5].map((level) => {
+        for (let i = 1; i < base.length; i += 2) base[i] = level
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RG, gl.FLOAT, base)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+        return pixel[0]!
+      })
+      return { dry, far, near, shallow, deep, error: gl.getError() }
+    },
+    { file: '/src/render/gl.ts', vertex: ray, fragment: groundColor },
+  )
+  expect(result.error).toBe(0)
+  expect(result.dry).toBeGreaterThan(150)
+  expect(result.far).toBe(result.dry)
+  expect(result.near!).toBeLessThan(result.dry! * 0.85)
+  expect(result.shallow!).toBeGreaterThan(result.deep! * 1.5)
+})

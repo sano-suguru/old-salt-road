@@ -297,7 +297,7 @@ void main(){
   // 空の青をそのまま映すと、水が人物より鮮やかになる。
   // 静かな水の浅い所では空を弱く映し、底の土を見せる。深さは数段に分ける。
   float bed=mix(floor(smoothstep(.0,.6,deep*.9+.2*(roll(w*1.7)-.5))*4.+.5)/4.,1.,rough);
-  tile.rgb+=mix(vec3(dot(skyColor,vec3(.35,.5,.15))),skyColor,mix(.9,.45,rough))*mix(vec3(.82,1.02,1.1),vec3(1.),rough)*(.05+.13*band*band)*mix(.1,1.,bed);
+  tile.rgb+=mix(vec3(dot(skyColor,vec3(.35,.5,.15))),skyColor,mix(.9,.45,rough))*mix(vec3(1.,1.55,2.1),vec3(1.),rough)*(.05+.13*band*band)*mix(.1,1.,bed);
   tile.rgb=mix(vec3(dot(tile.rgb,vec3(.35,.5,.15))),tile.rgb,mix(.9,.7,rough));
   // 静かな水には、画面と平行な短い照り返しだけを、まばらに走らせる。
   if(rough<1.){

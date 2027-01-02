@@ -37,6 +37,8 @@ export const land: Op[] = [
   ground.patch(1121, 827, 5, 'grass', 1.6, 4),
   ground.patch(1145, 838, 4, 'wild', 1.8, 3),
   ground.patch(1150, 844, 7.6, 'sand', 1.8, 2),
+  // 池の底は砂でそろえる。花畑の土が混じると、水の中に濃い境目が出る。
+  ground.patch(1150.5, 845, 4.6, 'sand', 2.5, 1),
   ground.patch(1129.6, 806, 9, 'rock', 2.2, 3, 0.7),
   ground.patch(1163.4, 815, 4, 'earth', 1.8, 2.5),
   ground.field(1172.6, 812, 7, 6, 'mud', 2.4, 0.08),
