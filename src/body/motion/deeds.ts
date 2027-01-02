@@ -747,6 +747,50 @@ const cower: Deed = (p, { m }) => {
   p.grip = [false, false]
   return { tool: 'floor', time: 0.3, calm: 0.3 }
 }
+// 落ちている物へ片手を伸ばす。低い物ほど深く腰を落とす。寄る間は左足を前へ、右足を後ろへ開く。
+// 拾った物は、この姿勢の手の中に現れ、ここから構えへ移る。
+const pick: Deed = (p, { s, m, act, lamp }) => {
+  const side = s.form?.['side'] === 0 ? 0 : 1,
+    y = side ? 1 : -1,
+    to = s.look ?? { x: s.x, y: s.y, z: s.z }
+  const dx = (to.x - s.x) / m.size,
+    dy = (to.y - s.y) / m.size,
+    c = Math.cos(m.angle),
+    q = Math.sin(m.angle),
+    high = clamp((to.z - s.z) / m.size, 0.02, 1.5),
+    low = clamp((0.95 - high) / 0.9),
+    wide = 0.35 + 0.65 * m.go
+  p.hips = [0.06, 0, mix(0.9, 0.46, low)]
+  p.hipTurn = [0.45 * low, 0, -0.18 * y * low]
+  p.spine = [0.1 + 0.85 * low, 0.1 * y * low, -0.3 * y * low]
+  p.neck = [-0.25 * low, 0, 0.1 * y * low]
+  p.feet = [
+    [mix(0.05, 0.3, low), -0.13, level],
+    [mix(-0.05, -0.42, low * wide), 0.13, level + 0.05 * low],
+  ]
+  p.toes = [
+    [0, 0, -0.12],
+    [0.75 * low, 0, 0.14],
+  ]
+  const grasp: Vec = [clamp(dx * c + dy * q, 0.05, 0.85), clamp(dy * c - dx * q, -0.6, 0.6), high]
+  const rest: Vec = [mix(0.06, 0.2, low), -0.3 * y, mix(0.84, 0.62, low)]
+  const other: Vec = side && lamp ? lampAt(mix(1, 0.72, low)) : rest
+  p.hands = side ? [other, grasp] : [grasp, other]
+  p.elbows = [
+    [-0.7, -0.9, 0.2],
+    [-0.7, 0.9, 0.2],
+  ]
+  p.grip = side ? [lamp, false] : [false, !!s.right]
+  p.skirt = 0.08 * low
+  if (!s.right) {
+    // 地面に寝ていた向きのまま手に入り、剣は抜き身から鞘へ納める。
+    const a = (s.form?.['point'] ?? 0) - m.angle
+    m.tool.last = { blade: [Math.cos(a), Math.sin(a), 0.05], edge: undefined }
+    m.bare = 1
+  }
+  return { tool: side && s.right ? 'away' : 'hand', time: Math.max(0.12, act.wind - 0.07), calm: 0 }
+}
+
 export const deeds: Readonly<Record<string, Deed>> = {
   work,
   sit,
@@ -767,4 +811,5 @@ export const deeds: Readonly<Record<string, Deed>> = {
   shove,
   talk,
   cower,
+  pick,
 }

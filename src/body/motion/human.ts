@@ -165,7 +165,13 @@ export function human(out: Volumes, s: Subject, m: Puppet, look: Look, seconds: 
   change(
     m,
     act ? `${act.name}${now.count}` : s.crouch ? 'low' : 'live',
-    deed ? (manner?.time ?? 0.3) : strike ? 0.07 : m.act.name ? 0.1 : Math.max(0.16, m.span * 0.8),
+    deed
+      ? (manner?.time ?? 0.3)
+      : strike
+        ? 0.07
+        : m.act.name
+          ? 0.1
+          : Math.max(m.mode.startsWith('pick') ? 0.32 : 0.16, m.span * 0.8),
   )
   if (s.seat) {
     const breath = 0.018 * Math.sin(seconds * 1.5 + s.seed)
@@ -200,7 +206,9 @@ const keeping = (p: Placed, held: Held, { blade, edge }: Aim): Tool => ({
   ...(edge && { edge }),
   ...(held.item === 'bow' && { bow: { draw: 0, arrow: false, up: [0.2, 0, 1] as Vec } }),
 })
-const inward = new Set(['rise', 'caught', 'sleep', 'cower', 'climb', 'work', 'drink'])
+// 盾を腕に着けたままする動作。
+const shielded = new Set(['shove', 'caught', 'dodge', 'pick'])
+const inward = new Set(['pick', 'rise', 'caught', 'sleep', 'cower', 'climb', 'work', 'drink'])
 const glanceUnless = (manner: Manner | undefined, s: Subject, m: Puppet, pose: Pose) => {
   if (manner && s.act && inward.has(s.act.name)) return
   glance(s, m, pose)
@@ -282,7 +290,7 @@ function carried(
       out.put(guardOf(left), chain(p.root, frame(0.15, -0.78, 0.05, 0.4, -Math.PI / 2)), dress)
       return undefined
     }
-    if (manner && s.act?.name !== 'shove' && s.act?.name !== 'caught' && s.act?.name !== 'dodge') {
+    if (manner && !shielded.has(s.act?.name ?? '')) {
       sling(out, p, left, dress)
       return undefined
     }

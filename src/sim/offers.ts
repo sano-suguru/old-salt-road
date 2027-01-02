@@ -7,7 +7,7 @@ import { dry } from '../world/land.ts'
 import { recordProgress, wayTo } from './cause.ts'
 import type { CueName } from '../sound/cue.ts'
 import { textOf, type Door, type Passage, type Pos, type Post } from '../world/site.ts'
-import { count, drop, give, has, stackOf, take, toolOf, twoHands, wornBy } from './bag.ts'
+import { count, drop, give, has, stackOf, take, toolOf, wornBy } from './bag.ts'
 import { drain, drainable } from './bosses/wolfram.ts'
 import { cropYield } from './data/tables.ts'
 import { foeOf } from './data/foes.ts'
@@ -35,6 +35,7 @@ import { arise, spawn } from './foes/spawn.ts'
 import type { Game } from './game.ts'
 import { burns } from './lamps.ts'
 import { crops, isNight, rate, speakerIds, type ClassId, type Foe, type Hero } from './state.ts'
+import { handOf, stoopTicks } from './pick.ts'
 import { shoulder } from './sack.ts'
 import { storeOf } from './stores.ts'
 import { stakeOffers, stakeUse } from './story.ts'
@@ -134,6 +135,7 @@ export function offers(g: Game): Offer[] {
         target: String(d.id),
         text: `${hand(d.stack.id)}を拾う`,
         p: d,
+        time: stoopTicks(h, d),
         rank: 2,
       })
   for (const s of state.sacks)
@@ -988,16 +990,8 @@ export function perform(g: Game, act: string, target: string, data?: string): vo
       if (i < 0) return
       const [d] = state.drops.splice(i, 1)
       const s = d!.stack
-      if (
-        d!.lit &&
-        !h.left &&
-        itemOf(s.id).light &&
-        itemOf(h.right?.id ?? 'knife').weapon?.hands !== 2
-      )
-        h.left = s
-      // 空いた手には、拾った武器や盾をそのまま持つ。
-      else if (!h.right && itemOf(s.id).weapon && !(h.left && twoHands(s))) h.right = s
-      else if (!h.left && itemOf(s.id).shield && !twoHands(h.right)) h.left = s
+      const side = handOf(h, d!)
+      if (side) h[side] = s
       else {
         if (itemOf(s.id).light) s.loaded = false
         give(h.bag, s)

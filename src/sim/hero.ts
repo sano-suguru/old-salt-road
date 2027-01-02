@@ -13,6 +13,7 @@ import { bleeding, harmHero } from './hurt.ts'
 import { throb } from './quell.ts'
 import { lay } from './lay.ts'
 import type { Input } from './input.ts'
+import { approach, picked } from './pick.ts'
 import { armOf, begin, charge, follow, hurtFoe, shoot, shove } from './strike.ts'
 import { rate, stageOf, type Foe, type Hero } from './state.ts'
 import { print } from './tracks.ts'
@@ -77,7 +78,12 @@ export function moveHero(g: Game, i: Input) {
   }
   i = tended(h, i)
   const wants = Math.hypot(i.mx, i.my)
-  if (h.task && (wants > 0.3 || i.attack || i.heavy || i.dodge || i.shove || i.guard)) {
+  // 拾う動作は短いので、歩いたり構えたりしたまま押しても、やめない。
+  const quick = h.task?.act === 'pick'
+  if (
+    h.task &&
+    (i.attack || i.heavy || i.dodge || i.shove || (!quick && (wants > 0.3 || i.guard)))
+  ) {
     if (
       wants > 0.3 &&
       (h.task.act === 'press' || (h.task.act === 'treat' && h.task.data === 'bandage')) &&
@@ -143,9 +149,17 @@ export function moveHero(g: Game, i: Input) {
       h.vy = Math.sin(h.act.aim) * k
     }
   }
+  const fallen = picked(g)
+  if (fallen) {
+    const { vx, vy, facing } = approach(g, h, fallen)
+    h.vx = vx
+    h.vy = vy
+    h.facing = turnTo(h.facing, facing, 0.6)
+  }
   charge(g, h)
   const before = { x: h.x, y: h.y }
   slide(g, h)
+  if (fallen) h.vx = h.vy = 0
   const moved = Math.hypot(h.x - before.x, h.y - before.y)
   if (!h.vz && !h.boat && deep < 0.5) h.trod = { layer: h.layer, x: h.x, y: h.y, z: h.z }
   h.speed += (moved * rate - h.speed) * 0.5
