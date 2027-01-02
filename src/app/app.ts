@@ -14,7 +14,7 @@ import { screenAir } from '../sound/ambience.ts'
 import { Sound } from '../sound/index.ts'
 import { button, el } from '../ui/dom.ts'
 import { Hud } from '../ui/hud.ts'
-import { bagPanel, paper, type BagView } from '../ui/panels/bag.ts'
+import { bagPanel, paper, scrollPaper, type BagView } from '../ui/panels/bag.ts'
 import { buildPanel, makePanel } from '../ui/panels/make.ts'
 import { mapPanel } from '../ui/panels/map.ts'
 import {
@@ -733,12 +733,13 @@ export class App {
     if (!play) return
     if (n.kind === 'place') this.hud.place(n.name, play.seconds)
     else if (n.kind === 'note') {
+      this.bag.note = n.id
       this.panel('note', () =>
         el(
           'div',
           'panel letter',
           paper(n.id),
-          button('閉じる', () => this.screens.pop(), 'main'),
+          button('閉じる', () => this.screens.pop(), 'plain'),
         ),
       )
     } else if (n.kind === 'cut') {
@@ -813,16 +814,20 @@ export class App {
     name: string,
     draw: (redraw: (focus?: 'first') => void) => HTMLElement,
     key?: string,
+    first = '',
   ) {
     if (this.screens.has(name)) return undefined
     const redraw = (focus?: 'first') => this.screens.swap(name, draw(redraw), focus === 'first')
     this.screens.push({
       name,
       root: draw(redraw),
+      first,
       back: () => this.screens.pop(),
-      key: (e) => {
+      key: (e, root) => {
         const { keys } = this.settings
         const choose = e.code === keys.use || e.key === 'Enter' || e.code === 'Space'
+        if ((name === 'bag' || name === 'note') && e.code !== key && scrollPaper(e, root))
+          return true
         // 会話の次の選択肢を、押したままのキーで決定させない。
         if (e.repeat) return name === 'talk' && choose
         if (e.target instanceof HTMLInputElement) return false
@@ -864,7 +869,9 @@ export class App {
       'bag',
       (redraw) => bagPanel(play.game, this.bag, (c) => play.send(c), redraw, this.closed),
       this.settings.keys.bag,
+      '.cell.on',
     )
+    this.screens.top?.root.querySelector('.cell.on')?.scrollIntoView({ block: 'nearest' })
   }
   private openMake() {
     const { play } = this

@@ -1,5 +1,6 @@
 @import './pause/style.css';
 @import './menus/style.css';
+@import './inventory/style.css';
 
 @font-face {
   font-family: 'Text';
@@ -667,9 +668,6 @@ input[type='range']:focus-visible {
 .panel.wide {
   width: min(94vw, calc(940 * var(--px)));
 }
-.panel.bag {
-  min-height: min(92vh, calc(526 * var(--px)));
-}
 .panel.small {
   width: min(94vw, calc(460 * var(--px)));
 }
@@ -710,94 +708,13 @@ input[type='range']:focus-visible {
   flex: 1 1 0;
   min-width: 0;
 }
-.cols > section,
-.cols > .right {
+.cols > section {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.right {
-  flex: 1;
-}
-.left {
-  width: calc(300 * var(--px));
-  flex: none;
-}
-.left:has(> .body) {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.left > .body {
-  flex: 1;
-  min-height: 0;
-}
-.gear {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: calc(4 * var(--px));
-  margin-bottom: calc(10 * var(--px));
-}
-.cell {
-  width: calc(60 * var(--px));
-  height: calc(60 * var(--px));
-  padding: calc(10 * var(--px));
-  background: #191419;
-  box-shadow: inset 0 0 0 calc(1 * var(--px)) #2b242a;
-}
-.gear .cell {
-  width: auto;
-  height: calc(76 * var(--px));
-  text-align: center;
-  padding: calc(4 * var(--px));
-}
-.gear .cell small {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-}
-.cell.on,
-:where([data-by='keys']) .cell:focus,
-:where([data-by='mouse']) .cell:hover {
-  box-shadow: inset 0 0 0 calc(1 * var(--px)) var(--ember) !important;
-  background: #2b1d1a;
-}
-.cell.worn::after {
-  content: '';
-  position: absolute;
-  right: calc(5 * var(--px));
-  top: calc(5 * var(--px));
-  width: calc(4 * var(--px));
-  height: calc(4 * var(--px));
-  background: var(--bad);
 }
 .n {
   color: #fff4d8;
-}
-.cell .n {
-  position: absolute;
-  right: calc(4 * var(--px));
-  bottom: calc(-2 * var(--px));
-  text-shadow:
-    calc(1 * var(--px)) 0 #000,
-    calc(-1 * var(--px)) 0 #000,
-    0 calc(1 * var(--px)) #000,
-    0 calc(-1 * var(--px)) #000;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, calc(60 * var(--px)));
-  align-content: start;
-  gap: calc(4 * var(--px));
-  height: calc(252 * var(--px));
-}
-.grid > p {
-  grid-column: 1 / -1;
-}
-.load {
-  color: var(--dim);
-  margin-bottom: calc(6 * var(--px));
 }
 .about {
   min-height: calc(150 * var(--px));
@@ -835,17 +752,6 @@ input[type='range']:focus-visible {
 :where([data-by='keys']) .panel nav button:focus,
 :where([data-by='mouse']) .panel nav button:hover:not([aria-disabled]) {
   background: #3a221c;
-}
-.quicks button.on {
-  color: #fff4d8;
-  background: #4a2a1c;
-  box-shadow: inset 0 0 0 calc(1 * var(--px)) var(--ember);
-}
-.quicks {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(2 * var(--px));
-  margin-left: calc(8 * var(--px));
 }
 .list {
   display: flex;
@@ -891,14 +797,6 @@ button.off .icon {
 }
 .needs li .icon {
   --size: calc(40 * var(--px));
-}
-/* 説明の行数が変わっても、下のボタンを同じ所に置く。 */
-.bag .about {
-  display: flex;
-  flex-direction: column;
-}
-.bag .about > .acts {
-  margin-top: auto;
 }
 .about .needs {
   margin: calc(10 * var(--px)) 0;
