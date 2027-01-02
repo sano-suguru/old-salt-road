@@ -143,19 +143,27 @@ function worn(g: Game, out: Scuffs, path: readonly Spot[], bank: boolean) {
           far: 15,
         },
       )
-    else if (i % 2)
-      out.put(
-        footFrame('drag'),
-        { ...p, z, turn: turn + (i % 4 === 1 ? 0.15 : -0.15) },
-        {
-          size: 1.58,
-          flip: i % 4 === 1,
-          tint: [0.06, 0.04, 0.025],
-          alpha: 0.78,
-          rim: 0.12,
-          far: 15,
-        },
-      )
+    else if (i % 2) {
+      // 滑って泥を引いた溝に、石の粉が付いた靴底の跡が左右交互に残る。
+      const left = i % 4 === 1,
+        step = { ...p, z, turn: turn + (left ? 0.2 : -0.15) }
+      out.put(footFrame('drag'), step, {
+        size: 1.68,
+        flip: left,
+        tint: [0.06, 0.04, 0.025],
+        alpha: 0.82,
+        rim: 0.12,
+        far: 15,
+      })
+      out.put(footFrame('boot'), step, {
+        size: 1.25,
+        flip: left,
+        tint: [0.77, 0.67, 0.5],
+        alpha: 0.68 + 0.22 * chance(p.x, p.y, 3),
+        rim: 0,
+        far: 15,
+      })
+    }
   }
 }
 export const range = { hunter: 26, other: 11 } as const

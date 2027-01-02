@@ -420,9 +420,10 @@ describe('歩いて行ける所', () => {
   beforeAll(() => {
     g = village()
   })
-  it('塹壕の上り口と縁に白い岩が覗き、間に泥を引きずった筋が見える', () => {
+  it('塹壕の白い岩の間には、石の粉が付いた靴跡と泥を引きずった筋が残る', () => {
     const here = field(553.5, 708.25),
       out = new Scuffs(),
+      boot = footFrame('boot'),
       drag = footFrame('drag')
     const seen = (p: Spot, frame: Spot) => {
       const z = here.space.ground(0, p.x, p.y)
@@ -446,6 +447,7 @@ describe('歩いて行ける所', () => {
       marks(here, out, 0)
       for (const [i, p] of path.entries()) expect(seen(p, flowFrame(i))).toBe(true)
       expect(path.slice(0, 3).some((p) => seen(p, chalkFrame))).toBe(bank)
+      expect(path.slice(3, -1).some((p) => seen(p, boot))).toBe(bank)
       expect(path.slice(3, -1).some((p) => seen(p, drag))).toBe(bank)
       expect(seen(path.at(-1)!, chalkFrame)).toBe(bank)
     }
