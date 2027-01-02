@@ -1,0 +1,300 @@
+.screens .screen.map {
+  --u: min(0.139vh, 0.08vw);
+  --head: 0;
+  --foot: 0;
+  --span: 1168;
+  --depth: 628;
+  background:
+    radial-gradient(ellipse 65% 72%, #070509fa 32%, #09060ae3 59%, #0b090c8c 79%, transparent),
+    #06040885;
+  .panel::before {
+    display: none;
+  }
+  .panel {
+    justify-content: center;
+    height: auto;
+  }
+  header {
+    gap: 2em;
+    padding: 0 0.8em 0.74em;
+  }
+  .hour {
+    color: #d8c8ae;
+    letter-spacing: 0.055em;
+  }
+  .plain {
+    letter-spacing: 0.1em;
+    color: var(--warm);
+  }
+  .plain:last-child {
+    color: #e0cdb2;
+  }
+  .survey {
+    display: flex;
+    align-items: stretch;
+    gap: 3.2%;
+    margin-top: calc(21 * var(--u));
+    min-height: 0;
+  }
+  .atlas {
+    position: relative;
+    width: 71%;
+    aspect-ratio: 1.5;
+    flex: none;
+    align-self: center;
+    filter: drop-shadow(0 0.25em 0.7em #000b);
+  }
+  .atlas:not(.local)::after {
+    content: '';
+    position: absolute;
+    inset: auto 2.3% 4% auto;
+    width: 11.5%;
+    aspect-ratio: 185/125;
+    background: url('./cog.png') center/contain no-repeat;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: zoom-in;
+    background: #d2b687 url('./vellum.png') center/cover no-repeat;
+    mask: url('./vellum.png') center/cover no-repeat;
+  }
+  .local canvas {
+    cursor: zoom-out;
+  }
+  aside {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    height: calc(552 * var(--u));
+    padding: 0.4em 0.25em;
+  }
+  .region {
+    font-size: 1.15em;
+    color: var(--gold);
+    letter-spacing: 0.11em;
+    padding-bottom: 0.68em;
+    margin-bottom: 0.42em;
+    background: var(--hair) center bottom/100% 1px no-repeat;
+  }
+  .instructions {
+    flex: 1;
+    padding-right: 0.6em;
+    line-height: 1.59;
+    letter-spacing: 0.045em;
+  }
+  .aim {
+    color: #fbebcd;
+    margin: 0.15em 0 0.72em;
+  }
+  .aims {
+    margin: 0;
+    font-size: 0.94em;
+  }
+  .aims dt {
+    color: var(--warm);
+    letter-spacing: 0.15em;
+    padding-bottom: 0.12em;
+  }
+  .aims dd {
+    margin: 0 0 0.78em;
+    color: #d2c3ac;
+  }
+  .aims dd:last-child {
+    margin-bottom: 0;
+  }
+  .legend {
+    font-size: max(11px, 0.88em);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35em 1em;
+    padding-top: 0.86em;
+    margin-top: 0.62em;
+    color: var(--dim);
+    background: var(--hair) center top/100% 1px no-repeat;
+  }
+  .legend span {
+    display: flex;
+    gap: 0.38em;
+    align-items: center;
+  }
+  .pointer {
+    width: 1.1em;
+    height: 0.88em;
+    background: #eaa992;
+    clip-path: polygon(100% 50%, 0 0, 25% 50%, 0 100%);
+    transform: rotate(-25deg);
+  }
+  .stake {
+    position: relative;
+    width: 0.82em;
+    height: 0.82em;
+    border: 0.1em solid #e2774c;
+    border-radius: 50%;
+    &::after {
+      content: '';
+      position: absolute;
+      top: -0.27em;
+      left: 0.11em;
+      width: 0.42em;
+      height: 1.38em;
+      background: #e2774c;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+  }
+  .sack {
+    width: 1em;
+    height: 1em;
+    background: #d6a76b;
+    clip-path: polygon(
+      20% 0,
+      80% 0,
+      65% 26%,
+      95% 58%,
+      92% 85%,
+      72% 100%,
+      26% 100%,
+      8% 86%,
+      5% 58%,
+      35% 26%
+    );
+  }
+}
+@media (max-height: 620px), (max-width: 930px) {
+  .screens .screen.map {
+    header {
+      gap: 1em;
+      padding: 0 0.4em 0.4em;
+    }
+    .hour,
+    .plain {
+      letter-spacing: 0;
+    }
+    .instructions {
+      line-height: 1.54;
+      letter-spacing: 0.015em;
+    }
+    .region {
+      margin-bottom: 0.15em;
+      padding-bottom: 0.31em;
+    }
+    .aims dd {
+      margin-bottom: 0.65em;
+    }
+    .legend {
+      gap: 0.24em 0.66em;
+      padding-top: 0.45em;
+    }
+  }
+}
+/* 見渡せる全ての場所を、縦横比が違う画面にも収める。 */
+.screens .screen.outlook {
+  --u: min(0.139vh, 0.089vw);
+  --f: max(12px, calc(16 * var(--u) + 3 * max(0px, var(--px) - var(--u))));
+  padding: 0;
+  background: #060509;
+  .outlook {
+    font:
+      500 var(--f)/1.68 Logbook,
+      'Text',
+      serif;
+    color: #ffebc8;
+    text-shadow:
+      0 0.09em 0.24em #08040b,
+      0 0 0.62em #000;
+    -webkit-font-smoothing: antialiased;
+    width: min(100vw, 177.778vh);
+    aspect-ratio: 16/9;
+    position: relative;
+    isolation: isolate;
+  }
+  .far {
+    position: absolute;
+    inset: 0;
+    animation: dawn 1.2s both;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+  .far span {
+    position: absolute;
+    padding: 0.2em 1.4em 0.84em;
+    white-space: nowrap;
+    letter-spacing: 0.09em;
+    transform: translate(-50%, 0.68em);
+    text-align: center;
+    background: radial-gradient(ellipse closest-side, #09060abb 12%, #09060a91 54%, transparent);
+  }
+  .far .capital {
+    transform: translate(-50%, calc(-100% - 1.25em));
+  }
+  .far p {
+    position: absolute;
+    top: 44%;
+    width: 100%;
+    text-align: center;
+  }
+  footer {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    gap: 3em;
+    align-items: end;
+    justify-content: space-between;
+    padding: calc(110 * var(--u)) 7% 4%;
+    background: linear-gradient(transparent, #07040878 36%, #070408ed);
+  }
+  footer p {
+    font-size: 1.24em;
+    line-height: 1.7;
+    letter-spacing: 0.065em;
+    text-wrap: balance;
+    max-width: 36em;
+  }
+  footer button {
+    flex: none;
+    padding: 0.25em 0.56em;
+    color: #ebc387;
+    letter-spacing: 0.16em;
+    font-size: 1.04em;
+    background: none;
+    box-shadow: none;
+  }
+}
+.screens[data-by='keys'] .outlook button:focus,
+.screens[data-by='mouse'] .outlook button:hover {
+  color: #ffdf9e;
+  text-shadow: 0 0 0.54em #ef8136ac;
+  &::before {
+    content: '';
+    position: absolute;
+    left: -0.88em;
+    top: 50%;
+    width: 1.1em;
+    height: 0.6em;
+    transform: translateY(-50%);
+    background: url('../pause/wedge.svg') center/contain no-repeat;
+  }
+}
+@media (max-height: 520px), (max-width: 850px) {
+  .screens .screen.outlook {
+    footer {
+      gap: 1.35em;
+      padding: 13% 4.5% 2.45%;
+    }
+    footer p {
+      font-size: 1.07em;
+    }
+    .far span {
+      font-size: max(11px, 0.85em);
+      letter-spacing: 0.03em;
+    }
+  }
+}
