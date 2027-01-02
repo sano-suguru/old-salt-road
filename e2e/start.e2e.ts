@@ -146,8 +146,6 @@ test('文字を最大にしても、題名の項目を題字に重ねない', as
   await pressIn(page, '設定')
   await page.getByRole('slider', { name: '文字と枠の大きさ' }).press('End')
   await pressIn(page, '閉じる')
-  const nav = page.locator('.title nav'),
-    logo = page.getByRole('heading', { name: 'HERZGRAB' })
   for (const size of [
     { width: 800, height: 450 },
     { width: 1280, height: 720 },
@@ -155,10 +153,18 @@ test('文字を最大にしても、題名の項目を題字に重ねない', as
   ]) {
     // oxlint-disable-next-line no-await-in-loop -- 同じ画面の大きさを順に変える。
     await page.setViewportSize(size)
-    // 題字の絵は高さ154で、下の方は楔から落ちる血だけになる。
+    // 題字の絵は高さ154で、下の方は楔から落ちる血だけになる。大きさの変更が届くまで待つ。
     // oxlint-disable-next-line no-await-in-loop -- 大きさを変えた後に測る。
-    const [item, mark] = [(await nav.boundingBox())!, (await logo.boundingBox())!]
-    expect(item.y).toBeGreaterThan(mark.y + (mark.height * 94) / 154 - 1)
+    await page.waitForFunction(
+      ({ width }) => {
+        const [logo, nav] = ['.wordmark', '.title nav'].map((s) =>
+          document.querySelector(s)!.getBoundingClientRect(),
+        )
+        return innerWidth === width && nav!.top > logo!.top + (logo!.height * 94) / 154 - 1
+      },
+      size,
+      { timeout: 10000 },
+    )
   }
 })
 test('文字を大きくしても、設定の説明と次の行が重ならず、値を読める', async ({ page }) => {
