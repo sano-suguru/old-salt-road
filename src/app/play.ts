@@ -384,7 +384,11 @@ export class Play {
       gap = Math.round((target ? wide - 1 : wide) * dot) / k
     reticle.style.transform = `translate(${at(mouse.x)}px, ${at(mouse.y)}px)`
     reticle.style.setProperty('--gap', `${gap}px`)
-    reticle.dataset['on'] = target ?? ''
+    if (reticle.dataset['on'] !== (target ?? '')) reticle.dataset['on'] = target ?? ''
+    // 端では、照準の内側に名前を添える。
+    reticle.classList.toggle('west', mouse.x > innerWidth * 0.55)
+    reticle.classList.toggle('low', mouse.y > innerHeight * 0.72)
+    reticle.classList.toggle('high', mouse.y < innerHeight * 0.28)
     const b = reticle.querySelector('b')!
     const text =
       !target || this.hud.covers(mouse.x, mouse.y)

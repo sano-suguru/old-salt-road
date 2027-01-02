@@ -1,0 +1,461 @@
+/* 敵や足元を隠さないよう、言葉の下だけを暗くする。 */
+.hud {
+  --u: min(0.139vh, 0.089vw);
+  --type: max(13px, 16 * var(--u) + 5 * max(0px, var(--px) - var(--u)));
+  --gold: #ffda92;
+  --bad: #ff9c79;
+  --rule: linear-gradient(
+    90deg,
+    transparent,
+    #d7a15c90 28%,
+    #ecc581c4 50%,
+    #d7a15c90 72%,
+    transparent
+  );
+  pointer-events: none;
+  font:
+    500 var(--type)/1.55 Logbook,
+    'Text',
+    serif;
+  color: #f5e7d0;
+  -webkit-font-smoothing: antialiased;
+  text-shadow:
+    0 1px 2px #070408,
+    0 0 0.3em #050203,
+    0 0 1px #000;
+}
+/* 一覧の外周だけをぼかし、行ごとに影を重ねない。 */
+.prompt,
+.hint,
+.quick,
+.says p,
+.captions p,
+.reticle :is(b, em):not(:empty) {
+  border-image: url('./shade.png') 22 44 fill / 1.23em 2.58em / 0.65em 1.36em stretch;
+}
+.hud kbd {
+  color: var(--gold);
+  font-size: 1em;
+  line-height: 1.35;
+  min-width: 1.48em;
+  margin: 0 0.18em;
+  padding: 0 0.28em;
+  background:
+    var(--rule) center bottom/100% 1px no-repeat,
+    var(--rule) center top/100% 1px no-repeat,
+    #6438145c;
+}
+.prompt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  width: max-content;
+  max-width: calc(100vw - 8px);
+  justify-items: center;
+}
+.prompt > * {
+  display: flex;
+  align-items: baseline;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.1em 1.32em;
+  color: #e5d6bf;
+  overflow-wrap: anywhere;
+}
+.prompt kbd {
+  flex: none;
+  white-space: nowrap;
+  margin-right: 0.5em;
+}
+.prompt p.on {
+  color: #fff3d9;
+}
+.prompt.many p.on {
+  color: var(--gold);
+  width: 100%;
+  justify-content: center;
+  background:
+    var(--rule) 50% bottom/83% 1px no-repeat,
+    linear-gradient(90deg, transparent, #9843244a, transparent);
+}
+.prompt .no {
+  color: #d6b5a5;
+}
+.prompt p + .no:not(p) {
+  margin-top: 0.38em;
+}
+.prompt small {
+  margin-left: 0.5em;
+  color: var(--bad);
+}
+.prompt .mash kbd {
+  color: #ffb183;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prompt .mash kbd {
+    animation: mash 0.28s steps(2) infinite;
+  }
+}
+@keyframes mash {
+  50% {
+    transform: translateY(0.14em);
+    background: #8f3528b0;
+  }
+}
+.prompt.above p:first-of-type::before,
+.prompt.below p:last-of-type::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  margin-left: -0.29em;
+  border: 0.29em solid transparent;
+  filter: drop-shadow(0 0 2px #100608);
+}
+.prompt.above p:first-of-type::before {
+  bottom: 100%;
+  border-top-width: 0;
+  border-bottom-color: var(--gold);
+}
+.prompt.below p:last-of-type::after {
+  top: 100%;
+  border-bottom-width: 0;
+  border-top-color: var(--gold);
+}
+.doing {
+  position: absolute;
+  left: -3.6em;
+  top: 0;
+  width: 7.2em;
+  height: clamp(3px, 0.2em, 6px);
+  background: #160b0aea;
+  box-shadow: 0 0 3px #060307;
+}
+.doing i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #b44924, #ed9747 75%, #ffdea2);
+  transform-origin: left;
+}
+.hint,
+.place,
+.says,
+.quick {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.hint {
+  top: 7vh;
+  padding: 0.43em 2.35em;
+  text-align: center;
+  width: max-content;
+  max-width: 88vw;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 15% 4%;
+    height: 1px;
+    background: var(--rule);
+  }
+  opacity: 0;
+  transition: opacity 0.38s;
+}
+/* 大きな敵の頭や腕を避ける。 */
+.hint.aside {
+  left: auto;
+  right: 2vw;
+  top: 24vh;
+  transform: none;
+  max-width: 26vw;
+  padding-inline: 1.38em;
+}
+.hint.on {
+  opacity: 1;
+}
+/* 世界の時を止めている間は、背景に文字を残さない。 */
+:has(> .screens:not(:empty)) .hud {
+  visibility: hidden;
+}
+.place {
+  top: 18vh;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  padding: 0.15em 1.65em 0.42em;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 1.86em;
+  background:
+    var(--rule) center 89%/73% 1px no-repeat,
+    radial-gradient(ellipse 50% 56%, #0a070ace, #0b070a92 50%, transparent);
+  color: #ffe8bd;
+  opacity: 0;
+}
+.place::after {
+  content: '';
+  position: absolute;
+  bottom: 11%;
+  left: 50%;
+  width: 0.16em;
+  height: 0.16em;
+  background: #f6cc88;
+  box-shadow: 0 0 0 0.07em #36160e;
+  transform: translate(-50%, 50%) rotate(45deg);
+}
+.place[data-side] {
+  transform: none;
+  left: 1.8vw;
+  padding-inline: 0.62em;
+  font-size: min(1.44em, 2.48vw);
+  max-width: 26vw;
+  white-space: normal;
+  text-wrap: balance;
+}
+.place[data-side='right'] {
+  left: auto;
+  right: 1.8vw;
+}
+.place.on {
+  animation: region 5s both;
+}
+@keyframes region {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  17%,
+  72% {
+    opacity: 1;
+  }
+}
+.says {
+  width: 96vw;
+  text-align: center;
+  bottom: max(13vh, 5.6em);
+}
+.says p {
+  width: max-content;
+  max-width: 80vw;
+  padding: 0.16em 1.5em;
+  margin: 0.12em auto 0;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .says p {
+    animation: notice 0.2s ease-out;
+  }
+}
+@keyframes notice {
+  from {
+    opacity: 0;
+    transform: translateY(0.32em);
+  }
+}
+.quick {
+  --edge: clamp(32px, 2.84em, 8.4vh);
+  border-image-width: 1.5em 2.4em;
+  border-image-outset: 1.6em 2.45em;
+  bottom: 3vh;
+  gap: 0.82em;
+  display: flex;
+  opacity: 0;
+  transition: opacity 0.28s;
+}
+.quick.on {
+  opacity: 1;
+}
+.quick span {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-width: var(--edge);
+  width: max-content;
+  height: var(--edge);
+  background: var(--rule) center bottom/100% 1px no-repeat;
+}
+.quick .icon {
+  position: absolute;
+  --size: calc(var(--edge) * 0.88);
+}
+.quick .none .icon {
+  opacity: 0.32;
+}
+.quick small,
+.quick b {
+  position: absolute;
+  font-size: 0.94em;
+  padding: 0 0.25em;
+  background: radial-gradient(ellipse, #080509eb 18%, transparent 72%);
+}
+.quick small {
+  position: relative;
+  place-self: start;
+  white-space: nowrap;
+  left: -0.22em;
+  top: -0.62em;
+  color: var(--gold);
+}
+.quick .none small {
+  color: #c5ad8d;
+}
+.quick b {
+  &::before {
+    content: '×';
+    font-size: 0.75em;
+    margin-right: 0.12em;
+  }
+  right: -0.24em;
+  bottom: -0.4em;
+  color: #fff1d4;
+}
+.captions {
+  position: absolute;
+  right: 1.4vw;
+  bottom: 4vh;
+  display: grid;
+  justify-items: end;
+  max-width: 33vw;
+  gap: 0.18em;
+  font-size: 0.94em;
+  color: #f1e4cf;
+}
+.captions p {
+  display: flex;
+  align-items: center;
+  padding: 0.13em 1.35em;
+  text-wrap: balance;
+}
+.captions i {
+  width: 1.05em;
+  height: 0.66em;
+  flex: none;
+  margin-right: 0.66em;
+  background: url('../pause/wedge.svg') center/contain no-repeat;
+}
+@media (max-width: 940px), (max-height: 550px) {
+  .hud {
+    --type: clamp(13px, 16 * var(--u) + 5 * max(0px, var(--px) - var(--u)), 2.3vw);
+  }
+  .quick {
+    gap: 0.62em;
+  }
+  .captions {
+    font-size: max(12px, 0.86em);
+    right: 0.5vw;
+    max-width: 32vw;
+  }
+  .says {
+    bottom: max(14vh, 4.7em);
+    font-size: max(12px, 0.95em);
+  }
+  .says p {
+    max-width: 68vw;
+  }
+  .place {
+    font-size: 1.62em;
+  }
+  .hint {
+    top: 4.5vh;
+  }
+  .prompt > * {
+    padding-block: 0.04em;
+  }
+}
+.reticle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  --gap: calc(3 * var(--dot));
+  --near: var(--bone);
+  --mid: var(--bone);
+  --far: var(--dim);
+}
+.reticle:not([data-on='']) {
+  --near: #eb6a3e;
+  --mid: var(--blood);
+  --far: #80261a;
+}
+/* 線を回転させると、太さの半分だけ画素の境目からずれてぼやける。 */
+.reticle i {
+  --long: calc(3 * var(--dot));
+  --back: calc(-1 * var(--gap) - 2 * var(--dot));
+  --shade: #0a080b99;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--dot);
+  height: var(--dot);
+  background: linear-gradient(
+    var(--way),
+    var(--near) var(--dot),
+    var(--mid) var(--dot) calc(2 * var(--dot)),
+    var(--far) calc(2 * var(--dot))
+  );
+  box-shadow:
+    var(--dot) 0 var(--shade),
+    calc(-1 * var(--dot)) 0 var(--shade),
+    0 var(--dot) var(--shade),
+    0 calc(-1 * var(--dot)) var(--shade);
+}
+.reticle i:nth-child(1) {
+  --way: to right;
+  left: var(--gap);
+  width: var(--long);
+}
+.reticle i:nth-child(2) {
+  --way: to bottom;
+  top: var(--gap);
+  height: var(--long);
+}
+.reticle i:nth-child(3) {
+  --way: to left;
+  left: var(--back);
+  width: var(--long);
+}
+.reticle i:nth-child(4) {
+  --way: to top;
+  top: var(--back);
+  height: var(--long);
+}
+.reticle b,
+.reticle em {
+  position: absolute;
+  left: calc(8 * var(--dot));
+  white-space: nowrap;
+}
+.reticle b {
+  bottom: calc(2 * var(--dot));
+}
+.reticle em {
+  top: calc(3 * var(--dot));
+}
+
+.reticle :is(b, em):not(:empty) {
+  padding: 0.08em 1.25em;
+  width: max-content;
+  max-width: 45vw;
+  white-space: normal;
+}
+.reticle.west :is(b, em) {
+  left: auto;
+  right: calc(8 * var(--dot));
+}
+.reticle.low em {
+  top: auto;
+  bottom: calc(3 * var(--dot));
+}
+.reticle.high b {
+  top: calc(3 * var(--dot));
+  bottom: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick,
+  .hint {
+    transition: none;
+  }
+  .says p {
+    animation: none;
+  }
+}

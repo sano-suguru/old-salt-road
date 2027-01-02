@@ -80,17 +80,19 @@ export class Hud {
   private placeUntil = 0
   private spot = new PromptSpot()
   private promptKey = ''
-  // 行動の候補の文字に掛かる所か。照準に添える文字を重ねない。
+  // 操作案内の位置を決めた時の寸法を使い、照準を置く時にもう一度測らずに済ませる。
+  private box = { left: 0, right: 0, top: 0, bottom: 0 }
   covers(x: number, y: number) {
     if (this.prompt.style.display === 'none') return false
-    const r = this.prompt.getBoundingClientRect()
-    return x > r.left - 60 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 50
+    const r = this.box
+    return x > r.left - 60 && x < r.right + 60 && y > r.top - 40 && y < r.bottom + 40
   }
   private capKey = ''
   settings: Settings
   constructor(settings: Settings) {
     this.settings = settings
     this.reticle.append(this.tag)
+    this.bar.setAttribute('aria-hidden', 'true')
     this.says.setAttribute('role', 'status')
     this.root.append(
       this.prompt,
@@ -112,7 +114,9 @@ export class Hud {
     this.hint = undefined
     this.hintBox.classList.remove('on')
     this.placeBox.className = 'place'
+    this.placeUntil = 0
     this.quick.classList.remove('on')
+    this.quickUntil = 0
     this.quickKey = this.quickOf(g)
     this.rest = 0
     this.lessonAfter = 0
@@ -132,6 +136,7 @@ export class Hud {
     })
   }
   place(name: string, now: number) {
+    delete this.placeBox.dataset['side']
     this.placeBox.textContent = name
     this.placeBox.className = 'place'
     // 配置を計算させ、動きを初めから流し直す。
@@ -210,7 +215,8 @@ export class Hud {
       at = { x: own.x, y: Math.max(8, own.y - 34) }
     }
     // 行動。
-    const most = calm ? rows : pressed ? 1 : fewer
+    // 狭い画面で頭上に五行を並べると、上の案内に届いてしまう。
+    const most = !calm && pressed ? 1 : calm && innerHeight > 530 ? rows : fewer
     const key = caught
       ? `held/${choked}/${this.settings.keys.shove}`
       : cling
@@ -242,18 +248,18 @@ export class Hud {
             )
           : '',
         ...offers
+          .slice(first, first + most)
           .map((o, i) =>
-            i === pick && boarded
+            i + first === pick && boarded
               ? el('p', 'on', '板を打った')
               : el(
                   'p',
-                  `${i === pick ? 'on' : ''}${o.why ? ' no' : ''}`,
-                  i === pick && el('kbd', '', keyName(this.settings.keys.use)),
+                  `${i + first === pick ? 'on' : ''}${o.why ? ' no' : ''}`,
+                  i + first === pick && el('kbd', '', keyName(this.settings.keys.use)),
                   o.text,
-                  i === pick && o.why ? el('small', '', o.why) : undefined,
+                  i + first === pick && o.why ? el('small', '', o.why) : undefined,
                 ),
-          )
-          .slice(first, first + most),
+          ),
         denied ? el('div', 'no', denied.text, el('small', '', denied.why)) : '',
       )
       this.prompt.classList.toggle('many', most > 1 && offers.length > 1)
@@ -267,21 +273,30 @@ export class Hud {
       top = at?.y ?? 0
     if (at) {
       // 文字を大きくしても、行の両端にあるキーと残り打数を画面内に収める。
-      let width = 0
-      for (const row of this.prompt.children) width = Math.max(width, row.clientWidth)
-      const edge = Math.min(innerWidth / 2, Math.ceil(width / 2) + 4)
+      const width = this.prompt.offsetWidth,
+        tall = this.prompt.offsetHeight,
+        edge = Math.min(innerWidth / 2, Math.ceil(width / 2) + 4)
       x = Math.round(clamp(at.x, edge, innerWidth - edge))
       top = this.spot.top(
         { x, y: at.y },
         own,
         nearby,
         width / 2,
-        this.prompt.offsetHeight,
+        tall,
         innerHeight,
         now,
         offers[pick]?.target,
       )
-      this.prompt.style.transform = `translate(${x}px, ${Math.round(top)}px)`
+      top = Math.round(clamp(top, 8, Math.max(8, innerHeight - tall - 8)))
+      const left = Math.round(x - width / 2)
+      // 地名が一覧に重なる場合は、消えるまで空いた側に寄せておく。
+      if (this.placeUntil && top < innerHeight * 0.33 && !this.placeBox.dataset['side'])
+        this.placeBox.dataset['side'] = x < innerWidth / 2 ? 'right' : 'left'
+      this.box.left = left
+      this.box.right = left + width
+      this.box.top = top
+      this.box.bottom = top + tall
+      this.prompt.style.transform = `translate(${left}px, ${top}px)`
     } else this.spot.reset()
     // 時間のかかる行動。途中で止められた行動は、続きがどこからかを出しておく。
     const next = offers[pick],
@@ -293,7 +308,7 @@ export class Hud {
           : kept || undefined
     this.bar.style.display = done === undefined ? 'none' : ''
     if (done !== undefined) {
-      this.fill.style.width = `${clamp(done) * 100}%`
+      this.fill.style.transform = `scaleX(${clamp(done)})`
       this.bar.style.transform = `translate(${x}px, ${Math.round(top - 8)}px)`
     }
     // 言葉。

@@ -50,6 +50,23 @@ test('手当ての案内を読んでいる間にキーを変えると、案内�
     slot = page.locator('.quick.on small').nth(1)
   await expect(key).toHaveText('2')
   await expect(slot).toHaveText('2')
+  await expect(slot).toBeInViewport({ ratio: 1 })
+  await page.evaluate(() => {
+    const { app } = window
+    app.settings.keys.quick1 = 'NumpadEnter'
+    app.settings.keys.quick3 = 'NumpadAdd'
+    app.hud.keysChanged()
+  })
+  const labels = page.locator('.quick.on small')
+  await expect(labels.first()).toHaveText('テンキーEnter')
+  const separate = await labels.evaluateAll((keys) =>
+    keys.every(
+      (k, i) =>
+        i === 0 || k.getBoundingClientRect().left > keys[i - 1]!.getBoundingClientRect().right,
+    ),
+  )
+  expect(separate).toBe(true)
+  await expect(key).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Escape')
   await pressIn(page, '設定')
   await pressIn(page, '操作')
@@ -122,6 +139,14 @@ test('軍の釜の前で、選べる行動と追われてできない行動を�
     says = page.locator('.says')
   await expect(prompt).toContainText('軍の釜を調べる')
   await expect(hint).toContainText('ホイール')
+  const bounds = await prompt.boundingBox()
+  expect(bounds!.width).toBeGreaterThan(80)
+  const item = prompt.locator('p.on')
+  await expect(item).toBeInViewport({ ratio: 1 })
+  const before = await item.innerText()
+  await page.mouse.wheel(0, 100)
+  await expect(item).not.toHaveText(before)
+  await expect(item.locator('kbd')).toHaveText('E')
   await page.evaluate(() => {
     window.app.play!.game.state.drops = []
   })

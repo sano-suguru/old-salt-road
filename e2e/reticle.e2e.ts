@@ -97,6 +97,19 @@ test('照準の4本の線は、どの画面でも同じ太さと濃さで映り�
       drawn: await gap(undefined, 1),
     }
   })
+  await page.mouse.move(1279, 4)
+  await page.evaluate(() => {
+    window.app.play!.target = 'head'
+  })
+  const head = page.locator('.reticle b')
+  await expect(head).toHaveText('頭')
+  await expect(head).toBeInViewport({ ratio: 1 })
+  await page.mouse.move(2, 719)
+  await page.evaluate(() => {
+    window.app.play!.target = 'leg'
+  })
+  await expect(head).toHaveText('脚')
+  await expect(head).toBeInViewport({ ratio: 1 })
   expect(gaps.caught).toBeLessThan(gaps.usual)
   expect(gaps.loose).toBeGreaterThan(gaps.usual)
   expect(gaps.drawn).toBeLessThan(gaps.usual)
