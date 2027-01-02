@@ -15,6 +15,7 @@ const seconds: Record<string, number> = {
   'loading.e2e.ts': 10,
   'panels.e2e.ts': 1.2,
   'light.e2e.ts': 0.3,
+  'clock.e2e.ts': 0.2,
   'clutter.e2e.ts': 0.2,
   'reflection.e2e.ts': 0.2,
 }

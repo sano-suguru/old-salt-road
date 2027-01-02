@@ -2,7 +2,7 @@ import { chromium, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import type { App } from '../../src/app/app.ts'
 import { actions } from '../../src/app/settings.ts'
-import type { State } from '../../src/sim/state.ts'
+import { rate, type State } from '../../src/sim/state.ts'
 import { view, type Step } from './command.ts'
 
 declare global {
@@ -56,13 +56,7 @@ export async function open(state?: State) {
       await page.reload()
     }
     await page.getByRole('heading', { name: 'HERZGRAB' }).waitFor({ timeout: 60000 })
-    // 題名の絵が出る時は画面が数秒止まる。近い時刻を指定すると、届く前に過ぎて失敗する。
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 30000)
-    // 担当が見るのは途中の画像だけなので、描く回数を減らして速く進める。
-    // 1秒に30回進むゲームは、描く間に3回分までしか進まない。これ以上減らすと、遅れて進む。
-    await page.evaluate(() => {
-      window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 1000 / 15)
-    })
+    await pause(page)
     return { page, faults, close }
   } catch (e) {
     await close()
@@ -70,6 +64,14 @@ export async function open(state?: State) {
   }
 }
 
+export async function pause(page: Page) {
+  // 題名の絵が出る時は画面が数秒止まる。近い時刻を指定すると、届く前に過ぎて失敗する。
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 30000)
+  // fastForward はタイマーを一度だけ動かす。命令の残りが次の描画までの16msに満たなくても描く。
+  await page.evaluate(() => {
+    window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 1)
+  })
+}
 // 読み込みと暗転の間は、プレイ時間に数えずに待つ。
 const busy = (page: Page) =>
   page.evaluate(() => {
@@ -77,10 +79,17 @@ const busy = (page: Page) =>
       started = Number(Reflect.get(app, 'started'))
     return app.mode === 'loading' || (app.mode === 'play' ? started < 0 : !started)
   })
-// 時計を進めるだけでは描き終わるのを待たず、命令が溜まり続けて、撮影が何十秒も待たされる。
-// 画素を1つ読むと、そこまでの描画が済むまで戻らない。
+// ゲームが一度に進む上限は端数を含めて3 tick。2 tick 以内に等分し、キーを離す直前にも描く。
 async function tick(page: Page, ms: number) {
-  await page.clock.runFor(ms)
+  const frames = Math.ceil(ms / Math.floor(2000 / rate))
+  let at = 0
+  for (let i = 1; i <= frames; i++) {
+    const next = Math.round((i * ms) / frames)
+    // oxlint-disable-next-line no-await-in-loop -- 前の描画からの経過時間をゲームに渡す。
+    await page.clock.fastForward(next - at)
+    at = next
+  }
+  // 命令が溜まると撮影が何十秒も待たされる。画素を1つ読み、ここまでの描画が済むのを待つ。
   await page.evaluate(() => {
     const gl = window.app.canvas.getContext('webgl2')!,
       old: WebGLFramebuffer | null = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)

@@ -376,7 +376,7 @@ export class Scene {
       return undefined
     return { ...p, tall: 1.75 }
   }
-  frame(g: Game, k: number, seconds: number, dt: number, o: Look): Shot {
+  frame(g: Game, k: number, seconds: number, dt: number, o: Look, glint?: Pos): Shot {
     const { state, site } = g,
       { hero } = state
     const h = this.place('hero', hero, k),
@@ -662,9 +662,9 @@ export class Scene {
     for (const s of boat?.riders ?? []) this.person(s, seconds)
 
     // 物と粒。
-    objects(g, this.things, (p) => this.sight.sees(p), k, beat, this.effects.knocks)
-    if (boat) this.things.push(...boat.thrown)
     marks(g, this.scuffs, o.gore)
+    objects(g, this.things, (p) => this.sight.sees(p), k, beat, this.effects.knocks, this.scuffs)
+    if (boat) this.things.push(...boat.thrown)
     wells(g, this.scuffs, k, beat, o.gore)
     pulses(g, this.scuffs, k)
     shadows(g, this.scuffs, (f) => this.place(f.id, f, k))
@@ -684,6 +684,13 @@ export class Scene {
     this.effects.brace(g, dt, sees)
     this.effects.step(dt, eye.layer)
     this.effects.draw(this.air, sees)
+    if (glint && (!cut || !severed(cut.cut, glint, this.eye.angle)))
+      this.air.put('glint', 0, glint.x, glint.y, glint.z, {
+        tint: [1.4, 1.16, 0.77],
+        alpha: 0.8 + 0.2 * o.flash * Math.sin(seconds * 4),
+        glow: 1,
+        near: 0.36,
+      })
 
     // 画面の中心と大きさ。
     const { step, lean, fall } = this.watch.look(

@@ -1,6 +1,7 @@
-import { dist } from '../../core/math.ts'
+import { dist, least } from '../../core/math.ts'
 import { mast, stake } from '../../world/regions/field/land.ts'
 import { smoulder, topple } from '../bosses/oswald.ts'
+import { isDead } from '../data/foes.ts'
 import { runner, scene } from '../events.ts'
 import { rouse } from '../foes/doze.ts'
 import { arise, spawn } from '../foes/spawn.ts'
@@ -72,7 +73,26 @@ function ring(g: Game) {
     delete boss.path
   }
   if (n !== 2 && n !== 4) return
-  g.sound('moan', at, 0, { who: 'walker', far: 60 })
+  // 楔の音に応じた一人が、立っている所で声を上げる。斜面で起き上がる者には別に声がある。
+  const reply = least(g.active, (f) =>
+    f.layer === at.layer &&
+    f.dead === undefined &&
+    !f.hidden &&
+    !f.act &&
+    !f.form['hidden'] &&
+    !f.form['heed'] &&
+    (f.form['quelled'] ?? 0) <= g.tick &&
+    f.target === 'hero' &&
+    f.seen?.t === g.tick &&
+    isDead(f.kind)
+      ? dist(f, h)
+      : Infinity,
+  )
+  if (reply && dist(reply, h) < 20) {
+    reply.form['answerAt'] = g.tick
+    if (!g.cues.some((c) => c.name === 'moan' && c.source === reply.id))
+      g.sound('moan', reply, 0, { who: reply.kind, far: 24 })
+  }
   const near = g.active
     .filter((f) => f.dead !== undefined && !f.still && !f.burning && own(f, 'sham'))
     .toSorted((a, b) => dist(a, h) - dist(b, h))

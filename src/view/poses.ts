@@ -193,6 +193,14 @@ export function foeSubject(
     s.quell = (left + 1 - k) / rate
     s.beat = 1
   }
+  // 楔に応える瞬間に、鼓動を受けた時と同じように肩が上がる。足運びは変えない。
+  const answer = f.form['answerAt'],
+    answering =
+      answer !== undefined && g.tick - answer < rate && f.dead === undefined && !f.act && !left
+  if (answering) {
+    const t = (g.tick - answer - 1 + k) / rate
+    s.beat = Math.max(s.beat ?? 0, clamp(t * 6) * clamp((0.95 - t) * 2))
+  }
   if (f.kind === 'deserter') bandLook(s, f, form)
   else if (who) form['risen'] = 1
   if (f.form['own'] && f.stock?.length) form['keys'] = 1
@@ -226,7 +234,11 @@ export function foeSubject(
   if (f.kind === 'eye') {
     const a = f.facing + (f.form['yaw'] ?? 0)
     s.look = { x: f.x + Math.cos(a) * 12, y: f.y + Math.sin(a) * 12, z: f.z + 0.4 }
-  } else if (f.form['heed'] || ['notice', 'watch', 'stalk', 'chase'].includes(f.mind)) {
+  } else if (
+    f.form['heed'] ||
+    answering ||
+    ['notice', 'watch', 'stalk', 'chase'].includes(f.mind)
+  ) {
     const t = f.seen
     if (t && !f.form['heed']) s.look = { x: t.x, y: t.y, z: t.z + 1.4 }
   }

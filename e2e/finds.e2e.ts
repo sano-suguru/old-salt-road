@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { hero, pass, startUI, watch } from './play.ts'
+import { hero, pass, playing, pressIn, screen, startUI, watch } from './play.ts'
+
+test.describe.configure({ mode: 'parallel' })
 
 test('弓を構え損ねたり殴ったりしても、矢を放つまで射撃の案内を残す', async ({ page }) => {
   const bad = watch(page)
@@ -26,6 +28,70 @@ test('弓を構え損ねたり殴ったりしても、矢を放つまで射撃�
   await page.mouse.up()
   await expect.poll(shot).toBe(true)
   expect((await hero(page)).bag).toEqual([])
+  expect(bad).toEqual([])
+})
+
+test('手当ての案内を読んでいる間にキーを変えると、案内と手元の表示も切り替わる', async ({
+  page,
+}) => {
+  const bad = watch(page)
+  await startUI(page)
+  await page.evaluate(() => {
+    const { game, seconds } = window.app.play!,
+      { hero: h, time } = game.state
+    h.wounds = [{ kind: 'cut', part: 'arm', grade: 0.5, rot: 0, since: time }]
+    h.bag = [{ id: 'bandage', n: 1 }]
+    h.quick[1] = 'bandage'
+    window.app.hud.reset(game)
+    window.app.hud.ask(game, 'bleed')
+    window.app.hud.showQuick(seconds)
+  })
+  const key = page.locator('.hint.on kbd'),
+    slot = page.locator('.quick.on small').nth(1)
+  await expect(key).toHaveText('2')
+  await expect(slot).toHaveText('2')
+  await page.keyboard.press('Escape')
+  await pressIn(page, '設定')
+  await pressIn(page, '操作')
+  await screen(page, 'options')
+    .getByRole('button', { name: /^ショートカット2/ })
+    .click()
+  await page.keyboard.press('Digit7')
+  await pressIn(page, '閉じる')
+  await pressIn(page, '続ける')
+  await playing(page)
+  await expect(key).toHaveText('7')
+  await page.keyboard.press('Digit7')
+  await expect(slot).toHaveText('7')
+  await expect(page.locator('.prompt')).toContainText('包帯を巻いている')
+  expect(bad).toEqual([])
+})
+
+test('傷から手を離した後、包帯を巻き始めると中断の知らせだけが消える', async ({ page }) => {
+  const bad = watch(page)
+  await startUI(page)
+  await page.evaluate(() => {
+    const { hero: h, time } = window.app.play!.game.state
+    h.wounds = [{ kind: 'cut', part: 'arm', grade: 0.5, rot: 0, since: time }]
+    h.bag = []
+    h.quick[1] = 'bandage'
+  })
+  const prompt = page.locator('.prompt'),
+    says = page.locator('.says')
+  await page.keyboard.press('Digit2')
+  await expect(prompt).toContainText('傷を押さえている')
+  await page.keyboard.down('KeyW')
+  await expect(says).toContainText('手が離れた')
+  await page.keyboard.up('KeyW')
+  await page.evaluate(() => {
+    const p = window.app.play!
+    p.game.state.hero.bag.push({ id: 'bandage', n: 1 })
+    window.app.hud.say('別の知らせ', p.seconds)
+  })
+  await page.keyboard.press('Digit2')
+  await expect(prompt).toContainText('包帯を巻いている')
+  await expect(says).not.toContainText('手が離れた')
+  await expect(says).toContainText('別の知らせ')
   expect(bad).toEqual([])
 })
 

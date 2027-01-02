@@ -5,6 +5,7 @@ import { gather } from '../src/sim/lamps.ts'
 import { breakable, smash } from '../src/sim/smash.ts'
 import { offers } from '../src/sim/offers.ts'
 import { classes, rate, type ClassId } from '../src/sim/state.ts'
+import { glintAt } from '../src/view/objects.ts'
 import { hunting, order, put, run, village } from './sim-arena.ts'
 
 // 死者に追われて、リーゼの家へ逃げ込んだ時。
@@ -31,6 +32,24 @@ function flee(cls: ClassId = 'robber', time = night) {
   return { g, h, front, back, chase }
 }
 describe('リーゼの家へ逃げ込む', () => {
+  it('薬草の灯りは戸や火鉢と取り違えず、操作を選ぶと実際の芯が光る', () => {
+    const { g, h, front } = flee()
+    const rack = g.site.items.find((item) => item.part === 'herbRack')!
+    const lamp = g.site.glows.find((l) => l.item === rack.id)!
+    expect(Math.hypot(lamp.x - middle(front).x, lamp.y - middle(front).y)).toBeGreaterThan(
+      1.5 + 1.7,
+    )
+    // 広場から薬草へ近づいた時、以前は干し台の火を消してしまった場所。
+    Object.assign(h, { x: 426.596, y: 231.722 })
+    const which = () => offers(g).filter((o) => o.act === 'douse' || o.act === 'kindle')
+    expect(which()).toEqual([])
+    Object.assign(h, { x: lamp.x, y: lamp.y + 1 })
+    expect(which()).toHaveLength(1)
+    expect(glintAt(g, which()[0]!)).toBe(lamp)
+    Object.assign(h, { x: middle(front).x, y: middle(front).y + 0.8 })
+    expect(which()).toEqual([])
+    expect(offers(g).some((o) => o.target === front.id && o.act === 'door')).toBe(true)
+  })
   it('薬草の干し台も壊せて、壊すと灯りが消える', () => {
     const { g } = flee()
     const rack = g.site.items.find((item) => item.part === 'herbRack')!

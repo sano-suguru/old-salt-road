@@ -34,7 +34,8 @@ export function homes(s: Site) {
   })
   // 夜でも薬屋と分かるように、戸口の脇に灯りを提げ、薬草を干しておく。
   s.put('lanternPost', 422.5, 231.2, { lit: true })
-  s.put('herbRack', 427.6, 231.3, { lit: true })
+  // 窓と戸口を空けて軒下へ寄せる。灯りは戸や広場の火鉢と一緒に手が届かない側に。
+  s.put('herbRack', 427.3, 229.36, { lit: true })
   const [shop, kitchen, room, attic] = physic.rooms
   // 奥の寝台。リーゼから話を聞くまでは、中を見せない。
   const cot = s.items.findLast((i) => i.part === 'cot')!,

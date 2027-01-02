@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { behind, cutaway, severed, blockers, laid, poles, tighten } from '../src/render/cut.ts'
+import { hit } from '../src/art/bake.ts'
+import {
+  behind,
+  cutaway,
+  cutLimit,
+  severed,
+  blockers,
+  footing,
+  laid,
+  poles,
+  tighten,
+} from '../src/render/cut.ts'
+import { partOf } from '../src/world/site.ts'
 import { village } from './sim-arena.ts'
 
 const quarter = Math.PI / 6
@@ -103,4 +115,60 @@ it('天幕を抜いても、中の地面に置いた荷と寝具は残し、背�
     expect(laid({ part, size: 1, z: 6.1 }, tent)).toBe(true)
   expect(laid({ part: 'travelPack', size: 1, z: 7.2 }, tent)).toBe(false)
   for (const part of ['barrel', 'brazier']) expect(laid({ part, size: 1, z: 6 }, tent)).toBe(false)
+})
+
+it('砲座や攻城塔の脚が主人公と敵の間にあっても、奥の人の手前まで抜く', () => {
+  for (const part of ['siegeStand', 'gunPit', 'fieldKitchen']) {
+    const items = [{ part: 'barrel' }, { part }]
+    for (const side of [1, -1]) {
+      const h = { x: 0, y: side, z: 10 },
+        f = { x: 0, y: -side, z: 10, tall: 0.3 }
+      const cut = cutLimit(items, h, f, 0, 1)
+      expect(cut.front).toBe(-1)
+      expect(cut.low).toBeLessThan(f.z + f.tall)
+      expect(cutLimit(items, h, undefined, 0, 1)).toEqual({ front: side, low: 10.7 })
+      expect(cutLimit([{ part: 'barrel' }], h, f, 0, 1)).toEqual({ front: 1, low: 10.7 })
+    }
+  }
+})
+it('風よけの破れと砲架の両脇の通れない隙間にも、足元に横木と土嚢が残る', () => {
+  for (const [name, x, y, z] of [
+    ['fieldKitchen', 1.1, -1.14, 0.2],
+    ['gunPit', -0.6, 1.12, 0.08],
+    ['gunPit', 0.6, 1.12, 0.08],
+  ] as const) {
+    partOf(name).form(x, y, z)
+    expect(hit.d, `${name}（${x}, ${y}）`).toBeLessThan(0)
+  }
+})
+
+it('島中で足元を残す道具は、ぶつかる場所ごとに膝下まで形がある', () => {
+  const parts = new Set(
+    village()
+      .site.items.filter(footing)
+      .map((i) => i.part),
+  )
+  for (const name of ['gunPit', 'fieldKitchen', 'siegeStand']) expect(parts.has(name)).toBe(true)
+  for (const name of ['rockBig', 'lampBlood', 'physic']) expect(parts.has(name)).toBe(false)
+  for (const name of parts) {
+    const { solids, form } = partOf(name)
+    for (const b of solids!) {
+      if (b.z0 >= 0.7 || b.z1 <= 0.2) continue
+      const c = Math.cos(b.turn ?? 0),
+        s = Math.sin(b.turn ?? 0)
+      const visible = () => {
+        for (let i = -4; i <= 4; i++)
+          for (let j = -4; j <= 4; j++) {
+            const x = (b.w * i) / 8,
+              y = (b.d * j) / 8
+            for (let z = 0.1; z < 0.7; z += 0.06) {
+              form(b.x + x * c - y * s, b.y + x * s + y * c, z)
+              if (hit.d <= 0) return true
+            }
+          }
+        return false
+      }
+      expect(visible(), `${name}（${b.x}, ${b.y}）`).toBe(true)
+    }
+  }
 })

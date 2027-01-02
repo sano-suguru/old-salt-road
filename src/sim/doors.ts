@@ -23,6 +23,8 @@ export const middle = (d: Door): Pos => ({
   z: d.z,
 })
 export const swingMost = 1.75
+// ここまで開けば、敷居をまたいで通れる。
+export const swingClear = 0.35
 const halfDepth = 0.05
 // 閉じた戸板と体が重なるか。蝶番の近くでも同じ厚みで調べる。
 export const inDoorway = (d: Door, p: Spot, r: number) =>
@@ -58,7 +60,7 @@ function lay(g: Game, d: Door) {
   })
   const there = g.site.shown(d)
   if (there && s.hp > 0) {
-    if (k < 0.35) boxes.push(box(d.turn, {}))
+    if (k < swingClear) boxes.push(box(d.turn, {}))
     if (k > 0 && k < 1) boxes.push(box(d.turn - k * swingMost, { ghost: true, open: true }))
   }
   if (there && s.boards > 0) {
@@ -139,7 +141,7 @@ export function swing(g: Game) {
     const next = clamp(k + Math.sign(to - k) / (s.open ? 20 : 11))
     s.swing = next
     lay(g, d)
-    if (k < 0.35 !== next < 0.35) g.space.version++
+    if (k < swingClear !== next < swingClear) g.space.version++
   }
 }
 export const shutUp = (g: Game, d: Door) => {

@@ -31,7 +31,7 @@ export function stairs(g: Game): { p: Pos; to: Pos; up: boolean } | undefined {
     for (const end of [-1, 1]) {
       const p = tip(end),
         away = Math.hypot(p.x - h.x, p.y - h.y)
-      if (away > best || Math.abs(p.z - h.z) > 0.7) continue
+      if (away > best || Math.abs(p.z - h.z) > 0.7 || !g.space.touch(h, p)) continue
       best = away
       out = { p, to: tip(-end, 0.4), up: end < 0 }
     }

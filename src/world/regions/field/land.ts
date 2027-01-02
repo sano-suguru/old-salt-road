@@ -1,4 +1,4 @@
-import { ground, type Op } from '../../land.ts'
+import { curved, ground, type Op } from '../../land.ts'
 
 // 古戦場の地形。野営地、二重の塹壕、白い岩の丘が、北から南へ並ぶ。
 export const stake = { x: 585.5, y: 800 }
@@ -14,6 +14,12 @@ export const mast = { x: 561, y: 765, turn: 1.95 } as const
 export const post = { x: 560, y: 766.6 }
 export const crypt = { x: 535, y: 771 }
 const p = (...list: readonly (readonly [number, number])[]) => list.map(([x, y]) => ({ x, y }))
+// 大筒の下で土手が緩む所と、攻城塔の車輪と杭の間を人足が回った跡。
+export const flanks = [
+  p([555.3, 694.5], [555.15, 696.05], [555.35, 697.8], [555.9, 699.8]),
+  p([547.4, 714], [547.1, 717], [547.6, 719.7], [549.7, 722]),
+  p([553.9, 715], [553.94, 718.38], [554.37, 718.91], [555.55, 719.37], [556.2, 721]),
+].map((path) => curved(path, 0.55))
 // 直線にすると端から端まで見通せるので、どの溝も折れ曲がる。
 export const trenches = {
   northWest: p([449, 698], [458, 691], [468, 697], [478, 690], [489, 695], [501, 690]),

@@ -9,7 +9,7 @@ import type { Offer } from '../sim/offers.ts'
 import { heaved } from '../sim/story.ts'
 import type { Line } from '../sound/index.ts'
 import { el } from './dom.ts'
-import { canShoot, hints, nextHint, urgent, type Hint } from './hints.ts'
+import { canShoot, canTend, hints, nextHint, urgent, type Hint } from './hints.ts'
 import { icon } from './icons.ts'
 
 // 遊んでいる間の表示。普段は何も出さず、必要になった時だけ短く出す。
@@ -18,7 +18,7 @@ const quicks = ['quick1', 'quick2', 'quick3', 'quick4'] as const
 const rows = 5
 // 追われている間は、敵を隠さないように行を減らす。
 const fewer = 3
-type Say = { e: HTMLElement; until: number }
+type Say = { e: HTMLElement; until: number; stopped: string | undefined }
 // 画面の上での体の位置。y は頭、foot は足元。
 type Body = { x: number; y: number; foot: number; folk?: boolean }
 // 案内で相手を隠す時はすぐ移し、同じ対象のままなら一瞬空いただけでは戻さない。
@@ -117,12 +117,19 @@ export class Hud {
     this.rest = 0
     this.lessonAfter = 0
   }
-  say(text: string, now: number) {
+  say(text: string, now: number, stopped?: string) {
     if (this.list.some((s) => s.e.textContent === text)) return
     const e = el('p', '', text)
     this.says.append(e)
-    this.list.push({ e, until: now + 2.2 + text.length * 0.09 })
+    this.list.push({ e, until: now + 2.2 + text.length * 0.09, stopped })
     while (this.list.length > 3) this.list.shift()!.e.remove()
+  }
+  resume(act: string) {
+    this.list = this.list.filter((s) => {
+      if (s.stopped !== act) return true
+      s.e.remove()
+      return false
+    })
   }
   place(name: string, now: number) {
     this.placeBox.textContent = name
@@ -138,9 +145,15 @@ export class Hud {
   did(g: Game, a: NonNullable<Hint['by']>[number]) {
     for (const h of hints)
       if (h.by?.includes(a) && !g.state.hints.includes(h.id)) {
+        if (h.id === 'bleed' && !canTend(g)) continue
         if (this.hint?.h === h) this.hint.until = Math.min(this.hint.until, this.clock + 0.5)
         g.state.hints.push(h.id)
       }
+  }
+  keysChanged() {
+    this.promptKey = ''
+    delete this.quick.dataset['key']
+    if (this.hint) this.hintBox.replaceChildren(this.write(this.hint.h.text))
   }
   private write(text: string) {
     const out = el('span')
@@ -293,6 +306,8 @@ export class Hud {
     if (
       (h?.id === 'choose' && offers.length < 2) ||
       (h?.id === 'shoot' && !canShoot(g)) ||
+      (h?.id === 'bleed' && !canTend(g)) ||
+      (h?.id === 'press' && !h.when?.(g)) ||
       (h?.lesson && now < this.lessonAfter)
     ) {
       this.hint = undefined

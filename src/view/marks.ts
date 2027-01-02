@@ -4,6 +4,7 @@ import {
   blotFrame,
   crackFrame,
   seamFrame,
+  flowFrame,
   footFrame,
   wingFrame,
   type Scuffs,
@@ -13,6 +14,7 @@ import type { Game } from '../sim/game.ts'
 import { burst } from '../sim/foes/giants.ts'
 import { lightAt } from '../sim/lamps.ts'
 import type { Foe, Mark, Print } from '../sim/state.ts'
+import { flanks } from '../world/regions/field/land.ts'
 import { ways, type Soil } from '../world/soil.ts'
 
 // 足跡と血痕の色を、古さと地面の材から決める。
@@ -116,6 +118,25 @@ export function marks(g: Game, out: Scuffs, gore: number) {
     Math.abs(p.x - h.x) < r &&
     Math.abs(p.y - h.y) < r &&
     Math.abs(p.z - h.z) < 8
+  // 土手や車輪の脇の踏み跡は地面に重ねるだけ。足音や草に隠れられる場所を変えない。
+  if (!h.layer && state.region === 'field') {
+    for (const path of flanks)
+      for (const [i, p] of path.entries()) {
+        if (Math.abs(p.x - h.x) > 16 || Math.abs(p.y - h.y) > 16) continue
+        out.put(
+          flowFrame(i),
+          { ...p, z: g.space.ground(0, p.x, p.y), turn: i * 1.5 },
+          {
+            size: 0.95 + chance(i, 3, 6) * 0.24,
+            flip: false,
+            tint: [0.31, 0.2, 0.11],
+            alpha: 0.43,
+            rim: 0,
+            far: 15,
+          },
+        )
+      }
+  }
   for (const p of state.prints) {
     if (!close(p, far)) continue
     const alpha = legible(p, state.time, hunter)

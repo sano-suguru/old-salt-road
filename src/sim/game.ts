@@ -11,7 +11,8 @@ import { diceOf, type Foe, type State } from './state.ts'
 
 // 30 Hz で進む世界。描画と音は、確定した state と、その tick に出た cues・news を読むだけにする。
 export type News =
-  | { kind: 'say'; text: string }
+  | { kind: 'say'; text: string; stopped?: string }
+  | { kind: 'resume'; act: string }
   | { kind: 'hint'; id: string }
   | { kind: 'place'; name: string }
   | { kind: 'note'; id: string }
@@ -144,8 +145,8 @@ export class Game {
       rest.source = p.id
     this.cues.push({ ...rest, name, x: p.x, y: p.y, z: p.z, loud: Math.max(loud, far ?? 0) || 8 })
   }
-  say(text: string) {
-    this.news.push({ kind: 'say', text })
+  say(text: string, stopped?: string) {
+    this.news.push({ kind: 'say', text, ...(stopped && { stopped }) })
   }
   hint(id: string) {
     if (this.state.hints.includes(id)) return

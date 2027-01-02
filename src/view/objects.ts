@@ -1,12 +1,23 @@
 import { heave } from './breeze.ts'
 import { clamp } from '../core/math.ts'
 import { chance } from '../art/grain.ts'
+import { sillFrame, type Scuffs } from '../render/scuffs.ts'
 import type { Thing } from '../render/stage.ts'
 import { brittle } from '../sim/data/brittle.ts'
 import { itemOf } from '../sim/data/items.ts'
 import { foeOf } from '../sim/data/foes.ts'
-import { boardHard, doorState, middle, opened, outward, swingMost } from '../sim/doors.ts'
+import { clinging } from '../sim/foes/small.ts'
+import {
+  boardHard,
+  doorState,
+  middle,
+  opened,
+  outward,
+  swingClear,
+  swingMost,
+} from '../sim/doors.ts'
 import type { Game } from '../sim/game.ts'
+import type { Offer } from '../sim/offers.ts'
 import { across, shadeDoor } from '../sim/shade.ts'
 import { plans } from '../sim/works.ts'
 import { isDead } from '../sim/data/foes.ts'
@@ -231,6 +242,31 @@ function tumble(g: Game, c: Collapse, t: number, out: Thing[], sees: Sees) {
     })
   }
 }
+// 選んだ戸の取っ手か、手が届いた灯りの芯だけに光を返す。
+// 戸口の中心は動かないが、取っ手は蝶番を軸に戸板と一緒に動く。
+export function glintAt(g: Game, o: Offer): Pos | undefined {
+  const door = o.act === 'door' || o.act === 'peek'
+  if (!door && o.act !== 'douse' && o.act !== 'kindle') return undefined
+  const h = g.state.hero
+  if (h.task || h.held || h.dead !== undefined || clinging(g)) return undefined
+  if (door) {
+    const d = g.doorOf.get(o.target)
+    if (!d || d.kind !== 'door' || doorState(g, d).hp <= 0) return undefined
+    const a = d.turn - opened(g, d) * swingMost
+    return {
+      layer: d.layer,
+      x: d.x + Math.cos(a) * 0.86,
+      y: d.y + Math.sin(a) * 0.86,
+      z: d.z + 0.98,
+    }
+  }
+  // 同じ台に蝋燭が何本あっても、選択肢を出した一本に合わせる。
+  for (const i of g.glowsNear(h, 1.6)) {
+    const l = g.site.glows[i]!
+    if (l.item === Number(o.target) && l.x === o.p.x && l.y === o.p.y) return l
+  }
+  return undefined
+}
 export function objects(
   g: Game,
   out: Thing[],
@@ -238,6 +274,7 @@ export function objects(
   k: number,
   beat = 0,
   knocks?: ReadonlyMap<string, number>,
+  scuffs?: Scuffs,
 ) {
   const { state, site, space } = g,
     h = state.hero,
@@ -247,7 +284,27 @@ export function objects(
   for (const d of site.doors) {
     if (!close(d) || !site.shown(d)) continue
     const s = doorState(g, d),
-      a = opened(g, d) * swingMost
+      swing = opened(g, d),
+      a = swing * swingMost
+    if (
+      scuffs &&
+      d.kind === 'door' &&
+      !s.boards &&
+      (s.hp <= 0 || swing >= swingClear) &&
+      close(d, 8)
+    )
+      scuffs.put(
+        sillFrame,
+        { ...middle(d), turn: d.turn },
+        {
+          size: d.w,
+          flip: false,
+          tint: [0.76, 0.52, 0.31],
+          alpha: 0.8,
+          rim: 0,
+          far: 7,
+        },
+      )
     const passer = state.shade
     if (passer && passer.kind !== 'stand' && d === shadeDoor(g)) {
       // 閉じた窓の内側に灯りが点き、その前を影が通る。

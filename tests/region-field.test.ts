@@ -1,16 +1,20 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { dist } from '../src/core/math.ts'
+import { Scuffs, scuffStride } from '../src/render/scuffs.ts'
 import { unwind } from '../src/sim/bosses/oswald.ts'
 import { sever } from '../src/sim/tendon.ts'
 import { isItem } from '../src/sim/data/items.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
+import { start } from '../src/sim/foes/blow.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { open } from '../src/sim/stores.ts'
 import { ignite } from '../src/sim/strike.ts'
+import { marks } from '../src/view/marks.ts'
+import { foeSubject } from '../src/view/poses.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
-import { mast, stake, trenches } from '../src/world/regions/field/land.ts'
+import { flanks, mast, stake, trenches } from '../src/world/regions/field/land.ts'
 import { arena, carry, hunting, order, put, reload, run, use, village, dummy } from './sim-arena.ts'
 import { unreached } from './world-walk.ts'
 
@@ -285,6 +289,59 @@ describe('徴兵官オズヴァルトを倒さずに楔を打つ', () => {
     run(g, 5)
     expect(alive(far)).toBe(true)
   })
+  it('二打目と四打目だけ、反応した一番近い死者が声を上げて身を起こす', () => {
+    const g = field(583, 802.6)
+    const far = put(g, 'armored', -9, 0, hunting(g)),
+      near = put(g, 'walker', -4, 0, hunting(g))
+    const strike = (n: number) => {
+      g.set('stroke/field', n)
+      return run(g, 1).cues.filter((c) => c.name === 'moan')
+    }
+    expect(strike(1)).toEqual([])
+    expect(strike(2)).toMatchObject([{ source: near.id, x: near.x, y: near.y }])
+    const pose = () => foeSubject(g, near, { ...near, aloft: 0 }, 1, 0, 1)
+    g.state.tick += 8
+    expect(pose().beat).toBe(1)
+    expect(pose().look).toBeDefined()
+    g.state.tick += rate
+    expect(pose().beat).toBe(0)
+    expect(strike(3)).toEqual([])
+    near.form['quelled'] = g.tick + 4 * rate
+    expect(strike(4)).toMatchObject([{ source: far.id, who: 'armored' }])
+    expect(near.form['quelled']).toBe(g.tick - 1 + 4 * rate)
+  })
+  it('二打目で攻撃中の兵がよろめいても、身を起こせる兵の方が応える', () => {
+    const g = field(583, 802.6),
+      target = 'stake/field/hill'
+    use(g, 'drive', target)
+    order(g, { do: 'use', act: 'drive', target })
+    const task = g.state.hero.task!
+    run(g, task.need - task.t - 1)
+    const near = put(g, 'walker', -2, 0, hunting(g)),
+      other = put(g, 'walker', -4, 0, hunting(g))
+    start(g, near, foeOf(near.kind).blows[0]!)
+    const voices = run(g, 1).cues.filter((c) => c.name === 'moan')
+    expect(g.flag('stroke/field')).toBe(2)
+    expect(near.stagger).toBeGreaterThan(0)
+    expect(near.act).toBeDefined()
+    expect(voices).toMatchObject([{ source: other.id }])
+    expect(other.form['answerAt']).toBe(g.tick)
+  })
+  it('丘に応える者がいない時、楔そのものから声はしない', () => {
+    const g = field(583, 802.6)
+    for (const n of [2, 4]) {
+      g.set('stroke/field', n)
+      expect(run(g, 1).cues.some((c) => c.name === 'moan')).toBe(false)
+    }
+  })
+  it('楔を打った瞬間に主人公に気づいた兵は、元の声を一度だけ上げる', () => {
+    const g = field(583, 802.6, { time: 46 }),
+      f = put(g, 'walker', -1.1, 0, { aware: 1 })
+    g.set('stroke/field', 2)
+    const voices = run(g, 1).cues.filter((c) => c.name === 'moan')
+    expect(f.form['answerAt']).toBe(g.tick)
+    expect(voices).toMatchObject([{ source: f.id, loud: 9 }])
+  })
 })
 
 describe('古戦場の出来事', () => {
@@ -361,6 +418,34 @@ describe('歩いて行ける所', () => {
   let g: Game
   beforeAll(() => {
     g = village()
+  })
+  it('踏み跡をたどって砲座の脇へ上がり、塔を倒さずに左右の車輪と柵の間を通れる', () => {
+    const here = village(),
+      out = new Scuffs(),
+      steps = flanks.flat()
+    here.state.region = 'field'
+    Object.assign(here.state.hero, { x: 553.5, y: 708.25 })
+    marks(here, out, 0)
+    expect(out.count).toBe(steps.length)
+    for (const [i, p] of steps.entries()) {
+      expect(out.data[i * scuffStride]).toBeCloseTo(p.x)
+      expect(out.data[i * scuffStride + 1]).toBeCloseTo(p.y)
+    }
+    // 東の曲がり角を過ぎても、元からあった草は踏み跡の下に残る。
+    expect(here.space.soil(0, 556, 721)).toBe('grass')
+    for (const path of flanks)
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1]!,
+          b = path[i]!,
+          n = Math.ceil(dist(a, b) / 0.08)
+        for (let j = 0; j <= n; j++) {
+          const x = a.x + ((b.x - a.x) * j) / n,
+            y = a.y + ((b.y - a.y) * j) / n,
+            z = here.space.ground(0, x, y)
+          expect(here.space.free(0, x, y, z, 0.27), `${x}, ${y}`).toBe(true)
+          expect(here.space.sheer({ layer: 0, x, y, z }), `${x}, ${y}`).toBe(false)
+        }
+      }
   })
   it('楔を打ち、杭を倒した後も、すべての場所へ行ける', () => {
     expect(unreached(g.site, ['stake/field', 'mastDown', 'fell/mast'], 'field')).toEqual([])

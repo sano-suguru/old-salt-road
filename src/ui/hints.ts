@@ -51,6 +51,12 @@ export function canShoot(g: Game) {
   const shot = armOf(g.state.hero).shot
   return !!shot && count(g.state.hero.bag, shot.ammo) > 0
 }
+export function canTend(g: Game) {
+  const { hero } = g.state
+  if (hero.quick[1] !== 'bandage') return false
+  const flow = bleeding(hero)
+  return flow > pressed || (flow > 0 && count(hero.bag, 'bandage') > 0)
+}
 export const hints: readonly Hint[] = [
   {
     id: 'breath',
@@ -74,13 +80,13 @@ export const hints: readonly Hint[] = [
   },
   {
     id: 'bleed',
-    text: '{quick2} で手当てをする',
+    text: '{quick2} で手当てをする。動くと手が離れる',
     by: ['quick2'],
     long: 9,
   },
   {
     id: 'press',
-    text: '包帯がなくても、{quick2} で傷を押さえ、血の勢いを弱められる',
+    text: '包帯がなくても、足を止めて {quick2} で傷を押さえれば、血の勢いを弱められる',
     quiet: true,
     // by は書かない。最後の包帯を巻いた {quick2} で、出す前に済んだことになる。
     when: ({ state: { hero } }) =>
@@ -347,7 +353,10 @@ export function nextHint(
   // 起き上がるまでは操作できず、読んでも試せない。
   if (g.state.hero.act?.name === 'rise') return undefined
   const open = hints.filter((h) => !g.state.hints.includes(h.id) && (calm || !h.quiet)),
-    told = asked.flatMap((id) => open.find((h) => h.id === id) ?? []),
+    told = asked.flatMap((id) => {
+      if (id === 'bleed' && !canTend(g)) return []
+      return open.find((h) => h.id === id) ?? []
+    }),
     fits = (h: Hint) => rested && !!h.when?.(g)
   return (
     told.find(urgent) ??

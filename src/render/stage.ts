@@ -9,7 +9,7 @@ import { Air, airStride } from './air.ts'
 import { Atlas } from './atlas.ts'
 import { Backdrop, bareSide, margin, Paint, type View } from './backdrop.ts'
 import { Crowd } from './crowd.ts'
-import { blockers, depart, laid, poles, tighten, type Opened } from './cut.ts'
+import { blockers, cutLimit, depart, footing, laid, poles, tighten, type Opened } from './cut.ts'
 import { Kit, supported, unit, type Program } from './gl.ts'
 import type { Box } from '../world/land.ts'
 import { Ground } from './ground.ts'
@@ -872,9 +872,10 @@ export class Stage {
     // 足元だけに重なる低い所は抜かない。家に付いた石段や台も、家の高さではなく、その所の高さで分ける。
     return covers(hero.tall * 0.8, hero.z + 1.3) || covers(hero.tall * 0.25, hero.z + hero.tall)
   }
-  // 隠している物と、その中の家具を抜く。主人公を載せている物は残し、手前だけを切る。
+  // 隠している物と、その中の家具を抜く。主人公を載せる床や道具の足元は残し、手前だけを切る。
   private omit(list: readonly Item[], hero: Shot['hero'], camera: Camera) {
     const bears = (it: Item) => {
+      if (list.includes(it) && footing(it)) return true
       const [x, y] = local(it, hero.x, hero.y),
         z = (hero.z - it.z) / it.size,
         m = this.atlas.models.get(it.part),
@@ -910,6 +911,7 @@ export class Stage {
     }
     const gone = list.filter((it) => !bears(it))
     const skip = (it: Item) =>
+      gone.length > 0 &&
       !bears(it) &&
       gone.some((g) => {
         if (g === it) return true
@@ -1022,13 +1024,14 @@ export class Stage {
       hy = Math.round(
         ((spotX * sa + spotY * ca) * sinB - (hero.z + w.z + hero.tall * 0.5) * cosB) * v.k,
       )
+    const outside = this.hole > 0.03 && !room && this.dig === undefined
+    const gear = outside && this.hiding.length > 0 && this.hiding.every(footing)
     if (this.hole > 0.03) {
       // 主人公のすぐ手前の面から奥だけを残す。壁に背を付けて立っても、壁の内側が残らないようにする。
       const way = this.dig ?? v.angle,
         px = Math.sin(way),
         py = Math.cos(way),
-        deep = hero.x * px + hero.y * py,
-        front = rival ? Math.max(deep, rival.x * px + rival.y * py) : deep
+        { front, low } = cutLimit(outside ? this.hiding : [], hero, rival, px, py)
       const plane = [-px, -py, -(front + 0.12)] as const
       // 部屋の中では、切る面を主人公のすぐ手前まで寄せる。床と奥の壁は残る。
       const inner = room && {
@@ -1054,12 +1057,12 @@ export class Stage {
           farB: plane,
           faceA: plane,
           faceB: plane,
-          low: hero.z + 0.7,
+          low,
           ceil: hero.z + 0.1,
           // 物に隠れただけの時は、足元の地面や低い入口まで消さない。
           ...(this.dig === undefined && { only: (it: Item) => this.hiding.includes(it) }),
         },
-        `${this.dig?.toFixed(2) ?? ''}${hero.z.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}/${omit?.key}/${above}`,
+        `${this.dig?.toFixed(2) ?? ''}${low.toFixed(1)}/${inner ? `${inner.nearA[2]}/${inner.nearB[2]}` : front.toFixed(0)}/${this.hiding.map((it) => it.id).join()}/${omit?.key}/${above}`,
         (it) => it.z > above || !!omit?.skip(it),
         // 鼓動で画素をずらす時と、敵まで透かす時は裏の絵を全体まで使う。
         !!s.throb || !!rival || w.r > 2,
@@ -1102,8 +1105,12 @@ export class Stage {
     const cx = hx - at.x + W / 2,
       cy = H / 2 - (hy - at.y)
     // 細い柱だけなら、顔と胴に重なる所を網点で透かし、上の灯りや柱の形を残す。
-    const pole = this.hole > 0.03 && !room && this.dig === undefined && poles(this.hiding)
-    const radius = pole && !rival ? Math.min(w.r, 0.48 * hero.tall) : w.r
+    const pole = outside && poles(this.hiding)
+    // 道具の輪郭まで抜かない。敵が離れた直後は、中心が主人公へ戻るまで余裕を持たせる。
+    const radius =
+      (pole || gear) && !rival
+        ? Math.min(w.r, (pole ? 0.48 : 0.62) * hero.tall + Math.hypot(w.x, w.y, w.z))
+        : w.r
     gl.uniform1f(copy.at('keep'), pole ? 0.25 : 0)
     gl.uniform3f(copy.at('hole'), cx, cy, this.hole > 0.03 ? this.hole * radius * v.k : 0)
     if (s.throb) {

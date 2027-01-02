@@ -83,7 +83,7 @@ export function moveHero(g: Game, i: Input) {
       (h.task.act === 'press' || (h.task.act === 'treat' && h.task.data === 'bandage')) &&
       bleeding(h) > 0
     )
-      g.say('手が離れた。まだ血が出ている')
+      g.say('手が離れた。まだ血が出ている', 'stanch')
     delete h.task
   }
   if (h.hidden && (wants > 0.3 || i.attack)) delete h.hidden

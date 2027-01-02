@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { looseStakes } from '../src/art/parts/relics.ts'
+import { hit as sample } from '../src/art/bake.ts'
+import { looseStakes, relics } from '../src/art/parts/relics.ts'
+import { special } from '../src/art/tones.ts'
 import { Scuffs } from '../src/render/scuffs.ts'
 import type { Game } from '../src/sim/game.ts'
 import { rate, welling } from '../src/sim/state.ts'
@@ -8,6 +10,31 @@ import { hush, spread, taint, wedges, wells } from '../src/view/welling.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 import { flood } from '../src/world/regions/marsh/land.ts'
 import { calm, reload, use, village } from './sim-arena.ts'
+
+it('楔の四面とも、打つごとに赤い割れ目が下へ伸び、最後に消える', () => {
+  for (let side = 0; side < 4; side++) {
+    const depth = (name: string) => {
+      const { form } = relics[name]!,
+        tilt = name === 'stakeDriven' ? 0 : 0.2
+      // 傾いた鉄の表面を、下から一段ずつ横にたどる。
+      for (let h = 5; h < 15; h += 0.125) {
+        const d = (side % 2 ? 1 : -1) * (0.86 + 0.034 * h - 0.2)
+        for (let i = -18; i <= 18; i++) {
+          const x = side < 2 ? d : i * 0.05,
+            y = side < 2 ? i * 0.05 : d
+          form(x * Math.cos(tilt) + h * Math.sin(tilt), y, h * Math.cos(tilt) - x * Math.sin(tilt))
+          if (sample.d < 0 && sample.tone >= special.ember && sample.tone <= special.blaze)
+            return 15 - h
+        }
+      }
+      return 0
+    }
+    const depths = looseStakes.map(depth)
+    expect(depths[0]).toBe(0)
+    for (let i = 1; i < depths.length; i++) expect(depths[i]).toBeGreaterThan(depths[i - 1]!)
+    expect(depth('stakeDriven')).toBe(0)
+  }
+})
 
 // 島の4本の楔を実際に打ち、根元から血が広がる様子を確かめる。
 const start = (id: string) => {

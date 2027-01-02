@@ -242,6 +242,7 @@ export class App {
   }
   private changed = () => {
     saveSettings(this.settings)
+    if (this.options.tab === 'keys') this.hud.keysChanged()
     this.sound.settings(this.settings)
     this.style()
   }

@@ -198,7 +198,7 @@ function command(g: Game, c: Command, i: Input, paused = false) {
         return
       }
       if (h.task?.act === 'peeking') delete h.task
-      if (o.time)
+      if (o.time) {
         h.task = {
           act: o.act,
           target: o.target,
@@ -207,7 +207,9 @@ function command(g: Game, c: Command, i: Input, paused = false) {
           need: o.time,
           ...(o.data === undefined ? {} : { data: o.data }),
         }
-      else perform(g, o.act, o.target, o.data)
+        // 残り1 tickなら、次の描画までに作業が終わり、再開したことが画面から分からない。
+        if (lasting.has(o.act)) g.news.push({ kind: 'resume', act: o.act })
+      } else perform(g, o.act, o.target, o.data)
       return
     }
     case 'stop':

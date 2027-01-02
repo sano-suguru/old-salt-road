@@ -24,6 +24,33 @@ export function laid(it: Pick<Item, 'part' | 'size' | 'z'>, over: Pick<Item, 'z'
   const { hi, solids } = partOf(it.part)
   return !solids && hi[2] * it.size < 0.9 && Math.abs(it.z - over.z) < 0.3
 }
+// 砲座や炊事場は、見通せる木や鉄の枠のほかに、籠や風よけにもぶつかる。
+// 丸ごと抜かず、足元にそれぞれの形を残す。
+export function footing(it: Pick<Item, 'part'>) {
+  const { solids, rooms, floors } = partOf(it.part)
+  return (
+    !rooms &&
+    !floors &&
+    !!solids &&
+    solids.length > 1 &&
+    solids.some((s) => s.z0 <= 0 && s.look === false && (s.stuff === 'wood' || s.stuff === 'metal'))
+  )
+}
+// 足元を残す道具が二人の間にあっても、奥の人と、背の低い方の体が見える所まで抜く。
+export function cutLimit(
+  items: readonly Pick<Item, 'part'>[],
+  hero: { x: number; y: number; z: number },
+  rival: { x: number; y: number; z: number; tall: number } | undefined,
+  px: number,
+  py: number,
+) {
+  const deep = hero.x * px + hero.y * py,
+    low = hero.z + 0.7
+  if (!rival) return { front: deep, low }
+  const other = rival.x * px + rival.y * py
+  if (!items.some(footing)) return { front: Math.max(deep, other), low }
+  return { front: Math.min(deep, other), low: Math.min(low, rival.z + rival.tall * 0.35) }
+}
 export function poles(items: readonly Pick<Item, 'part' | 'size'>[]) {
   return items.length > 0 && items.every(slender)
 }
