@@ -37,7 +37,8 @@ import { usage } from './usage.ts'
 usage(`node tools/outlook.ts village|field|flower
 先に node tools/bake.ts を実行しておく。public/packs へ、奥から順に重ねる層 outlook-場所-時刻.png、
 クラスごとの後ろ姿と手前の手すり outlook-場所Front-時刻.png、流れる霧 outlook-場所Fog.png、楔の立つ位置 outlook-場所.json、
-大地を走る神の血 outlook-場所.bin を描く。field では、すぐ脇の楔 outlook-fieldSpike-時刻.png と、その割れ目 outlook-fieldSpike.bin も描く。`)
+大地を走る神の血 outlook-場所.bin を描く。field では、すぐ脇の楔 outlook-fieldSpike-時刻.png と、その割れ目 outlook-fieldSpike.bin も描く。
+ゲームに出る画面として撮る時は node tools/director/view.ts を使う。`)
 
 const name = (['field', 'flower'] as const).find((v) => v === process.argv[2]) ?? 'village',
   view = outlooks[name]
