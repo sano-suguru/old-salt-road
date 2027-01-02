@@ -9,7 +9,7 @@ import { itemOf } from './data/items.ts'
 import { foeOf } from './data/foes.ts'
 import { tumble } from './foes/move.ts'
 import type { Game } from './game.ts'
-import { harmHero } from './hurt.ts'
+import { bleeding, harmHero } from './hurt.ts'
 import { throb } from './quell.ts'
 import { lay } from './lay.ts'
 import type { Input } from './input.ts'
@@ -78,6 +78,12 @@ export function moveHero(g: Game, i: Input) {
   i = tended(h, i)
   const wants = Math.hypot(i.mx, i.my)
   if (h.task && (wants > 0.3 || i.attack || i.heavy || i.dodge || i.shove || i.guard)) {
+    if (
+      wants > 0.3 &&
+      (h.task.act === 'press' || (h.task.act === 'treat' && h.task.data === 'bandage')) &&
+      bleeding(h) > 0
+    )
+      g.say('手が離れた。まだ血が出ている')
     delete h.task
   }
   if (h.hidden && (wants > 0.3 || i.attack)) delete h.hidden

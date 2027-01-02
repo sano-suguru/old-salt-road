@@ -2,9 +2,9 @@ import { entriesOf } from '../../core/keys.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
 import { cell, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
-import { aims, aimsOf, cluesOf } from '../../sim/data/aims.ts'
+import { aims, aimsOf, cluesOf, markedStakes } from '../../sim/data/aims.ts'
 import { lodgeOf } from '../../sim/foes/doorstep.ts'
-import { stakeOrder } from '../../sim/story.ts'
+import type { stakeOrder } from '../../sim/story.ts'
 import { tower } from '../../world/regions/village/tower.ts'
 import { core } from '../../world/regions/heart/mains.ts'
 import { button, el } from '../dom.ts'
@@ -63,8 +63,7 @@ export function mapPanel(g: Game, shut: () => void) {
   draw(g, c, near)
   const { state } = g
   const aim = aimWord(state),
-    known = !!state.flags['stakesKnown'] && state.stakes.length < 4,
-    rows = [...(known ? aimsOf(g) : []), ...cluesOf(g)]
+    rows = [...aimsOf(g), ...cluesOf(g)]
   return el(
     'div',
     'panel wide chart',
@@ -235,7 +234,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
       site.posts.find((v) => v.use === 'stake' && v.data?.['id'] === id) ?? places[spots[id]]
     return { x: o.x * S, y: o.y * S }
   }
-  const stakes = state.flags['stakesKnown'] || state.stakes.length ? stakeOrder : []
+  const stakes = markedStakes(g)
   // 地下への入口がある大聖堂。
   const crypt = site.posts.find((o) => o.id === 'sign/city/crypt') ?? places.city,
     sought = state.flags['heartOpen'] && !state.ending,

@@ -328,6 +328,31 @@ describe('包帯がない時', () => {
   })
 })
 describe('立て直す', () => {
+  it('歩いて止血を中断した時だけ、まだ血が出ていることを知らせる', () => {
+    const { g, hero } = hurt('cut', 'body', 0.6)
+    const lost = '手が離れた。まだ血が出ている'
+    order(g, { do: 'press' })
+    expect(hero.task?.name).toBe('傷を押さえている')
+    expect(run(g, 4, go(0)).said).toEqual([lost])
+    expect(hero.task).toBeUndefined()
+    carry(g, 'bandage')
+    order(g, { do: 'consume', index: 0 })
+    expect(hero.task?.name).toBe('包帯を巻いている')
+    expect(run(g, 4, go(0)).said).toEqual([lost])
+    expect(bagAt(g, 'bandage')).toBe(0)
+    expect(bleeding(hero)).toBeGreaterThan(0)
+    expect(order(g, { do: 'consume', index: 0 }, 90).said).toEqual(['血が止まった'])
+    expect(run(g, 4, go(0)).said).not.toContain(lost)
+    expect(bagAt(g, 'bandage')).toBe(-1)
+  })
+  it('出血中でも、軟膏を塗るのをやめた時には止血の案内を出さない', () => {
+    const { g, hero } = hurt('cut', 'arm')
+    hero.wounds[0]!.rot = 0.3
+    carry(g, 'salve')
+    order(g, { do: 'consume', index: 0 })
+    expect(hero.task?.name).toBe('軟膏を塗っている')
+    expect(run(g, 1, go(0)).said).toEqual([])
+  })
   it('包帯を巻くと血が止まり、体力も少し戻る', () => {
     const { g, hero } = hurt('cut', 'body', 0.4)
     hero.hp = 40

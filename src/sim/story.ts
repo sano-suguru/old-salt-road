@@ -5,7 +5,7 @@ import { dist } from '../core/math.ts'
 import { textOf, type Post } from '../world/site.ts'
 import { count, give, has, stackOf, take, takeAt } from './bag.ts'
 import { most } from './body.ts'
-import { recordProgress } from './cause.ts'
+import { blowsLeft, recordProgress, recordStroke } from './cause.ts'
 import { calmed } from './foes/spawn.ts'
 import { nextDawn } from './rise.ts'
 import { call } from './bosses/wolfram.ts'
@@ -26,6 +26,7 @@ import {
   nightOf,
   rate,
   stageOf,
+  welling,
   type ClassId,
   type Foe,
   type FolkId,
@@ -49,7 +50,7 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
   out.push({
     act: 'drive',
     target: p.id,
-    text: `${n ? '大槌を振り下ろす' : '大槌を取り、楔を打つ'}（あと${strokes - n}回）`,
+    text: `大槌で楔を打つ（${!n && !g.state.stakes.length ? '1回押して待つ・' : ''}${blowsLeft(n)}）`,
     p,
     // 自分の大槌があれば、少し早い。
     time: has(g.state.hero, 'greatHammer') ? 62 : 84,
@@ -58,8 +59,6 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
     ...(why ? { why } : {}),
   })
 }
-// 最後に打った tick。根元から血が広がる様子を、ここから数える。
-export const welling = (id: string) => `well/${id}`
 export function stakeUse(g: Game, act: string, target: string, _data?: string) {
   if (act !== 'drive') return false
   const p = g.site.posts.find((o) => o.id === target)
@@ -79,10 +78,7 @@ export function stakeUse(g: Game, act: string, target: string, _data?: string) {
     if (f.dead === undefined && f.layer === p.layer && dist(f, p) < jolt && light(f.kind))
       f.stagger = Math.max(f.stagger, 50)
   if (n >= strokes) drivenDown(g, id)
-  else {
-    const left = strokes - n === 1 ? '一打' : `${strokes - n}打`
-    recordProgress(g, `打ち込んだ楔は戻っていない。あと${left}だ`, 'stake')
-  }
+  else recordStroke(g, n)
   return true
 }
 // 何回目まで沈んだ姿を見せるか。
