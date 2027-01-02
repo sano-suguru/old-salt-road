@@ -194,13 +194,13 @@ export function hound(out: Volumes, s: Subject, seconds: number, m: Puppet): Dra
     moods,
     // 片方の後ろ脚をかばい、着くたびに腰が落ちる。
     habit: (p, o) => {
-      // かばう脚と反対の肩を張り出す。正面で重なっても、脚の脇から顎がのぞく。
+      // 唸る時はかばう脚と反対の肩を張り出し、飛び出す前に顎を攻撃の軸へ戻す。
       const dip =
           Math.max(0, Math.sin(o.m.phase + (lame === 2 ? 0 : Math.PI))) * o.go * (1 - o.gallop),
-        brace = o.act.name === 'bite' ? 1 - o.act.r : s.mind === 'notice' ? 1 : 0,
+        brace = o.act.name === 'bite' ? 1 - o.act.w : s.mind === 'notice' ? 1 : 0,
         side = (v ? -1 : 1) * brace
       return nudge(p, {
-        at: [0, 0.12 * side, 0.04 * brace - 0.018 * dip],
+        at: [0, 0.22 * side, 0.09 * brace - 0.018 * dip],
         turn: [0, 0, 0.42 * side],
         waist: [0.1 * dip, 0.16 * dip * (lame === 2 ? -1 : 1), -0.26 * side],
         neck: [0, (q(7) - 0.5) * 0.3, 0.48 * side],

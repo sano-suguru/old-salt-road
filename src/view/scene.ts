@@ -83,7 +83,7 @@ export function warn(f: Foe, k: number) {
   return t < 0 || t >= wind + hit ? 0 : mix(0.45, 1, clamp(t / wind))
 }
 // 身構えた肩で草を開き、飛び出す時にもう一段押しのける。
-export function grassReach(g: Game, f: Foe, p: Pos, h: Pos, k: number, seen: boolean) {
+export function partGrass(air: Air, g: Game, f: Foe, p: Was, h: Pos, k: number, seen: boolean) {
   const r = Math.min(1.6, foeOf(f.kind).r)
   if (!seen || f.kind !== 'hound' || f.dead !== undefined || f.stagger > 0 || quellLeft(g, f))
     return r
@@ -95,6 +95,22 @@ export function grassReach(g: Game, f: Foe, p: Pos, h: Pos, k: number, seen: boo
   if (!push || dist(p, h) > 3) return r
   // ごく近くでは視界の判定が壁を省くので、肩まで見通せるかを確かめる。
   if (g.space.ray(h.layer, { ...h, z: h.z + 1.1 }, { ...p, z: p.z + 0.65 }) < 1) return r
+  // 肩に触れた草の穂を散らす。同じ姿勢の間に繰り返さない。
+  const t = (g.tick - f.since + k) / rate
+  if (!f.act && t < 0.5 && g.space.footing(p).cover > 0.3) {
+    for (let i = 0; i < 6; i++) {
+      const a = p.facing + (i % 2 ? 1 : -1) * (0.75 + 0.2 * i),
+        far = 0.22 + (1.4 + 0.25 * (i % 3)) * t
+      air.put(
+        'leaf',
+        i + 13 * t,
+        p.x + far * Math.cos(a),
+        p.y + far * Math.sin(a),
+        p.z + 0.46 + t * (2.7 + 0.2 * i - 4.9 * t),
+        { tint: i % 3 ? [0.85, 0.68, 0.35] : [0.48, 0.62, 0.34], alpha: clamp((0.5 - t) * 8) },
+      )
+    }
+  }
   return r + push
 }
 function kindle(bodies: Volumes, from: number, much: number) {
@@ -890,7 +906,7 @@ export class Scene {
         .filter((f) => !f.hidden && !f.form['hidden'] && !(f.aloft ?? 0) && f.layer === h.layer)
         .map((f) => {
           const p = this.place(f.id, f, k)
-          return Object.assign({ r: grassReach(g, f, p, h, k, this.seen(f.id)) }, p)
+          return Object.assign({ r: partGrass(this.air, g, f, p, h, k, this.seen(f.id)) }, p)
         })
     walkers.push({ ...h, r: 0.3 })
     const { data } = this.breeze.update(h, seconds, dt, g.state.weather.wind, walkers)

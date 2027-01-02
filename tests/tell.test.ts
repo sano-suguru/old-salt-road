@@ -5,7 +5,8 @@ import { keysOf } from '../src/core/keys.ts'
 import { foeOf, foes, type Blow, type FoeKind } from '../src/sim/data/foes.ts'
 import { spawn } from '../src/sim/foes/spawn.ts'
 import { rate } from '../src/sim/state.ts'
-import { grassReach, warn } from '../src/view/scene.ts'
+import { Air } from '../src/render/air.ts'
+import { partGrass, warn } from '../src/view/scene.ts'
 import { arena, put, wall } from './sim-arena.ts'
 
 type Point = readonly [number, number, number]
@@ -58,16 +59,24 @@ function moved(kind: FoeKind, a: Point[], b: Point[]) {
 }
 
 it('近くの猟犬は唸ると草を開き、噛みつく時にさらに押しのける。見えない所では強めない', () => {
-  const g = arena({ lay: (s) => s.wall(wall(-0.35, 0, 0.05, 2)) }),
+  const g = arena({ soil: 'reeds', lay: (s) => s.wall(wall(-0.35, 0, 0.05, 2)) }),
     h = g.state.hero,
     f = put(g, 'hound', 0.7),
-    reach = (seen = true) => grassReach(g, f, f, h, 1, seen),
+    air = new Air(),
+    reach = (seen = true) => partGrass(air, g, f, { ...f, aloft: 0 }, h, 1, seen),
     calm = reach()
   f.mind = 'notice'
   f.since = g.tick - 8
   const ready = reach()
   expect(ready).toBeGreaterThan(calm)
+  expect(air.count).toBeGreaterThan(0)
+  air.count = 0
   expect(reach(false)).toBe(calm)
+  expect(air.count).toBe(0)
+  f.since = g.tick - rate
+  expect(reach()).toBe(ready)
+  expect(air.count).toBe(0)
+  f.since = g.tick - 8
   f.form = { heed: 1, quelled: g.tick + rate }
   expect(reach()).toBe(calm)
   f.form = {}
@@ -86,6 +95,7 @@ it('近くの猟犬は唸ると草を開き、噛みつく時にさらに押し�
   expect(reach()).toBe(calm)
   f.x = h.x + 5
   expect(reach()).toBe(calm)
+  expect(air.count).toBe(0)
 })
 
 // 鬼火は体がなく、光の膨らみで見せる。脱走兵は人の体で、武器ごとの動作を使う。
