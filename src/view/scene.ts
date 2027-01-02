@@ -19,6 +19,7 @@ import { doorsNear, middle, opened, outward } from '../sim/doors.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
 import { burns } from '../sim/lamps.ts'
+import { quellLeft } from '../sim/quell.ts'
 import { hourOf, rate, stageOf, type Built, type Foe } from '../sim/state.ts'
 import type { Cue, Hearing } from '../sound/cue.ts'
 import { places } from '../world/chart.ts'
@@ -80,6 +81,37 @@ export function warn(f: Foe, k: number) {
   const [wind, hit] = act.beat,
     t = act.t - 1 + k
   return t < 0 || t >= wind + hit ? 0 : mix(0.45, 1, clamp(t / wind))
+}
+// 身構えた肩で草を開き、飛び出す時にもう一段押しのける。
+export function partGrass(air: Air, g: Game, f: Foe, p: Was, h: Pos, k: number, seen: boolean) {
+  const r = Math.min(1.6, foeOf(f.kind).r)
+  if (!seen || f.kind !== 'hound' || f.dead !== undefined || f.stagger > 0 || quellLeft(g, f))
+    return r
+  const push = f.act
+    ? warn(f, k)
+    : f.mind === 'notice'
+      ? 0.6 * clamp((g.tick - f.since + k) / 5)
+      : 0
+  if (!push || dist(p, h) > 3) return r
+  // ごく近くでは視界の判定が壁を省くので、肩まで見通せるかを確かめる。
+  if (g.space.ray(h.layer, { ...h, z: h.z + 1.1 }, { ...p, z: p.z + 0.65 }) < 1) return r
+  // 肩に触れた草の穂を散らす。同じ姿勢の間に繰り返さない。
+  const t = (g.tick - f.since + k) / rate
+  if (!f.act && t < 0.5 && g.space.footing(p).cover > 0.3) {
+    for (let i = 0; i < 10; i++) {
+      const a = p.facing + (i % 2 ? 1 : -1) * (0.76 + 0.15 * i),
+        far = 0.25 + (1.7 + 0.4 * (i % 3)) * t
+      air.put(
+        'leaf',
+        i + 13 * t,
+        p.x + far * Math.cos(a),
+        p.y + far * Math.sin(a),
+        p.z + 0.55 + t * (2.7 + 0.22 * (i % 7) - 4.9 * t),
+        { tint: i % 3 ? [0.95, 0.76, 0.45] : [0.5, 0.65, 0.35], alpha: clamp((0.5 - t) * 8) },
+      )
+    }
+  }
+  return r + push
 }
 function kindle(bodies: Volumes, from: number, much: number) {
   for (let i = from; i < bodies.count; i++) bodies.data[i * stride + 26] = -much
@@ -872,7 +904,10 @@ export class Scene {
     const seconds = (g.tick + k) / rate,
       walkers = g.active
         .filter((f) => !f.hidden && !f.form['hidden'] && !(f.aloft ?? 0) && f.layer === h.layer)
-        .map((f) => Object.assign({ r: Math.min(1.6, foeOf(f.kind).r) }, this.place(f.id, f, k)))
+        .map((f) => {
+          const p = this.place(f.id, f, k)
+          return Object.assign({ r: partGrass(this.air, g, f, p, h, k, this.seen(f.id)) }, p)
+        })
     walkers.push({ ...h, r: 0.3 })
     const { data } = this.breeze.update(h, seconds, dt, g.state.weather.wind, walkers)
     return { data, seconds }

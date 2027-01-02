@@ -174,6 +174,32 @@ describe('敵の攻撃', () => {
     expect(f.z).toBe(3)
     expect(strike(g, f, foeOf('armored').blows[0]!.name).hits).toEqual([])
   })
+  it('猟犬の噛み傷ができた時だけ知らせる。身構えを見て離れるか、盾で受ければ傷は残らない', () => {
+    for (const [input, bitten] of [
+      [go(Math.PI, { run: true }), false],
+      [{ guard: true, aimed: true, aim: 0 }, false],
+      [{}, true],
+    ] as const) {
+      const g = arena(),
+        { hero } = g.state,
+        f = put(g, 'hound', 0.8, 0, hunting(g)),
+        bite = foeOf('hound').blows.find((b) => b.name === 'bite')!
+      hero.left = { id: 'shield', n: 1, wear: 1 }
+      start(g, f, bite)
+      const [wind, active] = bite.beat
+      expect(run(g, wind - 1, input).said).not.toContain('噛まれた')
+      const log = run(g, active + 1, input)
+      expect(hero.wounds.some((w) => w.kind === 'bite')).toBe(bitten)
+      expect(log.said.includes('噛まれた')).toBe(bitten)
+      if (bitten) {
+        run(g, bite.beat[2])
+        start(g, f, bite)
+        const again = run(g, wind + active)
+        expect(f.act?.struck).toContain('hero')
+        expect(again.said).not.toContain('噛まれた')
+      }
+    }
+  })
   it('予備動作の終わりに横へ避けると、突きは外れる', () => {
     expect(hit(false)).toBe(true)
     expect(hit(true)).toBe(false)
