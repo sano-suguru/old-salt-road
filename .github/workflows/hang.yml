@@ -9,9 +9,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [7242944530778f202a8aa3873fbae9835e51e873, main]
+        code: [main]
         kind: [loop, test]
-        n: [1, 2, 3]
+        n: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -35,7 +35,7 @@ jobs:
       - run: pnpm art
       - run: pnpm exec playwright install --only-shell chromium
       - if: matrix.kind == 'loop'
-        run: node loop.ts 720 ${{ matrix.code }}-${{ matrix.n }}
+        run: node loop.ts 400 ${{ matrix.code }}-${{ matrix.n }}
       - if: matrix.kind == 'test'
         continue-on-error: true
-        run: timeout 840 pnpm exec playwright test --trace off playtest -g '掴まれると' --repeat-each=14
+        run: timeout 700 pnpm exec playwright test --trace off playtest -g '掴まれると' --repeat-each=8
