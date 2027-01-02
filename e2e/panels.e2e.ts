@@ -835,10 +835,11 @@ test('寝床で起きる時分を確かめ、見回る家を選んでも眠る�
   const rest = screen(page, 'rest'),
     slider = rest.getByRole('slider', { name: '眠る長さ' })
   await expect(slider).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(rest.locator('.until')).toHaveText('長く眠って、朝に起きる')
   await page.keyboard.press('Home')
   await page.keyboard.press('ArrowRight')
-  await expect(rest.locator('.until')).toContainText('2時間')
-  await expect(rest.locator('.until')).toContainText('夜に起きる')
+  await expect(rest.locator('.until')).toHaveText('うたた寝をして、夜に起きる')
   await rest.locator('.guard button').first().click()
   await expect(rest.locator('.guard .on')).toHaveAttribute('aria-pressed', 'true')
   await expect(rest.locator('.guard button').nth(1)).toBeDisabled()

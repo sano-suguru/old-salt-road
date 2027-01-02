@@ -4,7 +4,7 @@ import type { Game } from '../../sim/game.ts'
 import { sleepHours, tillMorning } from '../../sim/body.ts'
 import { folkIds, hourOf, isNight } from '../../sim/state.ts'
 import { button, el } from '../dom.ts'
-import { partOfDay } from '../words.ts'
+import { partOfDay, sleepWord } from '../words.ts'
 import type { Send } from './bag.ts'
 
 // 眠る。起きる時分と、村では今夜の見張りを決める。
@@ -28,7 +28,7 @@ export function restPanel(
   slide.setAttribute('aria-label', '眠る長さ')
   const until = el('p', 'until')
   const tell = () => {
-    until.textContent = `${view.hours}時間　${partOfDay((hour + view.hours) % 24)}に起きる`
+    until.textContent = `${sleepWord(view.hours)}、${partOfDay((hour + view.hours) % 24)}に起きる`
     slide.setAttribute('aria-valuetext', until.textContent)
   }
   slide.addEventListener('input', () => {
