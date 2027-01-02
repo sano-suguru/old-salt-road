@@ -58,9 +58,10 @@ export async function open(state?: State) {
     await page.getByRole('heading', { name: 'HERZGRAB' }).waitFor({ timeout: 60000 })
     // 題名の絵が出る時は画面が数秒止まる。近い時刻を指定すると、届く前に過ぎて失敗する。
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 30000)
-    // ゲームは1秒に30回進むので、それより細かく描かせない。
+    // 担当が見るのは途中の画像だけなので、描く回数を減らして速く進める。
+    // 1秒に30回進むゲームは、描く間に3回分までしか進まない。これ以上減らすと、遅れて進む。
     await page.evaluate(() => {
-      window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 1000 / 30)
+      window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 1000 / 15)
     })
     return { page, faults, close }
   } catch (e) {
