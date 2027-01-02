@@ -150,6 +150,11 @@ export class Hud {
         g.state.hints.push(h.id)
       }
   }
+  keysChanged() {
+    this.promptKey = ''
+    delete this.quick.dataset['key']
+    if (this.hint) this.hintBox.replaceChildren(this.write(this.hint.h.text))
+  }
   private write(text: string) {
     const out = el('span')
     for (const part of text.split(/(\{\w+\})/)) {
