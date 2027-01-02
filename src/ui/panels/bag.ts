@@ -17,7 +17,7 @@ const usable = (id: string) => {
   const d = itemOf(id)
   return !!d.food
 }
-export type BagView = { tab: 'bag' | 'notes'; at: string }
+export type BagView = { tab: 'bag' | 'notes'; at: string; note?: string }
 export function bagPanel(
   g: Game,
   view: BagView,
@@ -45,13 +45,23 @@ export function bagPanel(
       '',
       tab('bag', '持ち物'),
       tab('notes', '書き置き'),
-      el('span', 'grow'),
       button('閉じる', close, 'plain'),
     ),
   )
   if (view.tab === 'notes') {
     root.append(notesView(g, view, redraw))
     return root
+  }
+  const slots = ['right', 'left', 'back', 'head', 'body', 'cloak', 'feet'] as const
+  const worn = (k: Slot) => (k === 'right' || k === 'left' || k === 'back' ? h[k] : h.wear[k])
+  const [where, key] = view.at.split(':')
+  let index = Number(key)
+  let slot = where === 'slot' && oneOf(slots, key) ? key : undefined
+  // 空いた装備欄や使い切った品の代わりに、袋の先頭を選ぶ。
+  if (!(slot ? worn(slot) : h.bag[index]) && h.bag.length) {
+    slot = undefined
+    index = 0
+    view.at = 'bag:0'
   }
   const pick = (at: string) => () => {
     view.at = at
@@ -62,13 +72,12 @@ export function bagPanel(
     if (s && s.n > 1) b.append(el('b', 'n', String(s.n)))
     if (s && s.wear !== undefined && s.wear < 0.45) b.classList.add('worn')
     if (name) b.append(el('small', '', name))
+    else if (s) b.append(el('span', 'name', itemOf(s.id).name))
     b.title = s ? itemOf(s.id).name : (name ?? '')
     b.setAttribute('aria-label', `${name ? `${name}　` : ''}${s ? itemOf(s.id).name : '空き'}`)
     if (s) b.addEventListener('focus', () => view.at !== at && pick(at)())
     return b
   }
-  const slots = ['right', 'left', 'back', 'head', 'body', 'cloak', 'feet'] as const
-  const worn = (k: Slot) => (k === 'right' || k === 'left' || k === 'back' ? h[k] : h.wear[k])
   const gear = el('div', 'gear', ...slots.map((k) => cell(worn(k), `slot:${k}`, slotNames[k])))
   const body = el(
     'ul',
@@ -94,9 +103,6 @@ export function bagPanel(
   const list = el('div', 'grid scroll', ...h.bag.map((s, i) => cell(s, `bag:${i}`)))
   if (!h.bag.length) list.append(el('p', 'dim', '何も持っていない'))
   const about = el('div', 'about')
-  const [where, key] = view.at.split(':'),
-    index = Number(key),
-    slot = where === 'slot' && oneOf(slots, key) ? key : undefined
   const s = slot ? worn(slot) : h.bag[index]
   if (s) {
     const d = itemOf(s.id),
@@ -206,8 +212,13 @@ export function bagPanel(
     el(
       'div',
       'cols',
-      el('div', 'left', gear, body),
-      el('div', 'right', el('p', 'load', `荷　${burden(h)}`), list),
+      el('div', 'left', el('h3', 'label', '装備'), gear, body),
+      el(
+        'div',
+        'right',
+        el('div', 'load', el('h3', 'label', '袋の中身'), `荷　${burden(h)}`),
+        list,
+      ),
     ),
     about,
   )
@@ -220,35 +231,40 @@ const idle = {
 }
 function notesView(g: Game, view: BagView, redraw: () => void) {
   const ids = g.state.notes.filter((id) => notes[id])
-  const now = ids.includes(view.at) ? view.at : ids.at(-1)
+  const now = view.note && ids.includes(view.note) ? view.note : ids.at(-1)
+  if (!now) return el('div', 'cols', el('p', 'dim', '読んだ書き置きは、ここで読み返せる'))
   const list = el(
     'div',
     'list scroll',
     ...ids.map((id) => {
-      const b = button(
-        notes[id]!.title,
-        () => {
-          view.at = id
-          redraw()
-        },
-        id === now ? 'on' : '',
-      )
-      b.addEventListener('focus', () => {
+      const read = () => {
         if (id === now) return
-        view.at = id
+        view.note = id
         redraw()
-      })
+      }
+      const b = button(notes[id]!.title, read, id === now ? 'on' : '')
+      b.addEventListener('focus', read)
       return b
     }),
   )
-  if (!ids.length) return el('div', 'cols', el('p', 'dim', '読んだ書き置きは、ここで読み返せる'))
-  return el('div', 'cols', list, paper(now!))
+  return el('div', 'cols', list, paper(now))
 }
+
+export function scrollPaper(e: KeyboardEvent, root: HTMLElement) {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return false
+  const page = e.code === 'PageDown' ? 1 : e.code === 'PageUp' ? -1 : 0
+  if (!page) return false
+  const text = root.querySelector('.paper')
+  if (!text) return false
+  text.scrollBy(0, page * text.clientHeight * 0.8)
+  return true
+}
+
 export function paper(id: string) {
   const n = notes[id]!
   return el(
     'article',
-    'paper scroll',
+    'paper',
     el('h3', '', n.title),
     ...n.text.map((t) => el('p', '', t)),
     n.by && !n.title.startsWith(n.by) && el('p', 'by', n.by),
