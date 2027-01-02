@@ -47,15 +47,17 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
   void picture
     .load(import.meta.env.BASE_URL)
     .then(() => {
+      if (!frame.isConnected) return
       if (known)
         for (const m of picture.places()) {
           if (m.id === 'city' && !open) continue
-          const tag = el('span', '', regionNames[m.id] ?? '')
+          const tag = el('span', m.id === 'city' ? 'capital' : '', regionNames[m.id] ?? '')
           tag.style.left = `${(m.x / 640) * 100}%`
           tag.style.top = `${(m.y / 360) * 100}%`
           frame.append(tag)
         }
       const paint = (t: number) => {
+        if (!frame.isConnected) return
         picture.draw(
           {
             day,
@@ -68,7 +70,7 @@ export function outlookPanel(g: Game, target: string, flash: number, close: () =
           flash,
           state.hero.cls,
         )
-        if (frame.isConnected) requestAnimationFrame(paint)
+        requestAnimationFrame(paint)
       }
       requestAnimationFrame(paint)
     })

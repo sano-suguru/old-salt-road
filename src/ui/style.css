@@ -2,6 +2,7 @@
 @import './menus/style.css';
 @import './journey/style.css';
 @import './journey/voices.css';
+@import './journey/chart.css';
 @import './inventory/style.css';
 
 @font-face {
@@ -807,96 +808,6 @@ button.off .icon {
 }
 .letter button {
   align-self: center;
-}
-
-/* 地図 */
-.chart {
-  align-items: center;
-}
-.panel.wide.chart {
-  width: min(94vw, calc(1080 * var(--px)));
-}
-.chart header {
-  align-self: stretch;
-}
-.chart header .hour {
-  color: var(--dim, #a89c84);
-}
-/* 眺めは画面いっぱいに見せ、言葉は下に重ねる。 */
-.screen:has(> .outlook) {
-  padding: 0;
-  background: none;
-}
-.outlook {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: #060509;
-}
-.outlook .far {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100vw, calc(100vh * 16 / 9));
-  aspect-ratio: 16 / 9;
-  transform: translate(-50%, -50%);
-  animation: dawn 1.2s both;
-}
-.outlook canvas {
-  display: block;
-  width: 100%;
-  image-rendering: pixelated;
-}
-.outlook .far span {
-  position: absolute;
-  padding: calc(1 * var(--px)) calc(6 * var(--px));
-  background: rgb(14 12 16 / 0.72);
-  color: #f0e4c4;
-  white-space: nowrap;
-  transform: translate(-50%, calc(5 * var(--px)));
-}
-.outlook footer {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: calc(24 * var(--px));
-  padding: 14vh 7vw 6vh;
-  background: linear-gradient(transparent, #060509e0 70%);
-}
-.outlook footer p {
-  margin: 0;
-  font-size: calc(24 * var(--px));
-  line-height: 1.4;
-  color: #fff6de;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  text-shadow: 0 calc(1 * var(--px)) calc(4 * var(--px)) #000;
-}
-.outlook footer button {
-  flex: none;
-}
-canvas.map {
-  width: min(88vw, calc(66vh * 1.5), calc(1152 * var(--px)));
-  image-rendering: auto;
-  min-height: 0;
-}
-.aim {
-  color: #f0e4c4;
-}
-.aims {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: calc(2 * var(--px)) calc(14 * var(--px));
-  margin: 0;
-}
-.aims dt {
-  color: #c9a25e;
-}
-.aims dd {
-  margin: 0;
 }
 
 /* タイトル。--dot は内部の1画素、--top は絵の上端の位置。 */
