@@ -427,7 +427,9 @@ describe('歩いて行ける所', () => {
       east = field(547.82, 718.72),
       pillar = 'sign/field/towerPost'
     use(west, 'read', 'note/field/letter')
-    expect(notes[west.state.notes.at(-1)!]!.text.join('')).toContain(hill)
+    const letter = notes[west.state.notes.at(-1)!]!.text.join('')
+    expect(letter).toContain('赤旗')
+    expect(letter).toContain(hill)
     use(east, 'look', pillar)
     expect(east.flag(`read/${pillar}`)).toBe(1)
     expect(east.site.posts.find((p) => p.id === pillar)!.text).toContain(hill)
