@@ -154,11 +154,11 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
   })
   await expect(prompt.locator('kbd')).toHaveText('U')
   await page.keyboard.press('KeyU')
-  await expect(prompt.locator('p.on')).toContainText('あと2打')
+  await expect(prompt.locator('p.on')).toContainText('続きから楔を打つ（あと2打）')
   await expect(page.locator('.doing')).toBeVisible()
   await page.keyboard.press('KeyU')
   await page.waitForFunction(() => window.app.play!.game.flag('stroke/field') === 4)
-  await expect(prompt).toContainText('あと一打')
+  await expect(prompt).toContainText('もう一度楔を打つ（あと一打）')
   await page.evaluate(() => {
     const h = window.app.play!.game.state.hero
     h.wounds.push({ kind: 'cut', part: 'body', grade: 1.5, since: 0, rot: 0 })

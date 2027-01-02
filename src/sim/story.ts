@@ -46,12 +46,15 @@ export function stakeOffers(g: Game, p: Post, out: Offer[]) {
   // 戸口の外からは振るえない。
   if (driven(g, id) || g.site.room(g.state.hero) !== g.site.room(p)) return
   const n = g.flag(`stroke/${id}`),
+    resume = heaved(g, p.id) > 0,
+    action = resume ? '続きから楔を打つ' : n ? 'もう一度楔を打つ' : '大槌で楔を打つ',
+    first = !resume && !n && !g.state.stakes.length,
     need = textOf(p, 'if'),
     why = need && !g.space.on(need) ? (textOf(p, 'deny') ?? '近づけない') : undefined
   out.push({
     act: 'drive',
     target: p.id,
-    text: `大槌で楔を打つ（${!n && !g.state.stakes.length ? '1回押して待つ・' : ''}${blowsLeft(n)}）`,
+    text: `${action}（${first ? '1回押して待つ・' : ''}${blowsLeft(n)}）`,
     p,
     // 自分の大槌があれば、少し早い。
     time: driveTicks(g),

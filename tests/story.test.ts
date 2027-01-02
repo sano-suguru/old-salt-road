@@ -91,7 +91,9 @@ describe('楔', () => {
     for (let i = 1; i < strokes; i++) {
       use(g, 'drive', target)
       expect(prompt()).toBe(
-        i === strokes - 1 ? '大槌で楔を打つ（あと一打）' : `大槌で楔を打つ（あと${strokes - i}打）`,
+        i === strokes - 1
+          ? 'もう一度楔を打つ（あと一打）'
+          : `もう一度楔を打つ（あと${strokes - i}打）`,
       )
       expect(recentProgress(g)).toBe(
         i === strokes - 1
@@ -138,6 +140,7 @@ describe('楔', () => {
     expect(g.state.hero.task).toBeUndefined()
     expect(g.flag('stroke/field')).toBe(strokes - 1)
     run(g, 24)
+    expect(offers(g).find((o) => o.act === 'drive')?.text).toBe('続きから楔を打つ（あと一打）')
     order(g, { do: 'use', act: 'drive', target })
     expect(g.state.hero.task?.t).toBeGreaterThan(1)
     run(g, 84)
