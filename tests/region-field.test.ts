@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { dist } from '../src/core/math.ts'
+import { Scuffs, scuffStride } from '../src/render/scuffs.ts'
 import { unwind } from '../src/sim/bosses/oswald.ts'
 import { sever } from '../src/sim/tendon.ts'
 import { isItem } from '../src/sim/data/items.ts'
@@ -9,6 +10,7 @@ import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
 import { open } from '../src/sim/stores.ts'
 import { ignite } from '../src/sim/strike.ts'
+import { marks } from '../src/view/marks.ts'
 import { hushed } from '../src/world/regions/flower/land.ts'
 import { flanks, mast, stake, trenches } from '../src/world/regions/field/land.ts'
 import { arena, carry, hunting, order, put, reload, run, use, village, dummy } from './sim-arena.ts'
@@ -363,6 +365,19 @@ describe('歩いて行ける所', () => {
     g = village()
   })
   it('塔を倒さずに、左右の踏み跡をたどって車輪と柵の間を通れる', () => {
+    const here = village(),
+      out = new Scuffs(),
+      steps = flanks.flat()
+    here.state.region = 'field'
+    Object.assign(here.state.hero, { x: 552.6, y: 719.4 })
+    marks(here, out, 0)
+    expect(out.count).toBe(steps.length)
+    for (const [i, p] of steps.entries()) {
+      expect(out.data[i * scuffStride]).toBeCloseTo(p.x)
+      expect(out.data[i * scuffStride + 1]).toBeCloseTo(p.y)
+    }
+    // 東の曲がり角を過ぎても、元からあった草は踏み跡の下に残る。
+    expect(here.space.soil(0, 556, 721)).toBe('grass')
     for (const path of flanks)
       for (let i = 1; i < path.length; i++) {
         const a = path[i - 1]!,
@@ -371,7 +386,9 @@ describe('歩いて行ける所', () => {
         for (let j = 0; j <= n; j++) {
           const x = a.x + ((b.x - a.x) * j) / n,
             y = a.y + ((b.y - a.y) * j) / n
-          expect(g.space.free(0, x, y, g.space.ground(0, x, y), 0.27), `${x}, ${y}`).toBe(true)
+          expect(here.space.free(0, x, y, here.space.ground(0, x, y), 0.27), `${x}, ${y}`).toBe(
+            true,
+          )
         }
       }
   })

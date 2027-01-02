@@ -1,4 +1,4 @@
-import { ground, type Op } from '../../land.ts'
+import { curved, ground, type Op } from '../../land.ts'
 
 // 古戦場の地形。野営地、二重の塹壕、白い岩の丘が、北から南へ並ぶ。
 export const stake = { x: 585.5, y: 800 }
@@ -18,7 +18,7 @@ const p = (...list: readonly (readonly [number, number])[]) => list.map(([x, y])
 export const flanks = [
   p([547.4, 714], [547.1, 717], [547.6, 719.7], [549.7, 722]),
   p([553.9, 715], [553.94, 718.38], [554.37, 718.91], [555.55, 719.37], [556.2, 721]),
-] as const
+].map((path) => curved(path, 0.55))
 // 直線にすると端から端まで見通せるので、どの溝も折れ曲がる。
 export const trenches = {
   northWest: p([449, 698], [458, 691], [468, 697], [478, 690], [489, 695], [501, 690]),
@@ -78,8 +78,6 @@ export const land: Op[] = [
     1.8,
   ),
   ground.strip(p([484, 636], [486, 646], [489, 656], [492, 664]), 1.8, 'mud', 1.15, 1.4),
-  ground.strip(flanks[0], 1.1, 'earth', 2, 0.7),
-  ground.strip(flanks[1], 0.7, 'earth', 2, 0.45),
   ground.patch(456, 653, 6, 'earth', 1.6, 3, 0.6),
   // 帰ろうとした兵が、押し寄せて踏み荒らした所。
   ground.patch(511, 628, 10, 'earth', 1.5, 6, 0.6),

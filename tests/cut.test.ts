@@ -116,6 +116,17 @@ it('天幕を抜いても、中の地面に置いた荷と寝具は残し、背�
   for (const part of ['barrel', 'brazier']) expect(laid({ part, size: 1, z: 6 }, tent)).toBe(false)
 })
 
+it('風よけの破れと砲架の両脇の通れない隙間にも、足元に横木と土嚢が残る', () => {
+  for (const [name, x, y, z] of [
+    ['fieldKitchen', 1.1, -1.14, 0.2],
+    ['gunPit', -0.6, 1.12, 0.08],
+    ['gunPit', 0.6, 1.12, 0.08],
+  ] as const) {
+    partOf(name).form(x, y, z)
+    expect(hit.d, `${name}（${x}, ${y}）`).toBeLessThan(0)
+  }
+})
+
 it('島中で足元を残す道具は、ぶつかる場所ごとに膝下まで形がある', () => {
   const parts = new Set(
     village()
