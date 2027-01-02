@@ -5,6 +5,7 @@ import { unwind } from '../src/sim/bosses/oswald.ts'
 import { sever } from '../src/sim/tendon.ts'
 import { isItem } from '../src/sim/data/items.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
+import { start } from '../src/sim/foes/blow.ts'
 import type { Game } from '../src/sim/game.ts'
 import { offers } from '../src/sim/offers.ts'
 import { rate, type Foe } from '../src/sim/state.ts'
@@ -308,6 +309,23 @@ describe('徴兵官オズヴァルトを倒さずに楔を打つ', () => {
     near.form['quelled'] = g.tick + 4 * rate
     expect(strike(4)).toMatchObject([{ source: far.id, who: 'armored' }])
     expect(near.form['quelled']).toBe(g.tick - 1 + 4 * rate)
+  })
+  it('二打目で攻撃中の兵がよろめいても、身を起こせる兵の方が応える', () => {
+    const g = field(583, 802.6),
+      target = 'stake/field/hill'
+    use(g, 'drive', target)
+    order(g, { do: 'use', act: 'drive', target })
+    const task = g.state.hero.task!
+    run(g, task.need - task.t - 1)
+    const near = put(g, 'walker', -2, 0, hunting(g)),
+      other = put(g, 'walker', -4, 0, hunting(g))
+    start(g, near, foeOf(near.kind).blows[0]!)
+    const voices = run(g, 1).cues.filter((c) => c.name === 'moan')
+    expect(g.flag('stroke/field')).toBe(2)
+    expect(near.stagger).toBeGreaterThan(0)
+    expect(near.act).toBeDefined()
+    expect(voices).toMatchObject([{ source: other.id }])
+    expect(other.form['answerAt']).toBe(g.tick)
   })
   it('丘に応える者がいない時、楔そのものから声はしない', () => {
     const g = field(583, 802.6)

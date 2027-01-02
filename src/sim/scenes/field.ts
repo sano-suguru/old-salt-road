@@ -78,6 +78,7 @@ function ring(g: Game) {
     f.layer === at.layer &&
     f.dead === undefined &&
     !f.hidden &&
+    !f.act &&
     !f.form['hidden'] &&
     !f.form['heed'] &&
     (f.form['quelled'] ?? 0) <= g.tick &&
