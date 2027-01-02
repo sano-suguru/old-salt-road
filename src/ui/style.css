@@ -563,41 +563,69 @@ input[type='range']:focus-visible {
   position: absolute;
   left: 0;
   top: 0;
-  --gap: 8px;
+  --gap: calc(3 * var(--dot));
+  --near: var(--bone);
+  --mid: var(--bone);
+  --far: var(--dim);
 }
+.reticle:not([data-on='']) {
+  --near: #eb6a3e;
+  --mid: var(--blood);
+  --far: #80261a;
+}
+/* 線を回転させると、太さの半分だけ画素の境目からずれてぼやける。 */
 .reticle i {
+  --long: calc(3 * var(--dot));
+  --back: calc(-1 * var(--gap) - 2 * var(--dot));
+  --shade: #0a080b99;
   position: absolute;
-  width: calc(5 * var(--px));
-  height: calc(1 * var(--px));
-  background: #efe6cf;
-  box-shadow: 0 0 0 calc(1 * var(--px)) #000a;
-  transform-origin: 0 50%;
+  left: 0;
+  top: 0;
+  width: var(--dot);
+  height: var(--dot);
+  background: linear-gradient(
+    var(--way),
+    var(--near) var(--dot),
+    var(--mid) var(--dot) calc(2 * var(--dot)),
+    var(--far) calc(2 * var(--dot))
+  );
+  box-shadow:
+    var(--dot) 0 var(--shade),
+    calc(-1 * var(--dot)) 0 var(--shade),
+    0 var(--dot) var(--shade),
+    0 calc(-1 * var(--dot)) var(--shade);
 }
 .reticle i:nth-child(1) {
-  transform: translateX(var(--gap));
+  --way: to right;
+  left: var(--gap);
+  width: var(--long);
 }
 .reticle i:nth-child(2) {
-  transform: rotate(90deg) translateX(var(--gap));
+  --way: to bottom;
+  top: var(--gap);
+  height: var(--long);
 }
 .reticle i:nth-child(3) {
-  transform: rotate(180deg) translateX(var(--gap));
+  --way: to left;
+  left: var(--back);
+  width: var(--long);
 }
 .reticle i:nth-child(4) {
-  transform: rotate(270deg) translateX(var(--gap));
-}
-.reticle:not([data-on='']) i {
-  background: #ff9a5c;
+  --way: to top;
+  top: var(--back);
+  height: var(--long);
 }
 .reticle b,
 .reticle em {
   position: absolute;
-  left: calc(14 * var(--px));
-  top: calc(-30 * var(--px));
+  left: calc(8 * var(--dot));
   white-space: nowrap;
 }
+.reticle b {
+  bottom: calc(2 * var(--dot));
+}
 .reticle em {
-  left: calc(16 * var(--px));
-  top: calc(6 * var(--px));
+  top: calc(3 * var(--dot));
 }
 
 /* 重ねる画面 */
