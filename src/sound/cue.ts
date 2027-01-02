@@ -145,7 +145,7 @@ export type Hearing = {
   z: number
   // 画面の右を向く角度。音の左右を画面に合わせる。
   right: number
-  // 地域名のほかに、画面の場面として title, endStop, endWake, endGuard を渡せる。
+  // 地域名か、島の外の画面の名前。
   region: string
   indoors: boolean
   under: boolean

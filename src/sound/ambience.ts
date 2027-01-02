@@ -6,6 +6,28 @@ import { bedNames, type BedName } from './samples.ts'
 import { tableOf } from './table.ts'
 
 export type Scene = Record<BedName, number>
+// 島の外の画面で聞く物。
+export type ScreenName = 'title' | 'endStop' | 'endWake' | 'endGuard'
+export const screenAir = (region: ScreenName): Hearing => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  right: 0,
+  region,
+  indoors: false,
+  under: false,
+  day: 0,
+  weather: 'cloud',
+  wind: 0.35,
+  gust: 0.3,
+  chased: 0,
+  vein: 0,
+  health: 1,
+  near: 0.4,
+  stakes: 0,
+  around: { water: 0.3, fire: 0, trees: 0.2, blood: 0, crowd: 0 },
+  paused: false,
+})
 const title = (region: string) => region === 'title' || region.startsWith('end')
 
 // 約七十秒ごとに、風も曲もほとんど止まる時間を挟む。0で無音、1で通常。

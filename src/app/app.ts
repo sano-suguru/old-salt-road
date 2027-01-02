@@ -9,6 +9,7 @@ import { classes, isSpeaker, newState, type ClassId, type State } from '../sim/s
 import { begin } from '../sim/step.ts'
 import { rise } from '../sim/rise.ts'
 import { endingText, words, type Ending } from '../sim/story.ts'
+import { screenAir } from '../sound/ambience.ts'
 import { Sound } from '../sound/index.ts'
 import { button, el } from '../ui/dom.ts'
 import { Hud } from '../ui/hud.ts'
@@ -16,7 +17,7 @@ import { bagPanel, paper, type BagView } from '../ui/panels/bag.ts'
 import { buildPanel, makePanel } from '../ui/panels/make.ts'
 import { mapPanel } from '../ui/panels/map.ts'
 import { optionsPanel, type OptionsView } from '../ui/panels/options.ts'
-import { endingPanel, fatePanel, plainPanel, type Choice } from '../ui/panels/plain.ts'
+import { endingPanel, fatePanel, finales, plainPanel, type Choice } from '../ui/panels/plain.ts'
 import { outlookPanel } from '../ui/panels/outlook.ts'
 import { restPanel } from '../ui/panels/rest.ts'
 import { storePanel } from '../ui/panels/store.ts'
@@ -129,7 +130,7 @@ export class App {
     screens.onsound = (name) =>
       // 遊んでいる間は、今いる所の音を鳴らしたまま重ねる。
       this.sound.frame(
-        this.play ? this.scene.hearing(this.play.game, this.play.paused) : this.quiet(),
+        this.play ? this.play.hearing() : screenAir('title'),
         [{ name, x: 0, y: 0, z: 0, loud: 1 }],
         0,
       )
@@ -243,28 +244,6 @@ export class App {
     saveSettings(this.settings)
     this.sound.settings(this.settings)
     this.style()
-  }
-  private quiet() {
-    return {
-      x: 0,
-      y: 0,
-      z: 0,
-      right: 0,
-      region: 'title' as const,
-      indoors: false,
-      under: false,
-      day: 0,
-      weather: 'cloud' as const,
-      wind: 0.35,
-      gust: 0.3,
-      chased: 0,
-      vein: 0,
-      health: 1,
-      near: 0.4,
-      stakes: 0,
-      around: { water: 0.3, fire: 0, trees: 0.2, blood: 0, crowd: 0 },
-      paused: false,
-    }
   }
 
   // タイトル。
@@ -1059,6 +1038,7 @@ export class App {
       e = game.state.ending
     if (!e) return
     this.mode = 'ending'
+    play.finale = finales[e]
     this.veil.className = `veil on slow ${e}`
     setTimeout(() => {
       void this.save()
@@ -1070,6 +1050,7 @@ export class App {
                 text: '静かになった島を歩く',
                 main: true,
                 run: () => {
+                  play.finale = undefined
                   this.veil.className = 'veil'
                   this.mode = 'play'
                   this.screens.clear()
@@ -1129,7 +1110,7 @@ export class App {
       const struck = this.started > 0 && !this.still && shot.beat > 0.5 && !this.struck
       this.struck = shot.beat > 0.5
       this.sound.frame(
-        this.quiet(),
+        screenAir('title'),
         struck ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30 }] : [],
         dt,
       )
@@ -1138,7 +1119,7 @@ export class App {
     const sip = passage.passed(now),
       struck = sip >= rite.throb && sip - dt < rite.throb
     this.sound.frame(
-      this.quiet(),
+      screenAir('title'),
       struck ? [{ name: 'heartbeat', x: 0, y: 0, z: 0, loud: 30, stuff: 'first', vary: 1 }] : [],
       dt,
     )
