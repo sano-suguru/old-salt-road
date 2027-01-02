@@ -365,10 +365,17 @@ export class Play {
     const show = !this.paused && mouse.used
     reticle.style.display = show ? '' : 'none'
     if (!show) return
-    const pull = act?.name === 'draw' ? 1 - clamp(act.power ?? 0) : 0.45
-    reticle.style.transform = `translate(${mouse.x}px, ${mouse.y}px)`
-    reticle.style.setProperty('--gap', `${4 + pull * 9}px`)
-    const { target } = this
+    const { target } = this,
+      { canvas } = this.scene.stage,
+      k = canvas.width / canvas.clientWidth,
+      dot = this.view().scale
+    // 景色の1画素の真ん中を、マウスの指す所に置く。端末の画素に揃えないと、細い線がぼやける。
+    const at = (v: number) => (Math.round(v * k) - Math.floor(dot / 2)) / k
+    // 中央から線までの隙間を、景色の画素で数える。
+    const wide = act?.name === 'draw' ? 6 - 4 * clamp(act.power ?? 0) : 3,
+      gap = Math.round((target ? wide - 1 : wide) * dot) / k
+    reticle.style.transform = `translate(${at(mouse.x)}px, ${at(mouse.y)}px)`
+    reticle.style.setProperty('--gap', `${gap}px`)
     reticle.dataset['on'] = target ?? ''
     const b = reticle.querySelector('b')!
     const text =
