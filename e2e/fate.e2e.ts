@@ -117,11 +117,37 @@ test('倒れると、同じ人が土地の入口で起き上がり、袋を取�
 test('楔をあと一打まで沈めて倒れると、死因の下に進み具合が出る', async ({ page }) => {
   const bad = watch(page)
   await startUI(page)
-  await page.evaluate(() => {
-    const { game } = window.app.play!
+  const prompt = page.locator('.prompt')
+  const ui = await page.evaluate(() => {
+    const { game, scene } = window.app.play!,
+      previous = window.app.settings.ui
     for (const s of game.site.seats) game.state.spent[s.id] = 1
     game.state.foes = []
     game.active = []
+    window.app.settings.ui = 2
+    scene.eye.dir = 1
+    const x = 581.91,
+      y = 799.966
+    Object.assign(game.state.hero, { x, y, z: game.space.ground(0, x, y) })
+    return previous
+  })
+  // 大きな文字で斜めから近づいても、初回の案内の両端にあるキーと残り打数を読める。
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: 840, height: 540 })
+  await page.mouse.move(830, 270)
+  const first = prompt.locator('p.on')
+  await expect(first).toContainText('1回押して約3秒待つ・あと5打', { timeout: 30000 })
+  await expect(first.locator('kbd')).toHaveText('E')
+  await expect(first).toBeInViewport({ ratio: 1 })
+  await page.evaluate(() => (window.app.settings.keys.use = 'NumpadEnter'))
+  await expect(first.locator('kbd')).toHaveText('テンキーEnter')
+  await expect(first).toBeInViewport({ ratio: 1 })
+  expect(await first.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.evaluate((previous) => {
+    const { game, scene } = window.app.play!
+    window.app.settings.keys.use = 'KeyE'
+    window.app.settings.ui = previous
+    scene.eye.dir = 0
     Object.assign(game.state.hero, { x: 583, y: 802.6, z: game.space.ground(0, 583, 802.6) })
     const { x, y, z, layer } = game.state.hero
     game.state.drops.push({
@@ -135,12 +161,18 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
     })
     game.set('stroke/field', 3)
     game.set('sunk/field/3')
-  })
-  const prompt = page.locator('.prompt')
+  }, ui)
+  await page.setViewportSize(size)
   await expect(prompt).toContainText('あと2打', { timeout: 30000 })
   await expect(prompt).toContainText('拾う')
   await page.keyboard.press('KeyE')
   await expect(prompt).toContainText('振り下ろすまで待つ')
+  const above = await prompt.evaluate((el) => {
+    const play = window.app.play!,
+      { x, y, z } = play.game.state.hero
+    return el.getBoundingClientRect().bottom < play.page(x, y, z + 3).y
+  })
+  expect(above).toBe(true)
   await expect(prompt.locator('kbd')).toHaveText('E')
   await page.mouse.wheel(0, 100)
   await page.evaluate(() => {
@@ -148,11 +180,11 @@ test('楔をあと一打まで沈めて倒れると、死因の下に進み具�
   })
   await expect(prompt.locator('kbd')).toHaveText('U')
   await page.keyboard.press('KeyU')
-  await expect(prompt.locator('p.on')).toContainText('あと2打')
+  await expect(prompt.locator('p.on')).toContainText('続きから楔を打つ（あと2打）')
   await expect(page.locator('.doing')).toBeVisible()
   await page.keyboard.press('KeyU')
   await page.waitForFunction(() => window.app.play!.game.flag('stroke/field') === 4)
-  await expect(prompt).toContainText('あと一打')
+  await expect(prompt).toContainText('もう一度楔を打つ（あと一打）')
   await page.evaluate(() => {
     const h = window.app.play!.game.state.hero
     h.wounds.push({ kind: 'cut', part: 'body', grade: 1.5, since: 0, rot: 0 })
