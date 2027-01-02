@@ -76,11 +76,19 @@ export function mapPanel(g: Game, shut: () => void) {
       scale,
       button('閉じる', shut, 'plain'),
     ),
-    c,
-    aim && el('p', 'aim', aim),
-    !state.ending &&
-      rows.length > 0 &&
-      el('dl', 'aims', ...rows.flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
+    el(
+      'div',
+      'sheet',
+      c,
+      !state.ending &&
+        el(
+          'div',
+          'words scroll',
+          aim && el('p', 'aim', aim),
+          rows.length > 0 &&
+            el('dl', 'aims', ...rows.flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
+        ),
+    ),
   )
 }
 const grain = (i: number, j: number) => {

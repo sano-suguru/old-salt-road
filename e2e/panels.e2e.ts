@@ -132,6 +132,81 @@ test('材料から包帯を作り、地図を開いて閉じる。キーボー�
   await page.keyboard.press('Escape')
   await expect(screen(page, 'map')).toHaveCount(0)
 })
+test('地図の絵は小さい画面と大きな文字でも読める高さがあり、文章はキーだけで最後まで読める', async () => {
+  const size = page.viewportSize()!
+  const old = await page.evaluate(() => {
+    const { settings, play } = window.app,
+      { state } = play!.game,
+      { time, flags, notes } = state
+    state.time = 30
+    state.flags = { ...flags, stakesKnown: 1 }
+    return { ui: settings.ui, time, flags, notes }
+  })
+  const map = screen(page, 'map'),
+    words = map.locator('.words'),
+    last = words.locator('dd').last(),
+    offset = () => words.evaluate((e) => e.scrollTop),
+    rest = () => words.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop)
+  const check = async (width: number, height: number, ui: number) => {
+    const label = `${width}×${height} 大きさ${ui}`
+    await page.evaluate((v) => (window.app.settings.ui = v), ui)
+    // 文字の大きさは、画面の大きさが変わった時に決め直される。
+    await page.setViewportSize({ width: width - 1, height })
+    await page.setViewportSize({ width, height })
+    await page.keyboard.press('KeyM')
+    await expect(map.locator('.panel'), label).toBeInViewport({ ratio: 0.99 })
+    await expect(map.locator('canvas'), label).toBeInViewport({ ratio: 0.99 })
+    // 枠が絵より広い時は余白ができるので、絵そのものの高さを測る。
+    const seen = await map.locator('canvas').evaluate((c: HTMLCanvasElement) => ({
+      fit: getComputedStyle(c).objectFit,
+      high: Math.min(c.clientHeight, (c.clientWidth * c.height) / c.width),
+    }))
+    expect(seen.fit, label).toBe('contain')
+    expect(seen.high, label).toBeGreaterThan(height * 0.4)
+    const more = await rest()
+    for (const [down, up] of [
+      ['ArrowDown', 'ArrowUp'],
+      ['PageDown', 'PageUp'],
+    ] as const) {
+      /* oxlint-disable no-await-in-loop -- 1回ずつ押して、読み進んだ所を確かめる。 */
+      for (let i = 0; i < 40 && (await rest()) > 1; i++) await page.keyboard.press(down)
+      await expect(last, label).toBeInViewport({ ratio: 0.99 })
+      for (let i = 0; i < 40 && (await offset()) > 0; i++) await page.keyboard.press(up)
+      expect(await offset(), label).toBe(0)
+      await expect(words.locator('.aim'), label).toBeInViewport()
+      /* oxlint-enable no-await-in-loop */
+    }
+    await page.keyboard.press('KeyM')
+    await expect(map).toHaveCount(0)
+    return more
+  }
+  const sizes = [
+    [800, 450],
+    [960, 540],
+    [1280, 720],
+    [1600, 900],
+  ] as const
+  try {
+    for (const ui of [1, 2])
+      for (const [width, height] of sizes)
+        // oxlint-disable-next-line no-await-in-loop -- 同じ画面の大きさを順に変える。
+        await check(width, height, ui)
+    // 手掛かりが最も多い時。
+    await page.evaluate(() => {
+      const { state } = window.app.play!.game
+      Object.assign(state.flags, { 'stroke/mine': 1, 'been/mine': 1, 'read/sign/city/gate': 1 })
+      state.notes = [...state.notes, 'knots', 'elsa2']
+    })
+    expect(await check(800, 450, 1)).toBeGreaterThan(0)
+    expect(await check(800, 450, 2)).toBeGreaterThan(0)
+  } finally {
+    await page.evaluate(({ ui, ...state }) => {
+      window.app.settings.ui = ui
+      Object.assign(window.app.play!.game.state, state)
+    }, old)
+    await page.setViewportSize(size)
+  }
+})
 test('歩くキーを変えると新しいキーで歩け、開き直しても覚えている', async () => {
   await page.keyboard.press('Escape')
   await pressIn(page, '設定')

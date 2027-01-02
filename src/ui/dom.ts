@@ -66,12 +66,16 @@ export function roam(root: HTMLElement, dx: number, dy: number) {
   best?.scrollIntoView({ block: 'nearest' })
 }
 
+const pages: Partial<Record<string, number>> = { PageDown: 0.8, PageUp: -0.8 }
+// 地図のボタンは横一列なので、上下は文を読み進めるのに使う。
+const lines: typeof pages = { ArrowDown: 0.4, KeyS: 0.4, ArrowUp: -0.4, KeyW: -0.4 }
 export function scrollPaper(e: KeyboardEvent, root: HTMLElement) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return false
-  const page = e.code === 'PageDown' ? 1 : e.code === 'PageUp' ? -1 : 0
-  if (!page) return false
-  const text = root.querySelector('.paper, .instructions')
+  const text = root.querySelector('.paper, .instructions, .words')
   if (!text) return false
-  text.scrollBy(0, page * text.clientHeight * 0.8)
+  const long = text.matches('.words') && text.scrollHeight > text.clientHeight
+  const step = pages[e.code] ?? (long && lines[e.code])
+  if (!step) return false
+  text.scrollBy(0, step * text.clientHeight)
   return true
 }
