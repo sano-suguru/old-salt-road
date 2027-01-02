@@ -6,8 +6,9 @@ import { wrap } from '../src/core/math.ts'
 import { aims } from '../src/sim/data/aims.ts'
 import { topics } from '../src/sim/data/talk.ts'
 import { notes } from '../src/sim/data/notes.ts'
+import { remember } from '../src/sim/map.ts'
 import { perform } from '../src/sim/offers.ts'
-import { apart, below, type Label } from '../src/ui/panels/map.ts'
+import { apart, belowView, type Label } from '../src/ui/panels/map.ts'
 import { aimWord } from '../src/ui/words.ts'
 import { places } from '../src/world/chart.ts'
 import { village } from './sim-arena.ts'
@@ -161,17 +162,68 @@ describe('地図に出る今の目的', () => {
     for (const v of ['heartOpen', 'been/heart', 'sextonDown']) g.set(v)
     expect(aimWord(g.state)).toContain('心臓に手を伸ば')
   })
-  it('地下の地図で、近い出口の名は重ならない', () => {
-    const { site } = village()
-    for (const { plan } of site.survey.caves) {
-      const layer = site.survey.caves.findIndex((c) => c.plan === plan) + 1,
-        taken: Label[] = []
-      for (const o of site.passages)
-        for (const e of [o.a, o.b])
-          if (e.layer === layer) apart(taken, e.x * below, e.y * below, (o.name.length * 13) / 2)
-      for (const [i, a] of taken.entries())
-        for (const b of taken.slice(i + 1))
-          expect(Math.abs(a.x - b.x) >= a.w + b.w || Math.abs(a.y - b.y) >= 14, plan.id).toBe(true)
+  it('地下では見た所を大きく描き、別の層で歩いた分は縮尺に含めない', () => {
+    const g = village(),
+      { state } = g,
+      { hero } = state
+    const ladder = g.site.passages.find((o) => o.place === '床下の梯子')!.b
+    const steps = g.site.passages.find((o) => o.name === '地下への段')!.b
+    state.tick = 40
+    Object.assign(hero, ladder)
+    remember(g)
+    const first = belowView(state)
+    expect(Math.hypot(ladder.x - steps.x, ladder.y - steps.y) * first.scale).toBeGreaterThan(24)
+    Object.assign(hero, { layer: 0, x: 950, y: 350 })
+    remember(g)
+    Object.assign(hero, ladder)
+    expect(belowView(state)).toEqual(first)
+    state.sacks.push({ ...ladder, id: 10, y: ladder.y + 90, load: [] })
+    const wide = belowView(state)
+    expect(wide.scale).toBeLessThan(first.scale)
+    expect(Math.abs(ladder.y - wide.y) * wide.scale).toBeLessThan(256)
+    expect(Math.abs(ladder.y + 90 - wide.y) * wide.scale).toBeLessThan(256)
+  })
+  it('地下のどの階でも、見つけた出口が収まり、名前が互いにも印にも重ならない', () => {
+    const g = village(),
+      { site, state } = g
+    state.tick = 40
+    for (const { plan, layer } of site.survey.caves) {
+      const points = site.passages.flatMap((o) =>
+        [o.a, o.b]
+          .filter((e) => e.layer === layer)
+          .map((e) => ({ x: e.x, y: e.y, name: o.place ?? o.name })),
+      )
+      for (const { x, y } of [...plan.chambers, ...points]) {
+        Object.assign(state.hero, { x, y, layer })
+        remember(g)
+      }
+      const { x, y, scale } = belowView(state)
+      const pins = points.map((e) => ({
+        x: (e.x - x) * scale + 384,
+        y: (e.y - y) * scale + 256,
+        w: 14,
+        h: 14,
+        name: e.name,
+      }))
+      const taken: Label[] = [...pins, { x: 719, y: 50, w: 38, h: 46 }]
+      for (const pin of pins) {
+        expect(Math.abs(pin.x - 384), plan.id).toBeLessThan(384)
+        expect(Math.abs(pin.y - 256), plan.id).toBeLessThan(256)
+        const next = apart(taken, pin.x, pin.y, pin.name.length * 7.5 + 5, () => true)
+        expect(next, plan.id + ' ' + pin.name).toBeDefined()
+        expect(next!.x - next!.w).toBeGreaterThan(0)
+        expect(next!.x + next!.w).toBeLessThan(768)
+        expect(next!.y - next!.h).toBeGreaterThan(0)
+        expect(next!.y + next!.h).toBeLessThan(512)
+      }
+      for (const [i, a] of taken.entries()) {
+        if (i <= pins.length) continue
+        for (const b of taken.slice(0, i))
+          expect(
+            Math.abs(a.x - b.x) >= a.w + b.w || Math.abs(a.y - b.y) >= a.h + b.h,
+            plan.id,
+          ).toBe(true)
+      }
     }
   })
   it('4本目の後は、裂けた床だけを地図に出し、別の道は現地の紙に任せる', () => {

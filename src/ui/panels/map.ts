@@ -1,6 +1,7 @@
 import { entriesOf } from '../../core/keys.ts'
+import { clamp } from '../../core/math.ts'
 import { coast, places, roads, size, tracks, veins, type Place } from '../../world/chart.ts'
-import { cell, seen } from '../../sim/map.ts'
+import { cell, cols, rows, seen } from '../../sim/map.ts'
 import type { Game } from '../../sim/game.ts'
 import { aims, aimsOf, cluesOf, markedStakes } from '../../sim/data/aims.ts'
 import { lodgeOf } from '../../sim/foes/doorstep.ts'
@@ -16,8 +17,29 @@ const W = size.w * whole,
   H = size.h * whole
 // 今いる辺りだけを大きく描く時の縮尺。町の通りと建物を見分けられる大きさにする。
 const zoomed = 2.6
-// 地下では、通路の曲がりが分かる大きさにする。
-export const below = 5
+// 地下は見つけた区画だけで縮尺を決める。未踏の部屋の広さや方向は教えない。
+export function belowView({ hero, map, sacks }: Game['state']) {
+  let left = hero.x,
+    right = left,
+    top = hero.y,
+    bottom = top
+  const include = (x: number, y: number) => {
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y)
+  }
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++)
+      if (seen(map, i, j, hero.layer)) {
+        include(i * cell, j * cell)
+        include((i + 1) * cell, (j + 1) * cell)
+      }
+  for (const a of sacks) if (a.layer === hero.layer) include(a.x, a.y)
+  // 長い地下でも、同じ階に残した袋と見つけた出口を一枚に収める。
+  const scale = Math.min(16, (W - 168) / (right - left), (H - 116) / (bottom - top))
+  return { x: (left + right) / 2, y: (top + bottom) / 2, scale }
+}
 // 大きく描く時に線で示す、城壁と柵。長さと厚さ（m）。
 const ramparts: Partial<Record<string, { long: number; thick: number }>> = {
   cityWall: { long: 8, thick: 1.6 },
@@ -83,7 +105,7 @@ export function mapPanel(g: Game, shut: () => void) {
       () => {},
     )
   const aim = aimWord(state),
-    rows = [...aimsOf(g), ...cluesOf(g)]
+    goals = [...aimsOf(g), ...cluesOf(g)]
   return el(
     'div',
     'panel wide chart',
@@ -109,8 +131,8 @@ export function mapPanel(g: Game, shut: () => void) {
           'instructions scroll',
           aim && el('p', 'aim', aim),
           !state.ending &&
-            rows.length > 0 &&
-            el('dl', 'aims', ...rows.flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
+            goals.length > 0 &&
+            el('dl', 'aims', ...goals.flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
         ),
         el(
           'div',
@@ -132,10 +154,11 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     { state, site } = g
   // 地下の座標は、地上の真下に合わせてある。
   const at = state.hero,
-    S = !near ? whole : at.layer ? below : zoomed
+    view = near && at.layer ? belowView(state) : undefined,
+    S = view?.scale ?? (near ? zoomed : whole)
   // 紙の左上に来る所。
-  const X = near ? Math.max(0, Math.min(size.w - W / S, at.x - W / S / 2)) : 0,
-    Y = near ? Math.max(0, Math.min(size.h - H / S, at.y - H / S / 2)) : 0
+  const X = clamp((view ?? at).x - W / S / 2, 0, size.w - W / S),
+    Y = clamp((view ?? at).y - H / S / 2, 0, size.h - H / S)
   p.setTransform(2, 0, 0, 2, 0, 0)
   p.clearRect(0, 0, W, H)
   // 歩いた所だけを切り抜いて、陸の絵を重ねる。
@@ -536,13 +559,28 @@ function arrow(p: CanvasRenderingContext2D, x: number, y: number, facing: number
   p.fill()
   p.restore()
 }
-export type Label = { x: number; y: number; w: number }
-// 近い口の名が重なる時は、上へずらして全部読めるようにする。
-export function apart(taken: Label[], x: number, low: number, w: number) {
-  let y = low
-  while (taken.some((o) => Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < 16)) y -= 4
-  taken.push({ x, y, w })
-  return y
+export type Label = { x: number; y: number; w: number; h: number }
+// 出口ごとに、印から線を引ける左右の余白を探す。
+export function apart(
+  taken: Label[],
+  x: number,
+  y: number,
+  w: number,
+  clear: (a: Label) => boolean,
+) {
+  const first = x < W / 2 ? -1 : 1
+  for (let shift = 16; shift < H; shift += 23)
+    for (const side of [first, -first])
+      for (const dy of [-shift, shift]) {
+        const a = { x: x + side * (w + 32), y: y + dy, w, h: 11 }
+        if (a.x - w < 18 || a.x + w > W - 18 || a.y < 24 || a.y > H - 24) continue
+        if (taken.some((b) => Math.abs(b.x - a.x) < w + b.w && Math.abs(b.y - a.y) < a.h + b.h))
+          continue
+        if (!clear(a)) continue
+        taken.push(a)
+        return a
+      }
+  return undefined
 }
 // 地下の、歩いた所の形。地上の絵を薄く残し、どの建物の下にいるかも分かるようにする。
 function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: number) {
@@ -552,6 +590,7 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
   p.fillStyle = 'rgba(43,32,30,.72)'
   p.fillRect(0, 0, W, H)
   const step = 3,
+    floor = new Uint8Array((W / step) * Math.ceil(H / step)),
     known = (x: number, y: number) =>
       seen(state.map, Math.floor(x / cell), Math.floor(y / cell), hero.layer)
   for (let j = 0; j < H; j += step)
@@ -561,40 +600,40 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
       if (!known(x, y)) continue
       const d = cave.open(x, y)
       if (d > 0.5) continue
-      p.fillStyle = d > -0.1 ? '#2a1a12' : grain(i, j) > 0.5 ? '#bfa678' : '#b89e70'
+      floor[(j / step) * (W / step) + i / step] = 1
+      p.fillStyle = d > -0.1 ? '#2a1a12' : grain(i, j) > 0.5 ? '#d0b384' : '#c9aa78'
       p.fillRect(i, j, step, step)
     }
-  p.textAlign = 'center'
-  p.textBaseline = 'middle'
-  p.font = '500 14px Logbook, serif'
-  const taken: Label[] = []
-  const write = (text: string, x: number, low: number, ink: string) => {
-    const y = apart(taken, x, low, p.measureText(text).width / 2 + 4)
-    p.lineWidth = 3
-    p.strokeStyle = 'rgba(214,194,150,.9)'
-    p.strokeText(text, x, y)
-    p.fillStyle = ink
-    p.fillText(text, x, y)
+  // 文字の下に通路を隠さない。地図に描いた床と壁だけを調べる。
+  const clear = ({ x, y, w, h }: Label) => {
+    for (let j = Math.floor((y - h) / step); j <= (y + h) / step; j++)
+      for (let i = Math.floor((x - w) / step); i <= (x + w) / step; i++)
+        if (floor[j * (W / step) + i]) return false
+    return true
   }
-  // 出口。どこへ通じるかは、近づいた時に分かる。
+  const me = { x: (hero.x - X) * S, y: (hero.y - Y) * S }
+  const taken: Label[] = [
+    { ...me, w: 14, h: 14 },
+    { x: W - 49, y: 50, w: 38, h: 46 },
+  ]
+  const pins: { x: number; y: number; name: string; bag: boolean }[] = []
+  const add = (x: number, y: number, name: string, bag: boolean) => {
+    if (x < 0 || x >= W || y < 0 || y >= H) return
+    pins.push({ x, y, name, bag })
+    taken.push({ x, y, w: 10, h: 10 })
+  }
   for (const o of site.passages)
     for (const e of [o.a, o.b]) {
       if (e.layer !== hero.layer || !known(e.x, e.y) || (o.when && !g.space.on(o.when))) continue
-      p.fillStyle = '#4a2c16'
-      p.fillRect((e.x - X) * S - 2, (e.y - Y) * S - 2, 5, 5)
-      write(o.place ?? o.name, (e.x - X) * S, (e.y - Y) * S - 14, '#4a2c16')
+      add((e.x - X) * S, (e.y - Y) * S, o.place ?? o.name, false)
     }
-  for (const s of state.sacks) {
-    if (s.layer !== hero.layer) continue
-    const x = (s.x - X) * S,
-      y = (s.y - Y) * S
-    sack(p, x, y)
-    write('袋', x, y - 14, '#4a2c16')
-  }
+  for (const s of state.sacks)
+    if (s.layer === hero.layer) add((s.x - X) * S, (s.y - Y) * S, '袋', true)
   // 鼓動の来る方。床と壁の脈で分かる事を、地図にも残す。
   if (cave.plan.region === 'heart' && !state.ending) {
-    const x = Math.max(24, Math.min(W - 24, (core.x - X) * S)),
-      y = Math.max(24, Math.min(H - 24, (core.y - Y) * S))
+    const x = clamp((core.x - X) * S, 24, W - 24),
+      y = clamp((core.y - Y) * S, 24, H - 24)
+    taken.push({ x, y, w: 21, h: 21 })
     p.strokeStyle = '#a01818'
     p.lineWidth = 2
     for (const r of [7, 12, 17]) {
@@ -603,5 +642,41 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
       p.stroke()
     }
   }
-  arrow(p, (hero.x - X) * S, (hero.y - Y) * S, hero.facing)
+  p.textAlign = 'center'
+  p.textBaseline = 'middle'
+  p.lineJoin = 'round'
+  p.font = '500 15px Logbook, serif'
+  const labels = pins.map(({ x, y, name }) => {
+    const at = apart(taken, x, y, p.measureText(name).width / 2 + 5, clear)
+    if (at) {
+      p.beginPath()
+      p.moveTo(x, y)
+      p.lineTo(at.x < x ? at.x + at.w : at.x - at.w, at.y)
+      p.strokeStyle = '#382315'
+      p.lineWidth = 2.5
+      p.stroke()
+      p.strokeStyle = '#d9bb84'
+      p.lineWidth = 1
+      p.stroke()
+    }
+    return { at, name }
+  })
+  for (const { at, name } of labels)
+    if (at) {
+      p.lineWidth = 3
+      p.strokeStyle = '#362317'
+      p.strokeText(name, at.x, at.y)
+      p.fillStyle = '#f7dfac'
+      p.fillText(name, at.x, at.y)
+    }
+  for (const { x, y, bag } of pins) {
+    if (bag) sack(p, x, y)
+    else {
+      p.fillStyle = '#48291a'
+      p.fillRect(x - 3, y - 3, 6, 6)
+      p.fillStyle = '#e6c894'
+      p.fillRect(x - 1, y - 1, 2, 2)
+    }
+  }
+  arrow(p, me.x, me.y, hero.facing)
 }
