@@ -1,0 +1,339 @@
+/* タイトル。--dot は内部の1画素、--top は絵の上端の位置。 */
+.screen.title {
+  place-items: stretch;
+  padding: 0;
+}
+.title .title,
+div.title {
+  display: block;
+}
+.wordmark {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--top, 0px) + 6 * var(--dot));
+  width: calc(420 * var(--dot));
+  height: calc(154 * var(--dot));
+  margin: 0 0 0 calc(-210 * var(--dot));
+}
+.wordmark canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.wordmark .strike {
+  opacity: calc(0.4 + 0.6 * var(--beat, 0));
+}
+.screen.classes {
+  place-items: stretch;
+  padding: 0;
+}
+.classes .classes,
+div.classes {
+  display: block;
+  background: linear-gradient(transparent 57%, #060509bf 81%, #070409f5 100%);
+}
+/* 各人の姿に重ねる。画面の絵と同じ画素で位置を決める。 */
+.classes nav {
+  position: fixed;
+  left: 50%;
+  top: var(--top, 0px);
+  margin-left: calc(-320 * var(--dot));
+}
+.classes nav button,
+.classes nav button:is(.on, :focus, :hover) {
+  position: absolute;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  cursor: pointer;
+}
+.classes nav button {
+  left: calc(var(--x) * var(--dot));
+  top: calc(var(--y) * var(--dot));
+  width: calc(var(--w) * var(--dot));
+  height: calc(var(--h) * var(--dot));
+}
+/* 島へ降ろすと決めた後は、字幕だけを残さず消す。 */
+.classes .gone {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+@keyframes tell {
+  from {
+    opacity: 0;
+  }
+}
+
+.screens .screen:is(.title, .classes) {
+  --u: min(0.139vh, 0.085vw);
+  --type: max(13px, 17 * var(--u) + 4 * max(0px, var(--px) - var(--u)));
+  font:
+    500 var(--type)/1.55 Logbook,
+    'Text',
+    serif;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 0.42em #080509;
+  -webkit-font-smoothing: antialiased;
+}
+.screens :is(.title nav, .classes footer) {
+  position: fixed;
+  right: 6vw;
+  bottom: 7vh;
+  display: grid;
+  justify-items: end;
+  gap: 0.24em;
+  button {
+    background: none;
+    box-shadow: none;
+    padding: 0.13em 0.6em;
+    color: #ddcfb8;
+    letter-spacing: 0.12em;
+    text-align: right;
+    text-shadow: inherit;
+  }
+  button.main {
+    color: #f4d697;
+  }
+  button.plain {
+    color: #c8b9a5;
+    font-size: 0.84em;
+    margin-top: 0.6em;
+  }
+}
+.screens .title nav {
+  bottom: 8vh;
+  font-size: max(17px, 24 * var(--u) + 5 * max(0px, var(--px) - var(--u)));
+  &::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: -35% -11vw -16vh -15vw;
+    background: radial-gradient(
+      ellipse 58% 61% at 67% 57%,
+      #070409e8 4%,
+      #070509ac 44%,
+      transparent 100%
+    );
+  }
+  small {
+    display: block;
+    font-size: max(12px, 0.62em);
+    line-height: 1.55;
+    letter-spacing: 0.05em;
+    color: #c9b49a;
+  }
+  b {
+    display: inline-block;
+    position: relative;
+  }
+  b + small {
+    margin-top: 0.36em;
+  }
+  button:has(small) {
+    margin-bottom: 0.55em;
+  }
+}
+.screens .classes footer {
+  bottom: 5vh;
+  font-size: max(16px, 1.22em);
+}
+.screens[data-by='keys'] :is(.title nav, .classes footer) button:focus,
+.screens[data-by='mouse'] :is(.title nav, .classes footer) button:hover {
+  color: #ffdf9e;
+  text-shadow: 0 0 0.54em #f28136aa;
+  &:not(:has(small))::before,
+  b::before {
+    content: '';
+    position: absolute;
+    width: 1em;
+    height: 0.5em;
+    left: -1em;
+    top: 0.65em;
+    background: url('../pause/wedge.svg') center/contain no-repeat;
+  }
+  b::before {
+    top: 0.52em;
+    left: -1.6em;
+  }
+}
+.classes .told {
+  position: fixed;
+  left: 6vw;
+  bottom: 5vh;
+  max-width: 62vw;
+  pointer-events: none;
+  color: #decdb7;
+  p {
+    margin-top: 0.42em;
+  }
+  .who {
+    color: #d4a180;
+  }
+  .who b {
+    margin-right: 1em;
+    letter-spacing: 0.18em;
+    font-size: 1.28em;
+    color: #ffdd9a;
+  }
+  .plea {
+    margin-left: -0.52em;
+    color: #fff2da;
+    font-size: 1.52em;
+    letter-spacing: 0.06em;
+    line-height: 1.45;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .classes .told p {
+    animation: tell 0.29s both;
+  }
+  .classes .told .plea {
+    animation-delay: 0.18s;
+  }
+  .classes .told .can {
+    animation-delay: 0.36s;
+  }
+}
+@media (max-height: 485px) {
+  .screens .title nav {
+    gap: 0;
+  }
+  .classes .told {
+    bottom: 3vh;
+    p {
+      margin-top: 0.1em;
+    }
+    .plea {
+      font-size: 1.34em;
+    }
+  }
+}
+.screens .screen.saves {
+  --span: 963;
+  --head: 0;
+  --foot: 0;
+  .panel {
+    height: auto;
+    max-height: 91vh;
+  }
+  header {
+    position: relative;
+  }
+  header button {
+    right: 0;
+    position: absolute;
+  }
+  .panel > .warn {
+    margin: 0.9em auto 0;
+  }
+  .save {
+    display: grid;
+    grid-template-columns: 23.5% minmax(0, 1fr);
+    align-items: center;
+    gap: 2%;
+    min-height: calc(144 * var(--u));
+    padding: 1.45em 0;
+    background: var(--hair) center bottom/100% 1px no-repeat;
+  }
+  h3 {
+    text-align: center;
+    font-size: 1.12em;
+    color: #e7d3b1;
+    letter-spacing: 0.2em;
+  }
+  h3 img {
+    display: block;
+    width: 100%;
+    margin: 0 0 0.12em;
+    aspect-ratio: 5;
+    object-fit: contain;
+    image-rendering: pixelated;
+    pointer-events: none;
+  }
+  .record {
+    display: flex;
+    gap: 0.12em 1.16em;
+    align-items: baseline;
+    flex-wrap: wrap;
+    margin: 0.32em 0;
+    color: #eddfc9;
+    font-size: 0.94em;
+    b {
+      color: #e1bc89;
+      min-width: 6em;
+    }
+    small {
+      color: var(--dim);
+      font-size: 0.92em;
+      margin-left: auto;
+      padding-right: 1.25em;
+    }
+  }
+  .acts {
+    gap: 0.3em 0.7em;
+    margin: 0.7em 0 0 -0.65em;
+    letter-spacing: 0.05em;
+  }
+  .main {
+    color: var(--gold);
+  }
+  .danger {
+    color: #ed9875;
+    margin-left: auto;
+  }
+  [aria-disabled] {
+    color: var(--dim);
+  }
+  .why {
+    margin-left: 0.35em;
+    font-size: 0.88em;
+  }
+}
+@media (max-width: 870px), (max-height: 520px) {
+  .screens .screen.saves {
+    .panel {
+      width: min(94vw, 1220 * var(--u));
+    }
+    .save {
+      padding: 0.87em 0;
+      gap: 4%;
+      grid-template-columns: 19% minmax(0, 1fr);
+    }
+    .acts {
+      gap: 0.2em 0;
+    }
+    .record small {
+      padding-right: 0.5em;
+    }
+  }
+}
+.screens .screen.about {
+  --span: 738;
+  --scene: url('./quill.png');
+  border-top: 0;
+  text-align: center;
+  .panel {
+    height: auto;
+    max-height: 96vh;
+  }
+  section {
+    margin: 1.22em 0 0;
+  }
+  h3 {
+    letter-spacing: 0.28em;
+    text-indent: 0.28em;
+    color: var(--gold);
+    font-size: 1.19em;
+    margin-bottom: 0.3em;
+  }
+  p {
+    line-height: 1.72;
+  }
+  button {
+    align-self: center;
+    margin-top: 1.85em;
+  }
+}

@@ -18,7 +18,7 @@
   font-display: swap;
 }
 
-.screens .screen:is(.bag, .note, .store, .make, .build, .talk, .sign, .rest, .map) {
+.screens .screen:is(.bag, .note, .store, .make, .build, .talk, .sign, .rest, .map, .saves, .about) {
   --head: 128;
   --depth: 679;
   --span: 890;
@@ -105,7 +105,8 @@
   }
 }
 @media (max-height: 610px), (max-width: 935px) {
-  .screens .screen:is(.bag, .note, .store, .make, .build, .talk, .sign, .rest, .map) {
+  .screens
+    .screen:is(.bag, .note, .store, .make, .build, .talk, .sign, .rest, .map, .saves, .about) {
     --head: 110;
     .panel::before {
       height: calc(116 * var(--u));
@@ -120,7 +121,8 @@
   }
 }
 @media (max-height: 480px), (max-width: 760px) {
-  .screens .screen:is(.bag, .note, .store, .make, .build, .talk, .sign, .rest, .map) {
+  .screens
+    .screen:is(.bag, .note, .store, .make, .build, .talk, .sign, .rest, .map, .saves, .about) {
     --span: 962;
     --head: 99;
     .panel::before {
@@ -129,7 +131,7 @@
   }
 }
 
-.screens .screen:is(.store, .make, .build, .talk, .sign, .rest, .map) {
+.screens .screen:is(.store, .make, .build, .talk, .sign, .rest, .map, .saves, .about) {
   h2 {
     font-size: max(16px, 26 * var(--u));
     letter-spacing: 0.18em;
@@ -251,9 +253,11 @@
   &[data-by='mouse'] .tip .keys {
     display: none;
   }
-  &[data-by='keys'] .screen:is(.store, .make, .build, .talk, .sign, .rest, .map) button:focus,
+  &[data-by='keys']
+    .screen:is(.store, .make, .build, .talk, .sign, .rest, .map, .saves, .about)
+    button:focus,
   &[data-by='mouse']
-    .screen:is(.store, .make, .build, .talk, .sign, .rest, .map)
+    .screen:is(.store, .make, .build, .talk, .sign, .rest, .map, .saves, .about)
     button:hover:not([aria-disabled]) {
     color: #ffdf9e;
     text-shadow: 0 0 0.54em #f28136ac;

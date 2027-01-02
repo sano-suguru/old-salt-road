@@ -1,7 +1,8 @@
 import { keysOf } from '../../core/keys.ts'
-import type { Brief, Slot } from '../../save/shelf.ts'
+import type { Brief, Kind, Slot } from '../../save/shelf.ts'
 import type { ClassId } from '../../sim/state.ts'
 import { button, el } from '../dom.ts'
+import { landscape } from './plain.ts'
 import { wordmark } from '../wordmark.ts'
 import { classNames, partOfDay, regionNames } from '../words.ts'
 
@@ -23,7 +24,12 @@ export function titlePanel(a: TitleActs) {
       '',
       a.resume &&
         button(
-          el('span', '', '続きから', ...briefParts(a.resume.brief).map((t) => el('small', '', t))),
+          el(
+            'span',
+            '',
+            el('b', '', '続きから'),
+            ...briefParts(a.resume.brief).map((t) => el('small', '', t)),
+          ),
           a.resume.run,
           'main',
         ),
@@ -38,11 +44,11 @@ const briefParts = (b: Brief) => [
   `${classNames[b.cls] ?? ''}　${b.day}日目の${partOfDay(b.hour)}`,
   `${regionNames[b.region]}　楔 ${b.stakes} / 4`,
 ]
-const briefWords = (b: Brief) => briefParts(b).join('　')
+
 type SaveActs = {
   start: (slot: number) => void
-  open: (slot: number, kind: 'now' | 'mark') => void
-  out: (slot: number) => void
+  open: (slot: number, kind: Kind) => void
+  out: (slot: number, kind: Kind) => void
   load: (slot: number) => void
   drop: (slot: number) => void
   back: () => void
@@ -51,67 +57,58 @@ const when = (ms: number) => {
   const d = new Date(ms)
   return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`
 }
+function record(name: string, b: Brief) {
+  const [who, where] = briefParts(b)
+  return el(
+    'p',
+    'record',
+    el('b', '', name),
+    el('span', '', who),
+    el('span', '', where),
+    el('small', '', when(b.saved)),
+  )
+}
 export function savesPanel(slots: readonly Slot[], a: SaveActs, note = '') {
   return el(
     'div',
-    'panel wide saves',
-    el(
-      'header',
-      '',
-      el('h2', '', 'セーブデータ'),
-      el('span', 'grow'),
-      button('戻る', a.back, 'plain'),
-    ),
+    'panel saves',
+    el('header', '', el('h2', '', 'セーブデータ'), button('戻る', a.back, 'plain')),
     note && el('p', 'warn', note),
-    ...slots.map((s) => {
-      const box = el('section', 'save', el('h3', '', `データ${s.id}`))
-      if (!s.now && !s.mark) {
-        box.append(
-          el('p', 'dim', '空き'),
-          el(
-            'div',
-            'acts',
+    el(
+      'div',
+      'scroll',
+      ...slots.map((s) => {
+        const latest = s.now ?? s.mark,
+          label = el('h3', '', latest && !s.why && landscape(latest.region), `データ${s.id}`),
+          acts = el('div', 'acts'),
+          details = el('div', 'details'),
+          box = el('section', 'save', label, details)
+        if (!latest) {
+          details.append(el('p', 'dim', '空き'), acts)
+          acts.append(
             button('はじめから', () => a.start(s.id), 'main'),
             button('ファイルから読み込む', () => a.load(s.id)),
-          ),
+          )
+          return box
+        }
+        const no = s.why ? '開けない' : false
+        if (s.why) details.append(el('p', 'warn', s.why))
+        if (s.now) {
+          details.append(record('オートセーブ', s.now))
+          acts.append(button('続きから', () => a.open(s.id, 'now'), 'main', no))
+        }
+        if (s.mark) {
+          details.append(record('セーブ', s.mark))
+          acts.append(button('セーブした所から再開', () => a.open(s.id, 'mark'), '', no))
+        }
+        acts.append(
+          button('ファイルへ書き出す', () => a.out(s.id, s.now ? 'now' : 'mark'), '', no),
+          button('削除', () => a.drop(s.id), 'danger'),
         )
+        details.append(acts)
         return box
-      }
-      if (s.why) box.append(el('p', 'warn', s.why))
-      const acts = el('div', 'acts')
-      if (s.now) {
-        box.append(
-          el(
-            'p',
-            '',
-            `オートセーブ　${briefWords(s.now)}`,
-            el('small', '', `　${when(s.now.saved)}`),
-          ),
-        )
-        acts.append(
-          button('続きから', () => a.open(s.id, 'now'), 'main', s.why ? '開けない' : false),
-        )
-      }
-      if (s.mark) {
-        box.append(
-          el('p', '', `セーブ　${briefWords(s.mark)}`, el('small', '', `　${when(s.mark.saved)}`)),
-        )
-        acts.append(
-          button(
-            'セーブした所から再開',
-            () => a.open(s.id, 'mark'),
-            '',
-            s.why ? '開けない' : false,
-          ),
-        )
-      }
-      acts.append(
-        button('ファイルへ書き出す', () => a.out(s.id), '', s.why ? '開けない' : false),
-        button('削除', () => a.drop(s.id)),
-      )
-      box.append(acts)
-      return box
-    }),
+      }),
+    ),
   )
 }
 const convicts: Record<ClassId, { crime: string; plea: string; can: string }> = {
@@ -160,6 +157,7 @@ export function classPanel(
       ...keysOf(convicts).map((c) => {
         const b = button('', () => pick(c), c === now ? 'on' : '')
         b.setAttribute('aria-label', classNames[c])
+        b.setAttribute('aria-pressed', String(c === now))
         b.dataset['cls'] = c
         for (const [i, k] of ['--x', '--y', '--w', '--h'].entries())
           b.style.setProperty(k, String(frames[c][i]))

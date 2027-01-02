@@ -295,6 +295,24 @@ export class App {
       this.slots = [1, 2, 3].map((id) => ({ id }))
       this.full = true
     }
+    // 一覧で記録を消したり読み込んだりすると、タイトルから続ける旅も変わる。
+    if (this.screens.has('saves')) this.screens.swap('title', this.front(), true)
+  }
+  private front() {
+    const newest = least(
+      this.slots.filter((s) => s.now && !s.why),
+      (s) => -s.now!.saved,
+    )
+    this.still = newest?.now?.ending === 'stop'
+    return titlePanel({
+      ...(newest?.now
+        ? { resume: { brief: newest.now, run: () => void this.open(newest.id, 'now') } }
+        : {}),
+      fresh: () => void this.anew(),
+      saves: () => this.saves(),
+      settings: () => this.openOptions(),
+      about: () => this.about(),
+    })
   }
   title(then?: () => void) {
     this.mode = 'title'
@@ -306,23 +324,7 @@ export class App {
     this.cover.className = 'cover on'
     this.veil.className = 'veil'
     this.hud.root.style.display = 'none'
-    const newest = least(
-      this.slots.filter((s) => s.now && !s.why),
-      (s) => -s.now!.saved,
-    )
-    this.still = newest?.now?.ending === 'stop'
-    const s: Screen = {
-      name: 'title',
-      root: titlePanel({
-        ...(newest?.now
-          ? { resume: { brief: newest.now, run: () => void this.open(newest.id, 'now') } }
-          : {}),
-        fresh: () => void this.anew(),
-        saves: () => this.saves(),
-        settings: () => this.openOptions(),
-        about: () => this.about(),
-      }),
-    }
+    const s: Screen = { name: 'title', root: this.front() }
     this.entry = () => {
       this.screens.push(s)
       then?.()
@@ -342,20 +344,15 @@ export class App {
       el(
         'div',
         'panel',
-        el(
-          'header',
-          '',
-          el('h2', '', 'クレジット'),
-          el('span', 'grow'),
-          button('閉じる', () => this.screens.pop(), 'plain'),
-        ),
+        el('header', '', el('h2', '', 'クレジット')),
         el(
           'div',
-          'scroll',
+          'instructions scroll',
           ...credits.map(([t, b]) =>
             el('section', '', el('h3', '', t), ...b.map((v) => el('p', '', v))),
           ),
         ),
+        button('閉じる', () => this.screens.pop(), 'plain'),
       ),
     )
   }
@@ -388,7 +385,7 @@ export class App {
               )
             else go()
           },
-          out: (slot) => void this.write(slot),
+          out: (slot, kind) => void this.write(slot, kind),
           load: (slot) => this.load(slot),
           drop: (slot) =>
             this.ask(
@@ -424,12 +421,12 @@ export class App {
       ]),
     })
   }
-  private async write(slot: number) {
+  private async write(slot: number, kind: Kind = 'now') {
     try {
       const now =
         this.play && this.slot === slot
           ? this.play.game.state
-          : (await this.shelf.read(slot, 'now')).state
+          : (await this.shelf.read(slot, kind)).state
       const a = el('a')
       a.href = URL.createObjectURL(new Blob([pack(now)], { type: 'application/json' }))
       a.download = `herzgrab-${slot}.json`

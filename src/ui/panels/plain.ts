@@ -17,12 +17,15 @@ export function plainPanel(
     el('nav', '', ...choices.map((c) => button(c.text, c.run, c.main ? 'main' : '', c.off))),
   )
 }
-export function pausePanel(region: string, lines: readonly string[], choices: readonly Choice[]) {
-  const panel = plainPanel('一時停止', lines, choices, 'pause')
+export function landscape(region: string) {
   const scene = el('img', region)
   scene.alt = ''
   scene.src = new URL(`../pause/${region}.png`, import.meta.url).href
-  panel.prepend(scene)
+  return scene
+}
+export function pausePanel(region: string, lines: readonly string[], choices: readonly Choice[]) {
+  const panel = plainPanel('一時停止', lines, choices, 'pause')
+  panel.prepend(landscape(region))
   return panel
 }
 // 心臓の前の選択。心臓を見せたまま、下の字幕に、選んでいる物の結果を出す。
