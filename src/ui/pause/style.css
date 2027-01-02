@@ -1,0 +1,126 @@
+@font-face {
+  font-family: 'Ink';
+  src: url('../fonts/ink.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Serif';
+  src: url('../fonts/serif.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+.screens .screen.pause {
+  --u: min(calc(0.68px + 0.32 * var(--px)), 0.132vh, 0.148vw);
+  background:
+    radial-gradient(
+      ellipse calc(571 * var(--u)) calc(536 * var(--u)) at 50% 56%,
+      #060509f5 8%,
+      #070509b8 49%,
+      transparent 100%
+    ),
+    #07060a82;
+}
+.screens .panel.pause {
+  position: relative;
+  max-height: 94vh;
+  width: calc(600 * var(--u));
+  gap: 0;
+  padding: calc(220 * var(--u)) calc(42 * var(--u)) calc(52 * var(--u));
+  border: none;
+  background: none;
+  box-shadow: none;
+  text-shadow: 0 2px 3px #000;
+  font:
+    500 calc(27 * var(--u))/1.5 'Serif',
+    'Text',
+    serif;
+  color: #ded3bf;
+  -webkit-font-smoothing: antialiased;
+}
+/* 絵の下端を見出しに合わせ、地域が変わっても選択肢の位置を保つ。 */
+.panel.pause > img {
+  --span: 68;
+  position: absolute;
+  bottom: calc(100% - 236 * var(--u));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(min(1vw, 16vh / 9) * var(--span));
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.panel.pause > img.village {
+  --span: 65;
+}
+.panel.pause > img.marsh {
+  --span: 72;
+}
+.screens .panel.pause h2 {
+  font:
+    700 calc(43 * var(--u))/1.35 'Ink',
+    serif;
+  color: #f6e4c9;
+  margin-bottom: calc(34 * var(--u));
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  text-align: center;
+  position: relative;
+}
+.screens .panel.pause p {
+  font:
+    max(14px, 16 * var(--u))/1.5 'Text',
+    sans-serif;
+  margin: 0.5em 0;
+}
+.screens .panel.pause nav {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(3 * var(--u));
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #82644d transparent;
+}
+.screens .panel.pause button {
+  background: none;
+  color: inherit;
+  text-shadow: inherit;
+  box-shadow: none;
+  line-height: 1.3;
+  letter-spacing: 0.09em;
+  text-indent: 0.09em;
+  text-align: center;
+  min-height: calc(61 * var(--u));
+  padding: 0.22em 1em;
+}
+.screens .panel.pause [aria-disabled] {
+  color: #93846f;
+}
+.screens .panel.pause button:nth-child(4) {
+  margin-top: calc(29 * var(--u));
+}
+.screens .panel.pause button:nth-last-child(-n + 2) {
+  font-size: 0.9em;
+}
+.screens .panel.pause button::before {
+  content: '';
+  display: inline-block;
+  vertical-align: 0.045em;
+  width: 1.12em;
+  height: 0.48em;
+  margin: 0 0.62em 0 -1.74em;
+  background: url('./wedge.svg') center / contain no-repeat;
+  visibility: hidden;
+}
+[data-by='keys'] .panel.pause button:focus:not([aria-disabled]),
+[data-by='mouse'] .panel.pause button:hover:not([aria-disabled]) {
+  color: #ffda92;
+}
+[data-by='keys'] .panel.pause button:focus:not([aria-disabled])::before,
+[data-by='mouse'] .panel.pause button:hover:not([aria-disabled])::before {
+  visibility: visible;
+}
+
+.screens .panel.pause nav button:hover {
+  background: none;
+}
