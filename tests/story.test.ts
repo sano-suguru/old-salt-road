@@ -8,9 +8,10 @@ import { offers, perform } from '../src/sim/offers.ts'
 import { classes, folkIds } from '../src/sim/state.ts'
 import { mallet, spike, strokes } from '../src/world/lay/outside.ts'
 import { rise } from '../src/sim/rise.ts'
-import { stakeOrder } from '../src/sim/story.ts'
+import { recoilTicks, stakeOrder } from '../src/sim/story.ts'
+import { heroSubject } from '../src/view/poses.ts'
 import type { Site } from '../src/world/site.ts'
-import { arena, calm, mid, order, put, reload, run, use, village } from './sim-arena.ts'
+import { arena, calm, carry, mid, order, put, reload, run, use, village } from './sim-arena.ts'
 
 // 楔を打ち、都の地下が開くまで。楔のある地域が無くても、楔だけを平地に並べて確かめる。
 const spots = { field: [12, 0], marsh: [-12, 0], mine: [0, 12], fortress: [0, -12] } as const
@@ -81,16 +82,25 @@ describe('楔', () => {
     }
     expect(n).toBe(strokes - 2)
   })
+  it('最初の一打は持っている大槌に合わせて待つ長さを知らせる', () => {
+    const g = land()
+    walkTo(g, 'field')
+    const prompt = () => offers(g).find((o) => o.act === 'drive')!.text
+    expect(prompt()).toBe('大槌で楔を打つ（1回押して約3秒待つ・あと5打）')
+    carry(g, 'greatHammer')
+    expect(prompt()).toBe('大槌で楔を打つ（1回押して約2秒待つ・あと5打）')
+  })
   it('倒れた時は打ち終えた分だけを振り返り、起きた後には持ち越さない', () => {
     let g = land()
     const target = walkTo(g, 'field')
     expect(recentProgress(g)).toBeUndefined()
     const prompt = () => offers(g).find((o) => o.act === 'drive')!.text
-    expect(prompt()).toBe('大槌で楔を打つ（1回押して待つ・あと5打）')
     for (let i = 1; i < strokes; i++) {
       use(g, 'drive', target)
       expect(prompt()).toBe(
-        i === strokes - 1 ? '大槌で楔を打つ（あと一打）' : `大槌で楔を打つ（あと${strokes - i}打）`,
+        i === strokes - 1
+          ? 'もう一度楔を打つ（あと一打）'
+          : `もう一度楔を打つ（あと${strokes - i}打）`,
       )
       expect(recentProgress(g)).toBe(
         i === strokes - 1
@@ -137,6 +147,7 @@ describe('楔', () => {
     expect(g.state.hero.task).toBeUndefined()
     expect(g.flag('stroke/field')).toBe(strokes - 1)
     run(g, 24)
+    expect(offers(g).find((o) => o.act === 'drive')?.text).toBe('続きから楔を打つ（あと一打）')
     order(g, { do: 'use', act: 'drive', target })
     expect(g.state.hero.task?.t).toBeGreaterThan(1)
     run(g, 84)
@@ -230,7 +241,15 @@ describe('楔', () => {
     run(g, 30)
     expect(count()).toBe(1)
     drive(g, 'field')
+    const inHand = () => heroSubject(g, { ...g.state.hero, aloft: 0 }, 0, 0).act?.name === 'drive'
+    expect(count()).toBe(0)
+    expect(inHand()).toBe(true)
+    run(g, recoilTicks - 1)
+    expect(count()).toBe(0)
+    expect(inHand()).toBe(true)
+    run(g, 1)
     expect(count()).toBe(1)
+    expect(inHand()).toBe(false)
   })
   it('楔は一打ごとに沈み、いつも1本だけ見えている', () => {
     const g = arena({
@@ -424,6 +443,26 @@ describe('五つの岩が閉じる時', () => {
   })
 })
 describe('楔の根元の大槌', () => {
+  it('寸前でやめた一打には反動がなく、打ち直した直後でも歩き出せる', () => {
+    const g = land(),
+      h = g.state.hero
+    const c = { do: 'use', act: 'drive', target: walkTo(g, 'field') } as const
+    const pose = () => heroSubject(g, { ...h, aloft: 0 }, 1, 0).act?.name
+    order(g, c, 82)
+    expect(h.task?.t).toBe(83)
+    const cancel = order(g, { do: 'stop' })
+    expect(cancel.cues.some((sound) => sound.name === 'stake')).toBe(false)
+    expect(pose()).not.toBe('drive')
+    expect(g.flag('stroke/field')).toBe(0)
+    order(g, c)
+    expect(g.flag('stroke/field')).toBe(1)
+    expect(pose()).toBe('drive')
+    const x = h.x
+    run(g, 1, { mx: -1 })
+    expect(h.x).toBeLessThan(x)
+    expect(pose()).not.toBe('drive')
+    expect(g.flag('maulUp')).toBe(0)
+  })
   it('4本とも足元に置いてあり、振る間は消え、打ち終えた後もある', () => {
     const g = village()
     for (const id of stakeOrder) {

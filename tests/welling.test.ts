@@ -2,14 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { hit as sample } from '../src/art/bake.ts'
 import { looseStakes, relics } from '../src/art/parts/relics.ts'
 import { special } from '../src/art/tones.ts'
+import { beat } from '../src/body/core/puppet.ts'
+import { Cast, Volumes } from '../src/body/index.ts'
+import { drive } from '../src/body/motion/heavy.ts'
+import { toward } from '../src/core/math.ts'
 import { Scuffs } from '../src/render/scuffs.ts'
 import type { Game } from '../src/sim/game.ts'
 import { rate, welling } from '../src/sim/state.ts'
 import { stakeOrder } from '../src/sim/story.ts'
+import { heroSubject } from '../src/view/poses.ts'
 import { hush, spread, taint, wedges, wells } from '../src/view/welling.ts'
 import { strokes } from '../src/world/lay/outside.ts'
 import { flood } from '../src/world/regions/marsh/land.ts'
-import { calm, reload, use, village } from './sim-arena.ts'
+import { calm, carry, order, reload, run, use, village } from './sim-arena.ts'
 
 it('楔の四面とも、打つごとに赤い割れ目が下へ伸び、最後に消える', () => {
   for (let side = 0; side < 4; side++) {
@@ -64,8 +69,61 @@ const start = (id: string) => {
     expect(game.flag(welling(id)), id).toBeGreaterThan(last)
   }
   Object.assign(g.state.hero, { layer: p.layer, x: p.x, y: p.y, z: p.z })
-  return { g, hit }
+  return { g, hit, target: p.id }
 }
+describe('大槌の動き', () => {
+  it.each(stakeOrder)('%s の楔に振り下ろす瞬間に一打が入り、反動の途中でも次を打てる', (id) => {
+    const { g, target } = start(id)
+    const h = g.state.hero,
+      wedge = wedges(g).find((w) => w.id === id)!
+    const pose = () => heroSubject(g, { ...h, aloft: 0 }, 0, 0)
+    const cast = new Cast()
+    const height = () => cast.draw(new Volumes(), pose(), g.tick / rate).tip![2] - h.z
+    const stage = () => beat(pose().act!, drive.beat)
+    const command = { do: 'use', act: 'drive', target } as const
+    const grounded = () =>
+      g.site.items.filter(
+        (i) =>
+          i.part === 'hammerGreat' &&
+          i.layer === h.layer &&
+          Math.hypot(h.x - i.x, h.y - i.y) < 8 &&
+          g.site.shown(i),
+      ).length
+    for (const f of g.state.foes) f.dead = 0
+    calm(g)
+    const own = id === 'mine' || id === 'fortress'
+    if (own) carry(g, 'greatHammer')
+    const need = own ? 62 : 84
+    expect(grounded()).toBe(1)
+    order(g, command, need - 7)
+    expect(g.flag(welling(id))).toBe(0)
+    expect(stage()).toBeGreaterThan(drive.beat[0])
+    expect(stage()).toBeLessThan(drive.beat[0] + drive.beat[1])
+    expect(pose().facing).toBeCloseTo(toward(h, wedge))
+    expect(Math.cos(toward(h, pose().look!) - h.facing)).toBeCloseTo(1)
+    expect(grounded()).toBe(0)
+    const raised = height()
+    run(g, 4)
+    const falling = height()
+    expect(falling).toBeLessThan(raised)
+    expect(g.flag(welling(id))).toBe(0)
+    const impact = run(g, 2)
+    expect(impact.cues.filter((c) => c.name === 'stake')).toHaveLength(1)
+    expect(g.flag(welling(id))).toBe(g.tick)
+    expect(stage()).toBeCloseTo(drive.beat[0] + drive.beat[1])
+    const struck = height()
+    expect(struck).toBeLessThan(falling - 0.1)
+    expect(grounded()).toBe(0)
+    run(g, 3)
+    expect(height()).toBeGreaterThan(struck + 0.1)
+    expect(stage()).toBeGreaterThan(drive.beat[0] + drive.beat[1])
+    order(g, command)
+    expect(h.task?.t).toBe(1)
+    order(g, { do: 'stop' })
+    expect(pose().act?.name).not.toBe('drive')
+    expect(grounded()).toBe(1)
+  })
+})
 const later = (g: Game, seconds: number) => g.flag(welling('field')) + seconds * rate - g.tick
 const drawn = (g: Game, k = 0, gore = 1) => {
   const out = new Scuffs()

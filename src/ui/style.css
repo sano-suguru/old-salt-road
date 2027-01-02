@@ -361,12 +361,16 @@ input[type='range']:focus-visible {
 .prompt > * {
   position: relative;
   width: max-content;
+  max-width: calc(100vw - 8px);
   transform: translateX(-50%);
   padding: calc(1 * var(--px)) calc(5 * var(--px));
   color: #a89d86;
   background: #0b0a0c9c;
-  white-space: nowrap;
   display: flex;
+}
+.prompt kbd {
+  flex: none;
+  white-space: nowrap;
 }
 .prompt p.on {
   color: #fff4d8;
