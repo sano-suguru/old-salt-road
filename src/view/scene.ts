@@ -98,16 +98,16 @@ export function partGrass(air: Air, g: Game, f: Foe, p: Was, h: Pos, k: number, 
   // 肩に触れた草の穂を散らす。同じ姿勢の間に繰り返さない。
   const t = (g.tick - f.since + k) / rate
   if (!f.act && t < 0.5 && g.space.footing(p).cover > 0.3) {
-    for (let i = 0; i < 6; i++) {
-      const a = p.facing + (i % 2 ? 1 : -1) * (0.75 + 0.2 * i),
-        far = 0.22 + (1.4 + 0.25 * (i % 3)) * t
+    for (let i = 0; i < 10; i++) {
+      const a = p.facing + (i % 2 ? 1 : -1) * (0.76 + 0.15 * i),
+        far = 0.25 + (1.7 + 0.4 * (i % 3)) * t
       air.put(
         'leaf',
         i + 13 * t,
         p.x + far * Math.cos(a),
         p.y + far * Math.sin(a),
-        p.z + 0.46 + t * (2.7 + 0.2 * i - 4.9 * t),
-        { tint: i % 3 ? [0.85, 0.68, 0.35] : [0.48, 0.62, 0.34], alpha: clamp((0.5 - t) * 8) },
+        p.z + 0.55 + t * (2.7 + 0.22 * (i % 7) - 4.9 * t),
+        { tint: i % 3 ? [0.95, 0.76, 0.45] : [0.5, 0.65, 0.35], alpha: clamp((0.5 - t) * 8) },
       )
     }
   }

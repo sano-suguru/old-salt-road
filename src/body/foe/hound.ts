@@ -200,12 +200,12 @@ export function hound(out: Volumes, s: Subject, seconds: number, m: Puppet): Dra
         brace = o.act.name === 'bite' ? 1 - o.act.w : s.mind === 'notice' ? 1 : 0,
         side = (v ? -1 : 1) * brace
       return nudge(p, {
-        at: [0, 0.22 * side, 0.09 * brace - 0.018 * dip],
-        turn: [0, 0, 0.42 * side],
-        waist: [0.1 * dip, 0.16 * dip * (lame === 2 ? -1 : 1), -0.26 * side],
-        neck: [0, (q(7) - 0.5) * 0.3, 0.48 * side],
-        crest: [0, 0, 0.16 * side],
-        head: [0.1 * o.tic, 0.6 * o.tic, 0.5 * o.tic + (q(8) - 0.5) * 0.3 - 0.42 * side],
+        at: [0, 0.3 * side, 0.12 * brace - 0.018 * dip],
+        turn: [0, 0, 0.56 * side],
+        waist: [0.1 * dip, 0.16 * dip * (lame === 2 ? -1 : 1), -0.34 * side],
+        neck: [0, (q(7) - 0.5) * 0.3, 0.62 * side],
+        crest: [0, 0, 0.21 * side],
+        head: [0.1 * o.tic, 0.6 * o.tic, 0.5 * o.tic + (q(8) - 0.5) * 0.3 - 0.6 * side],
         jaw: 0.2 + 0.05 * Math.sin(o.t * 9),
       })
     },
