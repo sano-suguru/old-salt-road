@@ -11,7 +11,7 @@ const village = {
   // 都のアーチの後ろに懸かる月。昼は、ここに雲越しの日がある。r は半径（画素）。
   moon: { x: 224, y: 97, r: 33 },
   // 骨のアーチの、形の1が当たる長さ（m）。
-  rib: { size: 58, aside: 0 },
+  rib: { size: 58, aside: 0, turn: 0 },
   // 楔の高さ（画素）。
   stake: 32,
   // 神の血の光が都から走る速さ（m/秒）と、記録する時の1段あたりの距離、折れる間隔（m）。
@@ -82,8 +82,8 @@ const field = {
   focal: 440,
   horizon: 128,
   moon: { x: 214, y: 84, r: 36 },
-  // aside は、城塞の楔に重ならないように絵の中でずらす画素。
-  rib: { size: 40, aside: -18 },
+  // aside は、城塞の楔に重ならないように絵の中でずらす画素。turn は、骨の列が1本に重ならないように回す角度。
+  rib: { size: 40, aside: -36, turn: 0.55 },
   stake: 30,
   blood: { speed: 800, step: 4.8, stride: 0.8 },
   cuts: [52, 330],
@@ -102,7 +102,7 @@ const flower = {
   horizon: 150,
   // 沈んだ村の水に映る、高い月。
   moon: { x: 262, y: 62, r: 22 },
-  rib: { size: 60, aside: 0 },
+  rib: { size: 60, aside: 0, turn: 0 },
   stake: 30,
   blood: { speed: 800, step: 4.8, stride: 2 },
   cuts: [84, 330],
