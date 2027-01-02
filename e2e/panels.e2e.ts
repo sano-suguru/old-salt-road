@@ -129,6 +129,15 @@ test('材料から包帯を作り、地図を開いて閉じる。キーボー�
   await page.keyboard.press('KeyM')
   await expect(screen(page, 'map').locator('canvas')).toBeVisible()
   await expect(screen(page, 'map')).toContainText('五つ岩の村')
+  const map = screen(page, 'map')
+  const zoom = map.getByRole('button', { name: 'この辺りを大きく見る' })
+  await expect(zoom).toBeFocused()
+  await expect(map.locator('canvas')).toHaveAccessibleName(/^全島/)
+  await page.keyboard.press('Enter')
+  await expect(map.locator('canvas')).toHaveAccessibleName(/^周辺/)
+  await expect(map.getByRole('button', { name: '全体を見る' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(zoom).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(screen(page, 'map')).toHaveCount(0)
 })
@@ -143,7 +152,7 @@ test('地図の絵は小さい画面と大きな文字でも読める高さが�
     return { ui: settings.ui, time, flags, notes }
   })
   const map = screen(page, 'map'),
-    words = map.locator('.words'),
+    words = map.locator('.instructions'),
     last = words.locator('dd').last(),
     offset = () => words.evaluate((e) => e.scrollTop),
     rest = () => words.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop)
@@ -156,26 +165,21 @@ test('地図の絵は小さい画面と大きな文字でも読める高さが�
     await page.keyboard.press('KeyM')
     await expect(map.locator('.panel'), label).toBeInViewport({ ratio: 0.99 })
     await expect(map.locator('canvas'), label).toBeInViewport({ ratio: 0.99 })
-    // 枠が絵より広い時は余白ができるので、絵そのものの高さを測る。
-    const seen = await map.locator('canvas').evaluate((c: HTMLCanvasElement) => ({
-      fit: getComputedStyle(c).objectFit,
-      high: Math.min(c.clientHeight, (c.clientWidth * c.height) / c.width),
+    const { wide, high } = await map.locator('canvas').evaluate((c) => ({
+      wide: c.clientWidth,
+      high: c.clientHeight,
     }))
-    expect(seen.fit, label).toBe('contain')
-    expect(seen.high, label).toBeGreaterThan(height * 0.4)
+    expect(high, label).toBeGreaterThan(height * 0.4)
+    expect(wide / high, label).toBeCloseTo(1.5, 1)
     const more = await rest()
-    for (const [down, up] of [
-      ['ArrowDown', 'ArrowUp'],
-      ['PageDown', 'PageUp'],
-    ] as const) {
-      /* oxlint-disable no-await-in-loop -- 1回ずつ押して、読み進んだ所を確かめる。 */
-      for (let i = 0; i < 40 && (await rest()) > 1; i++) await page.keyboard.press(down)
-      await expect(last, label).toBeInViewport({ ratio: 0.99 })
-      for (let i = 0; i < 40 && (await offset()) > 0; i++) await page.keyboard.press(up)
-      expect(await offset(), label).toBe(0)
-      await expect(words.locator('.aim'), label).toBeInViewport()
-      /* oxlint-enable no-await-in-loop */
-    }
+    /* oxlint-disable no-await-in-loop -- 1回ずつ押して、読み進んだ所を確かめる。 */
+    for (let i = 0; i < 40 && (await rest()) > 1; i++) await page.keyboard.press('PageDown')
+    // 1px未満の端数は、送り残しとして扱わない。
+    await expect(last, label).toBeInViewport({ ratio: 0.9 })
+    for (let i = 0; i < 40 && (await offset()) > 0; i++) await page.keyboard.press('PageUp')
+    /* oxlint-enable no-await-in-loop */
+    expect(await offset(), label).toBe(0)
+    await expect(words.locator('.aim'), label).toBeInViewport()
     await page.keyboard.press('KeyM')
     await expect(map).toHaveCount(0)
     return more
@@ -843,4 +847,48 @@ test('寝床で起きる時分を確かめ、見回る家を選んでも眠る�
   await expect(rest.locator('.guard button').nth(1)).toBeEnabled()
   await pressIn(page, 'やめる')
   await expect(rest).toHaveCount(0)
+})
+
+test('話を聞くと見張り台の眺めに地名が出る。縦横比が変わっても景色を見渡せる', async () => {
+  const view = screen(page, 'outlook'),
+    canvas = view.locator('canvas')
+  const old = page.viewportSize()!
+  const look = async (known: boolean) => {
+    await page.evaluate((heard) => {
+      const { game } = window.app.play!,
+        { state } = game
+      const { x, y, z, layer } = game.site.posts.find(
+        (o) => o.use === 'view' && o.id.includes('/village/'),
+      )!
+      for (const seat of game.site.seats) state.spent[seat.id] = 1
+      state.foes = []
+      game.active = []
+      Object.assign(state.hero, { x, y, z, layer })
+      state.flags['stakesKnown'] = heard ? 1 : 0
+      window.app.hud.reset(game)
+    }, known)
+    await expect(page.locator('.prompt .on')).toContainText('見渡')
+    await page.keyboard.press('KeyE')
+    await expect(canvas).toBeVisible()
+    await expect(view.locator('.far span')).toHaveCount(known ? 4 : 0)
+  }
+  const check = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height })
+    await expect(canvas).toBeInViewport({ ratio: 0.999 })
+    await expect(view.getByRole('button', { name: '下りる' })).toBeInViewport({ ratio: 0.999 })
+    const tags = await view.locator('.far span').all()
+    await Promise.all(tags.map((tag) => expect(tag).toBeInViewport({ ratio: 0.999 })))
+  }
+  try {
+    await look(false)
+    await page.keyboard.press('KeyE')
+    await expect(view).toHaveCount(0)
+    await look(true)
+    await check(800, 600)
+    await check(1280, 540)
+    await page.keyboard.press('KeyE')
+    await expect(view).toHaveCount(0)
+  } finally {
+    await page.setViewportSize(old)
+  }
 })

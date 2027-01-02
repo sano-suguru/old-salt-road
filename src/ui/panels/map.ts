@@ -8,7 +8,7 @@ import type { stakeOrder } from '../../sim/story.ts'
 import { tower } from '../../world/regions/village/tower.ts'
 import { core } from '../../world/regions/heart/mains.ts'
 import { button, el } from '../dom.ts'
-import { aimWord, hourWords } from '../words.ts'
+import { aimWord, hourWords, regionNames } from '../words.ts'
 
 // 地図。歩いた所だけを紙に描き足す。部位の名と、4本目より前の心臓の場所は出さない。
 const whole = 0.5
@@ -44,24 +44,44 @@ const spots: Record<(typeof stakeOrder)[number], Place> = {
   mine: 'mine',
   fortress: 'fortress',
 }
+const key = (kind: string, text: string) => el('span', '', el('i', kind), text)
 export function mapPanel(g: Game, shut: () => void) {
   const c = el('canvas', 'map')
-  c.width = W
-  c.height = H
-  // 最初の夜は、村の中のどこへ行くかを決める。
-  let near = g.state.hero.layer > 0 || !!g.state.flags['tapOpen']
-  const turn = () => {
-    near = !near
-    draw(g, c, near)
+  c.width = W * 2
+  c.height = H * 2
+  const { state } = g,
+    { hero } = state
+  let near = hero.layer > 0 || !!state.flags['tapOpen']
+  const scale = button('', turn, 'plain')
+  const name = el('p', 'region')
+  const face = el('div', 'atlas', c)
+  const ink = () => {
+    face.classList.toggle('local', near)
     scale.textContent = near ? '全体を見る' : 'この辺りを大きく見る'
+    const area = near ? (hero.layer ? '地下' : '周辺') : '全島',
+      region = regionNames[state.region]
+    name.textContent = region && area !== region ? area + '　' + region : area
+    c.setAttribute('aria-label', name.textContent)
+    draw(g, c, near)
   }
-  const scale = button(near ? '全体を見る' : 'この辺りを大きく見る', turn, 'plain')
+  function turn() {
+    near = !near
+    ink()
+  }
   c.onclick = turn
   c.onwheel = (e) => {
-    if (e.deltaY < 0 !== near) turn()
+    if (e.deltaY && e.deltaY < 0 !== near) turn()
   }
-  draw(g, c, near)
-  const { state } = g
+  ink()
+  // フォントの初回読み込みが終わっても、canvas に描いた地名は自動で変わらない。
+  const font = '500 14px Logbook'
+  if (!document.fonts.check(font, '地図'))
+    void document.fonts.load(font, '地図').then(
+      () => {
+        if (c.isConnected) draw(g, c, near)
+      },
+      () => {},
+    )
   const aim = aimWord(state),
     rows = [...aimsOf(g), ...cluesOf(g)]
   return el(
@@ -78,16 +98,28 @@ export function mapPanel(g: Game, shut: () => void) {
     ),
     el(
       'div',
-      'sheet',
-      c,
-      !state.ending &&
+      'survey',
+      face,
+      el(
+        'aside',
+        '',
+        name,
         el(
           'div',
-          'words scroll',
+          'instructions scroll',
           aim && el('p', 'aim', aim),
-          rows.length > 0 &&
+          !state.ending &&
+            rows.length > 0 &&
             el('dl', 'aims', ...rows.flatMap((a) => [el('dt', '', a.name), el('dd', '', a.text)])),
         ),
+        el(
+          'div',
+          'legend',
+          key('pointer', '現在地'),
+          state.sacks.length > 0 && key('sack', '残した袋'),
+          markedStakes(g).some((id) => !state.stakes.includes(id)) && key('stake', '楔'),
+        ),
+      ),
     ),
   )
 }
@@ -104,19 +136,8 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   // 紙の左上に来る所。
   const X = near ? Math.max(0, Math.min(size.w - W / S, at.x - W / S / 2)) : 0,
     Y = near ? Math.max(0, Math.min(size.h - H / S, at.y - H / S / 2)) : 0
-  p.fillStyle = '#c9b48a'
-  p.fillRect(0, 0, W, H)
-  for (let i = 0; i < W; i += 3)
-    for (let j = 0; j < H; j += 3) {
-      const v = grain(i, j)
-      p.fillStyle = v > 0.5 ? 'rgba(90,62,30,.05)' : 'rgba(255,240,200,.05)'
-      p.fillRect(i, j, 3, 3)
-    }
-  const line = (pts: readonly { x: number; y: number }[], close = false) => {
-    p.beginPath()
-    pts.forEach((v, i) => (i ? p.lineTo(v.x * S, v.y * S) : p.moveTo(v.x * S, v.y * S)))
-    if (close) p.closePath()
-  }
+  p.setTransform(2, 0, 0, 2, 0, 0)
+  p.clearRect(0, 0, W, H)
   // 歩いた所だけを切り抜いて、陸の絵を重ねる。
   const land = document.createElement('canvas')
   land.width = W
@@ -128,14 +149,29 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     for (let i = 0; i < W; i += 2) {
       const x = X + i / S,
         y = Y + j / S
-      if (!seen(state.map, Math.floor(x / cell), Math.floor(y / cell))) continue
+      const col = Math.floor(x / cell),
+        row = Math.floor(y / cell)
+      if (!seen(state.map, col, row)) continue
+      // 未踏の地形を描かず、歩いた側の縁だけを紙に溶かす。
+      const u = x / cell - col,
+        v = y / cell - row,
+        dx = col + (u < 0.5 ? -1 : 1),
+        dy = row + (v < 0.5 ? -1 : 1),
+        left = Math.min(u, 1 - u),
+        top = Math.min(v, 1 - v)
+      const edge = Math.min(
+        seen(state.map, dx, row) ? 1 : left,
+        seen(state.map, col, dy) ? 1 : top,
+        seen(state.map, dx, dy) ? 1 : Math.sqrt(left * left + top * top),
+      )
+      const tooth = grain(i, j),
+        strength = Math.min(1, edge * (1.45 + 0.95 * tooth))
+
       const up = ground.height(x, y),
         e = ground.height(x + 5, y + 5) - up,
         w = ground.water(x, y)
-      let r = 150,
-        gg = 128,
-        b = 84
-      if (w > up) [r, gg, b] = [104, 118, 122]
+      let r: number, gg: number, b: number
+      if (w > up) [r, gg, b] = [67, 99, 105]
       else {
         const s = Math.max(-1, Math.min(1, e * 0.32)),
           rise = Math.min(1, Math.max(0, up) / 26)
@@ -144,22 +180,22 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
         gg = Math.min(214, 138 * k)
         b = Math.min(170, 98 * k)
         // 等高線。
-        if (Math.floor(up / 3) !== Math.floor((up + e) / 3))
-          [r, gg, b] = [r * 0.7, gg * 0.68, b * 0.66]
+        if (Math.floor(up / 3) !== Math.floor((up + e * 0.38) / 3))
+          [r, gg, b] = [r * 0.56, gg * 0.48, b * 0.41]
       }
       for (let a = 0; a < 4; a++) {
         const t = ((j + (a >> 1)) * W + i + (a & 1)) * 4
-        img.data.set([r, gg, b, 235], t)
+        img.data[t] = r
+        img.data[t + 1] = gg
+        img.data[t + 2] = b
+        img.data[t + 3] = (134 + tooth * 70) * strength
       }
     }
   q.putImageData(img, 0, 0)
-  p.save()
-  p.filter = 'blur(1.1px)'
   p.drawImage(land, 0, 0)
-  p.restore()
   if (near && at.layer) {
     cellar(g, p, X, Y, S)
-    north(p)
+    north(p, true)
     return
   }
   p.save()
@@ -167,10 +203,59 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   const known = (x: number, y: number) =>
     seen(state.map, Math.floor(x / cell), Math.floor(y / cell))
   // 全体の輪郭は、昔の測量で描かれている。
-  line(coast, true)
-  p.strokeStyle = 'rgba(70,46,24,.75)'
-  p.lineWidth = 1.5
+  const shore = new Path2D()
+  for (const [i, a] of coast.entries()) {
+    const b = coast[(i + 1) % coast.length]!,
+      dx = b.x - a.x,
+      dy = b.y - a.y,
+      n = Math.ceil(Math.hypot(dx, dy) / 3)
+    if (i === 0) shore.moveTo(a.x * S, a.y * S)
+    for (let step = 1; step <= n; step++) {
+      const t = step / n,
+        u = t * (1 - t) * 4
+      shore.lineTo(
+        (a.x + dx * t) * S + u * (grain(i, step) - 0.5) * 2.8,
+        (a.y + dy * t) * S + u * (grain(step, i) - 0.5) * 2.8,
+      )
+    }
+  }
+  shore.closePath()
+  p.save()
+  const sea = new Path2D(shore)
+  sea.rect(X * S, Y * S, W, H)
+  p.clip(sea, 'evenodd')
+  p.fillStyle = 'rgba(48,69,76,.25)'
+  p.fillRect(X * S, Y * S, W, H)
+  p.lineJoin = 'round'
+  p.strokeStyle = '#47271526'
+  for (const width of [6, 13, 24]) {
+    p.lineWidth = width
+    p.stroke(shore)
+  }
+  p.setLineDash([0.6, 2.2])
+  p.strokeStyle = '#3b221a74'
+  p.lineWidth = 14
+  p.stroke(shore)
+  p.setLineDash([])
+  p.strokeStyle = '#35231985'
+  p.lineWidth = 0.68
+  p.beginPath()
+  for (let j = 8; j < H; j += 13)
+    for (let i = 0; i < W; i += 29) {
+      const a = grain(i, j),
+        x = i + a * 15 + X * S,
+        y = j + a * 8 + Y * S
+      if (a < 0.36) continue
+      p.moveTo(x, y)
+      p.quadraticCurveTo(x + 3, y + 2, x + 7, y)
+      p.quadraticCurveTo(x + 10, y + 2, x + 14, y)
+    }
   p.stroke()
+  p.restore()
+  p.strokeStyle = '#55321c'
+  p.lineJoin = 'round'
+  p.lineWidth = 1.24
+  p.stroke(shore)
   const partly = (
     pts: readonly { x: number; y: number }[],
     style: string,
@@ -234,7 +319,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
       p.stroke()
     }
   }
-  p.font = '13px "Text"'
+  p.font = '500 14px Logbook, serif'
   p.textAlign = 'center'
   p.textBaseline = 'middle'
   const stakeAt = (id: (typeof stakeOrder)[number]) => {
@@ -264,7 +349,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
       return
     taken.push({ x, y, w })
     p.lineWidth = 3
-    p.strokeStyle = 'rgba(214,194,150,.85)'
+    p.strokeStyle = 'rgba(232,212,172,.88)'
     p.strokeText(text, x, y)
     p.fillText(text, x, y)
   }
@@ -290,7 +375,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     mark(tower.x, tower.y, '塔')
     if (inn) mark(inn.x, inn.y, '二階家')
   }
-  p.font = '11px "Text"'
+  p.font = '500 12px Logbook, serif'
   for (const z of site.zones) {
     if (
       !z.name ||
@@ -324,10 +409,10 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
       p.beginPath()
       p.arc(x, y - 14, 7, 0, 6.3)
       p.stroke()
-      // まだ行っていない土地は、名が出ていない。どの印がどの楔かを、下の説明と結び付ける。
+      // まだ行っていない土地は、名が出ていない。どの印がどの楔かを、手掛かりの文と結び付ける。
       if (!known(places[spots[id]].x, places[spots[id]].y)) {
         p.fillStyle = 'rgba(70,42,22,.85)'
-        p.font = '13px "Text"'
+        p.font = '500 14px Logbook, serif'
         label(aims[id].name, x, y + 17, true)
       }
     }
@@ -342,7 +427,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
       p.stroke()
     }
     p.fillStyle = '#801010'
-    p.font = '13px "Text"'
+    p.font = '500 14px Logbook, serif'
     p.fillText('大聖堂', x, y - 26)
   }
   if (sought && rift) {
@@ -358,7 +443,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
     p.stroke()
     if (near) {
       p.fillStyle = '#801010'
-      p.font = '12px "Text"'
+      p.font = '500 13px Logbook, serif'
       label('墓地の裂け目', x, y - 11, true)
     }
   }
@@ -366,7 +451,7 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   for (const s of state.sacks) {
     sack(p, s.x * S, s.y * S)
     p.fillStyle = '#3a2412'
-    p.font = '13px "Text"'
+    p.font = '500 14px Logbook, serif'
     label(s.layer ? '袋（地下）' : '袋', s.x * S, s.y * S - 14, true)
   }
   arrow(p, me.x, me.y, at.facing)
@@ -374,28 +459,49 @@ function draw(g: Game, c: HTMLCanvasElement, near: boolean) {
   north(p)
 }
 // 文と道しるべは方角で書く。画面の上は北ではないので、地図に北を示す。
-function north(p: CanvasRenderingContext2D) {
+function north(p: CanvasRenderingContext2D, underground = false) {
   p.save()
-  p.translate(W - 26, 38)
-  p.fillStyle = p.strokeStyle = 'rgba(60,34,18,.9)'
-  p.lineWidth = 1.2
+  p.translate(W - 49, 57)
+  const dark = underground ? '#e9cb96' : '#492617',
+    red = underground ? '#f49a68' : '#892e1d'
+  p.strokeStyle = dark
+  for (const r of [19, 23, 25]) {
+    p.lineWidth = r === 23 ? 1 : 0.6
+    p.beginPath()
+    p.arc(0, 0, r, 0, 2 * Math.PI)
+    p.stroke()
+  }
+  for (let i = 0; i < 32; i++) {
+    p.rotate(Math.PI / 16)
+    p.beginPath()
+    p.moveTo(0, -20)
+    p.lineTo(0, -23)
+    p.stroke()
+  }
+  for (let i = 0; i < 8; i++) {
+    p.rotate(Math.PI / 4)
+    const length = i % 2 ? 19 : 32
+    p.fillStyle = i === 7 ? red : dark
+    p.beginPath()
+    p.moveTo(0, -length)
+    p.lineTo(-4, 0)
+    p.lineTo(0, 0)
+    p.closePath()
+    p.fill()
+    p.beginPath()
+    p.moveTo(0, -length)
+    p.lineTo(4, 0)
+    p.stroke()
+  }
+  p.fillStyle = red
   p.beginPath()
-  p.moveTo(0, -11)
-  p.lineTo(5, 9)
-  p.lineTo(0, 5)
-  p.lineTo(-5, 9)
-  p.closePath()
-  p.stroke()
-  p.beginPath()
-  p.moveTo(0, -11)
-  p.lineTo(0, 5)
-  p.lineTo(-5, 9)
-  p.closePath()
+  p.arc(0, 0, 3, 0, 2 * Math.PI)
   p.fill()
-  p.font = '13px "Text"'
+  p.fillStyle = dark
+  p.font = '500 14px Logbook, serif'
   p.textAlign = 'center'
   p.textBaseline = 'middle'
-  p.fillText('北', 0, -21)
+  p.fillText('北', 0, -39)
   p.restore()
 }
 function sack(p: CanvasRenderingContext2D, x: number, y: number) {
@@ -417,14 +523,14 @@ function arrow(p: CanvasRenderingContext2D, x: number, y: number, facing: number
   p.save()
   p.translate(x, y)
   p.rotate(facing)
-  p.fillStyle = '#1c1412'
+  p.fillStyle = '#701712'
   p.strokeStyle = '#efe2bd'
   p.lineWidth = 1.5
   p.beginPath()
-  p.moveTo(8, 0)
-  p.lineTo(-5, 5)
-  p.lineTo(-2, 0)
-  p.lineTo(-5, -5)
+  p.moveTo(10, 0)
+  p.lineTo(-7, 6)
+  p.lineTo(-3, 0)
+  p.lineTo(-7, -6)
   p.closePath()
   p.stroke()
   p.fill()
@@ -443,7 +549,7 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
   const { state, site } = g,
     { hero } = state,
     cave = site.cave(hero.layer)!
-  p.fillStyle = 'rgba(58,42,30,.72)'
+  p.fillStyle = 'rgba(43,32,30,.72)'
   p.fillRect(0, 0, W, H)
   const step = 3,
     known = (x: number, y: number) =>
@@ -460,7 +566,7 @@ function cellar(g: Game, p: CanvasRenderingContext2D, X: number, Y: number, S: n
     }
   p.textAlign = 'center'
   p.textBaseline = 'middle'
-  p.font = '13px "Text"'
+  p.font = '500 14px Logbook, serif'
   const taken: Label[] = []
   const write = (text: string, x: number, low: number, ink: string) => {
     const y = apart(taken, x, low, p.measureText(text).width / 2 + 4)
