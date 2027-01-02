@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
+  frames,
   hero,
   leave,
   pass,
@@ -65,14 +66,14 @@ test('最後の選択は、マウスがどこにあっても、印と説明と�
       )
     expect(marked).toEqual([name])
   }
-  await page.waitForTimeout(400)
+  await frames(page)
   await same('4本の楔を、心臓まで打ち込む', '死者は眠る。')
   await page.mouse.move(at.x + at.width / 2 + 3, at.y + at.height / 2)
   await same('4本の楔を、すべて抜く', '眠っていたものが起きる。')
   await page.mouse.move(900, 120)
   await same('4本の楔を、すべて抜く', '眠っていたものが起きる。')
   await page.mouse.click(900, 120)
-  await page.waitForTimeout(200)
+  await frames(page)
   await same('4本の楔を、すべて抜く', '眠っていたものが起きる。')
   await page.keyboard.press('ArrowDown')
   await same('両手を当てて、ここに残る', '当て続けている間だけ')
