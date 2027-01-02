@@ -1,6 +1,7 @@
 @import './pause/style.css';
 @import './menus/style.css';
 @import './journey/style.css';
+@import './journey/voices.css';
 @import './inventory/style.css';
 
 @font-face {
@@ -806,52 +807,6 @@ button.off .icon {
 }
 .letter button {
   align-self: center;
-}
-
-/* 会話 */
-.screen.talk {
-  place-items: end center;
-  background: linear-gradient(transparent 45%, #07060ae0 80%);
-}
-.panel.talk {
-  width: min(94vw, calc(760 * var(--px)));
-}
-.lines {
-  flex-shrink: 0;
-  min-height: calc(110 * var(--px));
-}
-.lines p {
-  color: #7d7363;
-}
-.lines p.new {
-  color: #f0e6cc;
-}
-.asks {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: calc(3 * var(--px));
-}
-.asks button {
-  background: #1d171b;
-}
-.asks .row em {
-  display: inline-block;
-}
-.trade footer {
-  display: flex;
-  align-items: center;
-  gap: calc(8 * var(--px));
-  margin-top: calc(8 * var(--px));
-}
-.trade .list {
-  height: calc(280 * var(--px));
-}
-.guard button {
-  display: block;
-  width: 100%;
-}
-.until {
-  text-align: center;
 }
 
 /* 地図。文字の大きさに対して画面が狭い時は、絵と文を左右に並べる。 */

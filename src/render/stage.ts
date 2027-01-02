@@ -91,6 +91,8 @@ export type Thing = {
   cold?: boolean
   // 風に揺れるだけの物。
   sways?: boolean
+  // 飛んでいる物。主人公の手前を横切っても抜かない。
+  flying?: boolean
 }
 // 床板の隙間へ、下の階から漏れる光。床の部品の位置と向きと大きさ、灯りの x、y、強さ、床までの高さ、光をさえぎる者。
 export type Leaks = {
@@ -1147,13 +1149,20 @@ export class Stage {
     if (near.length) this.swayFace(s, camera, near, v, at, heading, hole, ahead)
     gl.useProgram(thing.p)
     gl.uniform3f(thing.at('hole'), ...hole)
+    const shown = quick.filter((t) => !this.atlas.want(t.part) || this.onScreen(t, camera, 8)),
+      flying = shown.filter((t) => t.flying)
     this.things(
       thing,
-      quick.filter((t) => !this.atlas.want(t.part) || this.onScreen(t, camera, 8)),
+      shown.filter((t) => !t.flying),
       heading,
       true,
       s.lit,
     )
+    if (flying.length) {
+      gl.useProgram(thing.p)
+      gl.uniform3f(thing.at('hole'), 0, 0, 0)
+      this.things(thing, flying, heading, true, s.lit)
+    }
     paint.aim(figure, v, ox, oy)
     backdrop.light(figure, s.layer)
     gl.uniform1f(figure.at('mild'), s.gore)

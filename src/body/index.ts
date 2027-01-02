@@ -35,8 +35,15 @@ export type Body = {
   // 先に彫っておく姿。省くと、立ち姿だけを描いて必要な断面を集める。
   models?: (s: Subject) => readonly Partial<Subject>[]
 }
+// 鞘から抜いた剣を描く姿。
+const brandished = { name: 'slash', t: 1, wind: 1, hit: 1, rest: 1 }
 export const bodies: Record<string, Body> = {
-  ...Object.fromEntries(heroes.map((k): [string, Body] => [k, { draw: hero }])),
+  ...Object.fromEntries(
+    heroes.map((k): [string, Body] => [
+      k,
+      { draw: hero, models: (s) => (s.right?.item === 'sword' ? [{}, { act: brandished }] : [{}]) },
+    ]),
+  ),
   // 住民は、死後の姿（form.risen）も先に彫る。
   ...Object.fromEntries(
     folk.map((k): [string, Body] => [

@@ -71,7 +71,7 @@ const pages: Partial<Record<string, number>> = { PageDown: 0.8, PageUp: -0.8 }
 const lines: typeof pages = { ArrowDown: 0.4, KeyS: 0.4, ArrowUp: -0.4, KeyW: -0.4 }
 export function scrollPaper(e: KeyboardEvent, root: HTMLElement) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return false
-  const text = root.querySelector('.paper, .instructions, .words')
+  const text = root.querySelector('.paper, .instructions, .lines, .words')
   if (!text) return false
   const long = text.matches('.words') && text.scrollHeight > text.clientHeight
   const step = pages[e.code] ?? (long && lines[e.code])

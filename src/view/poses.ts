@@ -7,6 +7,7 @@ import type { Passer } from '../sim/elsa.ts'
 import type { Game } from '../sim/game.ts'
 import { count } from '../sim/bag.ts'
 import { broken } from '../sim/hurt.ts'
+import { gripOf, handOf, picked, pointOf, sideOf } from '../sim/pick.ts'
 import { quellLeft } from '../sim/quell.ts'
 import { driveTicks, recoil, recoilTicks } from '../sim/story.ts'
 import { wedges } from './welling.ts'
@@ -63,6 +64,7 @@ const tasks: Record<string, [string, number?]> = {
   eat: ['eat'],
   consume: ['eat'],
   peeking: ['peek'],
+  pick: ['pick'],
   pull: ['pull'],
   winch: ['pull'],
   act: ['work'],
@@ -158,8 +160,24 @@ export function heroSubject(g: Game, p: Place, k: number, beat: number): Subject
     const [name] = tasks[task.act] ?? ['work']
     const long = task.need / rate
     s.act = { name, t: (task.t - 1 + k) / rate, wind: long, hit: 0, rest: 0 }
+    const d = picked(g)
+    if (d) {
+      const at = gripOf(d)
+      s.look = { ...at, z: d.z + 0.05 }
+      s.form = { point: pointOf(d), side: sideOf(h, d) }
+    }
   } else if (h.cart) s.act = loop('pull', now)
   return s
+}
+// 近くに落ちている物を拾った後の姿。武器が手に入る前に、断面を用意しておくために使う。
+export function armed(g: Game, s: Subject): Subject[] {
+  const { ashore, drops, hero } = g.state,
+    thrown = ashore?.arms.map((stack) => ({ stack })) ?? [],
+    near = drops.filter((d) => d.layer === hero.layer && dist(d, hero) < 3)
+  return [...thrown, ...near].flatMap((d) => {
+    const hand = handOf(hero, d)
+    return hand ? [{ ...s, [hand]: held(d.stack) }] : []
+  })
 }
 const minds: Record<Foe['mind'], Mind> = {
   idle: 'idle',

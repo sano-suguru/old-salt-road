@@ -2,7 +2,8 @@ import { itemOf } from './data/items.ts'
 import type { Game } from './game.ts'
 import { smooth } from '../core/math.ts'
 import type { Pos } from '../world/site.ts'
-import { rate } from './state.ts'
+import { laid } from './pick.ts'
+import { rate, type Stack } from './state.ts'
 
 // 島へ降ろされた直後。武器は舟から足元へ投げられ、舟はそのまま沖へ戻る。
 // 投げてから落ちるまで、舟が離れ始めるまで、見えなくなるまで（tick）。
@@ -23,16 +24,17 @@ export function skiffAt(a: Pos, off: number) {
 }
 // 渡し守が水を押す間隔と、舟が離れてから最初に押すまで（秒）。
 export const stroke = { every: 4.8, first: 1.2 }
-// 降りた所から見た、武器の落ちる所。
+// 降りた所から見た、武器の落ちる所と、刃先の向き。柄を手前に向ける。
 const spots = [
-  { x: 1.25, y: -0.35 },
-  { x: 0.95, y: 0.6 },
+  { x: 1.25, y: -0.35, point: -0.7 },
+  { x: 0.95, y: 0.6, point: 0.9 },
 ]
 export const landingOf = (p: Pos, i: number): Pos => ({
   ...p,
   x: p.x + spots[i]!.x,
   y: p.y + spots[i]!.y,
 })
+export const restOf = (s: Stack, i: number) => laid(s.id, spots[i]!.point)
 // 水を押す音が届く、舟までの距離（m）。
 const heard = 24
 export function maroon(g: Game) {
@@ -68,6 +70,7 @@ export function ashore(g: Game) {
         z: g.space.stand(p.layer, p.x, p.y, p.z),
         stack,
         since: state.time,
+        turn: restOf(stack, i),
       })
     }
     const wood = itemOf(a.arms[0]!.id).weapon?.held === 'bow'
