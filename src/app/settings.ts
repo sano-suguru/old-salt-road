@@ -33,6 +33,7 @@ export const actions = {
 export type Action = keyof typeof actions
 export type Settings = {
   keys: Record<Action, string>
+  integer: boolean
   ui: number
   bright: number
   master: number
@@ -50,6 +51,7 @@ export type Settings = {
 }
 const plain = (): Settings => ({
   keys: tableOf(keysOf(actions), (k) => actions[k][1]),
+  integer: false,
   ui: 1,
   bright: 1,
   master: 0.8,

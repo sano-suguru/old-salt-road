@@ -7,11 +7,14 @@ type Num = { [K in keyof Settings]: Settings[K] extends number ? K : never }[key
 type Bool = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 export type OptionsView = { tab: 'screen' | 'sound' | 'keys'; wait?: Action }
 const percent = (v: number) => (v === 0 ? 'なし' : `${Math.round(v * 100)}`)
+export const fullscreenLabel = () =>
+  document.fullscreenElement ? 'ウィンドウに戻す' : '全画面にする'
 export function optionsPanel(
   s: Settings,
   view: OptionsView,
   changed: () => void,
   redraw: () => void,
+  fullscreen: () => void,
   close: () => void,
 ) {
   const range = (
@@ -53,6 +56,18 @@ export function optionsPanel(
   const body = el('div', 'options scroll')
   if (view.tab === 'screen')
     body.append(
+      el(
+        'div',
+        'option',
+        el('span', '', '表示モード', document.fullscreenEnabled && el('small', '', 'Alt + Enter')),
+        button(
+          fullscreenLabel(),
+          fullscreen,
+          'fullscreen',
+          !document.fullscreenEnabled && 'この環境では使えない',
+        ),
+      ),
+      flip('integer', '画面の拡大', ['画面に合わせる', '整数倍']),
       range('bright', '明るさ', 0.7, 1.8, 0.1, (v) =>
         v === 1 ? '標準' : `${Math.round(v * 100)}`,
       ),

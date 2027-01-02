@@ -1,5 +1,5 @@
 import { clamp, dist } from '../core/math.ts'
-import { project, unproject, viewport, type View } from '../render/screen.ts'
+import { H, project, unproject, viewport, W, type View } from '../render/screen.ts'
 import { foeOf } from '../sim/data/foes.ts'
 import type { Game } from '../sim/game.ts'
 import type { Command } from '../sim/input.ts'
@@ -67,23 +67,25 @@ export class Play {
   }
   view(): View {
     const c = this.scene.stage.canvas
-    return viewport(c.width, c.height)!
+    return viewport(c.width, c.height, this.settings.integer)!
   }
   // 世界の点を、ページの上の位置へ直す。
   page(x: number, y: number, z: number) {
     const p = project(this.scene.camera, x, y, z),
       v = this.view(),
-      k = this.scene.stage.canvas.clientWidth / this.scene.stage.canvas.width
-    return { x: (v.x + v.w / 2 + p.x * v.scale) * k, y: (v.y + v.h / 2 + p.y * v.scale) * k }
+      { canvas } = this.scene.stage
+    return {
+      x: ((v.x + v.w * (0.5 + p.x / W)) * canvas.clientWidth) / canvas.width,
+      y: ((v.y + v.h * (0.5 + p.y / H)) * canvas.clientHeight) / canvas.height,
+    }
   }
   private cursor() {
     const { canvas } = this.scene.stage,
       v = this.view(),
-      k = canvas.width / canvas.clientWidth,
       { mouse } = this.controls
     return {
-      x: (mouse.x * k - v.x - v.w / 2) / v.scale,
-      y: (mouse.y * k - v.y - v.h / 2) / v.scale,
+      x: (((mouse.x * canvas.width) / canvas.clientWidth - v.x) / v.w - 0.5) * W,
+      y: (((mouse.y * canvas.height) / canvas.clientHeight - v.y) / v.h - 0.5) * H,
     }
   }
   spot() {
@@ -373,9 +375,8 @@ export class Play {
     reticle.style.display = show ? '' : 'none'
     if (!show) return
     const { target } = this,
-      { canvas } = this.scene.stage,
-      k = canvas.width / canvas.clientWidth,
-      dot = this.view().scale
+      k = devicePixelRatio || 1,
+      dot = Math.max(1, Math.round(this.view().scale))
     // 景色の1画素の真ん中を、マウスの指す所に置く。端末の画素に揃えないと、細い線がぼやける。
     const at = (v: number) => (Math.round(v * k) - Math.floor(dot / 2)) / k
     // 中央から線までの隙間を、景色の画素で数える。
