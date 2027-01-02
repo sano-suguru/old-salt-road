@@ -39,7 +39,7 @@ export function siege(s: Site) {
     reach: 2,
   })
   s.post('towerPost', 'sign', '柱の彫り字', spot(-2.6, 1.9), {
-    text: '「丘に着いたら休ませる」とある。横に日数を数えた傷が九つあり、十はない。',
+    text: '「白い岩の丘に着けば休めると、隊長は言った」とある。横に日数を数えた傷が九つあり、十はない。',
     reach: 1.8,
     when: up,
   })

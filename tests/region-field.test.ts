@@ -4,6 +4,7 @@ import { chalkFrame, flowFrame, footFrame, Scuffs, scuffStride } from '../src/re
 import { unwind } from '../src/sim/bosses/oswald.ts'
 import { sever } from '../src/sim/tendon.ts'
 import { isItem } from '../src/sim/data/items.ts'
+import { notes } from '../src/sim/data/notes.ts'
 import { foeOf } from '../src/sim/data/foes.ts'
 import { start } from '../src/sim/foes/blow.ts'
 import type { Game } from '../src/sim/game.ts'
@@ -419,6 +420,17 @@ describe('歩いて行ける所', () => {
   let g: Game
   beforeAll(() => {
     g = village()
+  })
+  it('西の塹壕の手紙と東の攻城塔の彫り字を読むと、楔の立つ丘の名が分かる', () => {
+    const hill = g.site.zones.find((z) => z.id === 'hill')!.name!,
+      west = field(456.1, 694),
+      east = field(547.82, 718.72),
+      pillar = 'sign/field/towerPost'
+    use(west, 'read', 'note/field/letter')
+    expect(notes[west.state.notes.at(-1)!]!.text.join('')).toContain(hill)
+    use(east, 'look', pillar)
+    expect(east.flag(`read/${pillar}`)).toBe(1)
+    expect(east.site.posts.find((p) => p.id === pillar)!.text).toContain(hill)
   })
   it('塹壕の白い岩の間には、石の粉が付いた靴跡と泥を引きずった筋が残る', () => {
     const here = field(553.5, 708.25),
