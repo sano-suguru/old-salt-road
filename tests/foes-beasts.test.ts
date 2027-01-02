@@ -130,6 +130,18 @@ test.each(kinds)('%s は同じ入力から同じ姿になる', (kind) => {
   const last = () => numbers(play(kind, more, 0.7, 1).at(-1)!)
   expect(last()).toBe(last())
 })
+test.each([2, 7])(
+  '猟犬は唸ると頭を上げ、正面で重なっても脇から顔を出して噛む（個体 %i）',
+  (seed) => {
+    const head = (more: Partial<Subject>) =>
+      play('hound', { facing: 0, seed, ...more }, 0.4).at(-1)!.spots.head
+    const ready = head({ mind: 'notice' })
+    expect(ready[2]).toBeGreaterThan(head({ mind: 'wary' })[2] + 0.25)
+    expect(Math.abs(ready[1])).toBeGreaterThan(0.25)
+    const bite = head({ act: { name: 'bite', t: 0, wind: 0.36, hit: 0.14, rest: 0.4 } })
+    expect(bite[1] * Math.sign(ready[1])).toBeGreaterThan(0.2)
+  },
+)
 test.each(kinds)('%s は動作の前後で頭が飛ばない', (kind) => {
   for (const name of acts[kind]!) {
     // 跳ぶ動作は、滞空に見合う有効時間で試す。

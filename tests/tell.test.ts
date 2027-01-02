@@ -5,8 +5,8 @@ import { keysOf } from '../src/core/keys.ts'
 import { foeOf, foes, type Blow, type FoeKind } from '../src/sim/data/foes.ts'
 import { spawn } from '../src/sim/foes/spawn.ts'
 import { rate } from '../src/sim/state.ts'
-import { warn } from '../src/view/scene.ts'
-import { arena } from './sim-arena.ts'
+import { grassReach, warn } from '../src/view/scene.ts'
+import { arena, put, wall } from './sim-arena.ts'
 
 type Point = readonly [number, number, number]
 // 部位の両端の位置。
@@ -56,6 +56,37 @@ function moved(kind: FoeKind, a: Point[], b: Point[]) {
     ).toSorted((x, y) => y - x)
   return far[Math.floor(n * 0.08)]! / Math.min(foeOf(kind).tall, 5)
 }
+
+it('近くの猟犬は唸ると草を開き、噛みつく時にさらに押しのける。見えない所では強めない', () => {
+  const g = arena({ lay: (s) => s.wall(wall(-0.35, 0, 0.05, 2)) }),
+    h = g.state.hero,
+    f = put(g, 'hound', 0.7),
+    reach = (seen = true) => grassReach(g, f, f, h, 1, seen),
+    calm = reach()
+  f.mind = 'notice'
+  f.since = g.tick - 8
+  const ready = reach()
+  expect(ready).toBeGreaterThan(calm)
+  expect(reach(false)).toBe(calm)
+  f.form = { heed: 1, quelled: g.tick + rate }
+  expect(reach()).toBe(calm)
+  f.form = {}
+  f.mind = 'chase'
+  for (const { name, beat } of foeOf(f.kind).blows) {
+    const [wind, hit] = beat
+    f.act = { name, t: wind - 1, beat: [...beat], struck: [] }
+    expect(reach()).toBeGreaterThan(ready)
+    expect(reach(false)).toBe(calm)
+    f.act.t = wind + hit
+    expect(reach()).toBe(calm)
+  }
+  delete f.act
+  f.mind = 'notice'
+  f.x = h.x - 0.7
+  expect(reach()).toBe(calm)
+  f.x = h.x + 5
+  expect(reach()).toBe(calm)
+})
 
 // 鬼火は体がなく、光の膨らみで見せる。脱走兵は人の体で、武器ごとの動作を使う。
 const shown = keysOf(foes).filter((k) => k !== 'wisp' && bodies[k])

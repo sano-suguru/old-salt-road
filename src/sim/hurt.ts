@@ -99,6 +99,9 @@ export function harmHero(g: Game, b: Blow): 'blocked' | 'hit' | 'none' {
     })
     if (['slash', 'pierce', 'bite'].includes(b.how) && harm > 5) {
       const part = parts[r.int(parts.length)]!
+      // 傷口から分かることだけを伝える。手当てをするまでは繰り返さない。
+      if (b.how === 'bite' && h.hp > 0 && !h.wounds.some((w) => w.kind === 'bite' && !w.dressed))
+        g.say('噛まれた')
       wound(g, b.how === 'bite' ? 'bite' : 'cut', part, clamp(harm / 34, 0.15, 1))
     }
     if (
