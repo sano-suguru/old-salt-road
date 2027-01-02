@@ -8,6 +8,7 @@ export class Quarry {
   private hands: Worker[]
   private load: number[]
   private packs = new Map<string, 'wait' | 'ready' | 'failed'>()
+  private sizes = new Map<string, { got: number; all: number }>()
   private packOf = new Map<string, string>()
   private pending = new Map<string, (d: PartData) => void>()
   private next = 0
@@ -30,6 +31,7 @@ export class Quarry {
       for (const n of a.names) this.packOf.set(n, a.pack)
       this.packs.set(a.pack, 'ready')
     } else if (a.kind === 'failed') this.packs.set(a.pack, 'failed')
+    else if (a.kind === 'got') this.sizes.set(a.pack, a)
     else {
       this.load[i]!--
       if (a.kind === 'part') {
@@ -70,6 +72,21 @@ export class Quarry {
   }
   packed(name: string) {
     return this.packs.get(name)
+  }
+  // 束を受け取った割合。どれかの大きさが分かるまでは0のままにし、進み具合を後戻りさせない。
+  received(names: readonly string[]) {
+    let got = 0,
+      all = 0
+    for (const name of names) {
+      const size = this.sizes.get(name),
+        ready = this.packs.get(name) === 'ready'
+      if (!size?.all && !ready) return 0
+      if (!size) continue
+      all += size.all
+      // 圧縮して送られると、全体の量は圧縮後の長さになり、受け取った量の方が大きくなる。
+      got += ready ? size.all : Math.min(size.got, size.all)
+    }
+    return all ? got / all : 1
   }
   has(part: string) {
     return this.packOf.has(part)

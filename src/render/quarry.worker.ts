@@ -16,6 +16,8 @@ export type Ask =
 export type Answer =
   | { kind: 'pack'; pack: string; names: string[] }
   | { kind: 'failed'; pack: string }
+  // 受け取った量と全体の量。サーバーが長さを知らせない時、全体は0になる。
+  | { kind: 'got'; pack: string; got: number; all: number }
   | {
       kind: 'part'
       name: string
@@ -50,10 +52,22 @@ async function inflate(body: Uint8Array<ArrayBuffer>) {
   const stream = new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
-async function open(url: string): Promise<Pack> {
+async function open(url: string, tell: (got: number, all: number) => void): Promise<Pack> {
   const r = await fetch(url)
-  if (!r.ok) throw Error(url)
-  const all = await r.arrayBuffer(),
+  if (!r.ok || !r.body) throw Error(url)
+  const long = Number(r.headers.get('content-length'))
+  let got = 0
+  tell(got, long)
+  const watched = r.body.pipeThrough(
+    new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+      transform(piece, to) {
+        got += piece.length
+        tell(got, long)
+        to.enqueue(piece)
+      },
+    }),
+  )
+  const all = await new Response(watched).arrayBuffer(),
     size = new DataView(all).getUint32(0, true)
   const heads: unknown = JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, size)))
   if (!isHeads(heads)) throw Error(url)
@@ -70,7 +84,7 @@ self.onmessage = async ({ data: ask }: MessageEvent<Ask>) => {
     world.survey.land.levels = ask.levels
     world.survey.land.refill()
   } else if (ask.kind === 'pack') {
-    const job = open(ask.url)
+    const job = open(ask.url, (got, all) => post({ kind: 'got', pack: ask.pack, got, all }))
     packs.set(ask.pack, job)
     try {
       post({ kind: 'pack', pack: ask.pack, names: Object.keys((await job).heads) })
